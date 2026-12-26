@@ -59,7 +59,7 @@ func TestLastGreen(t *testing.T) {
 		{"only a test that didn't run it there detects it", toy.Toy{}, round, []lang.Block{{File: "keep.toy", From: 2, To: 2}}, round, "", "refactor", "",
 			". ./round.toy\n. ./keep.toy\ntest_round() {\n\t:\n}\ntest_keep() {\n\t[ \"$(keep)\" = kept ]\n}\n"},
 		{"a kept line changed its indent", toy.Toy{}, round, ranRound, round, "round() {\n  echo $((($1 + 5) / 10 * 10))\n}\n", "todd-error", "back to the last green", ""},
-		{"no map of the last green", toy.Toy{}, round, nil, round, "", "todd-error", "", ""},
+		{"no map of the last green", toy.Toy{}, round, nil, round, "", "test-weakened", "keep.toy:2", ""}, // mapped first (#1868)
 		{"a map of another version", toy.Toy{}, round, ranRound, "round() {\n}\n", "", "todd-error", "", ""},
 		{"more than a deletion", toy.Toy{}, round, ranRound, round, "round() {\n\techo 0\n}\n", "todd-error", "", ""},
 		{"an adapter without Keeper", toyNoKeeper{toy.Toy{}}, round, ranRound, round, "", "todd-error", "", ""},

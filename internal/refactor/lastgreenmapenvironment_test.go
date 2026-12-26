@@ -47,14 +47,18 @@ func mapElsewhere(t *testing.T, files map[string]string, units []lang.Unit) stri
 	return root
 }
 
-// A removal's end is not judged on a last green's map of another
-// environment (#1833): the todd-error names the way out, whose green
-// production edit maps the tree in the check's environment.
+// Before the first last green, a removal's end is not judged on a map of
+// another environment (#1833), and nothing is mapped first (#1868): the
+// todd-error names the way out, whose green production edit maps the tree in
+// the check's environment.
 func TestRemovalEndWithAMapOfAnotherEnvironmentNamesTheWayOut(t *testing.T) {
 	root := mapElsewhere(t, map[string]string{"calc.toy": sinceCalc, "calc_test.toy": sinceTests}, []lang.Unit{
 		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
 		{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 5, To: 5}}},
 	})
+	if err := covcache.Write(root, "last-green.json", "none"); err != nil { // no record parses from it: the base is HEAD
+		t.Fatal(err)
+	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), strings.Replace(sinceCalc, "sub() {\n\techo $(($1 - $2))\n}\n", "", 1))
 	c := headConfig()
 	all := func(cov lang.CoverageMap) lastGreenRun {

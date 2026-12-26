@@ -1,13 +1,10 @@
 package refactor
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -15,10 +12,11 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
-// Without a map of the last green, a test changed since then cannot be
-// judged against it, so the edit is a todd-error, not left to the gate
-// (#1187, Q101). An edit that changes no test of the last green, only adds
-// one, has nothing to judge there and goes to the gate.
+// Before the first last green nothing is mapped first (#1868): without a
+// map, a test changed since the base cannot be judged against it, so the
+// edit is a todd-error, not left to the gate (#1187, Q101). An edit that
+// changes no test of the base, only adds one, has nothing to judge there
+// and goes to the gate.
 func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\ntest_other() {\n\t[ \"$(round 25)\" = 30 ]\n}\n"
@@ -32,17 +30,8 @@ func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
-			hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-			files := map[string]string{"round.toy": round, "round_test.toy": test}
-			root := fixture.Committed(t, files)
-			record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
-			for f, s := range files {
-				record.Files[f], record.Contents[hash(s)] = hash(s), s
-			}
-			if err := base.Save(root, record); err != nil { // no map saved with it
-				t.Fatal(err)
-			}
-			fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the last green
+			root := fixture.Committed(t, map[string]string{"round.toy": round, "round_test.toy": test})       // no record and no map
+			fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the base
 			fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), row.disk)                             // a red tree before the edit
 			gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 

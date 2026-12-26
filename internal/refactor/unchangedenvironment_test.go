@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 )
@@ -21,10 +22,11 @@ func TestUnchangedSinceProductionEditWithAMapOfAnotherEnvironment(t *testing.T) 
 	}
 }
 
-// With a last green's map of another environment only, a test file of the
-// last green that changed by more than its tests and new functions cannot
-// be judged: which tests its helpers reach is unknown (#1833). A test file
-// new since then has nothing that was green.
+// Before the first last green nothing is mapped first (#1868). With a map of
+// another environment only, a test file of the base that changed by more
+// than its tests and new functions cannot be judged: which tests its helpers
+// reach is unknown (#1833). A test file new since then has nothing that was
+// green.
 func TestUnchangedSinceWithAMapOfAnotherEnvironment(t *testing.T) {
 	const denied = "todd has no map of the last green to judge helper_test.toy against, changed since then (#1833): put helper_test.toy back to the last green's content (git checkout HEAD -- <file>, if that content is committed; delete a file that is new since then), then make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"
 	for name, tc := range map[string]struct{ file, disk, want string }{
@@ -34,6 +36,9 @@ func TestUnchangedSinceWithAMapOfAnotherEnvironment(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := helperElsewhere(t)
+			if err := covcache.Write(root, "last-green.json", "none"); err != nil { // no record parses from it: the base is HEAD
+				t.Fatal(err)
+			}
 			fixture.WriteFile(t, filepath.Join(root, "helper_test.toy"), helperFile)
 			fixture.WriteFile(t, filepath.Join(root, tc.file), tc.disk)
 
