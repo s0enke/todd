@@ -103,8 +103,9 @@ func reachIDs(t *testing.T, srcs map[string]string, testOnly string) map[string]
 // A test's id hashes only the test code it reaches (#699): its helpers,
 // transitively, and the named imports they use. Every id hashes what Go
 // runs or reaches without a call by name: the skeleton, blank and dot
-// imports, init, TestMain, methods, what package vars reach, and the
-// test-only packages (Q93). A test of p_test hashes p's test code whole.
+// imports, init, TestMain, what package vars reach, and the test-only
+// packages (Q93). A method follows its receiver type (#1055,
+// TestReachTestIDsMethod). A test of p_test hashes p's test code whole.
 func TestReachTestIDs(t *testing.T) {
 	with := func(old, new string) func(map[string]string) {
 		return func(srcs map[string]string) {

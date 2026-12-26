@@ -62,7 +62,7 @@ func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[str
 // clauseIDs adds to ids the ids of the tests of package clause name, in
 // files fs; shapes are the shapes of every clause's files.
 func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[string][]lang.Shape, testOnly []lang.Shape, ids map[string]string) {
-	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Scopes: map[ast.Node]*types.Scope{}}, decls: map[types.Object][]declCode{}}
+	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}, Scopes: map[ast.Node]*types.Scope{}}, decls: map[types.Object][]declCode{}, seen: map[ast.Node]bool{}}
 	conf := types.Config{Error: func(error) {}} // no importer: an import's uses stay unresolved
 	_, _ = conf.Check(name, fset, fs, r.info)
 	for _, f := range fs {
@@ -135,8 +135,10 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 	if p, ok := strings.CutSuffix(name, "_test"); ok {
 		extra += whole(shapes[p])
 	}
+	inEvery := r.seen
 	for test, obj := range tests {
 		pieces := maps.Clone(shared)
+		r.seen = maps.Clone(inEvery)
 		for _, d := range r.decls[obj] {
 			r.add(d, pieces)
 		}
@@ -192,10 +194,12 @@ func newDeclCode(n ast.Node) declCode {
 // reacher finds what a package clause's code uses: info is its type check,
 // decls the code each object stands for: a function's declaration, a type's
 // with its methods (an interface or reflect calls them by name, on a value
-// of the type).
+// of the type). seen holds the declarations walked, by node: two with the
+// same code can use different imports.
 type reacher struct {
 	info  *types.Info
 	decls map[types.Object][]declCode
+	seen  map[ast.Node]bool
 }
 
 // reach adds to pieces what n uses: the clause's functions and types,
@@ -217,7 +221,8 @@ func (r reacher) reach(n ast.Node, pieces map[string]bool) {
 
 // add adds to pieces the declaration d and what it uses, once.
 func (r reacher) add(d declCode, pieces map[string]bool) {
-	if !pieces[d.piece] {
+	if !r.seen[d.node] {
+		r.seen[d.node] = true
 		pieces[d.piece] = true
 		r.reach(d.node, pieces)
 	}
