@@ -64,7 +64,18 @@ func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[str
 func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[string][]lang.Shape, testOnly []lang.Shape, ids map[string]string) {
 	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}, decls: map[types.Object][]declCode{}}
 	conf := types.Config{Error: func(error) {}} // no importer: an import's uses stay unresolved
-	_, _ = conf.Check(name, fset, fs, r.info)
+	pkg, _ := conf.Check(name, fset, fs, r.info)
+	for _, f := range fs {
+		ast.Inspect(f, func(n ast.Node) bool {
+			// A name with no use in the check (a type argument of an
+			// unresolved type) counts as one of the clause's declaration of
+			// that name; at worst an id then hashes too much.
+			if id, ok := n.(*ast.Ident); ok && r.info.Uses[id] == nil {
+				r.info.Uses[id] = pkg.Scope().Lookup(id.Name)
+			}
+			return true
+		})
+	}
 	shared := map[string]bool{}
 	for _, s := range shapes[name] {
 		shared[s.Skeleton] = true
@@ -78,6 +89,9 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 			case *ast.GenDecl:
 				gens = append(gens, d)
 			case *ast.FuncDecl:
+				// A second declaration of a name (for another build
+				// constraint) has no object: under nil it is in every id, as
+				// reach asks for nil at each node that uses nothing.
 				obj, fn := r.info.Defs[d.Name], newDeclCode(d)
 				r.decls[obj] = append(r.decls[obj], fn)
 				owner := ownerType(obj)
@@ -124,13 +138,13 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 
 // ownerType is the type obj is a method of, its aliases resolved; nil for a
 // plain function and for a method on a type the clause does not declare (a
-// production type).
+// production type) or a function the clause declares again (obj is nil).
 func ownerType(obj types.Object) types.Object {
-	recv := obj.(*types.Func).Signature().Recv()
-	if recv == nil {
+	fn, ok := obj.(*types.Func)
+	if !ok || fn.Signature().Recv() == nil {
 		return nil
 	}
-	t := types.Unalias(recv.Type())
+	t := types.Unalias(fn.Signature().Recv().Type())
 	if p, ok := t.(*types.Pointer); ok {
 		t = types.Unalias(p.Elem())
 	}

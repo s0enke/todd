@@ -87,3 +87,81 @@ func TestReachTestIDsMethod(t *testing.T) {
 		})
 	}
 }
+
+// A function that two test files declare, for two build constraints, has both
+// declarations in every id (#1055), with what they use.
+func TestReachTestIDsTwoDeclarations(t *testing.T) {
+	srcs := func(first, second string) map[string]string {
+		return map[string]string{
+			"p/a_linux_test.go": `package p
+
+import "testing"
+
+type linux struct{}
+
+func (linux) Name() string { return "` + first + `" }
+
+func TestOS(t *testing.T) { _ = linux{} }
+
+func TestNone(t *testing.T) {}
+`,
+			"p/a_windows_test.go": `package p
+
+import "testing"
+
+type windows struct{}
+
+func (windows) Name() string { return "` + second + `" }
+
+func TestOS(t *testing.T) { _ = windows{} }
+`,
+		}
+	}
+	all := []string{"TestOS", "TestNone"}
+	was := reachIDs(t, srcs("l", "w"), testIDFixture)
+	reachChanged(t, was, reachIDs(t, srcs("changed", "w"), testIDFixture), all, all)
+	reachChanged(t, was, reachIDs(t, srcs("l", "changed"), testIDFixture), all, all)
+}
+
+// Test types named only as a type argument of a type no test file declares:
+// Heap is production's, atomic is not imported by the type check.
+const reachTypeArgSrc = `package p
+
+import (
+	"sync/atomic"
+	"testing"
+)
+
+type item struct{}
+
+func (item) Less() bool { return true }
+
+type held struct{}
+
+func (held) Run() int { return 1 }
+
+var current atomic.Pointer[held]
+
+func TestHeap(t *testing.T) { var h Heap[item]; _ = h }
+
+func TestNone(t *testing.T) {}
+`
+
+// A type argument of a type the type check does not resolve reaches its
+// type's methods (#1055), in a test and in a package var.
+func TestReachTestIDsTypeArgument(t *testing.T) {
+	all := []string{"TestHeap", "TestNone"}
+	was := reachIDs(t, map[string]string{"p/a_test.go": reachTypeArgSrc}, testIDFixture)
+	for _, c := range []struct {
+		name, old, new string
+		changed        []string
+	}{
+		{"in a test", "return true", "return false", []string{"TestHeap"}},
+		{"in a package var", "return 1", "return 2", all},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			after := map[string]string{"p/a_test.go": strings.Replace(reachTypeArgSrc, c.old, c.new, 1)}
+			reachChanged(t, was, reachIDs(t, after, testIDFixture), all, c.changed)
+		})
+	}
+}
