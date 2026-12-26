@@ -23,7 +23,7 @@ var usesScript string
 func (p PHP) StandingCommand(lines []lang.Line) *lang.Analysis {
 	asked, _ := json.Marshal(lines) // lines and ints: no error
 	return &lang.Analysis{
-		Argv:[]string{"sh", "-c", "asked=$(cat)\n" + coverageDriver + `printf '%s' "$asked" | php -r "$3" -- "$2" && printf '%s' "$asked" | php $covopts -r "$1" -- answer "$2"`, "sh",
+		Argv: []string{"sh", "-c", "asked=$(cat)\n" + coverageDriver + `printf '%s' "$asked" | php -r "$3" -- "$2" && printf '%s' "$asked" | php $covopts -r "$1" -- answer "$2"`, "sh",
 			strings.TrimPrefix(providersScript, "<?php\n"), p.Suites, strings.TrimPrefix(usesScript, "<?php\n")},
 		Stdin: asked,
 	}
