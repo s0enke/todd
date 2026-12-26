@@ -9,8 +9,10 @@ INSTALL_DIR ?= $(HOME)/.local/bin
 GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; go test -json $(1) >> "$$GOTEST_JSON"; s=$$?; go run ./cmd/failedtests < "$$GOTEST_JSON"; exit $$s'
 
 .PHONY: test corpus corpus-php lint vuln refactor-tools check install install-if-stale volume
+# The packages make test runs; each of CI's two test jobs sets its own (#1546).
+PKGS ?= ./...
 test: volume
-	$(COMPOSE) -e TODD_METRICS -e GOTEST_JSON go $(call GOTEST,-count=1 -timeout 30m ./...)
+	$(COMPOSE) -e TODD_METRICS -e GOTEST_JSON go $(call GOTEST,-count=1 -timeout 30m $(PKGS))
 
 # The scenario corpus alone; one scenario: RUN=go/amber/missing-function
 corpus: volume
