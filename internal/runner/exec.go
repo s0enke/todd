@@ -121,13 +121,7 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 		return nil, exit, false, ErrCancelled // exit: none
 	default:
 	}
-	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
-	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
-	cmd.Dir = dir
-	cmd.Stdin = bytes.NewReader(c.Stdin)
-	// Never the caller's coverage dir: todd may itself run under coverage (#171).
-	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
+	line, cmd := c.command(argv, dir) // own group: kill all children
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	// Once the run's processes are gone, a process outside its group may
@@ -138,12 +132,7 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	cmd.WaitDelay = pipe
 	// The run's fd 3: todd holds its write end until the run is done, so
 	// the run's group dies with todd, however todd ends (#934).
-	held, hold, err := os.Pipe()
-	cmd.ExtraFiles = []*os.File{held}
-	if err == nil {
-		err = cmd.Start()
-	}
-	_ = held.Close()
+	hold, err := startHeld(cmd)
 	defer func() { _ = hold.Close() }()
 	if err != nil {
 		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
@@ -184,6 +173,27 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
 	}
 	return out.Bytes(), failed.ExitCode(), false, nil
+}
+
+func startHeld(cmd *exec.Cmd) (*os.File, error) {
+	held, hold, err := os.Pipe()
+	cmd.ExtraFiles = []*os.File{held}
+	if err == nil {
+		err = cmd.Start()
+	}
+	_ = held.Close()
+	return hold, err
+}
+
+func (c Exec) command(argv []string, dir string) (string, *exec.Cmd) {
+	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
+	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
+	cmd.Dir = dir
+	cmd.Stdin = bytes.NewReader(c.Stdin)
+	// Never the caller's coverage dir: todd may itself run under coverage (#171).
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	return line, cmd
 }
 
 // logRun appends one JSON line for a tool run to the metrics file (#75).
