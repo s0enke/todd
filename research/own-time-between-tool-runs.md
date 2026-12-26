@@ -6,9 +6,9 @@ Measurement of 2026-12-26 for #1463, on the guard host. Own time is the time of 
 
 - Own time was 29.1 % of check time from 2026-12-24 to the merge of #1964 (2026-12-25 18:26), and 21.0 % after it (from 19:00) [m].
 - The largest part was the weighing of a stale list with repeats, in gaps of 60 to 212 s after the standing helper: 14,711 s in 117 gaps [m]. #1964 names the cause and fixed it. No gap over 60 s has come at that place since [m].
-- One check a day waits 129 to 257 s at the same place [m]. In a profile this place is the daily trim of the outcome store [m]: #2006.
+- One check a day waits 129 to 257 s after its first `go list` or `go version`, before the next tool run [m]. In the profile of a replay the gap there is the daily trim of the outcome store [m]: #2006.
 - After #1964 two parts are over 3 %: the time before `go test` and mutago (5.7 %) and the time before the pass-one helper (3.6 %) [m]. The second has #2007. The first has no ticket, because it has no piece over 0.7 %.
-- **Open:** the split by function of the gaps that remain. Neither replay reached the pass-one helper.
+- **Open:** the functions inside each gap are not measured. The profiles give functions for the whole process only, and neither replay reached the pass-one helper.
 
 ## The two replays
 
@@ -19,11 +19,11 @@ Method: a copy of the guard host's tree, map store and outcome store, `todd chec
 | Start | 11:42:06 | 12:15:30 |
 | Check time [m] | 1,741.8 s | 1,745.3 s |
 | Outside tool runs [m] | 261.7 s (15.0 %) | 27.4 s (1.6 %) |
-| of it CPU [m] | 85.0 s | 20.7 s |
-| of it waiting (the rest) | 176.6 s | 6.8 s |
+| CPU samples in that time [m] | 85.0 s | 20.7 s |
+| Elapsed time minus CPU samples | 176.6 s | 6.8 s |
 | Verdict | `todd-error`, deadline of 29 min | `todd-error`, deadline of 29 min |
 
-The CPU per gap counts the CPU samples of the trace between two tool runs. It takes the first sample as the start of the check [i].
+The CPU per gap counts the CPU samples of the trace between two tool runs. It takes the first sample as the start of the check [i]. Samples add up across threads, so elapsed time minus CPU is a lower bound for the time with no thread on a CPU, and no measured waiting time.
 
 | Gap | Seconds | CPU |
 |---|---|---|
@@ -44,7 +44,7 @@ By function, over the whole process:
 | Garbage collection | 1.3 s CPU | 1.9 s CPU |
 | Whole process | 89.2 s CPU | 25.7 s CPU |
 
-The rows are cumulative per function and can overlap.
+The rows are cumulative per function and can overlap. The time in system calls also overlaps the CPU samples, because the kernel's work for `os.Stat` and `os.Remove` counts in both. That is why the trim's 233.7 s in system calls and the 65.8 s CPU of its gap (most of the process's 89.2 s) add up to more than the gap of 236.97 s.
 
 Limits:
 
@@ -91,7 +91,7 @@ Long gaps after `go list` or `go version`, one a day: 129 s (12-23 11:36), 164 s
 
 ## The planned map
 
-The ticket's comments ask whether the number of times the planned map is built matters. It is built once for each planned helper run [s], in 17 ms (benchmark of #1905) [m]. The 220 gaps before a pass-one helper after #1964 make about 4 s of 66,976 s at that rate [i]. It does not matter at this size.
+The ticket's comments ask whether the number of times the planned map is built matters. One build takes 17 ms (`BenchmarkPlannedMap`, figures in #1905) [m]. It is built for a planned judging of pass one, also when a stored report then answers it [s]. How often that happens was not counted: the log has no line for it. For a sense of scale, 3 % of the check time after #1964 (2,009 s) would need about 118,000 builds in 364 checks, 325 for each check [i].
 
 ## What a next measurement needs
 
