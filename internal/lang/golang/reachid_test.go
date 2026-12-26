@@ -137,7 +137,7 @@ func TestReachTestIDs(t *testing.T) {
 		{"a changed init changes every id", nil, with("n = initN()", "n = initN() + 1"), testIDFixture, all},
 		{"a helper init reaches changes every id", nil, with("return 7", "return 8"), testIDFixture, all},
 		{"a changed TestMain changes every id", nil, with("{ m.Run() }", "{ n = 4; m.Run() }"), testIDFixture, all},
-		{"a changed method changes every id", nil, with(`return "t"`, `return "u"`), testIDFixture, all},
+		{"a changed method of a package var's type changes every id", with("var n = 1", "var n = 1\n\nvar zero table"), with(`return "t"`, `return "u"`), testIDFixture, all},
 		{"a changed package var changes every id", nil, with("var n = 1", "var n = 5"), testIDFixture, all},
 		{"a helper a package var reaches changes every id", nil, with("return 3", "return 6"), testIDFixture, all},
 		{"a blank import changes every id", nil, with("x \"fmt\"\n", "x \"fmt\"\n\t_ \"os\"\n"), testIDFixture, all},

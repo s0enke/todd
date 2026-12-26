@@ -15,12 +15,14 @@ import (
 
 // ReachTestIDs is each test's id for the detection map from the test code
 // it reaches (#699): srcs are a package dir's test files by path. A test's
-// id hashes its own code, the top-level functions it calls or names,
-// transitively, and the named imports they use, so an edit to another
-// test's helper keeps it. Every id hashes what Go runs or reaches with no
-// use in the code: the skeleton (types, vars, consts, directives), blank
-// and dot imports, init, TestMain, methods (an interface or reflect calls
-// them by name), what these use, and the test-only packages (Q93). A test
+// id hashes its own code, the top-level functions it calls or names and
+// the methods of the types it names (an interface or reflect calls them by
+// name), transitively, and the named imports they use, so an edit to
+// another test's helper or fake keeps it. Every id hashes what Go runs or
+// reaches with no use in the code: the skeleton (types, vars, consts,
+// directives), blank and dot imports, init, TestMain, methods on a type no
+// test file declares, what the vars, the consts and these functions use,
+// and the test-only packages (Q93). A test
 // in p_test hashes p's test code whole: its uses of p (export_test.go) do
 // not resolve, as no package is imported. A //go:linkname directive names
 // a function by its name: then every test's id hashes all test code
@@ -60,7 +62,7 @@ func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[str
 // clauseIDs adds to ids the ids of the tests of package clause name, in
 // files fs; shapes are the shapes of every clause's files.
 func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[string][]lang.Shape, testOnly []lang.Shape, ids map[string]string) {
-	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}, funcs: map[types.Object]*ast.FuncDecl{}}
+	r := reacher{info: &types.Info{Uses: map[*ast.Ident]types.Object{}, Defs: map[*ast.Ident]types.Object{}}, decls: map[types.Object][]declCode{}}
 	conf := types.Config{Error: func(error) {}} // no importer: an import's uses stay unresolved
 	_, _ = conf.Check(name, fset, fs, r.info)
 	shared := map[string]bool{}
@@ -68,55 +70,101 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 		shared[s.Skeleton] = true
 	}
 	var gens []*ast.GenDecl
+	var always []declCode
+	tests := map[string]declCode{}
 	for _, f := range fs {
 		for _, d := range f.Decls {
 			switch d := d.(type) {
 			case *ast.GenDecl:
 				gens = append(gens, d)
 			case *ast.FuncDecl:
-				r.funcs[r.info.Defs[d.Name]] = d
+				obj, fn := r.info.Defs[d.Name], newDeclCode(d)
+				r.decls[obj] = append(r.decls[obj], fn)
+				owner := ownerType(obj)
+				switch {
+				case owner != nil:
+					r.decls[owner] = append(r.decls[owner], fn)
+				case d.Recv != nil || d.Name.Name == "init" || d.Name.Name == "TestMain":
+					always = append(always, fn)
+				case isUnitKey(d.Name.Name):
+					tests[d.Name.Name] = fn
+				}
 			}
 		}
 	}
 	for _, d := range gens {
-		r.reach(d, shared)
 		for _, spec := range d.Specs {
+			if ts, ok := spec.(*ast.TypeSpec); ok {
+				obj := r.info.Defs[ts.Name]
+				r.decls[obj] = append(r.decls[obj], newDeclCode(ts))
+			}
 			if is, ok := spec.(*ast.ImportSpec); ok && is.Name != nil && (is.Name.Name == "_" || is.Name.Name == ".") {
 				shared[is.Name.Name+" "+is.Path.Value] = true
 			}
 		}
 	}
-	var tests []*ast.FuncDecl
-	for _, d := range r.funcs {
-		switch {
-		case d.Recv != nil || d.Name.Name == "init" || d.Name.Name == "TestMain":
-			shared[funcPiece(d)] = true
+	for _, d := range gens {
+		if d.Tok != token.TYPE { // what uses a type reaches its declaration
 			r.reach(d, shared)
-		case isUnitKey(d.Name.Name):
-			tests = append(tests, d)
 		}
+	}
+	for _, d := range always {
+		r.add(d, shared)
 	}
 	extra := whole(testOnly)
 	if p, ok := strings.CutSuffix(name, "_test"); ok {
 		extra += whole(shapes[p])
 	}
-	for _, d := range tests {
+	for test, d := range tests {
 		pieces := maps.Clone(shared)
-		pieces[funcPiece(d)] = true
-		r.reach(d, pieces)
-		ids[d.Name.Name] = hash([]byte(strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
+		r.add(d, pieces)
+		ids[test] = hash([]byte(strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
 	}
 }
 
-// reacher finds what a package clause's code uses: info is its type check,
-// funcs its function declarations by their object.
-type reacher struct {
-	info  *types.Info
-	funcs map[types.Object]*ast.FuncDecl
+// ownerType is the type obj is a method of, its aliases resolved; nil for a
+// plain function and for a method on a type the clause does not declare (a
+// production type).
+func ownerType(obj types.Object) types.Object {
+	recv := obj.(*types.Func).Signature().Recv()
+	if recv == nil {
+		return nil
+	}
+	t := types.Unalias(recv.Type())
+	if p, ok := t.(*types.Pointer); ok {
+		t = types.Unalias(p.Elem())
+	}
+	if n, ok := t.(*types.Named); ok {
+		return n.Obj()
+	}
+	return nil
 }
 
-// reach adds to pieces what n uses: the clause's functions, transitively,
-// and the named imports. A node that is no identifier uses nothing.
+// declCode is a declaration and its piece of an id: its code without
+// formatting and comments, hashed once, as every use asks for it.
+type declCode struct {
+	node  ast.Node
+	piece string
+}
+
+func newDeclCode(n ast.Node) declCode {
+	var b bytes.Buffer
+	code(&b, n)
+	return declCode{node: n, piece: hash(b.Bytes())}
+}
+
+// reacher finds what a package clause's code uses: info is its type check,
+// decls the code each object stands for: a function's declaration, a type's
+// with its methods (an interface or reflect calls them by name, on a value
+// of the type).
+type reacher struct {
+	info  *types.Info
+	decls map[types.Object][]declCode
+}
+
+// reach adds to pieces what n uses: the clause's functions and types,
+// transitively, and the named imports. A node that is no identifier uses
+// nothing.
 func (r reacher) reach(n ast.Node, pieces map[string]bool) {
 	ast.Inspect(n, func(n ast.Node) bool {
 		id, _ := n.(*ast.Ident)
@@ -124,19 +172,19 @@ func (r reacher) reach(n ast.Node, pieces map[string]bool) {
 		if p, ok := obj.(*types.PkgName); ok {
 			pieces[p.Name()+" "+p.Imported().Path()] = true
 		}
-		if d, ok := r.funcs[obj]; ok && !pieces[funcPiece(d)] {
-			pieces[funcPiece(d)] = true
-			r.reach(d, pieces)
+		for _, d := range r.decls[obj] {
+			r.add(d, pieces)
 		}
 		return true
 	})
 }
 
-// funcPiece is d's code without formatting and comments, hashed.
-func funcPiece(d *ast.FuncDecl) string {
-	var b bytes.Buffer
-	code(&b, d)
-	return hash(b.Bytes())
+// add adds to pieces the declaration d and what it uses, once.
+func (r reacher) add(d declCode, pieces map[string]bool) {
+	if !pieces[d.piece] {
+		pieces[d.piece] = true
+		r.reach(d.node, pieces)
+	}
 }
 
 // whole is shapes' code as TestIDs hashes it, every function included.
