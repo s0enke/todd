@@ -37,6 +37,21 @@ func CopyTree(vcs vcs.VCS, src, dst string, vendor ...string) error {
 	return copyFS(os.DirFS(filepath.Dir(abs)), filepath.Base(abs), dst, toddignore.Listed(vcs, src), vendor...)
 }
 
+// CopyPath copies path, a folder or a file of the project at root by slash
+// path, to dst as CopyTree does, but it reads no file of listed, the files the
+// project's .toddignore lists (Q78). An error names the path from root.
+func CopyPath(root, path, dst string, listed map[string]bool) error {
+	if listed[path] {
+		return nil
+	}
+	below := map[string]bool{}
+	for f := range listed {
+		rel, _ := filepath.Rel(path, f) // no error: both are from root
+		below[filepath.ToSlash(rel)] = true
+	}
+	return copyFS(os.DirFS(root), path, dst, below)
+}
+
 // copyFS is CopyTree of name in fsys (#453): a seam for the read errors a
 // real tree gives only in a race or to a non-root user. The root is
 // Lstat'ed, as fs.WalkDir would follow a link there.
@@ -138,6 +153,11 @@ func SetFiles(dir string, files map[string]string, perm fs.FileMode) error {
 	return first
 }
 
+// SetFile is SetFiles of the one file, with the mode 0644 for a new one.
+func SetFile(dir, file, content string) error {
+	return SetFiles(dir, map[string]string{file: content}, 0o644)
+}
+
 // UnderLinkError is SetFiles' error for File, which lies under Link, a link
 // in the copy.
 type UnderLinkError struct {
@@ -179,13 +199,8 @@ func isLink(path string) bool {
 // removal.
 const Removed = "\x00todd:removed"
 
-// WriteContent writes content, a files-map value, to path, or removes the
-// file for Removed.
-func WriteContent(path, content string) error {
-	return setFile(path, content, 0o644)
-}
-
-// setFile is WriteContent with the mode perm for a new file.
+// setFile writes content, a files-map value, to path, with the mode perm for
+// a new file, or removes the file for Removed.
 func setFile(path, content string, perm fs.FileMode) error {
 	if content == Removed {
 		if err := os.Remove(path); !os.IsNotExist(err) && !errors.Is(err, syscall.ENOTDIR) {

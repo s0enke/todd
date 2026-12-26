@@ -129,7 +129,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	}
 	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
 	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
-	copyIgnored(vcs, l, root, dir)
+	_ = copyIgnored(vcs, l, root, dir)      // a file not copied is missing for the tests
 	// The map of HEAD is the project's, not the temp dir's: built once.
 	if head, ok := covcache.LoadHead(root); ok {
 		_ = covcache.SaveHead(dir, head)
@@ -147,7 +147,10 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 // (runner.Removed, #1222).
 func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
-	names, _ := cycle.Rev(c.Base).Listed(vcs, root) // unlisted: baseCopy says so
+	names, ok := cycle.Rev(c.Base).Listed(vcs, root)
+	if !ok {
+		return judge.Denied("todd-error", "git could not list the changes since "+c.Base)
+	}
 	for _, f := range names {
 		if _, err := os.Stat(filepath.Join(root, f)); err != nil && l.Classify(f) == lang.Test {
 			tests[f] = runner.Removed
@@ -168,49 +171,68 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	}
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
+		foldersAbove(root, base, f)
 		if verdict = checkTest(vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
 		// ponytail: the copy is ours; a failed write leaves the base's
 		// version of f for the next file's check.
-		_ = runner.WriteContent(filepath.Join(base, f), tests[f])
+		_ = runner.SetFile(base, f, tests[f]) // through no link of the base (#1963)
 	}
 	return verdict
 }
 
-// baseCopy is a shadow copy of root with each file that differs from rev
-// as git shows it at rev, and without the new ones (#562): the base, with
-// no git worktree. A file that is a link now is a regular file in it; one
-// under a link that stays in the copy is a problem (runner.SetFiles,
-// #1534). done removes it and its caches.
-func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done func(), problem string) {
-	changed, ok := cycle.Rev(rev).Listed(vcs, root)
-	if !ok {
-		return "", nil, "git could not list the changes since " + rev
+// foldersAbove makes each folder of root above file a folder in base too: a
+// link or a file in its place is removed (#1963), never what is behind it.
+func foldersAbove(root, base, file string) {
+	dir := filepath.Dir(file)
+	if dir == "." {
+		return
 	}
-	dir, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...)
+	foldersAbove(root, base, dir)
+	now, err := os.Lstat(filepath.Join(root, dir))
+	was, errBase := os.Lstat(filepath.Join(base, dir))
+	if err == nil && errBase == nil && now.IsDir() && !was.IsDir() {
+		_ = os.Remove(filepath.Join(base, dir)) // one that stays is a problem of the file's check
+	}
+}
+
+// baseCopy is the base (#562): a temp dir that git writes the files of rev
+// into, as a checkout has them (#1963), with the files git ignores in root,
+// and with no git worktree. dir is the dir of root in it. done removes it
+// and its caches.
+func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done func(), problem string) {
+	tmp, err := os.MkdirTemp("", "todd-base-")
 	if err != nil {
 		return "", nil, "todd could not copy the project (" + err.Error() + ")"
 	}
-	files := map[string]string{}
-	for _, name := range changed {
-		files[name] = runner.Removed // new since rev
-		if content, err := cycle.Rev(rev).File(vcs, root, name); err == nil {
-			files[name] = string(content)
+	dir, err = vcs.ReadTree(root, rev, tmp)
+	if err != nil {
+		_ = os.RemoveAll(tmp)
+		return "", nil, "git could not check out " + rev + " (" + err.Error() + ")"
+	}
+	// A base with no file of the project: its dir is there, as in CheckTreeOf.
+	// A link or a file in its place goes first: nothing is written behind it.
+	rel, _ := filepath.Rel(tmp, dir) // no error: dir is in tmp
+	at := tmp
+	for _, name := range strings.Split(rel, string(filepath.Separator)) {
+		at = filepath.Join(at, name)
+		if fi, err := os.Lstat(at); err == nil && !fi.IsDir() {
+			_ = os.Remove(at)
 		}
 	}
-	// ponytail: another failed write leaves the file out of the base, as a
-	// file at rev that is a directory now. A link that can't be removed would
-	// leave out the later files too; the copy's directories are writable, so
-	// there is none.
-	err = runner.SetFiles(dir, files, os.ModePerm)
-	if e, under := err.(runner.UnderLinkError); under {
-		_ = os.RemoveAll(dir)
-		return "", nil, "todd could not copy the project (" + e.File + " is under a link (" + e.Link + "), and todd writes nothing through a link): replace " + e.Link + " with what " + rev + " has there, and check again"
+	_ = os.MkdirAll(dir, os.ModePerm)
+	listed := toddignore.Listed(vcs, root) // Q78: the base is in no repo, so no later copy of it can tell
+	if err := copyIgnoredBut(vcs, l, root, dir, listed); err != nil {
+		_ = os.RemoveAll(tmp)
+		return "", nil, "todd could not copy the project (" + err.Error() + ")"
+	}
+	for f := range listed {
+		_ = runner.SetFile(dir, f, runner.Removed) // one under a link of the base is not git's file there: it stays
 	}
 	return dir, func() {
 		covcache.Drop(dir) // the cache is keyed by the root, new each time
-		_ = os.RemoveAll(dir)
+		_ = os.RemoveAll(tmp)
 	}, ""
 }
 
@@ -237,14 +259,56 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	}
 }
 
-// copyIgnored copies the files git ignores in root to dst, all but l's
-// vendor folder.
-func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) {
+// copyIgnored is copyIgnoredBut with no file left out: the .toddignore on
+// disk says nothing about the tree in dst, which can have its own (#1963).
+func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) error {
+	return copyIgnoredBut(vcs, l, root, dst, nil)
+}
+
+// copyIgnoredBut copies the files git ignores in root to dst, all but l's
+// vendor folder and those listed, which it does not read. What dst has stays,
+// and nothing is written through a link of it (#1963): the copy is made in a
+// dir of its own, then moved. The error is the first one: it ends the copy of
+// that ignored path, the others are copied all the same.
+func copyIgnoredBut(vcs vcs.VCS, l lang.Language, root, dst string, listed map[string]bool) error {
+	tmp, first := os.MkdirTemp("", "todd-ignored-")
+	if first != nil {
+		return first
+	}
+	defer func() { _ = os.RemoveAll(tmp) }()
 	for _, p := range vcs.Ignored(root) {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
-			_ = runner.CopyTree(vcs, filepath.Join(root, p), filepath.Join(dst, p))
+			to := filepath.Join(tmp, p)
+			_ = os.MkdirAll(filepath.Dir(to), os.ModePerm) // a failure fails the copy
+			if err := runner.CopyPath(root, p, to, listed); first == nil {
+				first = err
+			}
 		}
 	}
+	if err := moveBeside(tmp, dst); first == nil {
+		first = err
+	}
+	return first
+}
+
+// moveBeside moves what the dir from holds into the dir to, but what to has:
+// only a dir that both have is entered, and a link is none in either. The
+// error is the first one; the rest is moved all the same.
+func moveBeside(from, to string) error {
+	entries, first := os.ReadDir(from)
+	for _, e := range entries {
+		src, at := filepath.Join(from, e.Name()), filepath.Join(to, e.Name())
+		there, err := os.Lstat(at)
+		if err != nil {
+			err = os.Rename(src, at)
+		} else if there.IsDir() && e.IsDir() {
+			err = moveBeside(src, at)
+		}
+		if first == nil {
+			first = err
+		}
+	}
+	return first
 }
 
 // baseGreen says the tests as they are pass on the base's production code,

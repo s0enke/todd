@@ -3,7 +3,6 @@ package check
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -56,33 +55,6 @@ func TestBaseCopyReplacesLinks(t *testing.T) {
 	has(t, filepath.Join(dir, "d", "x.toy"), "x\n")
 	has(t, filepath.Join(outside, "calc.toy"), "now\n")
 	has(t, filepath.Join(outside, "d", "x.toy"), "now\n")
-}
-
-// A file of the base under a link git ignores, so that the link stays in
-// the copy: a problem that names both, and no copy (#1534).
-func TestBaseCopyUnderALinkThatStays(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{".gitignore": "/d\n", "calc.toy": "a\n"})
-	fixture.WriteFile(t, filepath.Join(root, "d", "x.toy"), "x\n")
-	fixture.Git(t, root, "add", "-f", "d/x.toy")
-	fixture.Git(t, root, "commit", "-qm", "x")
-	outside := t.TempDir()
-	fixture.WriteFile(t, filepath.Join(outside, "x.toy"), "now\n")
-	linkTo(t, filepath.Join(root, "d"), outside)
-	tmp := t.TempDir()
-	t.Setenv("TMPDIR", tmp)
-
-	_, done, problem := baseCopy(git.Adapter{}, toy.Toy{}, root, "HEAD")
-
-	if !strings.HasPrefix(problem, "todd could not copy the project (d/x.toy is under a link (d)") {
-		if done != nil {
-			done()
-		}
-		t.Errorf("problem %q; want d/x.toy under the link d", problem)
-	}
-	if left, err := os.ReadDir(tmp); len(left) != 0 || err != nil {
-		t.Errorf("left in the temp dir: %v, %v; want nothing", left, err)
-	}
-	has(t, filepath.Join(outside, "x.toy"), "now\n")
 }
 
 // A checkpoint of a change to a test only, which is a link to a file

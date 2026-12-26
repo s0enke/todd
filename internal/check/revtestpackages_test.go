@@ -18,7 +18,7 @@ func TestRevTestPackagesOfATreeThatCantBeCopied(t *testing.T) {
 
 	got, problem := revTestPackages(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "no-such-rev")
 
-	if got != nil || !strings.Contains(problem, "could not list") {
+	if got != nil || !strings.Contains(problem, "git could not check out no-such-rev") {
 		t.Errorf("got %q, problem %q; want none and git's problem", got, problem)
 	}
 }

@@ -8,7 +8,7 @@ import (
 
 // WriteContent writes a files-map value to path, removes the file for
 // Removed, and never writes the marker as content (#1224).
-func TestWriteContent(t *testing.T) {
+func TestSetFileOnePath(t *testing.T) {
 	dir := t.TempDir()
 	kept, gone, never := filepath.Join(dir, "a", "kept.toy"), filepath.Join(dir, "gone.toy"), filepath.Join(dir, "never.toy")
 	if err := os.WriteFile(gone, []byte("x\n"), 0o644); err != nil {
@@ -16,7 +16,7 @@ func TestWriteContent(t *testing.T) {
 	}
 
 	for path, content := range map[string]string{kept: "y\n", gone: Removed, never: Removed} {
-		if err := WriteContent(path, content); err != nil {
+		if err := setFile(path, content, 0o644); err != nil {
 			t.Errorf("WriteContent(%s): %v", path, err)
 		}
 	}
@@ -34,10 +34,10 @@ func TestWriteContent(t *testing.T) {
 			t.Errorf("%s: %v; want removed", path, err)
 		}
 	}
-	if err := WriteContent(filepath.Join(kept, "under-a-file.toy"), "z\n"); err == nil {
+	if err := setFile(filepath.Join(kept, "under-a-file.toy"), "z\n", 0o644); err == nil {
 		t.Error("WriteContent under a file: no error")
 	}
-	if err := WriteContent(filepath.Join(dir, "a"), Removed); err == nil {
+	if err := setFile(filepath.Join(dir, "a"), Removed, 0o644); err == nil {
 		t.Error("WriteContent removing a folder with a file in it: no error")
 	}
 }
