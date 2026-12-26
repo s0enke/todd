@@ -47,9 +47,11 @@ php "$p" --configuration=.todd-infection.json5 --threads=1 --no-interaction --no
 }
 `
 
-// infectionReport wraps Infection's log with the root the run saw.
+// infectionReport prints Infection's log on stdout, wrapped with the root
+// the run saw (#1810). Without a log it fails.
 const infectionReport = `
-{ printf '{"root": "%s", "log": ' "$(pwd -P)"; cat .todd-infection.log; echo '}'; } > .todd-mutation.json`
+[ -f .todd-infection.log ] || { echo "Infection wrote no log" >&2; exit 1; }
+printf '{"root": "%s", "log": ' "$(pwd -P)" && cat .todd-infection.log && echo '}'`
 
 // testsCoverage runs the tests Codeception's suites and filter $1 match
 // with coverage (covopts, from infectionFunc) into .todd-coverage, as
@@ -61,11 +63,11 @@ shift
 `
 
 // Mutation runs Infection on the production files in dir (relative to the
-// project root). It writes .todd-mutation.json into the root. ponytail:
-// Infection cannot pick functions, so funcs is ignored and the whole dir is
-// mutated; todd keeps the mutants on changed lines.
+// project root). It prints its report on stdout, so it names no file (Q149).
+// ponytail: Infection cannot pick functions, so funcs is ignored and the
+// whole dir is mutated; todd keeps the mutants on changed lines.
 func (p PHP) Mutation(dir string, _ []string) ([]string, string) {
-	return []string{"sh", "-c", infectionFunc + `infection "$@" || exit $?` + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, ".todd-mutation.json"
+	return []string{"sh", "-c", infectionFunc + `infection "$@" || exit $?` + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, ""
 }
 
 // TestsMutation is Mutation with only the test methods named tests run
@@ -89,7 +91,7 @@ func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run 
 	named := p.NamedTestsCommand(limit, tests) // its last argument: suites and filter
 	credit := `php $covopts -r '` + strings.ReplaceAll(strings.TrimPrefix(providersScript, "<?php\n"), "'", `'\''`) + `' -- credit "$2" "$c/coverage-xml" >&2 || exit $?` + "\n"
 	return []string{"sh", "-c", infectionFunc + testsCoverage + credit + run + infectionReport, "sh", named[len(named)-1], dir, p.Suites,
-		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ".todd-mutation.json"
+		fmt.Sprintf(`, "timeout": %d`, int(limit.Seconds()))}, ""
 }
 
 // DiffMutation is Mutation of only the lines `git diff HEAD` adds or
@@ -99,7 +101,7 @@ func (p PHP) testsMutation(dir string, tests []string, limit time.Duration, run 
 // Mutation's run of the whole dir stands in, with no diff flag.
 func (p PHP) DiffMutation(dir string) ([]string, string) {
 	run := `infection "$@" && [ -f .todd-infection.log ] || infection "$1" "$2" "" --with-uncovered || exit $?`
-	return append([]string{"sh", "-c", infectionFunc + run + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, gitDiffLines...), ".todd-mutation.json"
+	return append([]string{"sh", "-c", infectionFunc + run + infectionReport, "sh", dir, p.Suites, "", "--with-uncovered"}, gitDiffLines...), ""
 }
 
 // gitDiffLines are the flags of Infection's diff mode: the added and
