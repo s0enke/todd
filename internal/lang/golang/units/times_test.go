@@ -25,7 +25,7 @@ esac
 		"binary": `#!/bin/sh
 case "$*" in
 "-test.list .") sleep 0.2; echo TestA;;
-*/*one*) sleep 0.3;;
+*/^one*) sleep 0.3;; # -test.run=^TestA$/^one$
 *) sleep 0.1;;
 esac
 case "$1" in

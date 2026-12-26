@@ -180,7 +180,8 @@ type times struct {
 }
 
 // packageTimes are the wall times of one package's build and -test.list.
-// Builds run side by side: theirs add up to more than the phase.
+// Builds of several packages run side by side: their sum can be more than the
+// phase.
 type packageTimes struct {
 	Package     string
 	Build, List time.Duration
