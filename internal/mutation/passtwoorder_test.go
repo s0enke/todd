@@ -17,6 +17,8 @@ import (
 // hint lists, and the survivors. Pass one collects them from a set, so each
 // run of a check gives another order.
 func TestPassTwoStatesItsMutantsInOneOrder(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      calc,
