@@ -41,6 +41,7 @@ const (
 const infectionFunc = coverageDriver + `p=${XDG_CACHE_HOME:-$HOME/.cache}/todd/infection-0.35.8.phar
 [ -f "$p" ] || { mkdir -p "${p%/*}" && curl -fsSL -o "$p.$$" ` + infectionURL + ` && echo "` + infectionSHA + `  $p.$$" | sha256sum -c - >/dev/null && mv "$p.$$" "$p"; } || exit 1
 infection() {
+rm -f .todd-infection.log || exit 1
 printf '{"source": {"directories": ["%s"]}, "logs": {"json": ".todd-infection.log"}, "testFramework": "codeception", "tmpDir": ".todd-infection"%s}' "$1" "$3" > .todd-infection.json5
 s=$2; shift 3
 php "$p" --configuration=.todd-infection.json5 --threads=1 --no-interaction --no-progress --test-framework-options="$s" --initial-tests-php-options="$covopts" "$@" >&2
