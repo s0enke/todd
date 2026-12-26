@@ -13,6 +13,8 @@ import (
 // A .toddignore on disk that the judged tree lacks takes no ignored file from
 // the judged dir (#1963, roborev 4306): the tree's own list counts there.
 func TestCheckTreeOfTakesNoListOfTheDisk(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the map of HEAD is saved in the user's cache
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	test := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ] && [ \"$(cat limit.txt)\" = 5 ]\n}\n"
 	root := treeOfProject(t, map[string]string{"calc_test.toy": test, ".gitignore": "limit.txt\n"})
 	fixture.WriteFile(t, filepath.Join(root, "limit.txt"), "5")
