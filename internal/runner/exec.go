@@ -65,9 +65,9 @@ func (c Exec) RunTests(dir string, timeout time.Duration, argv []string) (Ran, e
 	return c.RunLimited(dir, timeout+watchdogGrace, argv)
 }
 
-// Ran is what a run of RunLimited gave.
+// Ran is what a run of RunLimited or RunLines gave.
 type Ran struct {
-	Stdout     []byte
+	Stdout     []byte // nil from RunLines
 	Stderr     string // the tail, of a command that failed after printing
 	Exit       int
 	TimedOut   bool // killed at its own limit or the check's deadline
@@ -83,11 +83,58 @@ func (c Exec) RunLimited(dir string, limit time.Duration, argv []string) (Ran, e
 	var ran Ran
 	var err error
 	ran.Stdout, ran.Exit, ran.TimedOut, err = c.runWithin(dir, limit, argv, &all, &ran.AtDeadline)
+	ran.Stderr = c.logStderr(argv, all)
+	return ran, err
+}
+
+// logStderr logs the last 50 lines of the stderr of a command that failed,
+// if there are any, and returns its tail.
+func (c Exec) logStderr(argv []string, all string) string {
 	if all != "" {
 		c.LogLine("tool stderr", "argv", argv, "stderr", lastLines(all, 50))
 	}
-	ran.Stderr = tail(all, 3)
+	return tail(all, 3)
+}
+
+// RunLines is RunLimited, handing each whole line of stdout to line while
+// the command runs (#1806): in order, without its line end, for the callee
+// to keep. Ran.Stdout is always nil. A run that was stopped has handed over
+// each whole line that arrived. A last part without its line end is never
+// handed over. line runs on another goroutine, never after the return; the
+// run waits for it, also past its limit, so it must not block. Lines it has
+// not read by the end of the pipe grace are lost, unseen after a cut.
+func (c Exec) RunLines(dir string, limit time.Duration, argv []string, line func([]byte)) (Ran, error) {
+	shell, cmd := c.command(argv, dir)
+	out := &lineWriter{line: line}
+	cmd.Stdout = out
+	var all string
+	var ran Ran
+	var err error
+	ran.Exit, ran.TimedOut, err = c.run(shell, cmd, limit, argv, &all, &ran.AtDeadline)
+	ran.Stderr = c.logStderr(argv, all)
+	if err == nil {
+		ran.Exit, err = result(ran.Exit, out.printed || len(bytes.TrimSpace(out.rest)) != 0, all)
+	}
 	return ran, err
+}
+
+// lineWriter hands each whole line written to it to line.
+type lineWriter struct {
+	line    func([]byte)
+	rest    []byte // of a line whose end is still to come
+	printed bool   // a whole line held something other than space
+}
+
+func (w *lineWriter) Write(p []byte) (int, error) {
+	for part := range bytes.SplitAfterSeq(p, []byte("\n")) {
+		w.rest = append(w.rest, part...)
+		if line, whole := bytes.CutSuffix(w.rest, []byte("\n")); whole {
+			w.printed = w.printed || len(bytes.TrimSpace(line)) != 0
+			w.line(line)
+			w.rest = nil // the line is the callee's now
+		}
+	}
+	return len(p), nil
 }
 
 // RunWithin runs argv behind the exec prefix from dir and returns its
@@ -100,6 +147,33 @@ func (c Exec) RunWithin(dir string, limit time.Duration, argv []string) (stdout 
 // *failedStderr, and in *atDeadline whether the check's deadline comes
 // before limit: the one that stops a run that times out (#1742).
 func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedStderr *string, atDeadline *bool) (stdout []byte, exit int, timedOut bool, err error) {
+	line, cmd := c.command(argv, dir)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	exit, timedOut, err = c.run(line, cmd, limit, argv, failedStderr, atDeadline)
+	if timedOut || err != nil {
+		return nil, exit, timedOut, err
+	}
+	exit, err = result(exit, len(bytes.TrimSpace(out.Bytes())) != 0, *failedStderr)
+	if err != nil {
+		return nil, exit, false, err
+	}
+	return out.Bytes(), exit, false, nil
+}
+
+// result is the exit code of a run that ended by itself, or an
+// ErrTestCommand if it failed and printed nothing but space.
+func result(exit int, printed bool, stderr string) (int, error) {
+	if exit != 0 && !printed {
+		return 0, ErrTestCommand{exit, tail(stderr, 3)}
+	}
+	return exit, nil
+}
+
+// run is the part of a run that the entry points share: it starts cmd, which
+// command made with line and whose stdout the caller has set, waits for it
+// and logs it. failedStderr and atDeadline are those of runWithin.
+func (c Exec) run(line string, cmd *exec.Cmd, limit time.Duration, argv []string, failedStderr *string, atDeadline *bool) (exit int, timedOut bool, err error) {
 	if !c.Until.IsZero() {
 		own := limit
 		limit = min(limit, time.Until(c.Until)) // the check's deadline (#82)
@@ -108,28 +182,18 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	start := time.Now()
 	defer func() {
 		code := exit
-		var tc ErrTestCommand
-		if errors.As(err, &tc) {
-			code = tc.Exit
-		} else if err != nil {
+		if err != nil {
 			code = -1 // never started or never waited for: no exit code
 		}
 		c.logRun(argv, time.Since(start), code, timedOut)
 	}()
 	select {
 	case <-c.Done:
-		return nil, exit, false, ErrCancelled // exit: none
+		return exit, false, ErrCancelled // exit: none
 	default:
 	}
-	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
-	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
-	cmd.Dir = dir
-	cmd.Stdin = bytes.NewReader(c.Stdin)
-	// Never the caller's coverage dir: todd may itself run under coverage (#171).
-	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
-	var out, stderr bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &stderr
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	// Once the run's processes are gone, a process outside its group may
 	// still hold its stdout or stderr: Wait closes them after the pipe grace
 	// (#940). Wait's ErrWaitDelay is a problem, never a pass, even after
@@ -138,16 +202,31 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	cmd.WaitDelay = pipe
 	// The run's fd 3: todd holds its write end until the run is done, so
 	// the run's group dies with todd, however todd ends (#934).
-	held, hold, err := os.Pipe()
-	cmd.ExtraFiles = []*os.File{held}
-	if err == nil {
-		err = cmd.Start()
-	}
-	_ = held.Close()
+	hold, err := startHeld(cmd)
 	defer func() { _ = hold.Close() }()
 	if err != nil {
-		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
+		return 0, false, fmt.Errorf("%s: %w", line, err)
 	}
+	timedOut, err = c.wait(cmd, kill, limit)
+	if timedOut || err == ErrCancelled {
+		return 0, timedOut, err // exit: none
+	}
+	var failed *exec.ExitError
+	if err != nil && !errors.As(err, &failed) {
+		return 0, false, fmt.Errorf("%s: %w", line, err)
+	}
+	if failed == nil {
+		return 0, false, nil
+	}
+	*failedStderr = stderr.String()
+	return failed.ExitCode(), false, nil
+}
+
+// wait returns once cmd and its output are done: err is that of cmd.Wait,
+// nil for a run it stopped at limit, ErrCancelled for one it stopped as
+// c.Done closed. A stopped group gets SIGTERM, and SIGKILL if cmd.Wait has
+// not returned within kill.
+func (c Exec) wait(cmd *exec.Cmd, kill, limit time.Duration) (timedOut bool, err error) {
 	done := make(chan struct{})
 	go func() { err = cmd.Wait(); close(done) }()
 	after := time.After
@@ -167,23 +246,37 @@ func (c Exec) runWithin(dir string, limit time.Duration, argv []string, failedSt
 	case <-done:
 	case <-after(limit):
 		stop()
-		return nil, 0, true, nil
+		timedOut, err = true, nil
 	case <-c.Done:
 		stop()
-		return nil, exit, false, ErrCancelled // exit: none
+		err = ErrCancelled
 	}
-	var failed *exec.ExitError
-	if err != nil && !errors.As(err, &failed) {
-		return nil, 0, false, fmt.Errorf("%s: %w", line, err)
+	return timedOut, err
+}
+
+// startHeld starts cmd with the read end of a new pipe as its fd 3 and
+// returns the write end, which the caller closes once the run is done.
+func startHeld(cmd *exec.Cmd) (*os.File, error) {
+	held, hold, err := os.Pipe()
+	cmd.ExtraFiles = []*os.File{held}
+	if err == nil {
+		err = cmd.Start()
 	}
-	if failed == nil {
-		return out.Bytes(), 0, false, nil
-	}
-	*failedStderr = stderr.String()
-	if len(bytes.TrimSpace(out.Bytes())) == 0 {
-		return nil, 0, false, ErrTestCommand{failed.ExitCode(), tail(stderr.String(), 3)}
-	}
-	return out.Bytes(), failed.ExitCode(), false, nil
+	_ = held.Close()
+	return hold, err
+}
+
+// command is the command that runs argv behind the exec prefix from dir, and
+// its shell line for an error text. Where its output goes is the caller's.
+func (c Exec) command(argv []string, dir string) (string, *exec.Cmd) {
+	line := strings.TrimSpace(c.ExecPrefix + " " + shellQuote(argv))
+	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
+	cmd.Dir = dir
+	cmd.Stdin = bytes.NewReader(c.Stdin)
+	// Never the caller's coverage dir: todd may itself run under coverage (#171).
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
+	return line, cmd
 }
 
 // logRun appends one JSON line for a tool run to the metrics file (#75).
