@@ -132,6 +132,59 @@ func TestPath(t *testing.T) { _ = "\\" }
 	reachChanged(t, was, reachIDs(t, srcs("l", "changed"), testIDFixture), all, []string{"TestOS"})
 }
 
+// A method stays in every id when the clause declares its receiver's name, or
+// a name the receiver is an alias of, more than once (#1055): the type check
+// knows the first declaration only.
+func TestReachTestIDsReceiverDeclaredTwice(t *testing.T) {
+	srcs := func(str, name, run string) map[string]string {
+		return map[string]string{
+			"p/a_darwin_test.go": `package p
+
+type darwinValue struct{}
+
+type platform = darwinValue
+
+type both struct{}
+`,
+			"p/b_linux_test.go": `package p
+
+type linuxValue struct{}
+
+type platform = linuxValue
+
+type both struct{ n int }
+`,
+			"p/c_test.go": `package p
+
+import "testing"
+
+type via = platform
+
+func (platform) String() string { return "` + str + `" }
+
+func (via) Name() string { return "` + name + `" }
+
+func (both) Run() string { return "` + run + `" }
+
+func TestLinux(t *testing.T) { _ = linuxValue{} }
+
+func TestNone(t *testing.T) {}
+`,
+		}
+	}
+	all := []string{"TestLinux", "TestNone"}
+	was := reachIDs(t, srcs("s", "n", "r"), testIDFixture)
+	for name, after := range map[string]map[string]string{
+		"an alias":             srcs("changed", "n", "r"),
+		"an alias of an alias": srcs("s", "changed", "r"),
+		"a type":               srcs("s", "n", "changed"),
+	} {
+		t.Run(name, func(t *testing.T) {
+			reachChanged(t, was, reachIDs(t, after, testIDFixture), all, all)
+		})
+	}
+}
+
 // An import named only in a type argument of an unresolved type counts as
 // used, and a local with a helper's name is no use of the helper (#1055).
 func TestReachTestIDsNames(t *testing.T) {

@@ -21,8 +21,8 @@ import (
 // another test's helper or fake keeps it. Every id hashes what Go runs or
 // reaches with no use in the code: the skeleton (types, vars, consts,
 // directives), blank and dot imports, init, TestMain, methods on a type no
-// test file declares, what the vars, the consts and these functions use,
-// and the test-only packages (Q93). A test
+// test file declares or one declared twice (ownerType), what the vars, the
+// consts and these functions use, and the test-only packages (Q93). A test
 // in p_test hashes p's test code whole: its uses of p (export_test.go) do
 // not resolve, as no package is imported. A //go:linkname directive names
 // a function by its name: then every test's id hashes all test code
@@ -84,37 +84,43 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 		shared[s.Skeleton] = true
 	}
 	var gens []*ast.GenDecl
-	var always []declCode
-	tests := map[string]types.Object{}
+	var funcs []*ast.FuncDecl
 	for _, f := range fs {
 		for _, d := range f.Decls {
 			switch d := d.(type) {
 			case *ast.GenDecl:
 				gens = append(gens, d)
 			case *ast.FuncDecl:
-				obj, fn := r.info.ObjectOf(d.Name), newDeclCode(d)
-				r.decls[obj] = append(r.decls[obj], fn)
-				owner := ownerType(obj)
-				switch {
-				case owner != nil:
-					r.decls[owner] = append(r.decls[owner], fn)
-				case d.Recv != nil || d.Name.Name == "init" || d.Name.Name == "TestMain":
-					always = append(always, fn)
-				case isUnitKey(d.Name.Name):
-					tests[d.Name.Name] = obj
-				}
+				funcs = append(funcs, d)
 			}
 		}
 	}
+	twice := map[types.Object]bool{} // the types declared more than once
 	for _, d := range gens {
 		for _, spec := range d.Specs {
 			if ts, ok := spec.(*ast.TypeSpec); ok {
 				obj := r.info.ObjectOf(ts.Name)
 				r.decls[obj] = append(r.decls[obj], newDeclCode(ts))
+				twice[obj] = len(r.decls[obj]) > 1
 			}
 			if is, ok := spec.(*ast.ImportSpec); ok && is.Name != nil && (is.Name.Name == "_" || is.Name.Name == ".") {
 				shared[is.Name.Name+" "+is.Path.Value] = true
 			}
+		}
+	}
+	var always []declCode
+	tests := map[string]types.Object{}
+	for _, d := range funcs {
+		obj, fn := r.info.ObjectOf(d.Name), newDeclCode(d)
+		r.decls[obj] = append(r.decls[obj], fn)
+		owner := ownerType(obj, twice)
+		switch {
+		case owner != nil:
+			r.decls[owner] = append(r.decls[owner], fn)
+		case d.Recv != nil || d.Name.Name == "init" || d.Name.Name == "TestMain":
+			always = append(always, fn)
+		case isUnitKey(d.Name.Name):
+			tests[d.Name.Name] = obj
 		}
 	}
 	for _, d := range gens {
@@ -139,22 +145,35 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 }
 
 // ownerType is the type obj is a method of, its aliases resolved; nil for a
-// plain function and for a method on a type the clause does not declare (a
-// production type) or a function another file declares as a var (obj is the
-// var).
-func ownerType(obj types.Object) types.Object {
+// plain function, for a method on a type the clause does not declare (a
+// production type), for a function another file declares as a var (obj is the
+// var), and for a method whose receiver names, itself or through an alias, one
+// of twice, the types declared more than once: the type check knows the first
+// declaration only.
+func ownerType(obj types.Object, twice map[types.Object]bool) types.Object {
 	fn, ok := obj.(*types.Func)
 	if !ok || fn.Signature().Recv() == nil {
 		return nil
 	}
-	t := types.Unalias(fn.Signature().Recv().Type())
-	if p, ok := t.(*types.Pointer); ok {
-		t = types.Unalias(p.Elem())
+	t := fn.Signature().Recv().Type()
+	for {
+		switch u := t.(type) {
+		case *types.Pointer:
+			t = u.Elem()
+		case *types.Alias:
+			if twice[u.Obj()] {
+				return nil
+			}
+			t = u.Rhs()
+		case *types.Named:
+			if twice[u.Obj()] {
+				return nil
+			}
+			return u.Obj()
+		default:
+			return nil
+		}
 	}
-	if n, ok := t.(*types.Named); ok {
-		return n.Obj()
-	}
-	return nil
 }
 
 // declCode is a declaration and its piece of an id: its code without
