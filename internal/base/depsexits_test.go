@@ -3,10 +3,9 @@ package base
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // printsThenFails is toy whose listing prints a mark and exits 1.
@@ -21,9 +20,9 @@ func (printsThenFails) DepsCommand() []string {
 func TestDepsOfAListingThatExitsNonZero(t *testing.T) {
 	t.Setenv("TODD_EXEC", "")
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
-	root := fixture.Committed(t, map[string]string{"calc.toy": add})
+	root, m := vcstest.Committed(t, map[string]string{"calc.toy": add})
 
-	d, marks := deps(git.Adapter{}, printsThenFails{}, runner.LoadConfig(), root, nil)
+	d, marks := deps(m, printsThenFails{}, runner.LoadConfig(), root, nil)
 
 	if d != nil || marks != nil {
 		t.Errorf("deps %v, marks %v; want none", d, marks)

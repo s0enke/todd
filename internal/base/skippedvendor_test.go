@@ -17,7 +17,7 @@ func TestSkippedWithoutRepositoryLeavesOutVendor(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php\n")
 
-	if err := Skipped(vcstest.Memory{T: t, Top: root, NoRepo: true},fixture.Vendoring{Language: toy.Toy{}}, root); err != nil {
+	if err := Skipped(vcstest.Memory{T: t, Top: root, NoRepo: true}, fixture.Vendoring{Language: toy.Toy{}}, root); err != nil {
 		t.Fatal(err)
 	}
 	r, _ := SkipBase(root)

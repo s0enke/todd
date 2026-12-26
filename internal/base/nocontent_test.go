@@ -12,7 +12,7 @@ import (
 func TestRecordFileNoContentCarriesTheHash(t *testing.T) {
 	r := Record{Files: map[string]string{"data.txt": "abc"}}
 
-	_, err := r.File(vcstest.Memory{T: t},"", "data.txt")
+	_, err := r.File(vcstest.Memory{T: t}, "", "data.txt")
 
 	var nc NoContentError
 	if !errors.As(err, &nc) || nc.Hash != "abc" || !errors.Is(err, ErrNoContent) {

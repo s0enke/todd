@@ -19,7 +19,7 @@ func TestMovedWithoutRepositoryLeavesOutVendor(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), add)
 	fixture.WriteFile(t, filepath.Join(root, "vendor", "x.php"), "<?php\n")
 
-	moved(vcstest.Memory{T: t, Top: root, NoRepo: true},fixture.Vendoring{Language: toy.Toy{}}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
+	moved(vcstest.Memory{T: t, Top: root, NoRepo: true}, fixture.Vendoring{Language: toy.Toy{}}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
 
 	r, _ := Load(root)
 	if _, ok := r.Files["vendor/x.php"]; ok || r.Files["calc.toy"] == "" {
