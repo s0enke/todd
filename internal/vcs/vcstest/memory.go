@@ -187,14 +187,18 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 
 // File is the content of name, relative to root, at rev, HeadID (also by
 // the name HEAD) or EarlierID: fs.ErrNotExist when that commit has no such path, another
-// error when it is a dir there, and at any other rev.
+// error when it is a dir there, and at any other rev. The empty rev is the
+// index, which holds AtHead: another error when it has no such file.
 func (m Memory) File(root, rev, name string) ([]byte, error) {
+	rel, _ := filepath.Rel(m.Top, root)
+	p := path.Join(filepath.ToSlash(rel), name)
+	if c, ok := m.AtHead[p]; ok && rev == "" {
+		return []byte(c), nil
+	}
 	files, ok := m.at(rev)
 	if !ok {
 		return nil, fmt.Errorf("vcstest: no commit %q", rev)
 	}
-	rel, _ := filepath.Rel(m.Top, root)
-	p := path.Join(filepath.ToSlash(rel), name)
 	if c, ok := files[p]; ok {
 		return []byte(c), nil
 	}

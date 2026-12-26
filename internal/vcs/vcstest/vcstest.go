@@ -210,10 +210,14 @@ type FileRow struct {
 	Want    string // the content File answers
 	Missing bool   // File answers fs.ErrNotExist
 	Fails   bool   // File answers another error
+	Index   bool   // the empty rev is asked for, in place of Rev and RevName: git's index
 }
 
 // FileRows are the contract rows of File.
 var FileRows = []FileRow{
+	{Name: "the empty rev is the index", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Disk: map[string]string{"a.go": "new\n"}}, Index: true, File: "a.go", Want: "a.go\n"},
+	{Name: "a file the index lacks", State: State{Tracked: []string{"a.go"}, Untracked: []string{"new.go"}}, Index: true, File: "new.go", Fails: true},
+	{Name: "the index outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Index: true, File: "a.go", Fails: true},
 	{Name: "a file at HEAD", State: State{Tracked: []string{"a.go"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
 	{Name: "HEAD by its name", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, RevName: "HEAD", File: "a.go", Want: "a.go\n"},
 	{Name: "HEAD by its name, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, RevName: "HEAD", File: "a.go", Fails: true},
@@ -238,6 +242,9 @@ func (r FileRow) Check(v vcs.VCS, top string, revs Revs) error {
 	rev, err := revs.asked(r.Rev, r.RevName)
 	if err != nil {
 		return err
+	}
+	if r.Index {
+		rev = ""
 	}
 	got, err := v.File(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.File)
 	missing := errors.Is(err, fs.ErrNotExist)

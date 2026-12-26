@@ -47,6 +47,7 @@ func TestFileCheckTellsAWrongAnswer(t *testing.T) {
 		{Name: "right", Root: "sub", Rev: HeadRev, File: "a.go", Want: "x\n"},
 		{Name: "right, missing", Root: "sub", Rev: HeadRev, File: "a.gone", Missing: true},
 		{Name: "right, failed", Root: "sub", Rev: NoRev, File: "a.go", Fails: true},
+		{Name: "right, the index", Root: "sub", Index: true, File: "a.go", Want: "x\n"},
 	} {
 		if err := r.Check(v, "/repo", revs); err != nil {
 			t.Errorf("Check of a right answer (%s): %v", r.Name, err)
