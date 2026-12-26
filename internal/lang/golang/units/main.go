@@ -112,16 +112,20 @@ func run(timeout string) error {
 		pkgs = append(pkgs, testPackage{path: p.ImportPath, dir: p.Dir, tests: slices.Concat(p.TestGoFiles, p.XTestGoFiles),
 			binary: filepath.Join(tmp, strconv.Itoa(len(dirs))+".test")})
 	}
+	start := time.Now()
 	if err := buildAll(pkgs, tmp); err != nil {
 		return err
 	}
+	var took times
 	for _, p := range pkgs {
 		list := exec.Command(p.binary, "-test.list", ".")
 		list.Dir = p.dir
+		listing := time.Now()
 		names, err := list.Output()
 		if err != nil {
 			return fmt.Errorf("%s -test.list: %w", p.path, err)
 		}
+		took.Packages = append(took.Packages, packageTimes{p.path, p.built, time.Since(listing)})
 		for _, name := range strings.Fields(string(names)) {
 			if only == nil || slices.Contains(only[p.path], name) || slices.Contains(only[p.path], "") {
 				units = append(units, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary})
@@ -133,10 +137,14 @@ func run(timeout string) error {
 			}
 		}
 	}
+	built := time.Now()
+	took.Build = built.Sub(start)
 
 	if err := runAll(units, filepath.Join(tmp, "u"), timeout, dirs); err != nil {
 		return err
 	}
+	tested := time.Now()
+	took.Tests = tested.Sub(built)
 	// A test with data sets (direct subtests) is its data sets, each run
 	// alone (#156). They run the test's own code too: parents run.
 	sets, all := slices.Clone(listed), slices.Clone(listed)
@@ -154,19 +162,37 @@ func run(timeout string) error {
 	if err := runAll(sets, filepath.Join(tmp, "s"), timeout, dirs); err != nil {
 		return err
 	}
+	took.Sets = time.Since(tested)
 	all = slices.DeleteFunc(all, func(u *unit) bool { return u.gone }) // no result, as in a run of the named tests
 	return json.NewEncoder(os.Stdout).Encode(struct {
 		Units    []*unit
 		Unseen   []string
 		Packages map[string]string
-	}{all, embedded, dirs})
+		Times    times
+	}{all, embedded, dirs, took})
+}
+
+// times is where a run's time went, by phase (#1511): the builds and lists
+// of the test binaries, the tests, the data sets.
+type times struct {
+	Build, Tests, Sets time.Duration
+	Packages           []packageTimes
+}
+
+// packageTimes are the wall times of one package's build and -test.list.
+// Builds of several packages run side by side: their sum can be more than the
+// phase.
+type packageTimes struct {
+	Package     string
+	Build, List time.Duration
 }
 
 // testPackage is a package with test files.
 type testPackage struct {
 	path, dir string
-	tests     []string // its test files, as go list names them
-	binary    string   // where its test binary goes
+	tests     []string      // its test files, as go list names them
+	binary    string        // where its test binary goes
+	built     time.Duration // how long its build took; buildAll sets it
 }
 
 // buildAll builds the test binaries of pkgs, at most one per CPU at a time,
@@ -209,6 +235,8 @@ func buildAll(pkgs []testPackage, tmp string) (err error) {
 	}
 	return perCPU(len(pkgs), func(i int) error {
 		p := pkgs[i]
+		start := time.Now()
+		defer func() { pkgs[i].built = time.Since(start) }()
 		compile := func(replace map[string]string) ([]byte, error) {
 			overlay := filepath.Join(tmp, strconv.Itoa(i)+"_overlay.json")
 			b, _ := json.Marshal(map[string]any{"Replace": replace}) // strings only: cannot fail

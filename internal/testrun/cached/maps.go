@@ -128,6 +128,7 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 		m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
 		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem}
 	}
+	times := split(a.Map.Times) // the run's: the merged map has none
 	if only != nil {
 		var whole []string // packages re-run whole
 		for _, u := range only {
@@ -138,7 +139,26 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 		a.Map = covcache.Merge(covcache.Moved(covcache.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
 	}
 	_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: a.Map}) // no cache: the next map is built in full
-	m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(a.Map.Units), "timed_out", false}, causes...)...)
+	m.Log("coverage map", slices.Concat([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(a.Map.Units), "timed_out", false}, causes, times)...)
 	a.Ran = withTaken(a.Ran, a.Map, taken)
 	return a
+}
+
+// split is where a map run's time went (#1511), for the coverage map line:
+// the ms of each phase, and of each package's build and list. Nothing if the
+// adapter does not measure it.
+func split(t *lang.MapTimes) []any {
+	if t == nil {
+		return nil
+	}
+	type pkg struct {
+		Package string `json:"package"`
+		BuildMs int64  `json:"build_ms"`
+		ListMs  int64  `json:"list_ms"`
+	}
+	var pkgs []pkg
+	for _, p := range t.Packages {
+		pkgs = append(pkgs, pkg{p.Package, p.Build.Milliseconds(), p.List.Milliseconds()})
+	}
+	return []any{"build_ms", t.Build.Milliseconds(), "tests_ms", t.Tests.Milliseconds(), "sets_ms", t.Sets.Milliseconds(), "package_times", pkgs}
 }

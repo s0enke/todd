@@ -40,9 +40,13 @@ func (Go) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 
 // ParseUnits reads the helper's JSON.
 func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
-	var m lang.CoverageMap
-	err := json.Unmarshal(stdout, &m)
-	return m, err
+	var out struct {
+		lang.CoverageMap
+		Times *lang.MapTimes // the map's own is not in JSON
+	}
+	err := json.Unmarshal(stdout, &out)
+	out.CoverageMap.Times = out.Times
+	return out.CoverageMap, err
 }
 
 // UnitsCommand is TestCommand for only these tests and data sets. Go matches
