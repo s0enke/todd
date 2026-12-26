@@ -55,7 +55,7 @@ jobs:
       - if: steps.changes.outputs.code == 'true' && matrix.target == 'test'
         run: |
           make volume
-          list() { docker compose run --rm -T go go list "$@"; }
+          list() { docker compose run --quiet-pull --rm -T go go list -buildvcs=false "$@"; }
           all=$(list ./...)
           one=$(list ./internal/lang/golang/contract ./internal/check \
             ./internal/lang/golang/contract/passonererun)
