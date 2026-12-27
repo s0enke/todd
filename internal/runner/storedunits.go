@@ -1,31 +1,19 @@
 package runner
 
 import (
-	"slices"
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 // storedResults are the stored results of units with files set (Q88), and
-// the units without one: all of them outside a check, in a confirmation
-// run (Q89), or for a whole package.
+// the units without one, as the cache of c's check takes them.
 func storedResults(vcs vcs.VCS, c Config, files map[string]string, units []lang.Unit) (known map[lang.UnitID]bool, rest []lang.Unit) {
-	store := c.Outcomes.Start(vcs, c)
-	known = map[lang.UnitID]bool{}
-	rest = slices.DeleteFunc(slices.Clone(units), func(u lang.Unit) bool { // nil stays nil: all
-		key := lang.UnitID{u.Package, u.Test}
-		o, _ := store.Get(files, unitCommand(key))
-		passed, ok := o.Units[key]
-		take := ok && !c.Confirm && u.Test != ""
-		if take {
-			known[key] = passed
-		}
-		return take
-	})
-	return known, rest
+	check := cacheOf(vcs, c)
+	return check.Take(testrun.UnitsQ{Root: check.Root, Files: files, Units: units})
 }
 
 // unitCommand is a unit's key in the store: any run of the tree, the
@@ -47,13 +35,8 @@ func settled(results map[lang.UnitID]bool) lang.Result {
 }
 
 // putResults stores each of results, a run's with its cause, for the tree
-// with files set (Q88), none of an amber run.
+// with files set (Q88), as the cache of c's check does.
 func putResults(vcs vcs.VCS, c Config, files map[string]string, results map[lang.UnitID]bool, cause string) {
-	if cause != "" { // an amber run's failures are no test's own: a panic, a build failure, a timeout
-		return
-	}
-	store := c.Outcomes.Start(vcs, c)
-	for u, passed := range results {
-		store.Put(files, unitCommand(u), outcomes.Outcome{Result: settled(map[lang.UnitID]bool{u: passed}), Cause: cause, Units: map[lang.UnitID]bool{u: passed}})
-	}
+	check := cacheOf(vcs, c)
+	check.Put(testrun.UnitsQ{Root: check.Root, Files: files}, testrun.UnitsA{Cause: cause, Results: results})
 }
