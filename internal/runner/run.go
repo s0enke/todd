@@ -38,6 +38,9 @@ type Config struct {
 	// Listings are the check's dependency listings (List, #1834); nil
 	// outside one.
 	Listings *Listings
+	// Flight are the check's coverage map questions being answered now
+	// (#2067); nil outside an edit's check.
+	Flight *Flight
 	// LastGreenMap is the check's one run that maps the last green
 	// (base.LastGreenMapped, #1422); nil outside an edit's check.
 	LastGreenMap *Attempt
