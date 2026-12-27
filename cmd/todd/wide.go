@@ -23,22 +23,9 @@ var changedBy = []struct{ cause, what string }{
 	{"by_conv", "types converted to an interface"},
 }
 
-// allowHint is the hint of an allow v whose check logged log: allowContext,
-// and the wide rerun's line (#1447).
-func allowHint(v judge.Verdict, log []byte) string {
-	s := allowContext(v, log)
-	if v.Cause == "committed-content" { // what the check said, and the last green stays (#1575)
-		s += "\ntodd: " + v.Reason
-	}
-	if h := wideHint(v, log); h != "" {
-		s += "\n" + h
-	}
-	return s
-}
-
-// editHint is the hint of an allow v, whose check logged log, of an edit to
+// allowHint is the hint of an allow v, whose check logged log, of an edit to
 // a file of this kind: stepHint (#1451), then its notes.
-func editHint(kind lang.Kind, v judge.Verdict, log []byte) string {
+func allowHint(kind lang.Kind, v judge.Verdict, log []byte) string {
 	s := stepHint(kind, v) + pass2Hint(log)
 	if v.Cause == "committed-content" { // what the check said, and the last green stays (#1575)
 		s += "\ntodd: " + v.Reason

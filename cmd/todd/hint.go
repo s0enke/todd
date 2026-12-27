@@ -8,19 +8,11 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/s0enke/todd/internal/judge"
 )
 
 // listed is how many pass-2 mutants an allow's hint names; a line counts
 // the rest.
 const listed = 10
-
-// allowContext is the hint an allow gives the agent (#173): its cause and
-// the tests' result after the edit, then the pass-2 mutants.
-func allowContext(v judge.Verdict, log []byte) string {
-	return "todd allow: " + v.Cause + " · after: " + v.After + pass2Hint(log)
-}
 
 // pass2Hint lists the pass-2 mutants of a check's log on lines of their
 // own, costliest first (#250): each reached pass 2 because its own

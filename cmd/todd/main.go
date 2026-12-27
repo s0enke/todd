@@ -131,7 +131,7 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":     "PreToolUse",
-			"additionalContext": editHint(language.Classify(in.ToolInput.FilePath), v, log),
+			"additionalContext": allowHint(language.Classify(in.ToolInput.FilePath), v, log),
 		},
 		"systemMessage": string(log),
 	})
