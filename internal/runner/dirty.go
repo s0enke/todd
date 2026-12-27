@@ -82,11 +82,9 @@ func namedCommand(name string) outcomes.Command {
 func buildsCommand(func([]lang.Unit) time.Duration) []string { return []string{"builds"} }
 
 // putBuilds stores that every package of the tree with files set builds
-// (#1077), if a run by name that ended shows it: a test failed on its own, or
-// the run exited 0. Output no one can read gives zero tests too, so the exit
-// code decides there.
+// (#1077), if a run by name that ended shows it.
 func putBuilds(vcs vcs.VCS, c Config, files map[string]string, r lang.Result, cause string, exit int) {
-	if r == lang.Red && cause == "" || exit == 0 && (r == lang.Green || cause == "zero-tests") {
+	if showsBuild(r, cause, exit) {
 		c.Outcomes.Start(vcs, c).Put(files, buildsCommand, outcomes.Outcome{Result: lang.Green})
 	}
 }
@@ -100,4 +98,14 @@ func ofName(results map[lang.UnitID]bool, name string) map[lang.UnitID]bool {
 		}
 	}
 	return own
+}
+
+// settled is red if a unit failed, else green.
+func settled(results map[lang.UnitID]bool) lang.Result {
+	for _, passed := range results {
+		if !passed {
+			return lang.Red
+		}
+	}
+	return lang.Green
 }

@@ -24,16 +24,6 @@ func unitCommand(u lang.UnitID) outcomes.Command {
 	return func(func([]lang.Unit) time.Duration) []string { return append([]string{"whole-tests"}, u[:]...) }
 }
 
-// settled is red if a unit failed, else green.
-func settled(results map[lang.UnitID]bool) lang.Result {
-	for _, passed := range results {
-		if !passed {
-			return lang.Red
-		}
-	}
-	return lang.Green
-}
-
 // putResults stores each of results, a run's with its cause, for the tree
 // with files set (Q88), as the cache of c's check does.
 func putResults(vcs vcs.VCS, c Config, files map[string]string, results map[lang.UnitID]bool, cause string) {
