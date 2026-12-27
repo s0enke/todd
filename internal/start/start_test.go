@@ -135,6 +135,15 @@ func keptOf(root string) (k kept) {
 	return k
 }
 
+// units are the units of the kept map, and whether each passed.
+func (k kept) units() map[lang.UnitID]bool {
+	passed := map[lang.UnitID]bool{}
+	for _, u := range k.cov.Map.Units {
+		passed[lang.UnitID{u.Package, u.Test}] = !u.Failed
+	}
+	return passed
+}
+
 // startLines are the start lines of c's metrics file, without their time.
 func startLines(t *testing.T, c runner.Config) (lines []map[string]any) {
 	t.Helper()
@@ -247,14 +256,14 @@ func TestBeforeStarts(t *testing.T) {
 				if !maps.Equal(k.record.Files, tc.disk.hashes()) || k.record.Head != vcs.HeadID || !maps.Equal(k.seen, tc.disk.code().hashes()) {
 					t.Errorf("record %v, seen tree %v; want both of the disk", k.record, k.seen)
 				}
-				if want := tc.cov != noBuild; k.mapped != want || want && (len(k.cov.Map.Units) != len(tc.want.Units) || !maps.Equal(k.cov.Tree.Files, tc.disk.hashes())) {
+				if want := tc.cov != noBuild; k.mapped != want || !maps.Equal(k.units(), tc.want.Units) || want && !maps.Equal(k.cov.Tree.Files, tc.disk.hashes()) {
 					t.Errorf("map %v (%v), want the run's: %v", k.cov, k.mapped, want)
 				}
 				if lines := startLines(t, c); len(lines) != 1 || lines[0]["cause"] != tc.cause || lines[0]["result"] != tc.want.Result.String() {
 					t.Errorf("start lines %v, want one: %s, %q", lines, tc.want.Result, tc.cause)
 				}
-				if _, again, _ := Before(vcs, l, c, root); again || l.ran() != 1 {
-					t.Errorf("started again %v after %d runs, want one run and no second start", again, l.ran())
+				if _, again, problem := Before(vcs, l, c, root); again || problem != "" || l.ran() != 1 {
+					t.Errorf("started again %v, problem %q, after %d runs; want one run and no second start", again, problem, l.ran())
 				}
 			})
 		})
@@ -288,27 +297,37 @@ func (adaptive) DepsCommand() []string { return []string{"true"} }
 // result is that of every unit of the map: a failed one that did not run
 // now makes it red (#2044).
 func TestBeforeRunsTheStaleUnitsOnly(t *testing.T) {
-	c := ownCache(t)
-	root, repo := vcstest.Committed(t, files{"a/calc.toy": add, "a/calc_test.toy": addTest, "b/calc.toy": add, "b/calc_test.toy": addTest})
+	disk := files{"a/calc.toy": add, "a/calc_test.toy": addTest, "b/calc.toy": add, "b/calc_test.toy": addTest}
+	edited := maps.Clone(disk)
+	edited["a/calc.toy"] = sub
 	ofA := "package a\nran a/calc.toy 2\npass test_add\n"
-	var asked [][]lang.UnitID
-	l := adaptive{full: ofA + "package b\nran b/calc.toy 2\nfail test_add\n", stale: ofA, asked: &asked}
-	Before(repo, l, c, root)
-	fixture.WriteFile(t, filepath.Join(root, "a", "calc.toy"), sub)
-
-	got, started, problem := Before(repo, l, c, root)
-
 	inA, inB := lang.UnitID{"a", "test_add"}, lang.UnitID{"b", "test_add"}
 	want := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{inA: true, inB: false}}
-	if !started || problem != "" || !reflect.DeepEqual(got, want) {
-		t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, want)
-	}
-	if !reflect.DeepEqual(asked, [][]lang.UnitID{nil, {inA}}) {
-		t.Errorf("asked for %v, want every unit, then only a's", asked)
-	}
-	if lines := startLines(t, c); len(lines) != 2 || lines[1]["units"] != 1.0 {
-		t.Errorf("start lines %v, want two, the second of one unit", lines)
-	}
+	eachVCS(t, disk, func(t *testing.T, root string, vcs vcstest.Memory) {
+		c := ownCache(t)
+		var asked [][]lang.UnitID
+		l := adaptive{full: ofA + "package b\nran b/calc.toy 2\nfail test_add\n", stale: ofA, asked: &asked}
+		Before(vcs, l, c, root)
+		fixture.WriteFile(t, filepath.Join(root, "a", "calc.toy"), sub)
+
+		got, started, problem := Before(vcs, l, c, root)
+
+		if !started || problem != "" || !reflect.DeepEqual(got, want) {
+			t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, want)
+		}
+		if k := keptOf(root); !maps.Equal(k.record.Files, edited.hashes()) || !maps.Equal(k.units(), want.Units) {
+			t.Errorf("record %v, map %v; want both of the edited disk", k.record, k.cov)
+		}
+		if lines := startLines(t, c); len(lines) != 2 || lines[1]["units"] != 1.0 {
+			t.Errorf("start lines %v, want two, the second of one unit", lines)
+		}
+		if _, again, problem := Before(vcs, l, c, root); again || problem != "" {
+			t.Errorf("started again %v, problem %q; want no third start", again, problem)
+		}
+		if !reflect.DeepEqual(asked, [][]lang.UnitID{nil, {inA}}) {
+			t.Errorf("asked for %v, want every unit, then only a's", asked)
+		}
+	})
 }
 
 // A run killed at its limit is a start: amber timeout, with no map.
