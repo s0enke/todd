@@ -213,41 +213,10 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	// The units of dir's group without the stored, each once. The caught count
 	// too, so no limit depends on what an earlier package caught (#238).
 	timed := func(dir string) []lang.Unit {
-		var us []lang.Unit
-		seen := map[lang.UnitID]bool{}
-		for _, i := range groups[dir] {
-			if stored[i] {
-				continue
-			}
-			for _, u := range units(mutants[i]) {
-				if k := (lang.UnitID{u.Package, u.Test}); packages[u.Package] == dir && !seen[k] {
-					seen[k] = true
-					us = append(us, u)
-				}
-			}
-		}
-		return us
+		return groupUnits(groups, dir, stored, units, mutants, packages)
 	}
 	for _, dir := range cheapestFirst(groups, timed) {
-		var is []int              // the group without the stored and the caught: the helper's run
-		var whole lang.PassOneRun // the group with them: the report's key
-		run := lang.PassOneRun{Limit: limitOf(timed(dir)), Mutated: map[string]string{}}
-		for _, i := range groups[dir] {
-			var tests []string
-			for _, u := range units(mutants[i]) {
-				if packages[u.Package] == dir {
-					tests = append(tests, u.Test)
-				}
-			}
-			m := lang.PassOneMutant{Mutant: mutants[i], Tests: tests}
-			whole.Mutants = append(whole.Mutants, m)
-			if stored[i] || done[i] {
-				continue
-			}
-			is = append(is, i)
-			run.Mutated[mutants[i].ID] = srcs[i]
-			run.Mutants = append(run.Mutants, m)
-		}
+		is, whole, run := groupRuns(limitOf, timed, dir, groups, units, mutants, packages, stored, done, srcs)
 		if len(is) == 0 {
 			continue // each mutant's own run is stored (#1739) or an earlier package caught it (#238): no helper run
 		}
@@ -257,24 +226,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			continue // no helper run without a CPU limit (#1791)
 		}
 		command := caughtCommand(po, dir, whole)
-		b, hit := oc.Report(files, command)
-		var problem string
-		var removed []lang.PassOneRemoved
-		if hit {
-			c.LogLine("store hit", "store", "pass one caught", "package", dir)
-			removed = po.PassOneStats(b).TypeCheckRemovedMutants
-		} else {
-			start := time.Now()
-			b, problem = reportCut(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run names none; a cut one, the verdicts it had (#1732)
-			if problem == "" {
-				removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
-				if !unconfirmedIn(l, b) {
-					oc.PutReport(files, command, b) // only a report with no open timeout (Q74, #1096)
-				}
-			} else {
-				removed = po.PassOneStats(b).TypeCheckRemovedMutants // never stored
-			}
-		}
+		b, problem, removed := caughtReport(oc, files, command, c, dir, po, vcs, l, run, root)
 		killed, _ := l.ParseMutation(b)
 		survived, _ := l.ParseSurvivors(b)
 		named := map[bool]int{} // by killed
@@ -302,6 +254,68 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			done[i] = true // every run names it survived: not caught
 		}
 	}
+}
+
+func groupUnits(groups map[string][]int, dir string, stored []bool, units func(lang.Mutant) []lang.Unit, mutants []lang.Mutant, packages map[string]string) []lang.Unit {
+	var us []lang.Unit
+	seen := map[lang.UnitID]bool{}
+	for _, i := range groups[dir] {
+		if stored[i] {
+			continue
+		}
+		for _, u := range units(mutants[i]) {
+			if k := (lang.UnitID{u.Package, u.Test}); packages[u.Package] == dir && !seen[k] {
+				seen[k] = true
+				us = append(us, u)
+			}
+		}
+	}
+	return us
+}
+
+func groupRuns(limitOf func([]lang.Unit) time.Duration, timed func(dir string) []lang.Unit, dir string, groups map[string][]int, units func(lang.Mutant) []lang.Unit, mutants []lang.Mutant, packages map[string]string, stored []bool, done []bool, srcs []string) ([]int, lang.PassOneRun, lang.PassOneRun) {
+	var is []int              // the group without the stored and the caught: the helper's run
+	var whole lang.PassOneRun // the group with them: the report's key
+	run := lang.PassOneRun{Limit: limitOf(timed(dir)), Mutated: map[string]string{}}
+	for _, i := range groups[dir] {
+		var tests []string
+		for _, u := range units(mutants[i]) {
+			if packages[u.Package] == dir {
+				tests = append(tests, u.Test)
+			}
+		}
+		m := lang.PassOneMutant{Mutant: mutants[i], Tests: tests}
+		whole.Mutants = append(whole.Mutants, m)
+		if stored[i] || done[i] {
+			continue
+		}
+		is = append(is, i)
+		run.Mutated[mutants[i].ID] = srcs[i]
+		run.Mutants = append(run.Mutants, m)
+	}
+	return is, whole, run
+}
+
+func caughtReport(oc *outcomes.Check, files map[string]string, command outcomes.Command, c runner.Config, dir string, po lang.PassOner, vcs vcs.VCS, l lang.Language, run lang.PassOneRun, root string) ([]byte, string, []lang.PassOneRemoved) {
+	b, hit := oc.Report(files, command)
+	var problem string
+	var removed []lang.PassOneRemoved
+	if hit {
+		c.LogLine("store hit", "store", "pass one caught", "package", dir)
+		removed = po.PassOneStats(b).TypeCheckRemovedMutants
+	} else {
+		start := time.Now()
+		b, problem = reportCut(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run names none; a cut one, the verdicts it had (#1732)
+		if problem == "" {
+			removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
+			if !unconfirmedIn(l, b) {
+				oc.PutReport(files, command, b) // only a report with no open timeout (Q74, #1096)
+			}
+		} else {
+			removed = po.PassOneStats(b).TypeCheckRemovedMutants // never stored
+		}
+	}
+	return b, problem, removed
 }
 
 // storedRun says whether the outcome store has the run of mutant m, from
