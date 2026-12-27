@@ -87,7 +87,8 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 			}
 		}
 		// m has kept results of other trees: only its run's count here.
-		rerun := lang.CoverageMap{Units: ran, Unseen: m.Unseen, Packages: m.Packages}
+		rerun := m
+		rerun.Units = ran
 		m = covcache.Merge(covcache.Moved(covcache.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
 	if covcache.SaveProven(root, covcache.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages}) != nil {

@@ -93,12 +93,13 @@ func run(timeout string) error {
 	var embedded []string
 	var pkgs []testPackage
 	var embedding []string // the packages whose test files embed, once for each pattern
+	var embedders []string // every package that embeds, its test files too (#1528)
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for dec.More() {
 		var p struct {
-			ImportPath, Dir                       string
-			EmbedFiles, TestGoFiles, XTestGoFiles []string
-			TestEmbedPatterns, XTestEmbedPatterns []string
+			ImportPath, Dir                                      string
+			EmbedFiles, TestGoFiles, XTestGoFiles                []string
+			EmbedPatterns, TestEmbedPatterns, XTestEmbedPatterns []string
 		}
 		if err := dec.Decode(&p); err != nil {
 			return fmt.Errorf("go list: %w", err)
@@ -110,6 +111,9 @@ func run(timeout string) error {
 		dirs[p.ImportPath] = filepath.ToSlash(rel)
 		for _, f := range p.EmbedFiles {
 			embedded = append(embedded, path.Join(filepath.ToSlash(rel), f))
+		}
+		if len(p.EmbedPatterns)+len(p.TestEmbedPatterns)+len(p.XTestEmbedPatterns) > 0 {
+			embedders = append(embedders, p.ImportPath)
 		}
 		if len(p.TestGoFiles)+len(p.XTestGoFiles) == 0 || only != nil && only[p.ImportPath] == nil {
 			continue
@@ -180,11 +184,12 @@ func run(timeout string) error {
 	took.Sets = time.Since(tested)
 	all = slices.DeleteFunc(all, func(u *unit) bool { return u.gone }) // no result, as in a run of the named tests
 	return json.NewEncoder(os.Stdout).Encode(struct {
-		Units    []*unit
-		Unseen   []string
-		Packages map[string]string
-		Times    times
-	}{all, embedded, dirs, took})
+		Units     []*unit
+		Unseen    []string
+		Embedding []string
+		Packages  map[string]string
+		Times     times
+	}{all, embedded, embedders, dirs, took})
 }
 
 // times is where a run's time went, by phase (#1511): the builds and lists

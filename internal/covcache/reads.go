@@ -113,21 +113,35 @@ func dirsOf(t Tree) map[string]bool {
 	return dirs
 }
 
+// embeddingOf are the packages that may embed the data file p, which came or
+// went: those that embed, with p under their folder, also if p's own package
+// is a nearer one. None for a file both trees have (each unit that embeds it
+// reads it, or it is unseen) and for a test file.
+func embeddingOf(c Cache, now Tree, p string) []string {
+	_, inOld := c.Tree.Files[p]
+	_, inNow := now.Files[p]
+	_, isTest := now.Tests[p]
+	if inOld == inNow || isTest {
+		return nil
+	}
+	var out []string
+	for _, pkg := range c.Map.Embedding {
+		if dir := c.Map.Packages[pkg]; dir == "." || strings.HasPrefix(p, dir+"/") {
+			out = append(out, pkg)
+		}
+	}
+	return out
+}
+
 // readersTold says whether the units that read the changed file p of pkg
 // are all that need to run for it. They are not when no unit read it, when
-// a unit of pkg does not say what it read, or when pkg's build may read it:
-// p lies in pkg's own dir, or came or went where files are embedded.
+// a unit of pkg does not say what it read, or when p lies in pkg's own dir:
+// its build may read it. For a p that may be embedded, see embeddingOf.
 func readersTold(c Cache, now Tree, p, pkg string) bool {
 	_, wasTest := c.Tree.Tests[p]
 	_, isTest := now.Tests[p]
 	if wasTest || isTest || c.Map.Packages[pkg] == path.Dir(p) {
 		return false
-	}
-	if _, listing := flipped(c.Tree, now, p); listing != "" {
-		in := strings.TrimPrefix(listing+"/", "./")
-		if slices.ContainsFunc(c.Map.Unseen, func(f string) bool { return strings.HasPrefix(f, in) }) {
-			return false
-		}
 	}
 	named, _ := readers(c, now, p)
 	return len(named) > 0 && !slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Read == nil })

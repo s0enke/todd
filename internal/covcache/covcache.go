@@ -522,7 +522,11 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, nil, nil, true
 			}
-			if !readersTold(c, now, p, pkg) { // else StaleThrough re-runs its readers (#1528)
+			embedding := embeddingOf(c, now, p)
+			for _, e := range embedding {
+				whole[e] = true
+			}
+			if len(embedding) > 0 || !readersTold(c, now, p, pkg) { // else StaleThrough re-runs its readers (#1528)
 				testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
 			}
 		case !ok: // a new production file
@@ -929,13 +933,14 @@ func Moved(m lang.CoverageMap, was, is Tree) lang.CoverageMap {
 
 // Merge is old with the units of rerun in place of those of the same name,
 // and in place of all units of the packages re-run whole. The embedded
-// files are rerun's: a re-run lists those of every package (#863).
+// files and the packages that embed are rerun's: a re-run lists those of
+// every package (#863).
 func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	fresh := map[lang.UnitID]bool{}
 	for _, u := range rerun.Units {
 		fresh[lang.UnitID{u.Package, u.Test}] = true
 	}
-	m := lang.CoverageMap{Unseen: rerun.Unseen, Packages: map[string]string{}}
+	m := lang.CoverageMap{Unseen: rerun.Unseen, Embedding: rerun.Embedding, Packages: map[string]string{}}
 	for _, u := range old.Units {
 		if !fresh[lang.UnitID{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)

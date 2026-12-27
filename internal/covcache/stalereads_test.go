@@ -57,8 +57,8 @@ func TestStaleReads(t *testing.T) {
 		{"no unit read it", set("p/testdata/unread", "h2"), []string{"m/p:", "m/q:TestAll"}, 1},
 		{"in a package's dir", set("q/q.s", "h2"), []string{"m/q:"}, 0},
 		{"new in a package's dir", set("p/new.s", "h"), []string{"m/p:", "m/q:TestAll"}, 1},
-		{"new beside an embedded file: the embed may take it", set("p/assets/y", "h"), []string{"m/p:", "m/q:TestAll"}, 1},
-		{"an embedded file gone", gone("p/assets/x"), []string{"m/p:", "m/q:TestAll"}, 1},
+		{"new beside an unseen file, of no package that embeds", set("p/assets/y", "h"), []string{"m/p:TestAssets", "m/q:TestAll"}, 2},
+		{"an unseen file gone, of no package that embeds", gone("p/assets/x"), []string{"m/p:TestAssets", "m/q:TestAll"}, 2},
 		{"of a package that does not say", set("old/testdata/far", "h2"), []string{"m/old:", "m/q:TestAll", "m/q:TestFar"}, 2},
 		{"a test file", func(n *Tree) {
 			n.Files["p/testdata/x_test.go"] = "h2"

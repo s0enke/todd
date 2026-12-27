@@ -59,7 +59,11 @@ type CoverageMap struct {
 	// list every package, one without tests too; PHP's only the classes
 	// that ran.
 	Packages map[string]string
-	Times    *MapTimes `json:"-"` // of the run that gave the map, not kept with it; nil: the adapter does not measure them
+	// Embedding are the packages whose code, tests' too, embeds files: a new
+	// file under a package's folder may be in its embeds (#1528). Whether one
+	// is, only the tool knows.
+	Embedding []string  `json:",omitempty"`
+	Times     *MapTimes `json:"-"` // of the run that gave the map, not kept with it; nil: the adapter does not measure them
 }
 
 // MapTimes is where a coverage map run's time went, by phase (#1511): the
