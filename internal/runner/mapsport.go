@@ -36,14 +36,13 @@ func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
 // mapIn answers q in shadow, a copy of q's tree that no test ran in yet and
 // that the caller removes. now is the tree it scanned there.
 func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covcache.Tree) {
+	check := cacheOf(vcs, c)
+	check.Log = func(string, ...any) {} // cached.Maps logs the hits
 	a = cached.Maps{
 		Inner: passesStored{plainMaps{l, c, shadow}, vcs, c},
 		Kept:  mapFiles{},
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
-			if c.Outcomes != nil && c.Outcomes.Root != q.Root {
-				return nil // another root's tree is no key of the store (#1295)
-			}
-			known, _ := storedResults(vcs, c, q.Files, units)
+			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
 			return known
 		},
 		Scan: func(q testrun.MapQ) (cached.Scanned, string) {
@@ -93,7 +92,7 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 			passed[lang.UnitID{u.Package, u.Test}] = true
 		}
 	}
-	putResults(p.vcs, p.c, files, passed, "")
+	cacheOf(p.vcs, p.c).Put(testrun.UnitsQ{Root: root, Files: files}, testrun.UnitsA{Results: passed})
 	return a
 }
 

@@ -332,28 +332,21 @@ func UnitsRunBy(vcs vcs.VCS, l lang.Language, c Config, root string, files map[s
 	return a.Result, a.Cause, a.Results, a.Problem
 }
 
-// UnitsRun answers q with a run in its own shadow copy; vcs is the port that
-// lists the ignored files.
-func UnitsRun(vcs vcs.VCS, l lang.Language, c Config, q testrun.UnitsQ) (a testrun.UnitsA) {
+// UnitsRun is the port's answer to q (Results), but a problem if the check is
+// past its deadline; vcs is the port that lists the ignored files.
+func UnitsRun(vcs vcs.VCS, l lang.Language, c Config, q testrun.UnitsQ) testrun.UnitsA {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return testrun.UnitsA{Problem: "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"}
 	}
-	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
-	if problem != "" {
-		return testrun.UnitsA{Problem: problem}
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	c.handed = map[string]time.Duration{}
-	var stdout []byte
-	a.Result, a.Cause, a.Results, stdout, a.Problem = unitsIn(vcs, l, c, shadow, q)
-	logPackageTimes(l, c, q.Units, stdout)
-	return a
+	return Results(vcs, l, c).Units(q)
 }
 
-// UnitsIn is unitsIn for units (all if nil) of root with files set, without
-// first-pass units.
+// UnitsIn is the port's answer (Results) for units (all if nil) of root with
+// files set, in shadow, a shadow copy of that tree. Its stdout is always nil
+// (#1594): no caller reads it.
 func UnitsIn(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
-	return unitsIn(vcs, l, c, shadow, testrun.UnitsQ{Root: root, Files: files, Units: units})
+	a := Results(vcs, l, c).Units(testrun.UnitsQ{Root: root, Files: files, Units: units, Dir: shadow})
+	return a.Result, a.Cause, a.Results, nil, a.Problem
 }
 
 // unitsIn is Tests of q's units in shadow, a shadow copy of q's tree, with
