@@ -518,6 +518,15 @@ func readsOf(log []byte, dir, root string) reads {
 		default:
 			return reads{All: true}
 		}
+		parts := strings.Split(name, "/")
+		for i, part := range parts {
+			if part != ".." {
+				continue
+			}
+			if _, err := os.Readlink(filepath.Clean(strings.Join(parts[:i], "/"))); err == nil {
+				return reads{All: true} // a ".." after a link, which may lead elsewhere later
+			}
+		}
 		if rel, err := filepath.Rel(root, name); err == nil && filepath.IsLocal(rel) {
 			into[filepath.ToSlash(rel)] = true
 		}

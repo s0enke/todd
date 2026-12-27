@@ -338,7 +338,8 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // differ from b, the base the dirty tests are found against. If a data file
 // changed since the map, it runs the other stale tests too, among them the
 // file's readers; without an answer from StaleThrough, the readers alone
-// (#1528). A red dirty run stays red. s for an edit that is no test edit.
+// (#1528). A red dirty run stays red: only the whole packages run beside it.
+// s for an edit that is no test edit.
 func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
@@ -366,7 +367,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 			}
 		}
 	}
-	data := len(covcache.ChangedData(head.Tree, now)) > 0
+	data := s.Result != lang.Red && len(covcache.ChangedData(head.Tree, now)) > 0 // red stays red without them
 	units := slices.DeleteFunc(stale, func(u lang.Unit) bool {
 		_, ran := s.Units[lang.UnitID{u.Package, u.Test}] // the dirty run has its result
 		return u.Test != "" && (ran || !data)
@@ -378,6 +379,9 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 		return s, ""
 	}
 	r, cause, results, _, problem := runner.UnitsIn(vcs, l, c, root, files, shadow, units)
+	if cause == "zero-tests" { // none of them is there, or a package failed before its tests: all tests say which (#1528)
+		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
+	}
 	maps.Copy(s.Units, results)
 	if s.Result != lang.Red {
 		s.Result, s.Cause = r, cause

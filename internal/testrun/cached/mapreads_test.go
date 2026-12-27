@@ -14,11 +14,11 @@ import (
 func TestCoverageMapLineCountsReaders(t *testing.T) {
 	tree := func(data string) covcache.Tree {
 		c := calc(1, "sub", "add", "old")
-		c.Files["q/testdata/in.txt"] = data
+		c.Files["p/testdata/in.txt"] = data
 		return c
 	}
 	reader := ran("TestAdd", 1)
-	reader.Read = &lang.Reads{Files: []string{"q/testdata/in.txt"}}
+	reader.Read = &lang.Reads{Files: []string{"p/testdata/in.txt"}}
 	quiet := lang.Unit{Package: "q", Test: "TestOld", Read: &lang.Reads{}}
 	before := covcache.Cache{Tree: tree("old"), Map: lang.CoverageMap{Units: []lang.Unit{reader, quiet}, Packages: packages}}
 	run := &cannedRun{a: testrun.MapA{Map: before.Map}}

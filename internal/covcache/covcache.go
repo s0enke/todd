@@ -524,7 +524,9 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			}
 			embedding := embeddingOf(c, now, p)
 			for _, e := range embedding {
-				whole[e] = true
+				if slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == e }) { // else it has nothing to run again
+					whole[e] = true
+				}
 			}
 			if len(embedding) > 0 || !readersTold(c, now, p, pkg) { // else StaleThrough re-runs its readers (#1528)
 				testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)

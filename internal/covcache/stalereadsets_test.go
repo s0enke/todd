@@ -23,6 +23,7 @@ func setMap() Cache {
 				{Package: "m/p", Test: "TestCases/a", Ran: []lang.Block{{File: "p/p.go", From: 1, To: 3}}, Read: &lang.Reads{Files: []string{"p/testdata/a"}, Dirs: []string{"p/testdata"}}},
 				{Package: "m/p", Test: "TestCases/b", Read: &lang.Reads{Files: []string{"p/testdata/b"}, Dirs: []string{"p/testdata"}}},
 				{Package: "m/p", Test: "TestOne/x", Read: &lang.Reads{Files: []string{"p/one/x"}}},
+				{Package: "m/q", Test: "TestZ", Read: &lang.Reads{Files: []string{"q/testdata/z"}}},
 			},
 		},
 	}
@@ -41,7 +42,7 @@ func TestStaleReadsOfDataSets(t *testing.T) {
 		{"one data set's fixture", func(n *Tree) { n.Files["p/testdata/a"] = "h2" }, []string{"m/p:TestCases/a"}, 1},
 		{"a new fixture", func(n *Tree) { n.Files["p/testdata/c"] = "h" }, []string{"m/p:TestCases"}, 1},
 		{"a new fixture, and one data set's", func(n *Tree) { n.Files["p/testdata/a"], n.Files["p/testdata/c"] = "h2", "h" }, []string{"m/p:TestCases"}, 1},
-		{"the other data set does not say what it read", func(n *Tree) { n.Files["q/testdata/z"] = "h2" }, []string{"m/r:TestMixed"}, 1},
+		{"the other data set does not say what it read", func(n *Tree) { n.Files["q/testdata/z"] = "h2" }, []string{"m/q:TestZ", "m/r:TestMixed"}, 2},
 		{"the fixture of the only data set", func(n *Tree) { n.Files["p/one/x"] = "h2" }, []string{"m/p:TestOne"}, 1},
 		{"a new fixture, and code a data set ran", func(n *Tree) {
 			n.Files["p/testdata/c"], n.Files["p/p.go"] = "h", "h2"

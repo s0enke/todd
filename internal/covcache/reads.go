@@ -127,8 +127,7 @@ func embeddingOf(c Cache, now Tree, p string) []string {
 	}
 	var out []string
 	for _, pkg := range c.Map.Embedding {
-		tested := slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == pkg }) // else it has nothing to run again
-		if dir := c.Map.Packages[pkg]; tested && (dir == "." || strings.HasPrefix(p, dir+"/")) {
+		if dir := c.Map.Packages[pkg]; dir == "." || strings.HasPrefix(p, dir+"/") {
 			out = append(out, pkg)
 		}
 	}
@@ -136,9 +135,10 @@ func embeddingOf(c Cache, now Tree, p string) []string {
 }
 
 // readersTold says whether the units that read the changed file p of pkg
-// are all that need to run for it. They are not when no unit read it, when
-// a unit of pkg does not say what it read, or when p lies in pkg's own dir:
-// its build may read it. For a p that may be embedded, see embeddingOf.
+// are all that need to run for it. They are not when no unit of pkg read it
+// (a reader in another package says nothing about pkg's), when a unit of pkg
+// does not say what it read, or when p lies in pkg's own dir: its build may
+// read it. For a p that may be embedded, see embeddingOf.
 func readersTold(c Cache, now Tree, p, pkg string) bool {
 	_, wasTest := c.Tree.Tests[p]
 	_, isTest := now.Tests[p]
@@ -146,5 +146,6 @@ func readersTold(c Cache, now Tree, p, pkg string) bool {
 		return false
 	}
 	named, _ := readers(c, now, p)
-	return len(named) > 0 && !slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Read == nil })
+	own := slices.ContainsFunc(named, func(u lang.Unit) bool { return u.Package == pkg })
+	return own && !slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == pkg && u.Read == nil })
 }

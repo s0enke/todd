@@ -22,6 +22,7 @@ func embedMap(embedding ...string) Cache {
 				{Package: "m/e", Test: "TestEmbeds", Read: &lang.Reads{}},
 				{Package: "m/r", Test: "TestLists", Read: &lang.Reads{Dirs: []string{"e/n/data", "ex/data"}}},
 				{Package: "m/r", Test: "TestReads", Read: &lang.Reads{Files: []string{"e/n/data/x"}}},
+				{Package: "m/r", Test: "TestStats", Read: &lang.Reads{Stats: []string{"ex/data/x"}}},
 			},
 		},
 	}
@@ -52,8 +53,9 @@ func TestStaleEmbedding(t *testing.T) {
 		{"new", []string{"m/e"}, func(n *Tree) { n.Files["e/n/data/y"] = "h" }, []string{"m/e/n:", "m/e:", "m/r:TestLists"}},
 		{"new, and the root embeds", []string{"m"}, func(n *Tree) { n.Files["e/n/data/y"] = "h" }, []string{"m/e/n:", "m/r:TestLists", "m:"}},
 		{"gone", []string{"m/e"}, func(n *Tree) { delete(n.Files, "e/n/data/x") }, []string{"m/e/n:", "m/e:", "m/r:TestLists", "m/r:TestReads"}},
-		{"content: its readers", []string{"m/e"}, func(n *Tree) { n.Files["e/n/data/x"] = "h2" }, []string{"m/r:TestReads"}},
-		{"new, in no embedding folder", []string{"m/e"}, func(n *Tree) { n.Files["ex/data/y"] = "h" }, []string{"m/r:TestLists"}},
+		{"content, no reader in its own package", []string{"m/e"}, func(n *Tree) { n.Files["e/n/data/x"] = "h2" }, []string{"m/e/n:", "m/r:TestReads"}},
+		{"content, another package asks for it", []string{"m/e"}, func(n *Tree) { n.Files["ex/data/x"] = "h2" }, []string{"m/ex:", "m/r:TestStats"}},
+		{"new, in no embedding folder", []string{"m/e"}, func(n *Tree) { n.Files["ex/data/y"] = "h" }, []string{"m/ex:", "m/r:TestLists"}},
 		{"a new test file", []string{"m/e"}, func(n *Tree) {
 			n.Files["e/n/data/y_test.go"] = "h"
 			n.Tests = map[string]TestFile{"e/n/data/y_test.go": {NonTests: "n1"}}

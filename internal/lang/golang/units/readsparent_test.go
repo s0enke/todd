@@ -8,11 +8,12 @@ import (
 )
 
 // A ".." after a link leads to the parent of the link's target, as the kernel
-// walks it (#1528), so a file that is not there yet is recorded where it would
-// come. After a name that is not there, no one can tell where it leads.
+// walks it (#1528). The link may lead elsewhere later, and the cleaned name
+// does not name it: the unit may have read every file. The same holds after a
+// name that is not there: no one can tell where it leads.
 func TestReadsOfAParentAfterALink(t *testing.T) {
 	root := t.TempDir()
-	for _, dir := range []string{"p", "data/sub"} {
+	for _, dir := range []string{"p", "data/sub/in"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -24,9 +25,11 @@ func TestReadsOfAParentAfterALink(t *testing.T) {
 		name, log string
 		want      reads
 	}{
-		{"a relative name", "open deep/../none.txt\n", reads{Files: []string{"data/none.txt", "p/none.txt"}}},
-		{"an absolute name", "open " + root + "/p/deep/../none.txt\n", reads{Files: []string{"data/none.txt", "p/none.txt"}}},
-		{"after a chdir", "chdir " + root + "/p/deep\nopen ../none.txt\n", reads{Files: []string{"data/none.txt", "p/none.txt"}, Stats: []string{"data/sub", "p/deep"}}},
+		{"a relative name", "open deep/../none.txt\n", reads{All: true}},
+		{"an absolute name", "open " + root + "/p/deep/../none.txt\n", reads{All: true}},
+		{"after a chdir", "chdir " + root + "/p/deep\nopen ../none.txt\n", reads{All: true}},
+		{"back over a folder below the link", "open deep/in/../../none.txt\n", reads{All: true}},
+		{"back to the link", "open deep/in/../none.txt\n", reads{Files: []string{"data/sub/none.txt", "p/deep/none.txt"}}},
 		{"no link on the way", "open ../data/none.txt\n", reads{Files: []string{"data/none.txt"}}},
 		{"after a name that is not there", "open none/../in.txt\n", reads{All: true}},
 	} {

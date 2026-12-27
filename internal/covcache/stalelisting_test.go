@@ -14,8 +14,8 @@ func TestStaleReadsNotOfTheListingAbove(t *testing.T) {
 		Map: lang.CoverageMap{
 			Packages: map[string]string{"m/p": "p", "m/q": "q"},
 			Units: []lang.Unit{
-				{Package: "m/q", Test: "TestAbove", Read: &lang.Reads{Dirs: []string{"p"}}},
-				{Package: "m/q", Test: "TestLists", Read: &lang.Reads{Dirs: []string{"p/testdata"}}},
+				{Package: "m/p", Test: "TestAbove", Read: &lang.Reads{Dirs: []string{"p"}}},
+				{Package: "m/p", Test: "TestLists", Read: &lang.Reads{Dirs: []string{"p/testdata"}}},
 			},
 		},
 	}
