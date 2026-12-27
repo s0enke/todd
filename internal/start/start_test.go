@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -97,6 +98,43 @@ func save(t *testing.T, root, name string, v any) {
 	}
 }
 
+// was is what the cache dir holds of a root before a test, beside a map of
+// test_older: a record (files: of that tree) and a seen tree, nil: none.
+type was struct {
+	record any
+	seen   files
+}
+
+func (w was) save(t *testing.T, root string) {
+	t.Helper()
+	switch r := w.record.(type) {
+	case nil:
+	case files:
+		save(t, root, "last-green.json", base.Record{Files: r.hashes()})
+	default:
+		save(t, root, "last-green.json", r)
+	}
+	if w.seen != nil {
+		save(t, root, "seen-tree.json", w.seen.code().hashes())
+	}
+	save(t, root, "last-green-map.json", covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}})
+}
+
+// kept is what the cache dir holds of a root.
+type kept struct {
+	record base.Record
+	cov    covcache.Cache
+	mapped bool
+	seen   map[string]string
+}
+
+func keptOf(root string) (k kept) {
+	k.record, _ = base.Load(root)
+	k.cov, k.mapped = covcache.Read[covcache.Cache](root, "last-green-map.json")
+	k.seen, _ = covcache.Read[map[string]string](root, "seen-tree.json")
+	return k
+}
+
 // startLines are the start lines of c's metrics file, without their time.
 func startLines(t *testing.T, c runner.Config) (lines []map[string]any) {
 	t.Helper()
@@ -114,89 +152,162 @@ func startLines(t *testing.T, c runner.Config) (lines []map[string]any) {
 	return lines
 }
 
+// eachVCS runs test on disk in a repo that has it committed, and with a VCS
+// that fails each question but the ignore rules: no git state decides.
+func eachVCS(t *testing.T, disk files, test func(t *testing.T, root string, vcs vcstest.Memory)) {
+	t.Helper()
+	t.Run("in a repo", func(t *testing.T) {
+		root, repo := vcstest.Committed(t, disk)
+		test(t, root, repo)
+	})
+	t.Run("the VCS fails", func(t *testing.T) {
+		root := t.TempDir()
+		fixture.WriteFiles(t, root, disk)
+		test(t, root, vcstest.Memory{T: t, Top: root, NoRepo: true, Paths: slices.Sorted(maps.Keys(disk))})
+	})
+}
+
+// A tree that is the seen tree or that of the record is no start: nothing
+// runs and nothing changes (#2044).
+func TestBeforeOfATreeToddKnows(t *testing.T) {
+	now, older, notes := calc(add), calc(sub), calc(add)
+	notes["notes.md"] = "older"
+	for _, tc := range []struct {
+		name string
+		was  was
+	}{
+		{"the seen tree is equal", was{older, now}},
+		{"the record's tree is equal", was{now, older}},
+		{"the record's tree is equal, no seen tree", was{now, nil}},
+		{"a file of kind other differs", was{notes, older}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			eachVCS(t, now, func(t *testing.T, root string, vcs vcstest.Memory) {
+				c := ownCache(t)
+				l := canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}
+				tc.was.save(t, root)
+				before := keptOf(root)
+
+				got, started, problem := Before(vcs, l, c, root)
+
+				if started || problem != "" || !reflect.DeepEqual(got, judge.State{}) {
+					t.Errorf("got %+v, started %v, problem %q; want no start", got, started, problem)
+				}
+				if after := keptOf(root); l.ran() != 0 || !reflect.DeepEqual(after, before) || startLines(t, c) != nil {
+					t.Errorf("ran %d, kept %+v, lines %v; want nothing run or changed: %+v", l.ran(), after, startLines(t, c), before)
+				}
+			})
+		})
+	}
+}
+
 // A tree that is neither the seen tree nor that of a record that loads
 // starts: one coverage run, then the record and the seen tree are of this
 // tree and the map is the run's, whatever the result. Asked again there is
-// no start. A tree todd knows runs nothing and changes nothing (#2044).
-func TestBefore(t *testing.T) {
-	now, older := calc(add), calc(sub)
-	notes := maps.Clone(now)
-	notes["notes.md"] = "older"
-	more := maps.Clone(now)
+// no start (#2044).
+func TestBeforeStarts(t *testing.T) {
+	now, older, more := calc(add), calc(sub), calc(add)
 	more["more.toy"] = sub
 	docs := files{"notes.md": "notes"}
 	test, failing := lang.UnitID{".", "test_add"}, lang.UnitID{".", "test_sub"}
 	green := judge.State{Result: lang.Green, Units: map[lang.UnitID]bool{test: true}}
 	for _, tc := range []struct {
-		name   string
-		disk   files
-		record any // nil: none
-		seen   files
-		cov    string
-		cause  string // of the start; "": no start
-		want   judge.State
-		noMap  bool
+		name  string
+		disk  files
+		was   was
+		cov   string
+		cause string
+		want  judge.State
 	}{
-		{name: "no record", disk: now, cov: passes, cause: noRecord, want: green},
-		{name: "no record, the seen tree is equal", disk: now, seen: now, cov: passes, cause: noRecord, want: green},
-		{name: "a record that does not load", disk: now, record: "broken", seen: now, cov: passes, cause: noRecord, want: green},
-		{name: "the seen tree is equal", disk: now, record: older, seen: now},
-		{name: "the record's tree is equal", disk: now, record: now, seen: older},
-		{name: "the record's tree is equal, no seen tree", disk: now, record: now},
-		{name: "a file of kind other differs", disk: now, record: notes, seen: older},
-		{name: "unseen", disk: now, record: older, seen: older, cov: passes, cause: unseen, want: green},
-		{name: "unseen, no seen tree", disk: now, record: older, cov: passes, cause: unseen, want: green},
-		{name: "unseen, a file is gone", disk: now, record: more, seen: more, cov: passes, cause: unseen, want: green},
-		{name: "unseen, all code is gone and no seen tree", disk: docs, record: now, cause: unseen, want: judge.State{Result: lang.Amber, Cause: "zero-tests", Units: map[lang.UnitID]bool{}}},
-		{name: "unseen and red", disk: now, record: older, cov: passes + "fail test_sub\n", cause: unseen,
-			want: judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{test: true, failing: false}}},
-		{name: "unseen and amber, no map", disk: now, record: older, cov: noBuild, cause: unseen, noMap: true,
-			want: judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{}}},
+		{"no record", now, was{}, passes, noRecord, green},
+		{"no record, the seen tree is equal", now, was{nil, now}, passes, noRecord, green},
+		{"a record that does not load", now, was{"broken", now}, passes, noRecord, green},
+		{"unseen", now, was{older, older}, passes, unseen, green},
+		{"unseen, no seen tree", now, was{older, nil}, passes, unseen, green},
+		{"unseen, a file is gone", now, was{more, more}, passes, unseen, green},
+		{"unseen, all code is gone and no seen tree", docs, was{now, nil}, "", unseen,
+			judge.State{Result: lang.Amber, Cause: "zero-tests", Units: map[lang.UnitID]bool{}}},
+		{"unseen and red", now, was{older, nil}, passes + "fail test_sub\n", unseen,
+			judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{test: true, failing: false}}},
+		{"unseen and amber, no map", now, was{older, nil}, noBuild, unseen,
+			judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			c := ownCache(t)
-			root, repo := vcstest.Committed(t, tc.disk)
-			l := canned{cov: tc.cov, log: filepath.Join(t.TempDir(), "log")}
-			var was base.Record
-			if fs, ok := tc.record.(files); ok {
-				was = base.Record{Files: fs.hashes()}
-				save(t, root, "last-green.json", was)
-			} else if tc.record != nil {
-				save(t, root, "last-green.json", tc.record)
-			}
-			if tc.seen != nil {
-				save(t, root, "seen-tree.json", tc.seen.code().hashes())
-			}
-			save(t, root, "last-green-map.json", covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}})
-			starts := tc.cause != ""
+			eachVCS(t, tc.disk, func(t *testing.T, root string, vcs vcstest.Memory) {
+				c := ownCache(t)
+				l := canned{cov: tc.cov, log: filepath.Join(t.TempDir(), "log")}
+				tc.was.save(t, root)
 
-			got, started, problem := Before(repo, l, c, root)
+				got, started, problem := Before(vcs, l, c, root)
 
-			if started != starts || problem != "" || !reflect.DeepEqual(got, tc.want) {
-				t.Errorf("got %+v, started %v, problem %q; want %+v, %v", got, started, problem, tc.want, starts)
-			}
-			record, _ := base.Load(root)
-			seen, _ := covcache.Read[map[string]string](root, "seen-tree.json")
-			if !starts {
-				if l.ran() != 0 || !reflect.DeepEqual(record, was) || tc.seen != nil && !maps.Equal(seen, tc.seen.code().hashes()) || startLines(t, c) != nil {
-					t.Errorf("ran %d, record %v, seen tree %v, lines %v; want nothing run or changed", l.ran(), record, seen, startLines(t, c))
+				if !started || problem != "" || !reflect.DeepEqual(got, tc.want) {
+					t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, tc.want)
 				}
-				return
-			}
-			if !maps.Equal(record.Files, tc.disk.hashes()) || record.Head != repo.HeadID || !maps.Equal(seen, tc.disk.code().hashes()) {
-				t.Errorf("record %v, seen tree %v; want both of the disk", record, seen)
-			}
-			m, mapped := covcache.Read[covcache.Cache](root, "last-green-map.json")
-			if mapped == tc.noMap || len(m.Map.Units) != len(tc.want.Units) || mapped && !maps.Equal(m.Tree.Files, tc.disk.hashes()) {
-				t.Errorf("map %v (%v), want the run's, or none: %v", m, mapped, tc.noMap)
-			}
-			if lines := startLines(t, c); len(lines) != 1 || lines[0]["cause"] != tc.cause || lines[0]["result"] != tc.want.Result.String() {
-				t.Errorf("start lines %v, want one: %s, %q", lines, tc.want.Result, tc.cause)
-			}
-			if _, again, _ := Before(repo, l, c, root); again || l.ran() != 1 {
-				t.Errorf("started again %v after %d runs, want one run and no second start", again, l.ran())
-			}
+				k := keptOf(root)
+				if !maps.Equal(k.record.Files, tc.disk.hashes()) || k.record.Head != vcs.HeadID || !maps.Equal(k.seen, tc.disk.code().hashes()) {
+					t.Errorf("record %v, seen tree %v; want both of the disk", k.record, k.seen)
+				}
+				if want := tc.cov != noBuild; k.mapped != want || want && (len(k.cov.Map.Units) != len(tc.want.Units) || !maps.Equal(k.cov.Tree.Files, tc.disk.hashes())) {
+					t.Errorf("map %v (%v), want the run's: %v", k.cov, k.mapped, want)
+				}
+				if lines := startLines(t, c); len(lines) != 1 || lines[0]["cause"] != tc.cause || lines[0]["result"] != tc.want.Result.String() {
+					t.Errorf("start lines %v, want one: %s, %q", lines, tc.want.Result, tc.cause)
+				}
+				if _, again, _ := Before(vcs, l, c, root); again || l.ran() != 1 {
+					t.Errorf("started again %v after %d runs, want one run and no second start", again, l.ran())
+				}
+			})
 		})
+	}
+}
+
+// adaptive is toy whose coverage run prints full, or stale if it is asked
+// for some units only. It notes the units in asked and lists no packages.
+type adaptive struct {
+	toy.Toy
+	full, stale string
+	asked       *[][]lang.UnitID
+}
+
+func (a adaptive) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
+	var ids []lang.UnitID
+	for _, u := range only {
+		ids = append(ids, lang.UnitID{u.Package, u.Test})
+	}
+	*a.asked = append(*a.asked, ids)
+	cov := a.full
+	if only != nil {
+		cov = a.stale
+	}
+	return &lang.Analysis{Argv: []string{"printf", "%s", cov}}
+}
+
+func (adaptive) DepsCommand() []string { return []string{"true"} }
+
+// A start runs only the units that the nearest kept map leaves stale. Its
+// result is that of every unit of the map: a failed one that did not run
+// now makes it red (#2044).
+func TestBeforeRunsTheStaleUnitsOnly(t *testing.T) {
+	c := ownCache(t)
+	root, repo := vcstest.Committed(t, files{"a/calc.toy": add, "a/calc_test.toy": addTest, "b/calc.toy": add, "b/calc_test.toy": addTest})
+	ofA := "package a\nran a/calc.toy 2\npass test_add\n"
+	var asked [][]lang.UnitID
+	l := adaptive{full: ofA + "package b\nran b/calc.toy 2\nfail test_add\n", stale: ofA, asked: &asked}
+	Before(repo, l, c, root)
+	fixture.WriteFile(t, filepath.Join(root, "a", "calc.toy"), sub)
+
+	got, started, problem := Before(repo, l, c, root)
+
+	inA, inB := lang.UnitID{"a", "test_add"}, lang.UnitID{"b", "test_add"}
+	want := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{inA: true, inB: false}}
+	if !started || problem != "" || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, want)
+	}
+	if !reflect.DeepEqual(asked, [][]lang.UnitID{nil, {inA}}) {
+		t.Errorf("asked for %v, want every unit, then only a's", asked)
+	}
+	if lines := startLines(t, c); len(lines) != 2 || lines[1]["units"] != 1.0 {
+		t.Errorf("start lines %v, want two, the second of one unit", lines)
 	}
 }
 
@@ -215,8 +326,8 @@ func TestBeforeOfARunKilledAtItsLimit(t *testing.T) {
 	if !started || problem != "" || got.Result != lang.Amber || got.Cause != "timeout" {
 		t.Errorf("got %+v, started %v, problem %q; want a start, amber timeout", got, started, problem)
 	}
-	if r, _ := base.Load(root); !maps.Equal(r.Files, calc(add).hashes()) {
-		t.Errorf("record %v, want the disk's", r)
+	if k := keptOf(root); !maps.Equal(k.record.Files, calc(add).hashes()) || k.mapped {
+		t.Errorf("record %v, mapped %v; want the disk's and no map", k.record, k.mapped)
 	}
 }
 
@@ -237,22 +348,16 @@ func TestBeforeOfNoRun(t *testing.T) {
 			c := ownCache(t)
 			c.Done = tc.done
 			root, repo := vcstest.Committed(t, calc(add))
-			was := base.Record{Files: calc(sub).hashes()}
-			wasMap := covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}}
-			save(t, root, "last-green.json", was)
-			save(t, root, "last-green-map.json", wasMap)
-			save(t, root, "seen-tree.json", calc(sub).code().hashes())
+			was{calc(sub), calc(sub)}.save(t, root)
+			before := keptOf(root)
 
 			got, started, problem := Before(repo, canned{argv: tc.argv}, c, root)
 
 			if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 				t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
 			}
-			r, _ := base.Load(root)
-			m, _ := covcache.Read[covcache.Cache](root, "last-green-map.json")
-			seen, _ := covcache.Read[map[string]string](root, "seen-tree.json")
-			if !reflect.DeepEqual(r, was) || !reflect.DeepEqual(m, wasMap) || !maps.Equal(seen, calc(sub).code().hashes()) || startLines(t, c) != nil {
-				t.Errorf("record %v, map %v, seen tree %v, lines %v; want all as before", r, m, seen, startLines(t, c))
+			if after := keptOf(root); !reflect.DeepEqual(after, before) || startLines(t, c) != nil {
+				t.Errorf("kept %+v, lines %v; want all as before: %+v", after, startLines(t, c), before)
 			}
 		})
 	}
@@ -278,14 +383,15 @@ func TestAfter(t *testing.T) {
 		{"allowed, a file of kind other", "notes.md", "changed", true, calc(add).code()},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ownCache(t)
-			root, repo := vcstest.Committed(t, calc(add))
+			eachVCS(t, calc(add), func(t *testing.T, root string, vcs vcstest.Memory) {
+				ownCache(t)
 
-			After(repo, toy.Toy{}, root, tc.file, tc.content, tc.allowed)
+				After(vcs, toy.Toy{}, root, tc.file, tc.content, tc.allowed)
 
-			if got, _ := covcache.Read[map[string]string](root, "seen-tree.json"); !maps.Equal(got, tc.want.hashes()) {
-				t.Errorf("seen tree %v, want %v", got, tc.want.hashes())
-			}
+				if got := keptOf(root).seen; !maps.Equal(got, tc.want.hashes()) {
+					t.Errorf("seen tree %v, want %v", got, tc.want.hashes())
+				}
+			})
 		})
 	}
 }
@@ -338,29 +444,6 @@ func TestTwoRoots(t *testing.T) {
 	}
 	if _, started, _ := Before(repoTwo, l, c, two); !started {
 		t.Error("the other root did not start")
-	}
-}
-
-// No git state decides: with a VCS that answers only for the ignore rules,
-// a tree starts, is seen, and starts again once it changed.
-func TestBeforeWithoutARepo(t *testing.T) {
-	c := ownCache(t)
-	root := t.TempDir()
-	fixture.WriteFiles(t, root, calc(add))
-	none := vcstest.Memory{T: t, Top: root, NoRepo: true}
-	l := canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}
-
-	for _, step := range []struct {
-		prod   string
-		starts bool
-	}{{add, true}, {add, false}, {sub, true}, {sub, false}} {
-		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), step.prod)
-		if s, started, problem := Before(none, l, c, root); started != step.starts || problem != "" || started && s.Result != lang.Green {
-			t.Errorf("calc.toy %q: %+v, started %v, problem %q; want %v", step.prod, s, started, problem, step.starts)
-		}
-	}
-	if r, _ := base.Load(root); !maps.Equal(r.Files, calc(sub).hashes()) {
-		t.Errorf("record %v, want the disk's", r)
 	}
 }
 
