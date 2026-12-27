@@ -126,7 +126,7 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	a := m.Inner.Units(q.Root, q.Files, only)
 	if a.Problem != "" {
 		m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
-		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem}
+		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem, Cause: a.Cause}
 	}
 	times := split(a.Map.Times) // the run's: the merged map has none
 	if only != nil {

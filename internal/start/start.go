@@ -1,0 +1,92 @@
+// Package start is todd's own run of a tree that it has not seen (#1694): the
+// rule that asks for one, the seen tree the rule reads, and the run.
+package start
+
+import (
+	"maps"
+	"path/filepath"
+	"time"
+
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/vcs"
+)
+
+// seenFile is the seen tree of a project root, beside its record: the hash
+// of each code file (path -> hash).
+const seenFile = "seen-tree.json"
+
+// Before is asked before a judgement: if the code on disk is neither the seen
+// tree nor the tree of the record, or no record loads, it starts. A start is
+// one coverage run, of the units the nearest kept map leaves stale; the
+// record, the map beside it and the seen tree are then of the tree on disk,
+// whatever the result, which is s. Without a start s is the zero State. A run
+// that did not take place is a problem and no start: nothing is written.
+func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge.State, started bool, problem string) {
+	begin := time.Now()
+	files := base.DiskFiles(vcs, l, root)
+	now := codeOf(l, files)
+	cause := "no record"
+	if r, ok := base.Load(root); ok {
+		seen, saw := covcache.Read[map[string]string](root, seenFile)
+		if saw && maps.Equal(now, seen) || maps.Equal(now, onlyCode(l, r.Files)) {
+			return judge.State{}, false, ""
+		}
+		cause = "unseen tree"
+	}
+	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root})
+	if a.Problem != "" && a.Cause == "" {
+		return judge.State{}, false, a.Problem
+	}
+	s = stateOf(a)
+	if base.WriteStart(vcs, l, c, root, files, a.Problem == "") == nil { // else an older record may be there: the next check starts again
+		_ = covcache.Write(root, seenFile, now) // not saved: the record is of this tree too
+	}
+	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", len(a.Ran), "ms", time.Since(begin).Milliseconds())
+	return s, true, ""
+}
+
+// After is told a judgement of an edit that sets file to content: the seen
+// tree is then the code on disk, with the edit if it was allowed.
+func After(vcs vcs.VCS, l base.Classifier, root, file, content string, allowed bool) {
+	files := base.DiskFiles(vcs, l, root)
+	if allowed {
+		files[filepath.ToSlash(filepath.Clean(file))] = content
+	}
+	_ = covcache.Write(root, seenFile, codeOf(l, files)) // not saved: the next check may start once more
+}
+
+// stateOf is the result of a start's run: that of every unit of the tree's
+// map, also of those that did not run now.
+func stateOf(a testrun.MapA) judge.State {
+	s := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
+	for _, u := range a.Map.Units {
+		s.Units[lang.UnitID{u.Package, u.Test}] = !u.Failed
+	}
+	switch {
+	case a.Cause != "":
+		s.Result, s.Cause = lang.Amber, a.Cause
+	case len(s.Units) == 0:
+		s.Result, s.Cause = lang.Amber, "zero-tests"
+	case covcache.Green(a.Map):
+		s.Result = lang.Green
+	}
+	return s
+}
+
+// codeOf is the code of files (path -> content), as path -> hash.
+func codeOf(l base.Classifier, files map[string]string) map[string]string {
+	r, _ := base.Next(l, base.Record{}, files, base.Step{})
+	return onlyCode(l, r.Files)
+}
+
+// onlyCode is hashes (path -> hash) without the files of kind Other.
+func onlyCode(l base.Classifier, hashes map[string]string) map[string]string {
+	code := maps.Clone(hashes)
+	maps.DeleteFunc(code, func(f, _ string) bool { return l.Classify(f) == lang.Other })
+	return code
+}

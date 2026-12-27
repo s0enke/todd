@@ -1,7 +1,7 @@
 package toy
 
 import (
-	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -32,7 +32,7 @@ func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 		kind, rest, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		switch kind {
 		case "build-failed":
-			return lang.CoverageMap{}, errors.New("toy file does not build: " + rest)
+			return lang.CoverageMap{}, fmt.Errorf("toy %w: %s", lang.ErrNoBuild, rest)
 		case "package":
 			pkg = rest
 			m.Packages[rest] = rest

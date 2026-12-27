@@ -376,6 +376,10 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 	}
 }
 
+// errAtDeadline is the run error of a coverage run that the check's
+// deadline stopped before its own limit (#2044).
+var errAtDeadline = errors.New("the check's deadline stopped the run")
+
 // CoverageUnits is the real run of a coverage map: it writes the files of
 // the adapter's units command (l.Units) into shadow, runs it for only's
 // units (every unit if nil) with coverage and parses the output. It reads
@@ -385,10 +389,13 @@ func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (
 	if err := WriteFiles(shadow, a.Files); err != nil {
 		return err, false, nil, lang.CoverageMap{}, nil
 	}
-	stdout, _, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
-	LogFailures(l, c.Exec, stdout)
-	cov, perr := l.ParseUnits(stdout)
-	return nil, timedOut, err, cov, perr
+	ran, err := c.RunTests(shadow, c.TestTimeout, a.Argv)
+	if ran.TimedOut && ran.AtDeadline {
+		err = errAtDeadline
+	}
+	LogFailures(l, c.Exec, ran.Stdout)
+	cov, perr := l.ParseUnits(ran.Stdout)
+	return nil, ran.TimedOut, err, cov, perr
 }
 
 // once is units without repeats, in their order, and without a data set of

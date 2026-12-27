@@ -17,12 +17,16 @@ type MapQ struct {
 
 // MapA is the answer to MapQ. Ran are the units a run gave results for, now
 // or stored: their pass or fail is the tree's. A run killed at the test timeout is
-// TimedOut with a Problem; any failure is one Problem and no map.
+// TimedOut with a Problem; any failure is one Problem and no map. Cause is
+// the amber cause of a Problem that is a fact about the tree (compile-error,
+// timeout), "" if the run did not take place or the check's deadline stopped
+// it (#2044).
 type MapA struct {
 	Map      lang.CoverageMap
 	Ran      []lang.Unit
 	TimedOut bool
 	Problem  string
+	Cause    string
 }
 
 // Maps answers for the coverage map of a tree.
