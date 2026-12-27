@@ -224,9 +224,12 @@ func testEmbeds(named []string, dirs map[string]string) (map[string][]string, er
 	if len(named) == 0 {
 		return files, nil
 	}
-	out, err := exec.Command("go", append([]string{"list", "-test", "-json=ImportPath,TestEmbedFiles,XTestEmbedFiles"}, named...)...).Output()
+	list := exec.Command("go", append([]string{"list", "-test", "-json=ImportPath,TestEmbedFiles,XTestEmbedFiles"}, named...)...)
+	var why bytes.Buffer
+	list.Stderr = &why
+	out, err := list.Output()
 	if err != nil {
-		return nil, fmt.Errorf("go list -test: %w", err)
+		return nil, fmt.Errorf("go list -test: %w\n%s", err, &why)
 	}
 	dec := json.NewDecoder(bytes.NewReader(out))
 	for dec.More() {
@@ -439,7 +442,7 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		u.Read = reads{All: true}
 	}
 	if !u.Read.All {
-		u.Read.Files = append(u.Read.Files, u.embeds...)
+		u.Read.Files = slices.Compact(slices.Sorted(slices.Values(slices.Concat(u.Read.Files, u.embeds))))
 	}
 	if ps := test.ProcessState; ps != nil {
 		u.CPU = ps.UserTime() + ps.SystemTime()
@@ -497,7 +500,7 @@ func readsOf(log []byte, dir, root string) reads {
 			return reads{All: true}
 		}
 		if !filepath.IsAbs(name) {
-			name = filepath.Join(dir, name)
+			name = dir + "/" + name // not cleaned: a ".." after a link leads elsewhere
 		}
 		into := files
 		switch op {
@@ -530,7 +533,8 @@ func readsOf(log []byte, dir, root string) reads {
 }
 
 // followed is the absolute name with the links on its way followed, there or
-// not; not ok if one leads to nothing: what it names may come later.
+// not; not ok if one leads to nothing, or a ".." comes after a name that is
+// not there: what it names may come later.
 func followed(name string) (string, bool) {
 	if target, err := filepath.EvalSymlinks(name); err == nil {
 		return target, true
@@ -538,8 +542,9 @@ func followed(name string) (string, bool) {
 	if _, err := os.Lstat(name); err == nil {
 		return "", false
 	}
-	dir, ok := followed(filepath.Dir(name))
-	return filepath.Join(dir, filepath.Base(name)), ok
+	last := strings.LastIndex(name, "/") // filepath.Dir would clean a ".." away
+	dir, ok := followed(name[:last])
+	return filepath.Join(dir, name[last:]), ok && name[last:] != "/.."
 }
 
 // merged are the blocks a test ran, each once: Child is set on what a child
