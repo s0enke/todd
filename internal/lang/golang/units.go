@@ -43,9 +43,10 @@ func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	var out struct {
 		lang.CoverageMap
 		Times *lang.MapTimes // the map's own is not in JSON
+		Whole []lang.UnitID  // the same
 	}
 	err := json.Unmarshal(stdout, &out)
-	out.CoverageMap.Times = out.Times
+	out.CoverageMap.Times, out.CoverageMap.Whole = out.Times, out.Whole
 	return out.CoverageMap, err
 }
 

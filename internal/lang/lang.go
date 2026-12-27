@@ -60,6 +60,10 @@ type CoverageMap struct {
 	// that ran.
 	Packages map[string]string
 	Times    *MapTimes `json:"-"` // of the run that gave the map, not kept with it; nil: the adapter does not measure them
+	// Whole are the top-level tests that the run that gave the map ran to
+	// their end, passing: it has every data set of theirs (#2060). Not kept
+	// with the map; a test the adapter cannot tell this of is not in it.
+	Whole []UnitID `json:"-"`
 }
 
 // MapTimes is where a coverage map run's time went, by phase (#1511): the
