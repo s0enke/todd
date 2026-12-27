@@ -43,8 +43,9 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		return judge.State{}, false, a.Problem
 	}
 	s = stateOf(a)
-	base.WriteStart(vcs, l, c, root, files, a.Problem == "")
-	_ = covcache.Write(root, seenFile, now) // not saved: the record is of this tree too
+	if base.WriteStart(vcs, l, c, root, files, a.Problem == "") == nil { // else an older record may be there: the next check starts again
+		_ = covcache.Write(root, seenFile, now) // not saved: the record is of this tree too
+	}
 	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", len(a.Ran), "ms", time.Since(begin).Milliseconds())
 	return s, true, ""
 }
