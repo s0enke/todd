@@ -3,6 +3,7 @@ package corpus
 import (
 	"errors"
 	"io/fs"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -23,8 +24,9 @@ func TestReadScenario(t *testing.T) {
 
 	sc, err := Read(dir, "red/a")
 
-	if err != nil || sc.Intent != "one" || len(sc.Steps) != 1 || sc.Steps[0].Cause != "red" {
-		t.Errorf("got %+v, %v; want red/a's one step", sc, err)
+	want := Scenario{Intent: "one", Steps: []Step{{Kind: "edit", Expect: "allow", Cause: "red", After: "green"}}}
+	if err != nil || !reflect.DeepEqual(sc, want) {
+		t.Errorf("got %+v, %v; want %+v", sc, err, want)
 	}
 	for id, want := range map[string]string{
 		"red/typo":   "intnet",

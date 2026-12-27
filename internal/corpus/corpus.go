@@ -172,6 +172,28 @@ func Catalogue(dir string) (map[string]Scenario, []string, error) {
 	return catalogue, ids, err
 }
 
+// IDs are the ids of the scenarios in the corpus dir, sorted: the paths of
+// their files in its catalogue folder, none of them opened (#1527). A file
+// that is no scenario's is an error, never one that runs nothing.
+func IDs(dir string) ([]string, error) {
+	root := filepath.Join(dir, "catalogue")
+	var ids []string
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path) // path is below root
+		id, ok := strings.CutSuffix(filepath.ToSlash(rel), ".yaml")
+		if !ok || strings.Count(id, "/") != 1 {
+			return fmt.Errorf("%s: want a scenario's file, <group>/<name>.yaml", path)
+		}
+		ids = append(ids, id)
+		return nil
+	})
+	slices.Sort(ids)
+	return ids, err
+}
+
 // Read is the scenario id of the corpus dir, from its own catalogue file: no
 // other scenario's is opened, so a test that reads one depends on one (#1527).
 // The file holds the one entry its path names.
