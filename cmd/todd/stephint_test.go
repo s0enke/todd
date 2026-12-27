@@ -10,7 +10,7 @@ import (
 // The hint leads with the tests' result after the edit, in capitals, and
 // says the step in words (#1451): the cause alone reads as the tree's state.
 func TestStepHint(t *testing.T) {
-	const stub = "\nnext: if the build misses new code, add only a stub that builds, so that a test fails on an assertion. Then write the real code." +
+	const stub = "\nnext: if the build misses new production code, add only a stub that builds, so that a test fails on an assertion. Then write the real code." +
 		"\nA production edit from amber straight to green is denied, unless the test files are those of the last green."
 	const removal = "Removal: calc test_sub went red. Next: delete exactly these tests, or the lines in them that pin the removed behaviour."
 	for _, c := range []struct {
@@ -27,7 +27,7 @@ func TestStepHint(t *testing.T) {
 		{"refactor", lang.Production, "refactor", "green", "", "todd allow · tests now: GREEN (refactor)"},
 		{"test edit, also from red", lang.Test, "refactor", "green", "", "todd allow · tests now: GREEN (the tests still detect what they did)"},
 		{"test added", lang.Test, "test-added", "green", "", "todd allow · tests now: GREEN (test-added)"},
-		{"amber to red", lang.Production, "amber", "red", "", "todd allow · tests now: RED (red phase: a test still fails; make it pass next)"},
+		{"amber to red", lang.Production, "amber", "red", "", "todd allow · tests now: RED (red phase: a test fails; make it pass next)"},
 		{"test edit, no build", lang.Test, "amber", "amber/compile-error", "", "todd allow · tests now: AMBER (the code does not build)" + stub},
 		{"production, no build", lang.Production, "amber", "amber/compile-error", "", "todd allow · tests now: AMBER (the code does not build)" + stub},
 		{"another amber", lang.Test, "amber", "amber/panic", "", "todd allow · tests now: AMBER (panic)"},

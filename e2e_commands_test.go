@@ -76,7 +76,7 @@ func TestProdEditAllowedWhileAmber(t *testing.T) {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
 	wantAllow(t, stdout, "todd allow · tests now: AMBER (the code does not build)"+
-		"\nnext: if the build misses new code, add only a stub that builds, so that a test fails on an assertion. Then write the real code."+
+		"\nnext: if the build misses new production code, add only a stub that builds, so that a test fails on an assertion. Then write the real code."+
 		"\nA production edit from amber straight to green is denied, unless the test files are those of the last green.")
 }
 

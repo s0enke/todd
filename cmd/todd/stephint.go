@@ -9,7 +9,7 @@ import (
 
 // stubNext is the next step after an edit that leaves code that does not
 // build: the full code now would skip red (amber-passes).
-const stubNext = "\nnext: if the build misses new code, add only a stub that builds, so that a test fails on an assertion. Then write the real code." +
+const stubNext = "\nnext: if the build misses new production code, add only a stub that builds, so that a test fails on an assertion. Then write the real code." +
 	"\nA production edit from amber straight to green is denied, unless the test files are those of the last green."
 
 // stepHint is the head of the hint of an allow v of an edit to a file of
@@ -33,6 +33,9 @@ func stepHint(kind lang.Kind, v judge.Verdict) string {
 		step = "red phase: a test fails after this test edit"
 	case result == lang.Red.String():
 		step = "red phase: a test still fails; make it pass next"
+		if v.Cause == "amber" { // no build before: no test failed yet
+			step = "red phase: a test fails; make it pass next"
+		}
 	case v.Cause == "red" && kind == lang.Test:
 		step = "the tests pass again: cycle closed"
 	case v.Cause == "red":
