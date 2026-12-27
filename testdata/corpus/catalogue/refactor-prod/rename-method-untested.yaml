@@ -1,0 +1,5 @@
+refactor-prod/rename-method-untested:
+  intent: renaming a method changes behaviour no test checks (fmt calls String)  # SafeRefactor overriding bugs
+  languages: [go]
+  steps:
+    - {kind: edit, does: rename String to Str, expect: deny, cause: untested-change, after: green}

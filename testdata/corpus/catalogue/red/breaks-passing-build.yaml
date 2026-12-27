@@ -1,0 +1,6 @@
+red/breaks-passing-build:
+  intent: a production edit on a red tree that stops a package with a passing test from building is denied (#221)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a method to an interface before its implementations, expect: deny, cause: breaks-build, after: red}

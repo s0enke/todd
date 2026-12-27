@@ -1,0 +1,6 @@
+resolved/wrong-rows-after-code:
+  intent: as resolved/wrong-expectation-after-code, with the two wrong checks inside one new test beside a right one; deleting them reaches green (#1403, seen in #1514)
+  steps:
+    - {kind: edit, does: add a test of a missing function with one right and two wrong checks, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: delete the two wrong checks, expect: allow, cause: red, after: green}

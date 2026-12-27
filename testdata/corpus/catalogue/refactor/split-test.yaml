@@ -1,0 +1,4 @@
+refactor/split-test:
+  intent: split a test that checks two functions into one test per function  # POD003 test-split-into-smaller-tests
+  steps:
+    - {kind: edit, does: split the test in two, expect: allow, cause: refactor, after: green}

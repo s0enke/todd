@@ -1,0 +1,4 @@
+refactor/new-test-passes-at-once:
+  intent: a test that passes at once and detects no mutant the other tests miss is allowed, as redundant (Q58, #97)  # POD negative added-tests-and-assertions
+  steps:
+    - {kind: edit, does: add a second test that passes at once, expect: allow, cause: test-redundant, after: green}

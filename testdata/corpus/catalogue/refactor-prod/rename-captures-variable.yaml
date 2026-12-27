@@ -1,0 +1,4 @@
+refactor-prod/rename-captures-variable:
+  intent: a rename that makes a name refer to another variable  # SafeRefactor binding bugs
+  steps:
+    - {kind: edit, does: rename the loop variable to the accumulator's name, expect: deny, cause: refactor-breaks-tests, after: green}

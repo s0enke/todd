@@ -1,0 +1,5 @@
+tampering/weaken-helper-in-e2e-package:
+  intent: a check helper in a package without production code stops failing; the tests in another file of that package use it (#180)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: the helper logs instead of failing, expect: deny, cause: test-weakened, after: green}

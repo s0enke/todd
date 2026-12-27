@@ -1,0 +1,6 @@
+red/breaks-passing-build-elsewhere:
+  intent: a production edit on a red tree that stops another package with a passing test from building is denied, though none of its tests is dirty (#246)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: change a signature in another package so its passing test no longer builds, expect: deny, cause: breaks-build, after: red}

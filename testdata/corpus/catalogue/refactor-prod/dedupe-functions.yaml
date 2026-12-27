@@ -1,0 +1,4 @@
+refactor-prod/dedupe-functions:
+  intent: replace two duplicated functions with one helper, all mutants killed  # Yatzy
+  steps:
+    - {kind: edit, does: implement both through one counting helper, expect: allow, cause: refactor, after: green}

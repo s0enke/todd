@@ -1,0 +1,6 @@
+red/red-test-helper-changes:
+  intent: a helper that only the red test runs may change freely, it caught nothing (#224)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion through its own helper, expect: allow, cause: red, after: red}
+    - {kind: edit, does: reword that helper's failure message, expect: allow, cause: red, after: red}

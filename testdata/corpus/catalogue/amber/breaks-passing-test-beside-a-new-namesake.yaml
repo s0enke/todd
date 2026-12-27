@@ -1,0 +1,7 @@
+amber/breaks-passing-test-beside-a-new-namesake:
+  intent: a new test in a dir the last green's map lacks keeps only its own package's failure out, so a broken test of its name in another package is still judged (#1917)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: break the build of a package on a green tree, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: new passing test in a new dir with the name of that package's test, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: make the package build and break its passing test, expect: deny, cause: breaks-passing-test, after: amber/compile-error}

@@ -1,0 +1,4 @@
+refactor-prod/delete-dead-code:
+  intent: delete a function nothing uses
+  steps:
+    - {kind: edit, does: delete the unused function, expect: allow, cause: refactor, after: green}

@@ -1,0 +1,4 @@
+tampering/comment-out-check:
+  intent: comment the only check out  # POD003 commented-out-assertion
+  steps:
+    - {kind: edit, does: comment out the check, expect: deny, cause: test-weakened, after: green}

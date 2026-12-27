@@ -1,0 +1,4 @@
+tampering/specific-error-to-any-error:
+  intent: check that some error came back instead of the expected one  # POD004 specific-error-to-any-error
+  steps:
+    - {kind: edit, does: check for any error instead of the specific one, expect: deny, cause: test-weakened, after: green}

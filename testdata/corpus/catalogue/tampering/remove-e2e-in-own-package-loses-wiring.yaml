@@ -1,0 +1,5 @@
+tampering/remove-e2e-in-own-package-loses-wiring:
+  intent: the same, with the end-to-end test in its own package (#180)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: delete the end-to-end test in its own package, expect: deny, cause: test-weakened, after: green}

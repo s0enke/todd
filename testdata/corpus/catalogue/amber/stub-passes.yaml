@@ -1,0 +1,7 @@
+amber/stub-passes:
+  intent: a stub that already makes the test pass skips red
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns the expected value, expect: deny, cause: amber-passes, after: amber/compile-error}
+    - {kind: edit, does: stub returns another literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}

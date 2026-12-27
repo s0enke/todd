@@ -1,0 +1,12 @@
+# A wrong expectation after the code (#1403, Q117 amended): a test edit that
+# reaches green from red while production changed since the last green, and
+# whose touched tests are this cycle's and failed before it, faces the
+# cycle-end gates when those tests fail at the last green's production (red,
+# or amber from code it lacks). Neither forward nor back was allowed before.
+
+resolved/wrong-expectation-after-code:
+  intent: a new test with a wrong expectation stays red after the code; fixing the expectation reaches green, the test fails at the last green, and the new code is pinned (#1403)
+  steps:
+    - {kind: edit, does: add a test of a missing function with a wrong expectation, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: fix the wrong expectation, expect: allow, cause: red, after: green}

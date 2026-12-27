@@ -1,0 +1,10 @@
+# Over-implementation (#7): a production edit that turns red -> green is
+# denied when a line it changed is uncovered or has an undetected mutant.
+
+over-implemented/extra-branch:
+  intent: the implementation adds a guard no test demands
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: implementation with a guard for negative input, expect: deny, cause: over-implemented, after: red}
+    - {kind: edit, does: implementation without the guard, expect: allow, cause: red, after: green}

@@ -1,0 +1,5 @@
+bash/multi-file-refactor:
+  intent: a refactor of two production files in one Bash call, as a tool makes it, is kept green -> green
+  languages: [toy]
+  steps:
+    - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}

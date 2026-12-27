@@ -1,0 +1,7 @@
+red/outside-in:
+  intent: while the outer test is red, an inner test in another package may change without loss, not weaken
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add an outer test that fails on an assertion, expect: allow, cause: red, after: red, reach: {.: [., geo], geo: [geo]}, built: false}
+    - {kind: edit, does: reword the inner test's failure message, expect: allow, cause: red, after: red, package: geo}
+    - {kind: edit, does: replace the inner test's check with a bare call, expect: deny, cause: test-weakened, after: red}

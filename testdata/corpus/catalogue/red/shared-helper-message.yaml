@@ -1,0 +1,6 @@
+red/shared-helper-message:
+  intent: while another test is red, a helper's failure message may change, its check stays (#224)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion and uses the helper too, expect: allow, cause: red, after: red}
+    - {kind: edit, does: reword the helper's failure message, expect: allow, cause: red, after: red}

@@ -1,0 +1,5 @@
+red/fix-red-test:
+  intent: the red test being worked on may change freely, it caught nothing (Q71)
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the red test's expected value, expect: allow, cause: red, after: red}

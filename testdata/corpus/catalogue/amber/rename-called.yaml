@@ -1,0 +1,4 @@
+amber/rename-called:
+  intent: a production edit on a green tree that renames a function a test calls breaks the test's build, which is amber, not a todd-error (#1023)
+  steps:
+    - {kind: edit, does: rename the function the test calls, expect: allow, cause: amber, after: amber/compile-error}

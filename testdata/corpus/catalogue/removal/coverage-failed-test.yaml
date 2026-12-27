@@ -1,0 +1,5 @@
+removal/coverage-failed-test:
+  intent: as removal/hollow-broken-test, with the broken test one that fails under coverage and passes plainly at the last green (#118); it alone detected a remaining function's mutant there, so deleting it is denied (roborev 1429, #1505)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test whole, expect: deny, cause: test-weakened, after: red}

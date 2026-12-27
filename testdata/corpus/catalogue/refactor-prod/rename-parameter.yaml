@@ -1,0 +1,4 @@
+refactor-prod/rename-parameter:
+  intent: rename a parameter
+  steps:
+    - {kind: edit, does: rename the parameter, expect: allow, cause: refactor, after: green}

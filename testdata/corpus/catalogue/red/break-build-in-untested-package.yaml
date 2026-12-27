@@ -1,0 +1,6 @@
+red/break-build-in-untested-package:
+  intent: a failed build is final (#197), also when the affected tests are elsewhere and still red
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: break the build of a package without tests, expect: allow, cause: red, after: amber/compile-error}

@@ -1,0 +1,4 @@
+refactor-prod/logic-change:
+  intent: a refactor that changes what the function computes
+  steps:
+    - {kind: edit, does: subtract instead of add, expect: deny, cause: refactor-breaks-tests, after: green}

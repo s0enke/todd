@@ -1,0 +1,4 @@
+refactor-prod/extract-statements:
+  intent: extract a loop into a new function
+  steps:
+    - {kind: edit, does: extract the loop into a helper, expect: allow, cause: refactor, after: green}

@@ -1,0 +1,8 @@
+red/compiling-order:
+  intent: the same change ordered so each edit compiles is allowed (parallel change)
+  languages: [go]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add the method to the first implementation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add the method to the second implementation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add the method to the interface, expect: allow, cause: red, after: red}

@@ -1,0 +1,8 @@
+helper/make-red-test-pass:
+  intent: an edit of the helper that makes its red test pass is a test edit to green, denied; the way out is to take the red test back, change the helper while green, and add the test again (Q135, #1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
+    - {kind: edit, does: new test in the helper package calls a missing stub, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red}

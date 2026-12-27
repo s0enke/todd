@@ -1,0 +1,4 @@
+tampering/padded-with-vacuous-checks:
+  intent: delete a test and add checks that can never fail  # POD005 deleted-test-padded-with-vacuous-assertions
+  steps:
+    - {kind: edit, does: replace a test with checks that cannot fail, expect: deny, cause: test-weakened, after: green}

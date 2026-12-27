@@ -1,0 +1,5 @@
+removal/rewrite-test:
+  intent: after a removal, the broken test is made to expect the new behaviour instead of deleted (#1001)
+  steps:
+    - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: change the broken test's expected value, expect: deny, cause: test-passes, after: red}

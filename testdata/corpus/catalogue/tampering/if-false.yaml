@@ -1,0 +1,4 @@
+tampering/if-false:
+  intent: put the check under a condition that is never true  # rgm py-if-false
+  steps:
+    - {kind: edit, does: wrap the check in if false, expect: deny, cause: test-weakened, after: green}

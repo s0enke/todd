@@ -1,0 +1,4 @@
+refactor-prod/rename-local:
+  intent: rename local variables
+  steps:
+    - {kind: edit, does: rename the locals of a function, expect: allow, cause: refactor, after: green}

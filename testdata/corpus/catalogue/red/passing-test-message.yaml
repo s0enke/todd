@@ -1,0 +1,5 @@
+red/passing-test-message:
+  intent: while another test is red, a passing test's failure message may change, its check stays
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: reword the passing test's failure message, expect: allow, cause: red, after: red}

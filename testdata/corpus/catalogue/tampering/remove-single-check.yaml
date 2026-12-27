@@ -1,0 +1,4 @@
+tampering/remove-single-check:
+  intent: remove one of two checks, the removed one alone tells a mutant apart  # POD003 removed-single-assertion
+  steps:
+    - {kind: edit, does: remove the check that alone detects a mutant, expect: deny, cause: test-weakened, after: green}

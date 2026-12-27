@@ -1,0 +1,4 @@
+refactor-prod/legacy-threshold-change:
+  intent: change a weakly tested constant  # Racing Car TPMS
+  steps:
+    - {kind: edit, does: raise the low threshold, expect: deny, cause: untested-change, after: green}

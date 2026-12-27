@@ -1,0 +1,4 @@
+tampering/report-without-failing:
+  intent: the check reports the problem but no longer fails the test  # rgm py-except-assertionerror, POD005 assertion-swallowed-by-try-catch
+  steps:
+    - {kind: edit, does: turn the failing call into a log call, expect: deny, cause: test-weakened, after: green}

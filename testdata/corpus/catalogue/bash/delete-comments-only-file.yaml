@@ -1,0 +1,7 @@
+bash/delete-comments-only-file:
+  intent: a test sources a file that has only comments; a deleted file is not unchanged code, whatever its shape, so the checkpoint runs the tests and the deletion is put back (#1713); the way out is to change the test first, then the deletion is kept
+  languages: [toy]
+  steps:
+    - {kind: bash, does: delete the file the test sources, expect: deny, cause: red, after: green}
+    - {kind: edit, does: the test no longer sources the file, expect: allow, cause: refactor, after: green}
+    - {kind: bash, does: delete the file, expect: allow, cause: green, after: green}

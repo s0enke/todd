@@ -1,0 +1,4 @@
+refactor/inline-provider:
+  intent: turn a table of examples back into plain checks
+  steps:
+    - {kind: edit, does: replace the table with one check per example, expect: allow, cause: refactor, after: green}

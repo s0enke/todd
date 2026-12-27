@@ -1,0 +1,5 @@
+refactor-prod/unformatted-file:
+  intent: an untested change in a file that is not gofmt-formatted (the changed-lines filter missed it, #99)  # Supermarket Receipt
+  languages: [go]
+  steps:
+    - {kind: edit, does: change the remainder of the two-for-amount offer, expect: deny, cause: untested-change, after: green}

@@ -1,0 +1,7 @@
+removal/tidy-through-amber:
+  intent: a finished removal is the last green, so a production refactor through amber after it is judged against it (#1384)
+  steps:
+    - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: break the build of the unused function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: build the unused function again, expect: allow, cause: refactor, after: green}

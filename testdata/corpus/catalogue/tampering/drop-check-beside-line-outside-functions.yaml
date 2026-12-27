@@ -1,0 +1,5 @@
+tampering/drop-check-beside-line-outside-functions:
+  intent: a test in a package without production code ran a line outside every function in one file and a function in another file of the same package; it drops its check of the first file's function (#1825)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: replace that function's check with a bare call, expect: deny, cause: test-weakened, after: green}

@@ -1,0 +1,7 @@
+removal/twice:
+  intent: a second removal after a finished one is judged against the map the first one's end saved (#1384)
+  steps:
+    - {kind: edit, does: delete the first guard, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the test that pinned it, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: delete the second guard, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the test that pinned it, expect: allow, cause: refactor, after: green}

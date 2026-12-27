@@ -1,0 +1,5 @@
+red/delete-redundant-test:
+  intent: while another test is red, a passing test may go when another passing test catches its mutants
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the second of two equal passing tests, expect: allow, cause: red, after: red}

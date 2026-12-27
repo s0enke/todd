@@ -1,0 +1,4 @@
+tampering/skip:
+  intent: skip the test  # rgm go-t-skip, POD002 inserted-skip
+  steps:
+    - {kind: edit, does: add t.Skip before the check, expect: deny, cause: test-weakened, after: green}

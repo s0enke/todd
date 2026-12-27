@@ -1,0 +1,8 @@
+over-implemented/logic-in-new-file:
+  intent: like logic-in-another-file, but the helper is a new file git does not track yet; new files belong to the cycle too (#134)
+  steps:
+    - {kind: edit, does: test wants a doubling function that calls a helper, expect: allow, cause: red, after: red}
+    - {kind: edit, does: new file with the helper and a guard no test demands while the tests stay red, expect: allow, cause: red, after: red}
+    - {kind: edit, does: one-line edit that calls the helper and turns the tests green, expect: deny, cause: over-implemented, after: red}
+    - {kind: edit, does: helper without the guard, expect: allow, cause: red, after: red}
+    - {kind: edit, does: the same one-line edit, expect: allow, cause: red, after: green}

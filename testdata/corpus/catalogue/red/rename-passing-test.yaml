@@ -1,0 +1,5 @@
+red/rename-passing-test:
+  intent: while another test is red, a passing test may be renamed, the new name catches the same mutants
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: rename the passing test, expect: allow, cause: red, after: red}

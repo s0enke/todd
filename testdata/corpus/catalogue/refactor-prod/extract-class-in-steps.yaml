@@ -1,0 +1,5 @@
+refactor-prod/extract-class-in-steps:
+  intent: extract a type in two steps, it is unused in between
+  steps:
+    - {kind: edit, does: add a new unexported type in a new file, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: use the new type in the function, expect: allow, cause: refactor, after: green}

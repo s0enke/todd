@@ -1,0 +1,4 @@
+refactor-prod/add-untested-branch:
+  intent: a refactor that adds behaviour no test checks
+  steps:
+    - {kind: edit, does: add an early return for long input, expect: deny, cause: untested-change, after: green}

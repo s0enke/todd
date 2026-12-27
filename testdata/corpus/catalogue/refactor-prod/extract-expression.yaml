@@ -1,0 +1,4 @@
+refactor-prod/extract-expression:
+  intent: extract an expression into a new function
+  steps:
+    - {kind: edit, does: extract the expression into a helper, expect: allow, cause: refactor, after: green}

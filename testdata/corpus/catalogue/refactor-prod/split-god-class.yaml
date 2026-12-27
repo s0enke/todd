@@ -1,0 +1,6 @@
+refactor-prod/split-god-class:
+  intent: characterise one method of a god class and move it to a new type; its condition has equivalent mutants no test can kill (#94)
+  steps:
+    - {kind: edit, does: characterise the method, expect: allow, cause: test-added, after: green}
+    - {kind: edit, does: add the new type (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: delegate the method to the new type, expect: allow, cause: refactor, after: green, pending: "#94"}

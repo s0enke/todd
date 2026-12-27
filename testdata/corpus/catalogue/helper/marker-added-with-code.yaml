@@ -1,0 +1,5 @@
+helper/marker-added-with-code:
+  intent: one edit marks a dir that was production at the last green as a testing helper and adds code no test runs; a file is test code only if the last green marks its dir too, so the edit meets the production gate (Q104, #1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: mark a production dir as a testing helper and add an untested function, expect: deny, cause: untested-change, after: green}

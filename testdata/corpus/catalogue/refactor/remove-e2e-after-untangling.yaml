@@ -1,0 +1,4 @@
+refactor/remove-e2e-after-untangling:
+  intent: after untangling, unit tests with the other part stubbed cover the parts and the wiring, so the end-to-end test written first can go  # maintainer, 2026-10-20
+  steps:
+    - {kind: edit, does: delete the end-to-end test, expect: allow, cause: refactor, after: green}

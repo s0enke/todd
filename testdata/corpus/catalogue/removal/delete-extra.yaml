@@ -1,0 +1,5 @@
+removal/delete-extra:
+  intent: after a removal, a test it did not break is deleted too (#1001)
+  steps:
+    - {kind: edit, does: delete the code the test pins, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete a test the removal did not break, expect: deny, cause: test-weakened, after: red}

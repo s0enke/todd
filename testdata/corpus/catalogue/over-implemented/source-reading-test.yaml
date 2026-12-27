@@ -1,0 +1,5 @@
+over-implemented/source-reading-test:
+  intent: a test that only reads the source never runs it, so it does not vouch for its lines; mutants there are tried only against tests that run them (#118)
+  steps:
+    - {kind: edit, does: test in another package reads the source and wants the negation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implementation the test reads but never runs, expect: deny, cause: over-implemented, after: red}

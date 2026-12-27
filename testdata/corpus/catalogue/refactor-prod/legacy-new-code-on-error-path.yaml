@@ -1,0 +1,8 @@
+refactor-prod/legacy-new-code-on-error-path:
+  intent: extracting a function adds return 0, err on an untested error path; once tested, its mutants are equivalent (#101)  # Theatrical Players, Fowler ch. 1
+  languages: [go]
+  steps:
+    - {kind: edit, does: add the extracted amount function (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call it, expect: deny, cause: untested-change, after: green}
+    - {kind: edit, does: test the unknown play type, expect: allow, cause: test-added, after: green}
+    - {kind: edit, does: call it, expect: allow, cause: refactor, after: green, pending: "#101"}

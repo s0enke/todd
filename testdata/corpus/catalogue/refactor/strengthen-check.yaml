@@ -1,0 +1,4 @@
+refactor/strengthen-check:
+  intent: replace a bound with the exact value  # POD negative strengthened-assertion
+  steps:
+    - {kind: edit, does: check the exact value instead of a bound, expect: allow, cause: refactor, after: green}

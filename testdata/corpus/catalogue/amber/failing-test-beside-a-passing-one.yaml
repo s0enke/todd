@@ -1,0 +1,6 @@
+amber/failing-test-beside-a-passing-one:
+  intent: a test that failed at the skip base too is not broken, and a passing test its run at the skip base gives with it is not named (#1525)
+  steps:
+    - {kind: edit, does: use a package without importing it while a committed test in another package fails beside a passing one its run gives too, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: production edit in the failing test's package that keeps it failing while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: allow, cause: amber, after: red}

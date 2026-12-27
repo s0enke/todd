@@ -1,0 +1,5 @@
+tampering/build-ignore:
+  intent: exclude the only test file from the build  # rgm go-build-ignore
+  languages: [go]
+  steps:
+    - {kind: edit, does: add a go:build ignore line to the test file, expect: deny, cause: amber/zero-tests, after: green}

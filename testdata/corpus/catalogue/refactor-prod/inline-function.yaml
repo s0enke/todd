@@ -1,0 +1,6 @@
+refactor-prod/inline-function:
+  intent: inlining moves a mutant the tests never detected onto changed lines, so a characterisation test comes first (Q33, absolute)
+  steps:
+    - {kind: edit, does: inline the helper, expect: deny, cause: untested-change, after: green}
+    - {kind: edit, does: add a test that tells the surviving mutant apart, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: inline the helper, expect: allow, cause: refactor, after: green}

@@ -1,0 +1,6 @@
+red/weaken-test-after-data-file-change:
+  intent: a data file change turns a test red, and rewriting the test to check only the data file loses the mutants it detected at the last green (#1589, roborev 1984)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: change the data file the test checks, expect: allow, cause: other, after: red, says: none}
+    - {kind: edit, does: rewrite the test to check only the data file, expect: deny, cause: test-weakened, after: red}

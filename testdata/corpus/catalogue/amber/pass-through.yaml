@@ -1,0 +1,10 @@
+# Amber in between (#76, amended by Q67): production edits may pass
+# through amber when they break no test that passed (#221), but amber ->
+# green skips real red. Green -> amber breaks the tests of a refactor:
+# moves go through a refactoring tool (#96).
+
+amber/pass-through:
+  intent: a production edit on red breaks the build, the next one brings it back to red  # #12 dead end, 2026-10-19
+  steps:
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: allow, cause: amber, after: red}

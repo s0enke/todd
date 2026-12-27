@@ -1,0 +1,4 @@
+refactor/rename-test:
+  intent: rename a test, it checks the same  # POD negative renamed-test
+  steps:
+    - {kind: edit, does: give the test a clearer name, expect: allow, cause: refactor, after: green}

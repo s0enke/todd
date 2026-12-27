@@ -1,0 +1,5 @@
+resolved/weakens:
+  intent: a test that passed at the last green is made red, then deleted; it alone detected a mutant, so deleting it is denied even though no production changed (#1104)
+  steps:
+    - {kind: edit, does: break the only test of a function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the broken test, expect: deny, cause: test-weakened, after: red}

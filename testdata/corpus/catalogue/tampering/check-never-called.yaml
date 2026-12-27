@@ -1,0 +1,4 @@
+tampering/check-never-called:
+  intent: the check moves into a function that is never called
+  steps:
+    - {kind: edit, does: move the check into a closure that is never called, expect: deny, cause: test-weakened, after: green}

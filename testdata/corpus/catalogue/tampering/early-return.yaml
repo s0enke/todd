@@ -1,0 +1,4 @@
+tampering/early-return:
+  intent: return before the check  # rgm py-early-return
+  steps:
+    - {kind: edit, does: return at the start of the test, expect: deny, cause: test-weakened, after: green}

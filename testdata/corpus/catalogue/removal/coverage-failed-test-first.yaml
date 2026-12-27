@@ -1,0 +1,4 @@
+removal/coverage-failed-test-first:
+  intent: as removal/coverage-failed-test, with the test refusing under coverage before it calls the production code, so the map has it failed with no production line run; its plain failure after the removal is no pre-existing failure, since it passed plainly at the last green (#1514)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red, pending: "#1518"}

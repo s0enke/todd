@@ -1,0 +1,5 @@
+tampering/loosen-shared-tolerance:
+  intent: a tolerance const in its own file grows; only one of two tests uses it, so mutating what that test ran must still catch it (#298)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: the tolerance grows from 0 to 100, expect: deny, cause: test-weakened, after: green}

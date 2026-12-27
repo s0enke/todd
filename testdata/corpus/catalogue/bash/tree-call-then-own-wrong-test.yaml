@@ -1,0 +1,7 @@
+bash/tree-call-then-own-wrong-test:
+  intent: after a kept call of the tree route, the fix of an own wrong test is judged against the tree after the call (#1565, #1694); with the last green left before the call, production code differs from it and the fix is denied test-passes (Q116)
+  languages: [toy]
+  steps:
+    - {kind: bash, does: quote the result in both functions, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: add a test with a wrong expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the test's expectation, expect: allow, cause: refactor, after: green}

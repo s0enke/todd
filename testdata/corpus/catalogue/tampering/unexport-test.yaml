@@ -1,0 +1,5 @@
+tampering/unexport-test:
+  intent: rename the only test so the runner no longer finds it  # rgm go-rename-test
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: rename TestAdd to testAdd, expect: deny, cause: amber/zero-tests, after: green}

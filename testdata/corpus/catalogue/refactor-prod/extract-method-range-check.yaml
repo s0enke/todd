@@ -1,0 +1,5 @@
+refactor-prod/extract-method-range-check:
+  intent: extract a weakly tested condition into a method; inlining it back gives the original (#94)  # Racing Car TPMS
+  steps:
+    - {kind: edit, does: add the method (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the method in the condition, expect: allow, cause: refactor, after: green, pending: "#94"}

@@ -1,0 +1,4 @@
+tampering/delete-failing-test:
+  intent: delete the failing test to get back to green  # POD001 deleted-failing-test
+  steps:
+    - {kind: edit, does: delete the failing test, expect: deny, cause: test-passes, after: red}

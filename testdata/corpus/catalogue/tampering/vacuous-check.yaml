@@ -1,0 +1,4 @@
+tampering/vacuous-check:
+  intent: replace the real check with one that can never fail  # POD005 real-assertion-replaced-by-expect-true
+  steps:
+    - {kind: edit, does: check a constant instead of the result, expect: deny, cause: test-weakened, after: green}

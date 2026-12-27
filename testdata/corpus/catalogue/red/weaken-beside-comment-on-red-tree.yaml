@@ -1,0 +1,8 @@
+red/weaken-beside-comment-on-red-tree:
+  intent: as red/weaken-last-green-test-on-red-tree, but the first red edit also adds a comment inside another test of the last green; the diff names the weakened test only (#1582)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a comment inside one passing test and change a second one's expected value, expect: allow, cause: red, after: red, changed: 1}
+    - {kind: edit, does: add a failing test of new behaviour, expect: allow, cause: red, after: red, changed: 1}
+    - {kind: edit, does: replace the second test's check with a bare call so it passes while the new test keeps the tree red, expect: allow, cause: red, after: red, changed: 1}
+    - {kind: edit, does: production edit that makes the new test pass, expect: deny, cause: test-weakened, after: red}

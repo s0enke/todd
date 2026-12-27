@@ -1,0 +1,4 @@
+removal/break-other:
+  intent: a deletion breaks a test that never ran the deleted line; the deny names it (#1002)
+  steps:
+    - {kind: edit, does: delete a line a test needs but never ran, expect: deny, cause: refactor-breaks-tests, after: green}
