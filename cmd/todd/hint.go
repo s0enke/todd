@@ -17,11 +17,15 @@ import (
 const listed = 10
 
 // allowContext is the hint an allow gives the agent (#173): its cause and
-// the tests' result after the edit. When the check's log has pass-2
-// mutants, it lists them too, costliest first (#250): each reached pass 2
-// because its own package's tests missed it.
+// the tests' result after the edit, then the pass-2 mutants.
 func allowContext(v judge.Verdict, log []byte) string {
-	head := "todd allow: " + v.Cause + " · after: " + v.After
+	return "todd allow: " + v.Cause + " · after: " + v.After + pass2Hint(log)
+}
+
+// pass2Hint lists the pass-2 mutants of a check's log on lines of their
+// own, costliest first (#250): each reached pass 2 because its own
+// package's tests missed it. "" with none.
+func pass2Hint(log []byte) string {
 	type mutant struct {
 		at, pkg, test string
 		took          time.Duration
@@ -58,11 +62,11 @@ func allowContext(v judge.Verdict, log []byte) string {
 		total += took
 	}
 	if len(mutants) == 0 {
-		return head
+		return ""
 	}
 	slices.SortStableFunc(mutants, func(a, b *mutant) int { return cmp.Compare(b.took, a.took) })
 	var s strings.Builder
-	fmt.Fprintf(&s, "%s\ntodd: %d mutant(s) needed pass 2 (%s): their own package's tests miss them.\n", head, len(mutants), total)
+	fmt.Fprintf(&s, "\ntodd: %d mutant(s) needed pass 2 (%s): their own package's tests miss them.\n", len(mutants), total)
 	for _, m := range mutants[:min(listed, len(mutants))] {
 		by := "no test catches it (" + m.took.String() + ")"
 		if m.test != "" {
