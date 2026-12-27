@@ -290,7 +290,10 @@ func Fixtures(dir, language string) ([]string, error) {
 // naming every one without a catalogue scenario (#933).
 func ScenarioFixtures(dir, language string) ([]string, error) {
 	ids, err := Fixtures(dir, language)
-	scenarios, _ := IDs(dir) // unreadable: no scenario, every fixture an orphan
+	scenarios, listErr := IDs(dir)
+	if listErr != nil && !os.IsNotExist(listErr) { // no catalogue: every fixture an orphan
+		return ids, listErr
+	}
 	var orphans []string
 	for _, id := range ids {
 		if !slices.Contains(scenarios, id) {

@@ -9,7 +9,8 @@ import (
 
 // ScenarioFixtures compares ids and opens no scenario's file and no fixture:
 // the test that asks for the ids depends on none of their contents (#1527).
-// Links to nowhere, which no open or stat gets through, give no error.
+// Links to nowhere, which can't be opened, give no error. An lstat of one
+// succeeds, so this does not show that no fixture's state is asked for.
 func TestScenarioFixturesOpenNoScenario(t *testing.T) {
 	dir := t.TempDir()
 	put(t, dir, map[string]string{"catalogue/red/a.yaml": "{", "toy/fixtures/red/a.yaml": "{"})
