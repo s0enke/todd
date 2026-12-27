@@ -24,7 +24,7 @@ func TestBashWriteAllowAnswersWithTheHintAndTheLog(t *testing.T) {
 		HookSpecificOutput struct{ HookEventName, AdditionalContext string }
 	}
 	decode(t, out, &got)
-	if got.Decision != "" || got.HookSpecificOutput.HookEventName != "PostToolUse" || !strings.HasPrefix(got.HookSpecificOutput.AdditionalContext, "todd allow: red") {
+	if got.Decision != "" || got.HookSpecificOutput.HookEventName != "PostToolUse" || !strings.HasPrefix(got.HookSpecificOutput.AdditionalContext, "todd allow · tests now: RED (red phase: a test fails after this test edit)") {
 		t.Errorf("answer %q, want the allow's hint as PostToolUse context", out)
 	}
 	if !strings.Contains(got.SystemMessage, `"msg":"check"`) {

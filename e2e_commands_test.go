@@ -75,7 +75,10 @@ func TestProdEditAllowedWhileAmber(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	wantAllow(t, stdout, "todd allow: amber · after: amber/compile-error")
+	wantAllow(t, stdout, "todd allow · tests now: AMBER (the code does not build)"+
+		"\nnext: if a new test waits for this code, add only a stub that builds, so that the test fails on an assertion. Then write the real code."+
+		"\nIf this is a refactor and no test file changed, finish the change: a stub would break passing tests."+
+		"\nA production edit from amber straight to green is denied, unless the test files are those of the last green.")
 }
 
 // A test edit is checked in a shadow copy: it must lead to red.
@@ -83,9 +86,9 @@ func TestTestEditThroughHook(t *testing.T) {
 	t.Parallel()
 	green := toyAddTest(`[ "$(add 2 3)" = 5 ]`)
 	cases := []struct {
-		name, old, new, want string // want "todd allow: ..." = allow hint, else deny cause
+		name, old, new, want string // want "todd allow · ..." = allow hint, else deny cause
 	}{
-		{"ends green, no mutant lost", `= 5 ]`, `-eq 5 ]`, "todd allow: refactor · after: green"},
+		{"ends green, no mutant lost", `= 5 ]`, `-eq 5 ]`, "todd allow · tests now: GREEN (no detection was lost)"},
 		{"ends green, a mutant lost", "\t[ \"$(add 2 3)\" = 5 ]", "\treturn 0\n\t[ \"$(add 2 3)\" = 5 ]", "test-weakened"},
 	}
 	for _, c := range cases {
@@ -94,7 +97,7 @@ func TestTestEditThroughHook(t *testing.T) {
 
 			stdout, code := hookPre(t, dir, testEditPayload(dir, "calc_test.toy", c.old, c.new))
 
-			if strings.HasPrefix(c.want, "todd allow: ") {
+			if strings.HasPrefix(c.want, "todd allow · ") {
 				if code != 0 {
 					t.Fatalf("exit code = %d, want 0", code)
 				}
@@ -124,7 +127,7 @@ func TestExecPrefixWrapsTheTestCommand(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
-		wantAllow(t, stdout, "todd allow: red · after: red") // the prefix made the test red
+		wantAllow(t, stdout, "todd allow · tests now: RED (red phase: a test still fails; make it pass next)") // the prefix made the test red
 	})
 }
 

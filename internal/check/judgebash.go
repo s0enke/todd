@@ -17,6 +17,7 @@ import (
 // Bash is the bracket's judgment of a Bash call (#1468, #1545).
 type Bash struct {
 	Route   string        // "write": judged as a Write of its one code file; "tree": the tree check's rule
+	Kind    lang.Kind     // the write route's file: production or test code
 	Verdict judge.Verdict // the write route's check verdict, or the tree check's
 	Reason  string        // why the call's code changes went back, or a todd-error that it can't be compared or put back, its changes (partly) left; "" when they stay
 	Log     []byte        // the write route's check log
@@ -48,7 +49,7 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 		return cause, reason, errors.Join(baseErr, err)
 	}
 	write := func(ch vcs.Change) string {
-		b.Route = "write"
+		b.Route, b.Kind = "write", l.Classify(ch.Path)
 		// The check's metrics lines go to the user too, as an Edit's do.
 		logFile, err := os.CreateTemp("", "todd-log-")
 		if err != nil { // the call has run: it goes back unjudged

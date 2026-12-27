@@ -125,13 +125,13 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 		deny(v.Cause, v.Reason, string(log))
 		return true
 	}
-	// The hint says where the tree is now (#173), which mutants needed
-	// pass 2 (#250) and why a map rerun was wide (#1447).
+	// The hint says the tests' result now and the step (#173, #1451), which
+	// mutants needed pass 2 (#250) and why a map rerun was wide (#1447).
 	// No permissionDecision: "allow" would skip the user's permission prompt.
 	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":     "PreToolUse",
-			"additionalContext": allowHint(v, log),
+			"additionalContext": allowHint(language.Classify(in.ToolInput.FilePath), v, log),
 		},
 		"systemMessage": string(log),
 	})
