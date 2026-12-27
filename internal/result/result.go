@@ -335,7 +335,8 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // package its edit changes more than tests in (#755, Q59): as the map
 // base.Map gives says (covcache.StaleThrough), or without one (all),
 // the packages of the dirty tests if an edited file's other declarations
-// differ from b, the base the dirty tests are found against. A red dirty
+// differ from b, the base the dirty tests are found against. With the map it
+// runs the other readers of the changed data files too (#1528). A red dirty
 // run stays red. s for an edit that is no test edit.
 func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
@@ -359,19 +360,17 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 				}
 			}
 		}
-	} else {
-		for _, u := range stale {
-			if u.Test == "" {
-				whole[u.Package] = true
-			}
-		}
 	}
-	if len(whole) == 0 {
-		return s, ""
+	readers := covcache.Rereads(head, now)
+	for u := range s.Units { // the dirty run has its result
+		delete(readers, u)
 	}
-	var units []lang.Unit
+	units := slices.DeleteFunc(stale, func(u lang.Unit) bool { return u.Test != "" && !readers[lang.UnitID{u.Package, u.Test}] })
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
+	}
+	if len(units) == 0 {
+		return s, ""
 	}
 	r, cause, results, _, problem := runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 	maps.Copy(s.Units, results)
