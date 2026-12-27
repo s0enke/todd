@@ -320,16 +320,15 @@ func confirmLimit(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fi
 			return d, false
 		}
 	}
-	c.Outcomes = nil // a stored result has no duration: the timing run takes none, as a confirmation run (#1547)
 	start := time.Now()
-	r, _, _ := runner.UnitsResult(vcs, l, c, root, files, all) // a problem shows again in the mutants' runs
+	a := runner.UnitsRun(vcs, l, c, testrun.UnitsQ{Root: root, Files: files, Units: all, Timed: true}) // a problem shows again in the mutants' runs
 	d := runner.Limit(time.Since(start))
 	if mu != nil {
 		mu.Lock()
 		timed[key] = d
 		mu.Unlock()
 	}
-	return d, r == lang.Green
+	return d, a.Result == lang.Green
 }
 
 // Confirming is Caught as a confirmation run (Q89, #549), for

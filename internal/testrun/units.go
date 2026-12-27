@@ -13,6 +13,13 @@ type UnitsQ struct {
 	Files map[string]string // files set over the root's
 	Units []lang.Unit
 	First []lang.Unit
+	// Dir is a ready shadow copy of the tree, which the caller removes; "" if
+	// the adapter is to make one. It is a step on the way: #2047 moves the
+	// copy behind the port and removes this field.
+	Dir string
+	// Timed says that the caller measures the run: a stored result has no time
+	// of now, so each unit runs (Q136).
+	Timed bool
 }
 
 // UnitsA is the answer to UnitsQ: the run's result, with its cause if amber,
@@ -23,4 +30,10 @@ type UnitsA struct {
 	Cause   string
 	Results map[lang.UnitID]bool
 	Problem string
+}
+
+// Results answers for the results of tests on a tree. It is not part of
+// Maps: a result is taken by its key, a map as the nearest one kept (#1592).
+type Results interface {
+	Units(q UnitsQ) UnitsA
 }

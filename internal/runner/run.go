@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
-	"maps"
 	"os"
 	"strings"
 	"sync"
@@ -332,60 +331,21 @@ func UnitsRunBy(vcs vcs.VCS, l lang.Language, c Config, root string, files map[s
 	return a.Result, a.Cause, a.Results, a.Problem
 }
 
-// UnitsRun answers q with a run in its own shadow copy; vcs is the port that
-// lists the ignored files.
-func UnitsRun(vcs vcs.VCS, l lang.Language, c Config, q testrun.UnitsQ) (a testrun.UnitsA) {
+// UnitsRun is the port's answer to q (Results), but a problem if the check is
+// past its deadline; vcs is the port that lists the ignored files.
+func UnitsRun(vcs vcs.VCS, l lang.Language, c Config, q testrun.UnitsQ) testrun.UnitsA {
 	if !c.Until.IsZero() && !time.Now().Before(c.Until) { // killed at once, a run would only count as timed out (#330)
 		return testrun.UnitsA{Problem: "the check is past TODD_DEADLINE (" + c.Deadline.String() + ")"}
 	}
-	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
-	if problem != "" {
-		return testrun.UnitsA{Problem: problem}
-	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	c.handed = map[string]time.Duration{}
-	var stdout []byte
-	a.Result, a.Cause, a.Results, stdout, a.Problem = unitsIn(vcs, l, c, shadow, q)
-	logPackageTimes(l, c, q.Units, stdout)
-	return a
+	return Results(vcs, l, c).Units(q)
 }
 
-// UnitsIn is unitsIn for units (all if nil) of root with files set, without
-// first-pass units.
+// UnitsIn is the port's answer (Results) for units (all if nil) of root with
+// files set, in shadow, a shadow copy of that tree. Its stdout is always nil
+// (#1594): no caller reads it.
 func UnitsIn(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, shadow string, units []lang.Unit) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
-	return unitsIn(vcs, l, c, shadow, testrun.UnitsQ{Root: root, Files: files, Units: units})
-}
-
-// unitsIn is Tests of q's units in shadow, a shadow copy of q's tree, with
-// whether each unit passed: every units run of a tree goes through it (#593).
-// It takes each named unit's stored result for the tree (Q88, #594) and runs
-// only the rest and the first-pass units; it stores each result its run
-// reports of a whole test (ofWhole). A rest that gives zero tests is gone: the
-// stored results decide.
-func unitsIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.UnitsQ) (r lang.Result, cause string, results map[lang.UnitID]bool, stdout []byte, problem string) {
-	if c.Outcomes != nil && c.Outcomes.Root != q.Root {
-		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
-	}
-	known, rest := storedResults(vcs, c, q.Files, q.Units)
-	if len(known) > 0 {
-		c.LogLine("store hit", "store", "tests", "hits", len(known), "runs", len(rest)) // the hit rate (#698)
-		// First-pass units have no stored result (#418): they still run.
-		if len(rest) == 0 && q.First == nil {
-			return settled(known), "", known, nil, ""
-		}
-	}
-	r, cause, stdout, problem = Tests(l, c, shadow, rest, q.First...)
-	results = l.UnitResults(stdout)
-	putResults(vcs, c, q.Files, ofWhole(results, rest), cause)
-	if len(known) == 0 {
-		return r, cause, results, stdout, problem
-	}
-	merged := maps.Clone(known)
-	maps.Copy(merged, results)
-	if r == lang.Green || cause == "zero-tests" {
-		r, cause = settled(merged), ""
-	}
-	return r, cause, merged, stdout, problem
+	a := Results(vcs, l, c).Units(testrun.UnitsQ{Root: root, Files: files, Units: units, Dir: shadow})
+	return a.Result, a.Cause, a.Results, nil, a.Problem
 }
 
 // logPackageTimes appends one metrics line per package of a units run: its

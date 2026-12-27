@@ -12,37 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/outcomes"
 )
 
-// A run asked for a data set of a test proves nothing of the test itself,
-// also if it was asked for the test or its package too; every other result it
-// reports is whole (#1077).
-func TestOfWhole(t *testing.T) {
-	results := map[lang.UnitID]bool{{"p", "a"}: true, {"p", "a/x"}: true, {"p", "b"}: true}
-	for _, tc := range []struct {
-		name  string
-		units []lang.Unit
-		gone  bool // a's own result
-	}{
-		{"all", nil, false},
-		{"a data set", []lang.Unit{{Package: "p", Test: "a/x"}}, true},
-		{"the test", []lang.Unit{{Package: "p", Test: "a"}}, false},
-		{"a data set and the test: either may have reported it last", []lang.Unit{{Package: "p", Test: "a/x"}, {Package: "p", Test: "a"}}, true},
-		{"the package", []lang.Unit{{Package: "p"}}, false},
-		{"the package and a data set", []lang.Unit{{Package: "p"}, {Package: "p", Test: "a/x"}}, true},
-		{"another package's data set", []lang.Unit{{Package: "q", Test: "a/x"}}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			want := maps.Clone(results)
-			if tc.gone {
-				delete(want, lang.UnitID{"p", "a"})
-			}
-
-			if got := ofWhole(results, tc.units); !maps.Equal(got, want) {
-				t.Errorf("got %v, want %v", got, want)
-			}
-		})
-	}
-}
-
 // An entry of the kind "tests" is from before #1077: a run of one data set
 // may have stored its test's pass, so it proves nothing and is not taken.
 func TestStoredResultsTakeNoOldEntry(t *testing.T) {
