@@ -44,7 +44,7 @@ Every edit is one **transition** from the tree as it is to the tree with the edi
 - **The last commit is always a way back.** An Edit or Write that gives a code file its content in HEAD is allowed even where the check denies it (cause `committed-content`), and the last green stays where it was. A `test-passes` deny names the files: `git checkout HEAD -- <files>`, or a Write of each file's committed content. git compares the bytes with HEAD's, so on a checkout that runs a smudge or eol filter (line-end conversion, `ident`, a filter driver) the file is not equal to HEAD, and the edit is judged as any other.
 - **Fail closed.** If todd is missing, crashes or times out, the edit is blocked.
 
-What a correct TDD step should get is written down once, in a language-neutral catalogue of 109 scenarios (`testdata/corpus/catalogue.yaml`). Go and PHP fixtures replay it, so the two adapters can't disagree on the same step.
+What a correct TDD step should get is written down once, in a language-neutral catalogue of scenarios, one file each (`testdata/corpus/catalogue/<group>/<name>.yaml`). Go and PHP fixtures replay it, so the two adapters can't disagree on the same step.
 
 ## Install (Claude Code)
 

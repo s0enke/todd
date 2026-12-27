@@ -270,11 +270,12 @@ func FixturePath(dir, language, id string) string {
 }
 
 // Fixtures are the ids of the scenarios with a fixture in a language, in
-// order (#933).
+// order (#933). It lists the folders and asks for no fixture's state: a test
+// that calls it depends on none (#1527).
 func Fixtures(dir, language string) ([]string, error) {
 	root := filepath.Join(dir, language, "fixtures")
 	var ids []string
-	err := filepath.Walk(root, func(path string, _ os.FileInfo, err error) error {
+	err := filepath.WalkDir(root, func(path string, _ os.DirEntry, err error) error {
 		if filepath.Ext(path) != ".yaml" { // an unreadable root or dir: its error
 			return err
 		}
@@ -289,10 +290,10 @@ func Fixtures(dir, language string) ([]string, error) {
 // naming every one without a catalogue scenario (#933).
 func ScenarioFixtures(dir, language string) ([]string, error) {
 	ids, err := Fixtures(dir, language)
-	catalogue, _, _ := Catalogue(dir) // unreadable: no scenario, every fixture an orphan
+	scenarios, _ := IDs(dir) // unreadable: no scenario, every fixture an orphan
 	var orphans []string
 	for _, id := range ids {
-		if _, ok := catalogue[id]; !ok {
+		if !slices.Contains(scenarios, id) {
 			orphans = append(orphans, id)
 		}
 	}

@@ -1,5 +1,9 @@
-Scenario catalogue (#48): language-neutral. Each language gives a fixture
-per scenario under <language>/fixtures/<id>.yaml.
+# Scenario catalogue
+
+Scenario catalogue (#48): language-neutral. Each scenario has a file of its
+own, `catalogue/<id>.yaml` with the id `<group>/<name>` as its one key
+(#1527). Each language gives a fixture per scenario under
+`<language>/fixtures/<id>.yaml`.
 
 Step: kind (edit, bash, commit: git commit -am with no expect, cause or
 after, #1640, or outside, below), does (what the step does), expect

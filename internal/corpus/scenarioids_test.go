@@ -1,22 +1,27 @@
 package corpus
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
 
 // IDs lists the scenarios by the paths of their files, catalogue/<id>.yaml,
-// and opens none of them: a file that is no YAML is listed as well (#1527).
-// They are sorted as ids, where red-prod/ comes before red/, unlike the
-// folders. A file that is no scenario's is an error that names it.
+// and opens none of them: a link to nowhere, which no open or stat gets
+// through, is listed as well (#1527). They are sorted as ids, where
+// red-prod/ comes before red/, unlike the folders. A file that is no
+// scenario's is an error that names it.
 func TestScenarioIDs(t *testing.T) {
 	dir := t.TempDir()
 	put(t, dir, map[string]string{
 		"catalogue/red/b.yaml":      "{",
-		"catalogue/red/a.yaml":      "{",
 		"catalogue/red-prod/c.yaml": "{",
 	})
+	if err := os.Symlink("nowhere", filepath.Join(dir, "catalogue/red/a.yaml")); err != nil {
+		t.Fatal(err)
+	}
 
 	ids, err := IDs(dir)
 
