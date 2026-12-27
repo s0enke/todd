@@ -84,6 +84,15 @@ type Unit struct {
 	Failed        bool          // failed while mapped: counts as running everything
 	Elapsed       time.Duration // how long it ran while mapped (#396)
 	CPU           time.Duration // its CPU time then, user + sys; zero: not measured (#1439)
+	Read          *Reads        `json:",omitempty"` // the files it read; nil: the adapter can't tell (#1528)
+}
+
+// Reads are the files of the project one unit read, relative to the root.
+type Reads struct {
+	All   bool     `json:",omitempty"` // it may have read every file
+	Files []string `json:",omitempty"` // opened, there or not
+	Dirs  []string `json:",omitempty"` // listed
+	Stats []string `json:",omitempty"` // asked for by stat
 }
 
 // UnitID is a unit's identity: its package and test (#1230).

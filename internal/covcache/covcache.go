@@ -242,7 +242,10 @@ func Write(root, name string, c any) error {
 // does any other test or other file
 // changed, added or removed: the package of its dir, or of the nearest dir
 // above. Only a file in no package, or a new package whose path cannot be
-// told, rebuilds the map (#192). A changed file a copy may run unseen
+// told, rebuilds the map (#192). Where the units say what they read, such an
+// other file re-runs its readers in every package, and its own package only
+// if readersTold says that is not enough (#1528). A changed file a copy may
+// run unseen
 // re-runs the units covering its lines, its own and those of the lines
 // standing gives for them (#696, #920, Q105); with none, nothing. Without
 // a standing answer the map is rebuilt, as it is when it was built in
@@ -255,7 +258,8 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 // StaleWith is StaleThrough with the count of the run's distinct entries by
 // what made each stale first (#1015): a changed function it ran
 // (by_func), a change to a package dir it ran (by_dir), its test changed
-// (by_test), an unseen file through standing lines (by_unseen), a changed
+// (by_test), a changed data file it read (by_read, #1528), an unseen file
+// through standing lines (by_unseen), a changed
 // const through standing lines (by_decl, Q115), its package run whole
 // (whole_pkgs, one entry each). It also takes conversions, the lines where
 // a value of a type containing one declared on the asked lines becomes an
@@ -306,6 +310,14 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
 		if !known[t] {
 			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
+		}
+	}
+	for _, p := range changedData(c.Tree, now) {
+		named, all := readers(c, now, p)
+		for _, u := range append(named, all...) {
+			if !whole[u.Package] {
+				add(u, "by_read")
+			}
 		}
 	}
 	lines := unseenLines(c, now, root)
@@ -511,7 +523,9 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, nil, nil, true
 			}
-			testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
+			if !readersTold(c, now, p, pkg) { // else StaleThrough re-runs its readers (#1528)
+				testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
+			}
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)

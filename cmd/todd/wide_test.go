@@ -34,6 +34,8 @@ func TestWideHint(t *testing.T) {
 			"todd: this check reran 250 tests: constants and types changed (by_decl: 240 tests)."},
 		{"conversions most", red, `{"msg":"coverage map","cached":"stale","units":250,"by_decl":10,"by_conv":240}` + "\n",
 			"todd: this check reran 250 tests: types converted to an interface changed (by_conv: 240 tests)."},
+		{"data files most", red, `{"msg":"coverage map","cached":"stale","units":250,"by_func":10,"by_read":240}` + "\n",
+			"todd: this check reran 250 tests: data files changed (by_read: 240 tests)."},
 		{"a tie: the first cause", red, `{"msg":"coverage map","cached":"stale","units":400,"by_dir":200,"by_func":200}` + "\n",
 			"todd: this check reran 400 tests: declarations changed (by_dir: 200 tests)."},
 		{"changed tests only", red, `{"msg":"coverage map","cached":"stale","units":300,"by_test":300}` + "\n", ""},

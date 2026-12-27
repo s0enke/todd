@@ -21,6 +21,7 @@ var changedBy = []struct{ cause, what string }{
 	{"by_unseen", "lines"},
 	{"by_decl", "constants and types"},
 	{"by_conv", "types converted to an interface"},
+	{"by_read", "data files"},
 }
 
 // allowHint is the hint of an allow v, whose check logged log, of an edit to
