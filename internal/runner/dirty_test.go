@@ -80,7 +80,7 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 			r, cause, units, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
 
 			asked := askedLines(t, k.asked)[len(before):]
-			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
+			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "named tests" })
 			c.Outcomes = nil // one run of all the names
 			wantR, wantCause, wantUnits, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
 			if !slices.Equal(asked, tc.asked) || hit != tc.hit || r != wantR || cause != wantCause || !maps.Equal(units, wantUnits) {
