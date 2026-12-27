@@ -11,6 +11,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -49,9 +50,10 @@ type unit struct {
 	sets          []string // its data sets: direct subtests that ran
 	gone          bool     // no test of its name ran: a listed data set no test has any more
 	Output        []string `json:",omitempty"` // what it printed, if it failed (#802)
-	Read          reads    // the files of the module it read (#1528)
+	Read          *reads   `json:",omitempty"` // the files of the module it read (#1528); nil: no record (#2054)
 	root          string   // the module's
 	embeds        []string // the files its package's test files embed: no log shows them
+	logs          bool     // its binary logs what it reads (#2054)
 }
 
 func main() {
@@ -147,12 +149,12 @@ func run(timeout string) error {
 		took.Packages = append(took.Packages, packageTimes{p.path, p.built, time.Since(listing)})
 		for _, name := range strings.Fields(string(names)) {
 			if only == nil || slices.Contains(only[p.path], name) || slices.Contains(only[p.path], "") {
-				units = append(units, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary, root: root, embeds: p.embeds})
+				units = append(units, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary, root: root, embeds: p.embeds, logs: p.logs})
 			}
 		}
 		for _, name := range only[p.path] {
 			if strings.Contains(name, "/") {
-				listed = append(listed, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary, root: root, embeds: p.embeds})
+				listed = append(listed, &unit{Package: p.path, Test: name, dir: p.dir, binary: p.binary, root: root, embeds: p.embeds, logs: p.logs})
 			}
 		}
 	}
@@ -173,7 +175,7 @@ func run(timeout string) error {
 			continue
 		}
 		for _, name := range u.sets {
-			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary, root: u.root, embeds: u.embeds}
+			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary, root: u.root, embeds: u.embeds, logs: u.logs}
 			sets = append(sets, s)
 			all = append(all, s)
 		}
@@ -214,6 +216,7 @@ type testPackage struct {
 	binary    string        // where its test binary goes
 	built     time.Duration // how long its build took; buildAll sets it
 	embeds    []string      // the files its test files embed, from the module root
+	logs      bool          // its test binary logs what it reads (#2054); buildAll sets it
 }
 
 // testEmbeds are the files, from the module root, that the test files of the
@@ -247,6 +250,195 @@ func testEmbeds(named []string, dirs map[string]string) (map[string][]string, er
 		}
 	}
 	return files, nil
+}
+
+// knownLog is the SHA-256 of the internal/testlog/log.go that swappedLog
+// stands in for: the file of Go 1.24 to 1.28rc1 (#2054).
+const knownLog = "116a76747970a636a8888c7419486a3466385145a229cc5db7ca0b9ac7272348"
+
+// swappedLog is Go's internal/testlog/log.go, and also writes what the
+// process opens, lists, asks for by stat and changes its folder to, from its
+// start to its end, to a file of its own, $TODD_READS.<pid> (#2054). Go's own
+// log starts only with the tests.
+const swappedLog = `package testlog
+
+import (
+	"sync/atomic"
+	"syscall"
+)
+
+type Interface interface {
+	Getenv(key string)
+	Stat(file string)
+	Open(file string)
+	Chdir(dir string)
+}
+
+var logger atomic.Pointer[Interface]
+
+func SetLogger(impl Interface) {
+	if !logger.CompareAndSwap(nil, &impl) {
+		panic("testlog: SetLogger must be called only once")
+	}
+}
+
+func Logger() Interface {
+	var impl Interface
+	if p := logger.Load(); p != nil {
+		impl = *p
+	}
+	if to == "" {
+		return impl
+	}
+	return both{impl}
+}
+
+func Getenv(name string) {
+	if log := Logger(); log != nil {
+		log.Getenv(name)
+	}
+}
+
+func Open(name string) {
+	if log := Logger(); log != nil {
+		log.Open(name)
+	}
+}
+
+func Stat(name string) {
+	if log := Logger(); log != nil {
+		log.Stat(name)
+	}
+}
+
+// both records a call and passes it on to Go's logger, if there is one.
+type both struct{ next Interface }
+
+func (b both) Getenv(key string) {
+	if b.next != nil {
+		b.next.Getenv(key)
+	}
+}
+
+func (b both) Stat(file string) {
+	record("stat", file)
+	if b.next != nil {
+		b.next.Stat(file)
+	}
+}
+
+func (b both) Open(file string) {
+	record("open", file)
+	if b.next != nil {
+		b.next.Open(file)
+	}
+}
+
+func (b both) Chdir(dir string) {
+	record("chdir", dir)
+	if b.next != nil {
+		b.next.Chdir(dir)
+	}
+}
+
+// to is this process's log; "" outside todd's coverage map. The file is
+// opened for each line: a test may close every descriptor it finds.
+var to = start()
+
+func start() string {
+	prefix, ok := syscall.Getenv("TODD_READS")
+	if !ok {
+		return ""
+	}
+	digits := ""
+	for pid := syscall.Getpid(); pid > 0; pid /= 10 {
+		digits = string(rune('0'+pid%10)) + digits
+	}
+	to := prefix + "." + digits
+	line(to, "")
+	return to
+}
+
+func record(op, name string) {
+	if to == "" || name == "" {
+		return
+	}
+	for _, c := range []byte(name) {
+		if c == '\n' {
+			line(to, "newline \n") // an op the reader does not know: reads everything
+			return
+		}
+	}
+	if name[0] != '/' {
+		dir, err := syscall.Getwd()
+		if err != nil {
+			line(to, "nowd \n")
+			return
+		}
+		name = dir + "/" + name
+	}
+	line(to, op+" "+name+"\n")
+}
+
+// line appends s to the log. If it can't, a dir beside it says so (a dir
+// needs no descriptor); if that fails too, the process ends.
+func line(to, s string) {
+	fd, err := syscall.Open(to, syscall.O_WRONLY|syscall.O_CREAT|syscall.O_APPEND|syscall.O_CLOEXEC, 0o666)
+	if err == nil {
+		n := len(s)
+		if s != "" {
+			n, err = syscall.Write(fd, []byte(s))
+		}
+		_ = syscall.Close(fd)
+		if err == nil && n == len(s) {
+			return
+		}
+	}
+	if err := syscall.Mkdir(to+".lost", 0o777); err != nil && err != syscall.EEXIST {
+		_, _ = syscall.Write(2, []byte("todd: can't record what this test reads\n"))
+		syscall.Exit(87)
+	}
+}
+`
+
+// builder is how the test binaries build.
+type builder struct {
+	command string            // the go command
+	env     []string          // its environment; nil: this process's
+	overlay map[string]string // the swap of log.go (#2054); nil: none, the binaries log nothing
+}
+
+// logging is the builder of test binaries that log what they read
+// (swappedLog), or the plain one if the toolchain has another log.go or a
+// step of the swap fails (#2054). GOROOT goes by a link: go replaces no file
+// below GOMODCACHE, where a downloaded toolchain is. The link has a fixed
+// name in GOCACHE, so later runs find their builds there. The toolchain's own
+// go builds: the one in PATH can be another version.
+func logging(tmp string) builder {
+	plain := builder{command: "go"}
+	out, _ := exec.Command("go", "env", "GOROOT", "GOCACHE").Output() // no output: no known log.go
+	goroot, cache, _ := strings.Cut(strings.TrimSpace(string(out)), "\n")
+	log := filepath.Join("src", "internal", "testlog", "log.go")
+	known, _ := os.ReadFile(filepath.Join(goroot, log))
+	if fmt.Sprintf("%x", sha256.Sum256(known)) != knownLog {
+		return plain
+	}
+	link := filepath.Join(cache, fmt.Sprintf("todd-goroot-%x", sha256.Sum256([]byte(goroot))))
+	swapped, overlay := filepath.Join(tmp, "log.go"), filepath.Join(tmp, "log_overlay.json")
+	b := builder{
+		command: filepath.Join(link, "bin", "go"),
+		env:     append(os.Environ(), "GOROOT="+link, "GOTOOLCHAIN=local"),
+		overlay: map[string]string{filepath.Join(link, log): swapped},
+	}
+	replace, _ := json.Marshal(map[string]any{"Replace": b.overlay}) // strings only: cannot fail
+	_ = os.Symlink(goroot, link)                                     // an error: it is there, or the build fails
+	written := errors.Join(os.WriteFile(swapped, []byte(swappedLog), os.ModePerm), os.WriteFile(overlay, replace, os.ModePerm))
+	try := exec.Command(b.command, "build", "-overlay="+overlay, "internal/testlog")
+	try.Env = b.env
+	if errors.Join(written, try.Run()) != nil {
+		return plain
+	}
+	return b
 }
 
 // buildAll builds the test binaries of pkgs, at most one per CPU at a time,
@@ -287,15 +479,21 @@ func buildAll(pkgs []testPackage, tmp string) (err error) {
 			}
 		}
 	}
+	builds := logging(tmp)
 	return perCPU(len(pkgs), func(i int) error {
 		p := pkgs[i]
+		pkgs[i].logs = builds.overlay != nil
 		start := time.Now()
 		defer func() { pkgs[i].built = time.Since(start) }()
 		compile := func(replace map[string]string) ([]byte, error) {
 			overlay := filepath.Join(tmp, strconv.Itoa(i)+"_overlay.json")
+			replace = maps.Clone(replace)
+			maps.Copy(replace, builds.overlay)
 			b, _ := json.Marshal(map[string]any{"Replace": replace}) // strings only: cannot fail
 			written := os.WriteFile(overlay, b, os.ModePerm)
-			out, err := exec.Command("go", "test", "-c", "-cover", "-coverpkg=./...", "-overlay="+overlay, "-o", p.binary, p.path).CombinedOutput()
+			build := exec.Command(builds.command, "test", "-c", "-cover", "-coverpkg=./...", "-overlay="+overlay, "-o", p.binary, p.path)
+			build.Env = builds.env
+			out, err := build.CombinedOutput()
 			return out, errors.Join(written, err)
 		}
 		replace := maps.Clone(added)
@@ -426,24 +624,19 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		return err
 	}
 	child, _ := os.MkdirTemp(dir, "child-") // its child processes' counters (#1740); no folder: blocks says so
+	logs := dir + ".reads"
+	_ = os.Mkdir(logs, os.ModePerm) // no folder: no log, it reads everything
 	var out bytes.Buffer
 	test := exec.Command(u.binary, "-test.v=test2json", "-test.count=1", "-test.run="+runPattern(u.Test),
-		"-test.timeout="+timeout, "-test.gocoverdir="+dir, "-test.testlogfile="+dir+".log",
+		"-test.timeout="+timeout, "-test.gocoverdir="+dir,
 		"-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
 	test.Dir = u.dir
-	test.Env = coverEnv(child)
+	test.Env = append(coverEnv(child), "TODD_READS="+filepath.Join(logs, "r"))
 	test.Stdout = &out
 	start := time.Now()
 	u.Failed = test.Run() != nil
 	u.Elapsed = time.Since(start)
-	log, _ := os.ReadFile(dir + ".log") // no log: it reads everything
-	u.Read = readsOf(log, u.dir, u.root)
-	if u.Failed { // a process that died leaves a cut log
-		u.Read = reads{All: true}
-	}
-	if !u.Read.All {
-		u.Read.Files = slices.Compact(slices.Sorted(slices.Values(slices.Concat(u.Read.Files, u.embeds))))
-	}
+	u.Read = logged(u, logs)
 	if ps := test.ProcessState; ps != nil {
 		u.CPU = ps.UserTime() + ps.SystemTime()
 	}
@@ -484,9 +677,36 @@ type reads struct {
 	Stats []string `json:",omitempty"` // asked for by stat
 }
 
-// readsOf are the reads in log, the -test.testlogfile of a test process that
-// ran in dir, of files in the module at root. The names resolve by cmd/go's
-// rules (computeTestInputsID). A log in another form reads everything.
+// logged are the reads of unit u, which ran with its processes' logs
+// (swappedLog) in the folder logs, and the files its package's tests embed;
+// nil if its binary logs nothing (#2054). It reads everything if it failed (a
+// process that died leaves a cut log), if there is no log, and if one can't be
+// read: a folder there stands for a lost line.
+func logged(u *unit, logs string) *reads {
+	if !u.logs {
+		return nil
+	}
+	files, _ := os.ReadDir(logs) // no folder: no log
+	if u.Failed || len(files) == 0 {
+		return &reads{All: true}
+	}
+	log := []byte("# test log\n")
+	for _, f := range files {
+		b, err := os.ReadFile(filepath.Join(logs, f.Name()))
+		if err != nil {
+			return &reads{All: true}
+		}
+		log = append(log, b...)
+	}
+	r := readsOf(log, u.dir, u.root)
+	r.Files = slices.Compact(slices.Sorted(slices.Values(slices.Concat(r.Files, u.embeds))))
+	return &r
+}
+
+// readsOf are the reads in log, in the form of Go's test log, of a test
+// process that ran in dir, of files in the module at root. The names resolve
+// by cmd/go's rules (computeTestInputsID). A log in another form reads
+// everything.
 func readsOf(log []byte, dir, root string) reads {
 	lines, ok := strings.CutPrefix(string(log), "# test log\n")
 	if !ok {
@@ -527,8 +747,10 @@ func readsOf(log []byte, dir, root string) reads {
 				return reads{All: true} // a ".." after a link, which may lead elsewhere later
 			}
 		}
-		if rel, err := filepath.Rel(root, name); err == nil && filepath.IsLocal(rel) {
-			into[filepath.ToSlash(rel)] = true
+		for _, base := range []string{root, realRoot} { // the root may be named through a link, the log has real names (#2054)
+			if rel, err := filepath.Rel(base, name); err == nil && filepath.IsLocal(rel) {
+				into[filepath.ToSlash(rel)] = true
+			}
 		}
 		target, ok := followed(name) // through a link: its target too
 		if !ok {

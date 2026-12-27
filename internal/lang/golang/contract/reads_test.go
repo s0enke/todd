@@ -14,7 +14,7 @@ import (
 )
 
 // The coverage map says which files of the module each unit read (#1528),
-// from the go command's own test log: opened, listed or asked for, by the
+// from the test process's own log (#2054): opened, listed or asked for, by the
 // path from the module root, also of another package and after a chdir. It
 // names the packages that embed files too. GOFLAGS is cleared, as for the
 // contract rows (#166).
