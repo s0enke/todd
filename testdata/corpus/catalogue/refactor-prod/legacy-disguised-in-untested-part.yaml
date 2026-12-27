@@ -1,0 +1,5 @@
+refactor-prod/legacy-disguised-in-untested-part:
+  intent: only one part is characterised; a change in another part is untested  # Gilded Rose
+  steps:
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: test-added, after: green}
+    - {kind: edit, does: make normal items lose quality twice as fast, expect: deny, cause: untested-change, after: green}

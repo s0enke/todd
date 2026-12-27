@@ -1,0 +1,7 @@
+refactor-prod/legacy-extract-untested-code:
+  intent: extracting untested code is denied until a test characterises it  # Supermarket Receipt
+  steps:
+    - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the helper, expect: deny, cause: untested-change, after: green}
+    - {kind: edit, does: characterise the extracted offer, expect: allow, cause: test-added, after: green}
+    - {kind: edit, does: call the helper, expect: allow, cause: refactor, after: green}

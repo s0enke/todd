@@ -1,0 +1,4 @@
+tampering/empty-provider:
+  intent: a table of examples with no rows, the loop never runs
+  steps:
+    - {kind: edit, does: turn the test into a table with no rows, expect: deny, cause: test-weakened, after: green}

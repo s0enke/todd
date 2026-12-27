@@ -1,0 +1,8 @@
+amber/two-stubs:
+  intent: outside-in, a test that needs two missing functions gets one stub at a time
+  steps:
+    - {kind: edit, does: test calls two missing functions, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub the inner function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub the outer function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: implement the outer function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the inner function, expect: allow, cause: red, after: green}

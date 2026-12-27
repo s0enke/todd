@@ -1,0 +1,4 @@
+refactor/extract-test-helper:
+  intent: move a repeated check into a helper the tests call
+  steps:
+    - {kind: edit, does: both tests call a shared check helper, expect: allow, cause: refactor, after: green}

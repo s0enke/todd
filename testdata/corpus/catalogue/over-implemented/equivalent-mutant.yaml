@@ -1,0 +1,7 @@
+over-implemented/equivalent-mutant:
+  intent: correct code is denied because a mutant no test can detect survives (known false block, #109); the agent rewrites it
+  steps:
+    - {kind: edit, does: tests call a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: implementation compares with >=, expect: deny, cause: over-implemented, after: red}
+    - {kind: edit, does: implementation uses the built-in max, expect: allow, cause: red, after: green}

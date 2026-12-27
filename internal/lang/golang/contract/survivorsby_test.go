@@ -24,10 +24,10 @@ func TestOverImplementedSurvivorsBySetBy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var catalogue map[string]struct {
-		Steps []corpus.Step
+	catalogue, _, err := corpus.Catalogue(dir)
+	if err != nil {
+		t.Fatal(err)
 	}
-	readCorpus(t, filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	var ids []string
 	for _, id := range goScenarios(t) {
 		if strings.HasPrefix(id, "over-implemented/") {

@@ -1,0 +1,5 @@
+removal/hollow-broken-test:
+  intent: the broken test also pins a remaining function no other test runs, after its failing assertion; deleting it whole loses that (spec #999 story 17)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test whole, expect: deny, cause: test-weakened, after: red}

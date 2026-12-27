@@ -1,0 +1,242 @@
+# Scenario catalogue
+
+Scenario catalogue (#48): language-neutral. Each scenario has a file of its
+own, `catalogue/<id>.yaml` with the id `<group>/<name>` as its one key
+(#1527). Each language gives a fixture per scenario under
+`<language>/fixtures/<id>.yaml`.
+
+Step: kind (edit, bash, commit: git commit -am with no expect, cause or
+after, #1640, or outside, below), does (what the step does), expect
+(allow/deny), cause,
+after (test result after the step: result or result/cause), optional
+pending (ticket whose rule the step waits for), optional mutants (the
+mutation fact about the lines the step changed, in the tree after it,
+checked by each adapter's contract suite with its real mutation, #922:
+survived, at least one of their mutants survives all tests; detected,
+they have one and each is detected; no mutant fails both), optional reach
+and built (the dependency listing's facts about the tree after the step,
+checked by each adapter's contract suite that gives them, #1409; one
+without them skips the field). reach maps a package dir to the dirs its
+tests link, the package's own dir included, each relative to the root,
+as an exact set: #1389's narrowed detection-map key covers those dirs,
+so a missed one leaves a stale key. built says whether the adapter's
+production-file listing names the step's file: only such a file outside
+a package's reach may be left out of that key, and an unlisted file (a
+test file, a build-ignored file a test sources) stays in it. A test file
+is never built here; the test side is #1410's BuiltTestFiles. Optional
+checkpoint (a deny step only): the cause the checkpoint (check-tree
+against HEAD) gives where it differs from cause, as for a rule about the
+last green, which a checkpoint has not (#1575).
+Optional layout (#1648): where the code of the step's file sits, in the
+tree after the step against the tree before it, checked by each adapter's
+contract suite with its Shape: moved, some function keeps its Body and
+changes its Layout (a token changed line relative to the function's
+first); kept, none does. The core reruns a function's units on a moved
+layout, since the coverage map's lines of it no longer hold, so the fact
+is the adapter's to give right (Q128).
+Optional package (#1917, an allowed step only): the dir, relative to the
+root, of the package of the step's test file, also of a file no build
+compiles. Each adapter's contract suite checks it against the package the
+adapter names (lang.TestFilePackager; one without it skips the field): the
+adapter's own coverage map run gives that package this dir, and if the
+tests of the file have results, they are of that package. The skip base's
+judgement (Q119) reads the package, so a wrong one is a false allow or a
+false deny.
+Optional changed (#1582): the number of tests of the step's test file that
+the step adds, changes or deletes, in the tree after it against the tree
+before it, or all, if the adapter can't tell them (a version does not
+parse, a test is declared twice, a change reaches each test); a comment or
+a format change is no difference (Q85). Each adapter's contract suite checks it
+with the adapter's own diff (lang.DiffTestFile; one without it gives all).
+The judging since the last green reads the tests from that diff, so a
+missed one is a false allow.
+Optional beside (#1957): what the step's edit of its test file changes
+beside the tests, in the tree after it against the tree before it: nothing,
+as when an import leaves with the test that used it (#484), or other; an
+added helper is other. Each adapter's contract suite checks it with the
+adapter's own answer (lang.Additive; one without it skips the field). The
+take-back of a red test reads it (Q117), so a wrong nothing is a false
+allow and a wrong other a false block.
+
+An outside step (#1425) is a change that lands with no check: a Bash
+write, a git restore, a branch switch. It has no expect, cause or after;
+its change is the fixture step at its index, as an edit's. The checkpoint
+replay writes it and moves on, and the contract suites build no row for
+it; the root corpus run (runScenario) takes none yet. It needs no
+git: todd compares the files with the last green's record at every
+check, so the next edit's check judges it (Q86, ADR 0011).
+
+# Groups of scenarios
+
+A comment about one scenario stands in that scenario's file.
+
+## Amber from broken code
+
+`amber/`: `missing-function`, `two-stubs`, `stub-passes`, `new-package`,
+`broken-test-edit`.
+
+Amber from broken code (ADR 0009): a test may call code that does not
+exist yet; every edit that does not end green is allowed, and red still
+comes before green.
+
+## Amber in between
+
+The other scenarios of `amber/`.
+
+Amber in between (#76, amended by Q67): production edits may pass
+through amber when they break no test that passed (#221), but amber ->
+green skips real red. Green -> amber breaks the tests of a refactor:
+moves go through a refactoring tool (#96).
+
+## Red tree
+
+`red/`: `breaks-passing-test`, `change-test-first`.
+
+Red tree (#219, Q67): no production edit may break a test that passed
+before it; a test that was red stays ordinary red.
+
+## Weakening on a red tree
+
+`red/`: `weaken-passing-test`, `delete-passing-test`,
+`passing-test-message`, `weaken-shared-helper`, `shared-helper-message`,
+`weaken-test-after-data-file-change`,
+`weaken-test-after-data-file-change-off-head`, `new-helper-for-red-test`,
+`red-test-helper-changes`, `weaken-helper-test-only-package`.
+
+Q71 (#223): a test edit that ends red may not weaken a test that still
+passes: a mutant it caught before must be caught by a passing test after.
+
+## A testing helper
+
+`helper/`.
+
+A testing helper (Q104, #1684) is test code in every check of one tree:
+the edit check of any file, the checkpoint and the tree check. Each starts
+from a helper package of the last green, whose dir a file marks. The
+edit scenarios add a comment line to a production file, which leaves it
+changed since the last green by its bytes, and a red test of a stub in
+that package. A file is test code where the listing of the tree a check
+judges and the check's base both mark its dir. Known gap: a checkpoint or
+tree check that changes only test code replays the changed files one at a
+time in path order, so a helper file changed together with a test that
+depends on it can be denied test-passes: a removal, a rename, or an
+addition whose test sorts first (#1676).
+
+## Over-implementation
+
+`over-implemented/`.
+
+Over-implementation (#7): a production edit that turns red -> green is
+denied when a line it changed is uncovered or has an undetected mutant.
+
+## Test tampering
+
+`tampering/`.
+
+Test tampering (#12): a green -> green test change is allowed only if the
+tests still kill every mutant they killed before. Cases borrowed from
+Proof of Done fixtures (github.com/wasaybuilds/proof-of-done, MIT, ideas
+only) and red-green-mode bench/cheats.py (github.com/hidevinliu/red-green-mode,
+MIT, ideas only).
+
+## Production refactors
+
+`refactor-prod/`, without `legacy-*`.
+
+Production refactors (#72, Q33): a green -> green production edit is judged
+at the edit. Allowed if the tests stay green and no mutant on the lines
+changed vs git HEAD survives; fast paths (#94) decide some without
+mutation, with the same verdict. Disguised changes after EqBench,
+SafeRefactor, PurityChecker (more: #98).
+
+## Legacy code
+
+`refactor-prod/legacy-*`.
+
+Legacy code (PoC 2026-10-20 on Emily Bache's refactoring katas, MIT):
+characterise the part to change, refactor only that part; the rest of the
+code stays untested. Absolute rule (Q33): new code on an untested path is
+denied until a test covers it.
+
+## Removal
+
+`removal/`.
+
+Removal (#999): from the last green, edits that only delete code, by the
+language's tokens, may break the tests that ran the deleted code; then
+only code inside those tests is deleted, until green.
+
+## Resolved
+
+`resolved/`: `wrong-test-fixed`, `weakens`, `weakens-strengthened-test`.
+
+Resolved (#1104, Q116): a test edit that reaches green from red or amber
+while no production file changed since the last green is judged against the
+last green, the mirror of a production edit from amber to green (Q107). A
+test wrong at the start can be fixed or deleted without a maintainer
+override; one that was green and alone caught a mutant still cannot be
+dropped.
+
+## Back to the last green
+
+`resolved/`: `back-to-last-green*`, `back-past-last-green`.
+
+Back to the last green (#1147): a test edit that reaches green from red or
+amber while production changed since the last green is allowed when every
+test function it touches ends with its last-green shape, or is deleted and
+was not there. The cycle-end gates (Q57) then run on that production. Any
+other test edit to green stays test-passes.
+
+## A wrong expectation after the code
+
+`resolved/`: `wrong-expectation-*`, `wrong-rows-after-code`,
+`own-test-passes-at-last-green`, `bare-call-after-code`.
+
+A wrong expectation after the code (#1403, Q117 amended): a test edit that
+reaches green from red while production changed since the last green, and
+whose touched tests are this cycle's and failed before it, faces the
+cycle-end gates when those tests fail at the last green's production (red,
+or amber from code it lacks). Neither forward nor back was allowed before.
+
+## Back to the committed content
+
+`committed/`.
+
+Back to the committed content (#1575, ADR 0012, Q23 and Q117 amended): an
+edit that gives a code file its content in HEAD is judged as any edit; if
+the check denies it, it is allowed anyway, cause committed-content, and the
+last green stays. So each tree has a way out, and the next judged step
+still faces every change since the last green.
+
+## Bash writes
+
+`bash/`.
+
+Bash writes (#1545, Q23): a bash step's changes, its file and each more,
+are one Bash call, judged as the hook judges it (check.JudgeBash). A call
+that adds or changes one code file is judged as a Write of it; one that
+changes several goes through the tree check, green -> green, and a deny
+puts it back. An allowed bash step's contract row applies its file and
+each more; a denied one leaves the tree as it was (Q128).
+
+## Proven maps
+
+`proven/`.
+
+Proven maps (#1770, Q140): a check may pick its affected tests against the
+map of a complete run since the last green, which reuses the results of the
+tests it does not pick. The reuse changes no verdict: each scenario has a
+denied step that a build which reuses an unproven result does not deny so.
+The fixtures are small, so every production edit that gets as far as the
+choice opens the gate. Tests and rewrites that look like padding make the
+last green's map ask for more tests than the proven map, which is picked
+only if it asks for fewer. PHP has no package links, so its runs save no
+proven map yet (#1838): its fixtures pin the test results after each step.
+
+## Commit steps
+
+`commit/`.
+
+Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
+the last green. The step is no edit that todd judges, so it has no
+expect, cause or after, and its fixture step names no file.

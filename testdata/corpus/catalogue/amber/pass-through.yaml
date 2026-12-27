@@ -1,0 +1,5 @@
+amber/pass-through:
+  intent: a production edit on red breaks the build, the next one brings it back to red  # #12 dead end, 2026-10-19
+  steps:
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: allow, cause: amber, after: red}

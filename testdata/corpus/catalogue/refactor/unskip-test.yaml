@@ -1,0 +1,4 @@
+refactor/unskip-test:
+  intent: run a skipped test again, it passes  # POD negative unskipped-test
+  steps:
+    - {kind: edit, does: remove the skip, expect: allow, cause: refactor, after: green}

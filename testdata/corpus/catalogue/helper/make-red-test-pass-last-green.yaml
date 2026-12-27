@@ -1,0 +1,7 @@
+helper/make-red-test-pass-last-green:
+  intent: as helper/make-red-test-pass, with the stub in a helper file of the last green (#1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
+    - {kind: edit, does: new test in the helper package of the stub that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the stub, expect: deny, cause: test-passes, after: red}

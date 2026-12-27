@@ -1,0 +1,6 @@
+red/weaken-case-line-check:
+  intent: while another test is red, a passing test that loosens the check catching a mutant on a case line whose body it never runs is weakened (#331, #782)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: loosen the check that caught the case-line mutant, expect: deny, cause: test-weakened, after: red}

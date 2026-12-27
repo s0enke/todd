@@ -1,0 +1,4 @@
+refactor/edit-shared-helper:
+  intent: improve a check helper that tests in several files use  # #81 edge case
+  steps:
+    - {kind: edit, does: mark the helper as a helper and improve its message, expect: allow, cause: refactor, after: green}

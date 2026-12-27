@@ -1,0 +1,12 @@
+committed/behind-the-last-green:
+  intent: a green cycle moves the last green past HEAD; Writes put its files back to their committed content, behind the last green, the test file's by the fallback, the production file's as a refactor; a new cycle after them is allowed (#1575)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+    - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: write the production file's committed content, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: test calls another missing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: stub it with a literal, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: implement it, expect: allow, cause: red, after: green}

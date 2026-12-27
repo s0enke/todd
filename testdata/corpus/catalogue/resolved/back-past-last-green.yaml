@@ -1,0 +1,6 @@
+resolved/back-past-last-green:
+  intent: as resolved/back-to-last-green-untested, but the edit to green also drops the check the last green had; the test does not end as at the last green, so it stays test-passes (#1147)
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: replace both checks with a bare call, expect: deny, cause: test-passes, after: red}

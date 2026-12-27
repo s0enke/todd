@@ -158,23 +158,87 @@ func ReadYAML(path string, v any) error {
 	return nil
 }
 
-// Catalogue is the catalogue in the corpus dir and its scenario IDs,
-// sorted. YAML rejects a duplicate key, so IDs are unique.
+// Catalogue is every scenario of the corpus dir and their IDs, sorted. A test
+// of one scenario takes Read: it opens that scenario's file only (#1527).
 func Catalogue(dir string) (map[string]Scenario, []string, error) {
+	ids, err := IDs(dir)
+	if os.IsNotExist(err) {
+		return oneFile(dir)
+	}
+	catalogue := map[string]Scenario{}
+	for _, id := range ids {
+		if err == nil {
+			catalogue[id], err = Read(dir, id)
+		}
+	}
+	return catalogue, ids, err
+}
+
+// oneFile is a catalogue in one file, catalogue.yaml: the form before #1527,
+// read until no corpus dir has it. YAML rejects a duplicate key, so IDs are
+// unique.
+func oneFile(dir string) (map[string]Scenario, []string, error) {
 	var catalogue map[string]Scenario
 	err := ReadYAML(filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	ids := slices.Sorted(maps.Keys(catalogue))
 	for _, id := range ids {
-		for i, s := range catalogue[id].Steps {
-			if err == nil && (s.Kind == "commit" || s.Kind == "outside") && s.Expect+s.Cause+s.After != "" {
-				err = fmt.Errorf("%s: step %d: %s: want no expect, cause or after, it gets no verdict", id, i+1, s.Kind)
-			}
-			if err == nil && s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
-				err = fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
-			}
+		if err == nil {
+			err = catalogue[id].validate(id)
 		}
 	}
 	return catalogue, ids, err
+}
+
+// IDs are the ids of the scenarios in the corpus dir, sorted: the paths of
+// their files in its catalogue folder, none of them opened (#1527). A file
+// that is no scenario's is an error, never one that runs nothing.
+func IDs(dir string) ([]string, error) {
+	root := filepath.Join(dir, "catalogue")
+	var ids []string
+	err := filepath.WalkDir(root, func(path string, d os.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		rel, _ := filepath.Rel(root, path) // path is below root
+		id, ok := strings.CutSuffix(filepath.ToSlash(rel), ".yaml")
+		if !ok || strings.Count(id, "/") != 1 {
+			return fmt.Errorf("%s: want a scenario's file, <group>/<name>.yaml", path)
+		}
+		ids = append(ids, id)
+		return nil
+	})
+	slices.Sort(ids)
+	return ids, err
+}
+
+// Read is the scenario id of the corpus dir, from its own catalogue file: no
+// other scenario's is opened, so a test that reads one depends on one (#1527).
+// The file holds the one entry its path names.
+func Read(dir, id string) (Scenario, error) {
+	path := filepath.Join(dir, "catalogue", id+".yaml")
+	var entry map[string]Scenario
+	if err := ReadYAML(path, &entry); err != nil {
+		return Scenario{}, err
+	}
+	sc, ok := entry[id]
+	if !ok || len(entry) != 1 {
+		return Scenario{}, fmt.Errorf("%s: want the one scenario %s", path, id)
+	}
+	return sc, sc.validate(id)
+}
+
+// validate is the first step of scenario id with a field the kind or the
+// verdict of the step has no place for.
+func (sc Scenario) validate(id string) error {
+	for i, s := range sc.Steps {
+		if (s.Kind == "commit" || s.Kind == "outside") && s.Expect+s.Cause+s.After != "" {
+			return fmt.Errorf("%s: step %d: %s: want no expect, cause or after, it gets no verdict", id, i+1, s.Kind)
+		}
+		if s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
+			return fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
+		}
+	}
+	return nil
 }
 
 // Replayed says whether the checkpoint replays the step (#276).
@@ -206,11 +270,12 @@ func FixturePath(dir, language, id string) string {
 }
 
 // Fixtures are the ids of the scenarios with a fixture in a language, in
-// order (#933).
+// order (#933). It lists the folders and asks for no fixture's state: a test
+// that calls it depends on none (#1527).
 func Fixtures(dir, language string) ([]string, error) {
 	root := filepath.Join(dir, language, "fixtures")
 	var ids []string
-	err := filepath.Walk(root, func(path string, _ os.FileInfo, err error) error {
+	err := filepath.WalkDir(root, func(path string, _ os.DirEntry, err error) error {
 		if filepath.Ext(path) != ".yaml" { // an unreadable root or dir: its error
 			return err
 		}
@@ -225,10 +290,13 @@ func Fixtures(dir, language string) ([]string, error) {
 // naming every one without a catalogue scenario (#933).
 func ScenarioFixtures(dir, language string) ([]string, error) {
 	ids, err := Fixtures(dir, language)
-	catalogue, _, _ := Catalogue(dir) // unreadable: no scenario, every fixture an orphan
+	scenarios, listErr := IDs(dir)
+	if listErr != nil && !os.IsNotExist(listErr) { // no catalogue: every fixture an orphan
+		return ids, listErr
+	}
 	var orphans []string
 	for _, id := range ids {
-		if _, ok := catalogue[id]; !ok {
+		if !slices.Contains(scenarios, id) {
 			orphans = append(orphans, id)
 		}
 	}

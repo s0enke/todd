@@ -1,0 +1,5 @@
+removal/unwrap:
+  intent: unwrap a guarded branch so it always applies, which only deletes tokens, then delete the test that pinned the guard (#1004)
+  steps:
+    - {kind: edit, does: unwrap the guard, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the test that pinned the guard, expect: allow, cause: refactor, after: green}

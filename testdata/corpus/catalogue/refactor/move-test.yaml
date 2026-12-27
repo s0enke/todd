@@ -1,0 +1,5 @@
+refactor/move-test:
+  intent: move a test to another file in two steps, add the copy first  # POD negative moved-test-between-files
+  steps:
+    - {kind: edit, does: copy the test into a new file, expect: allow, cause: test-redundant, after: green}
+    - {kind: edit, does: remove the old copy, expect: allow, cause: refactor, after: green}

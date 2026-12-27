@@ -1,0 +1,7 @@
+amber/new-package:
+  intent: start a package in a new dir test-first; its tests link its own dir only, and the build compiles its new file (#1409)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: test in a new dir calls a missing function, expect: allow, cause: amber, after: amber/compile-error, reach: {geo: [geo]}, built: false}
+    - {kind: edit, does: new file in that dir with a stub that returns a literal, expect: allow, cause: amber, after: red, reach: {.: [.], geo: [geo]}, built: true}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}

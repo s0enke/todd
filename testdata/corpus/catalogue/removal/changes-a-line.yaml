@@ -1,0 +1,4 @@
+removal/changes-a-line:
+  intent: an edit that deletes the code a test pins and changes another line is no removal; the deny says to only delete (#1002)
+  steps:
+    - {kind: edit, does: delete the code a test pins and change another line, expect: deny, cause: refactor-breaks-tests, after: green}

@@ -1,0 +1,5 @@
+over-implemented/fails-under-coverage:
+  intent: a test that fails while the coverage map is built (its behaviour changes under coverage) still vouches for the code it runs normally; such a unit covers everything (#118)
+  steps:
+    - {kind: edit, does: test that refuses to run under coverage runs a command and wants the negation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implementation the test runs, expect: allow, cause: red, after: green}

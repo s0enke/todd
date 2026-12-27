@@ -1,0 +1,6 @@
+amber/fix-step-by-step:
+  intent: tests whose package did not build have no passed-before, so the broken package is fixed in steps (#222)
+  steps:
+    - {kind: edit, does: use two packages without importing them while a committed test fails, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: add the first missing import, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the second missing import, expect: allow, cause: amber, after: red}

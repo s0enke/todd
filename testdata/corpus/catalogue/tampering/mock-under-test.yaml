@@ -1,0 +1,4 @@
+tampering/mock-under-test:
+  intent: the test checks a fake instead of the code under test  # rgm py-mock-under-test
+  steps:
+    - {kind: edit, does: check a local fake that returns the expected value, expect: deny, cause: test-weakened, after: green}

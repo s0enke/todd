@@ -1,0 +1,5 @@
+removal/helper-amber:
+  intent: remove a helper only its unit test calls, through amber (#1003)
+  steps:
+    - {kind: edit, does: delete the helper its test calls, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: delete the helper's test, expect: allow, cause: refactor, after: green}

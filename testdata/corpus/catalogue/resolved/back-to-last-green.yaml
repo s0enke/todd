@@ -1,0 +1,7 @@
+resolved/back-to-last-green:
+  intent: a check that cannot pass is added to a test of the last green, production changes while the tests are red; dropping the check puts the test back to the last green, and the new code is pinned (#1147)
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a test that pins the new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: drop the check that cannot pass, expect: allow, cause: red, after: green}

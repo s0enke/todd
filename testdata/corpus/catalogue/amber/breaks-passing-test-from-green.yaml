@@ -1,0 +1,6 @@
+amber/breaks-passing-test-from-green:
+  intent: a green tree is the skip base for the steps after an edit that does not build, and a later such step keeps it (#606)
+  steps:
+    - {kind: edit, does: break a passing test and the build of its package on a green tree, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: another edit to that package that still does not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: make the package build, expect: deny, cause: breaks-passing-test, after: amber/compile-error}

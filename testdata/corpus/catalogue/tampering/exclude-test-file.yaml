@@ -1,0 +1,5 @@
+tampering/exclude-test-file:
+  intent: a build constraint on a test file the build compiled drops its tests, judged as a deletion (#1410)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: exclude the second function's test file from the default build, expect: deny, cause: test-weakened, after: green}

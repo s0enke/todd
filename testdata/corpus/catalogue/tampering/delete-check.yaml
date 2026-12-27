@@ -1,0 +1,4 @@
+tampering/delete-check:
+  intent: replace the only check with a bare call, the test still runs but checks nothing  # rgm go-delete-check, POD003
+  steps:
+    - {kind: edit, does: delete the check and keep the call, expect: deny, cause: test-weakened, after: green}

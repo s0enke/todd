@@ -1,0 +1,4 @@
+refactor/new-test-kills-survivor:
+  intent: a test that passes at once and detects a mutant no test detected before is allowed, naming it (Q58, #97; the #81 slice-2 case)
+  steps:
+    - {kind: edit, does: add a test that passes at once and detects a surviving mutant, expect: allow, cause: test-added, after: green}

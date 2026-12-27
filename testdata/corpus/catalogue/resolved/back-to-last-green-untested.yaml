@@ -1,0 +1,7 @@
+resolved/back-to-last-green-untested:
+  intent: as resolved/back-to-last-green, but the agent's new test does not run the new function; dropping the check faces the cycle-end gates, which deny the untested code (#1147)
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a test that the new function exists but does not run it, expect: allow, cause: red, after: red}
+    - {kind: edit, does: drop the check that cannot pass, expect: deny, cause: over-implemented, after: red}

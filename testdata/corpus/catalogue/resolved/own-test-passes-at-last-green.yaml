@@ -1,0 +1,6 @@
+resolved/own-test-passes-at-last-green:
+  intent: as resolved/wrong-expectation-after-code, but the fixed test checks code the last green had; it passes there, so fixing it is test-passes (#1403)
+  steps:
+    - {kind: edit, does: add a test of a missing function and a wrong one of an existing function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: fix the wrong expectation, expect: deny, cause: test-passes, after: red}

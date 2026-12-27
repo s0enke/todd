@@ -1,0 +1,6 @@
+red/change-test-first:
+  intent: the same change is allowed once the passing test expects the new behaviour first
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: change the committed test's expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: production edit the changed test expects, expect: allow, cause: red, after: red}

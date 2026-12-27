@@ -1,0 +1,5 @@
+amber/skip-red:
+  intent: from amber straight to green skips real red
+  steps:
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: add the import and make the test pass, expect: deny, cause: amber-passes, after: amber/compile-error}

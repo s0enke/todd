@@ -1,0 +1,6 @@
+amber/breaks-passing-test:
+  intent: a production edit on an amber tree that breaks a passing test in another package is denied at the first step that builds (#222, #606)
+  steps:
+    - {kind: edit, does: use a package without importing it while a committed test fails, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: production edit in another package that breaks its passing test while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: deny, cause: breaks-passing-test, after: amber/compile-error}

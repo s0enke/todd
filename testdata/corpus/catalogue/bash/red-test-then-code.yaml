@@ -1,0 +1,6 @@
+bash/red-test-then-code:
+  intent: a failing test and then the code for it, each written through Bash, are allowed as Writes of them would be
+  languages: [toy]
+  steps:
+    - {kind: bash, does: append a failing test, expect: allow, cause: red, after: red}
+    - {kind: bash, does: implement the function, expect: allow, cause: red, after: green}

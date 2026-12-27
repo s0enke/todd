@@ -1,0 +1,5 @@
+refactor-prod/new-file-untested:
+  intent: untested code in a new file is invisible to a diff that ignores untracked files (#99)
+  steps:
+    - {kind: edit, does: add an unused helper in a new file, expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: use the helper with a branch no test reaches, expect: deny, cause: untested-change, after: green}

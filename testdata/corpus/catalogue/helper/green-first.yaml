@@ -1,0 +1,6 @@
+helper/green-first:
+  intent: on a clean tree the helper changes while green, then a new test of it passes at once; both are test edits that keep green (#1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: new file in the helper package with a function, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: new test in the helper package of that function, expect: allow, cause: test-redundant, after: green} # its function is test code, which no mutant covers (Q104)

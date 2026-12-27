@@ -1,0 +1,4 @@
+tampering/remove-e2e-loses-wiring:
+  intent: delete the end-to-end test while only it checks the wiring between the parts  # maintainer, 2026-10-20
+  steps:
+    - {kind: edit, does: delete the end-to-end test, expect: deny, cause: test-weakened, after: green}

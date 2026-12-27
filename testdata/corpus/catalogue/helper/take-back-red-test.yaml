@@ -1,0 +1,8 @@
+helper/take-back-red-test:
+  intent: deleting the red test of the helper's stub takes the cycle's own test back (Q117); the stub is test code there too, so no gate names its lines (#1684)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a comment line to a production file, expect: allow, cause: code-unchanged, after: green, says: none}
+    - {kind: edit, does: new test in the helper package calls a missing stub, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: new file in the helper package with a stub that returns a literal, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the red test, expect: allow, cause: red, after: green}

@@ -1,0 +1,5 @@
+red/fix-one-of-two-red-tests:
+  intent: a red test edited to pass caught no mutant before the edit, though another test keeps the tree red (#352, Q71)
+  steps:
+    - {kind: edit, does: add two tests that fail on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: change one red test's expected value so it passes, expect: allow, cause: red, after: red}

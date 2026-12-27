@@ -1,0 +1,5 @@
+refactor-prod/move-function-to-file:
+  intent: move a function to another file of the package by hand, the step in between does not compile, which a refactor may pass through (#643; before it, moves went through a refactoring tool, #96, #221)
+  languages: [go]
+  steps:
+    - {kind: edit, does: add the function to a new file, expect: allow, cause: amber, after: amber/compile-error}

@@ -1,0 +1,6 @@
+red/weaken-shared-helper:
+  intent: while another test is red, a helper that drops its check weakens every passing test that ran it (#224)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion and uses the helper too, expect: allow, cause: red, after: red}
+    - {kind: edit, does: drop the helper's check, expect: deny, cause: test-weakened, after: red}

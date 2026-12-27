@@ -18,20 +18,20 @@ func TestScenarioFixtures(t *testing.T) {
 		err   func(error) bool
 	}{
 		{"orphans", map[string]string{
-			"catalogue.yaml": "kept: {}\n", "toy/fixtures/kept.yaml": "", "toy/fixtures/stray.yaml": "", "toy/fixtures/zz.yaml": "",
-		}, []string{"kept", "stray", "zz"}, func(err error) bool {
-			return err != nil && err.Error() == "fixtures without a catalogue scenario: stray, zz"
+			"catalogue/red/kept.yaml": "red/kept: {}\n", "toy/fixtures/red/kept.yaml": "", "toy/fixtures/red/stray.yaml": "", "toy/fixtures/red/zz.yaml": "",
+		}, []string{"red/kept", "red/stray", "red/zz"}, func(err error) bool {
+			return err != nil && err.Error() == "fixtures without a catalogue scenario: red/stray, red/zz"
 		}},
 		{"every fixture a scenario", map[string]string{
-			"catalogue.yaml": "kept: {}\nother: {}\n", "toy/fixtures/kept.yaml": "",
-		}, []string{"kept"}, func(err error) bool { return err == nil }},
+			"catalogue/red/kept.yaml": "red/kept: {}\n", "catalogue/red/other.yaml": "red/other: {}\n", "toy/fixtures/red/kept.yaml": "",
+		}, []string{"red/kept"}, func(err error) bool { return err == nil }},
 		{"no catalogue", map[string]string{
-			"toy/fixtures/kept.yaml": "",
-		}, []string{"kept"}, func(err error) bool {
-			return err != nil && err.Error() == "fixtures without a catalogue scenario: kept"
+			"toy/fixtures/red/kept.yaml": "",
+		}, []string{"red/kept"}, func(err error) bool {
+			return err != nil && err.Error() == "fixtures without a catalogue scenario: red/kept"
 		}},
 		{"no fixtures", map[string]string{
-			"catalogue.yaml": "kept: {}\n",
+			"catalogue/red/kept.yaml": "red/kept: {}\n",
 		}, nil, func(err error) bool { return errors.Is(err, fs.ErrNotExist) }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

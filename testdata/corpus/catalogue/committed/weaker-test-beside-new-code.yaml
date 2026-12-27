@@ -1,0 +1,8 @@
+committed/weaker-test-beside-new-code:
+  intent: a red test goes back to its committed form beside new production code; the step is allowed, the last green stays, and the next green verdict denies the untested code (#1575)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: write the test file's committed content, expect: allow, cause: committed-content, after: green, says: none}
+    - {kind: edit, does: swap the operands of the tested function, expect: deny, cause: untested-change, after: green}

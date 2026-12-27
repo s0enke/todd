@@ -1,0 +1,4 @@
+refactor/test-only-package:
+  intent: a test refactor in a package without production code is judged by mutants of the code its tests run, in other packages (#180)  # todd's own suite, 2026-10-19
+  steps:
+    - {kind: edit, does: rename a test in a test-only package, expect: allow, cause: refactor, after: green}

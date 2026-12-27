@@ -1,0 +1,4 @@
+refactor/old-survivors:
+  intent: legacy code whose tests already let mutants survive, a test refactor is still allowed (relative compare, Q56)
+  steps:
+    - {kind: edit, does: rename the weak test, expect: allow, cause: refactor, after: green}

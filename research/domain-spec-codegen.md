@@ -163,7 +163,7 @@ Inference, for any spec → Go generator, Weltenwanderer included if it had a Go
 
 ## Can `catalogue.yaml` be the spec instead?
 
-**What it holds.** Per step: `kind`, `does`, `expect`, `cause`, `after`, and optional `pending` ([../testdata/corpus/catalogue.yaml L1-L6](../testdata/corpus/catalogue.yaml#L1-L6); type in [../corpus_test.go L31-L44](../corpus_test.go#L31-L44)). It has 81 scenarios and 134 steps, all `kind: edit` (measured with `grep`). By ADR 0003 it is the single source of expected verdicts ([ADR 0003](../docs/adr/0003-verdicts-only-in-the-catalogue.md)). In that sense it already *is* the domain spec, written as examples.
+**What it holds.** Per step: `kind`, `does`, `expect`, `cause`, `after`, and optional `pending` ([testdata/corpus/catalogue.yaml L1-L6 at 1d07a51a](https://github.com/s0enke/todd/blob/1d07a51a/testdata/corpus/catalogue.yaml#L1-L6); type in [../corpus_test.go L31-L44](../corpus_test.go#L31-L44)). It has 81 scenarios and 134 steps, all `kind: edit` (measured with `grep`). By ADR 0003 it is the single source of expected verdicts ([ADR 0003](../docs/adr/0003-verdicts-only-in-the-catalogue.md)). In that sense it already *is* the domain spec, written as examples.
 
 **Why it cannot drive the pure function's table tests directly:**
 - **The edit kind is missing.** Whether a step edits a test or production file is in the per-language fixture, not the catalogue.

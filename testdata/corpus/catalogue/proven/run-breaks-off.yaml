@@ -1,0 +1,6 @@
+proven/run-breaks-off:
+  intent: a run that breaks off proves nothing; the edit that broke it also broke a function, the next one repairs only the call, and the function's test is no carried pass, so that edit is denied for it. Only toy's affected run breaks off; Go's build fails before a map is chosen, and PHP's missing method fails its own test alone, so there the fixtures pin the test results after each step
+  steps:
+    - {kind: edit, does: call a missing function in one function and break another, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: repair the call and leave the other function broken, expect: deny, cause: breaks-passing-test, after: amber/compile-error}
+    - {kind: edit, does: repair both functions, expect: allow, cause: refactor, after: green}

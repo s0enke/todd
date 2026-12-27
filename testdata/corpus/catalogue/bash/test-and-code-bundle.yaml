@@ -1,0 +1,6 @@
+bash/test-and-code-bundle:
+  intent: "a test and its code in one Bash call go through the tree check; one that leaves the test failing is put back red, a passing one keeps cause red there (Q31) until #1559 puts it back"
+  languages: [toy]
+  steps:
+    - {kind: bash, does: add wrong code and its test in one call, expect: deny, cause: red, after: green}
+    - {kind: bash, does: add the code and its test in one call, expect: allow, cause: red, after: green}

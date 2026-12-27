@@ -1,0 +1,7 @@
+red/weaken-last-green-test-on-red-tree:
+  intent: a test of the last green that a red edit weakened is judged at the next green against the last green's tests, and its lost catch is denied there (#352 backstop, #1579, #1675)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: change the passing test's expected value and add a failing test of new behaviour, expect: allow, cause: red, after: red}
+    - {kind: edit, does: replace the first test's check with a bare call so it passes while the new test keeps the tree red, expect: allow, cause: red, after: red}
+    - {kind: edit, does: production edit that makes the new test pass and leaves the first test's function as it is, expect: deny, cause: test-weakened, after: red}

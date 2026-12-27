@@ -1,0 +1,6 @@
+red/new-helper-for-red-test:
+  intent: a new helper that only the red test uses changes no passing test (#224)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: move the red test's check into a new helper, expect: allow, cause: red, after: red}

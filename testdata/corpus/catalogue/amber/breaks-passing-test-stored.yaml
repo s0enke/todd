@@ -1,0 +1,7 @@
+amber/breaks-passing-test-stored:
+  intent: the same deferred deny when the step before the skip base already ran the broken test, so its result at the skip base is stored (#606, Q88)
+  steps:
+    - {kind: edit, does: production edit in another package that keeps its test passing while a committed test fails, expect: allow, cause: red, after: red}
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
+    - {kind: edit, does: break the other package's passing test while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: deny, cause: breaks-passing-test, after: amber/compile-error}

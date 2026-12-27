@@ -1,0 +1,4 @@
+refactor/subtests:
+  intent: turn the checks of one test into named subtests
+  steps:
+    - {kind: edit, does: run each check as a subtest, expect: allow, cause: refactor, after: green}

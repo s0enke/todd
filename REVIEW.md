@@ -181,8 +181,8 @@ Flag a change whose test sits at the wrong level, or is missing at one:
 
 - **Verdict bug a user saw** (false allow, false block, blocking
   `todd-error`): a catalogue scenario of the user's edit sequence in
-  `testdata/corpus/catalogue.yaml`, plus unit tests where the cause's logic
-  lives. Both fail before the fix (Q127). A fix pinned by unit tests alone
+  `testdata/corpus/catalogue/<group>/<name>.yaml`, plus unit tests where the
+  cause's logic lives. Both fail before the fix (Q127). A fix pinned by unit tests alone
   is incomplete. No hand-written `check.Check(golang.Go{}, …)` test (Q127).
 - **Scenario (corpus):** the verdict, run at root on the toy adapter
   through `check.Check` (Q53, Q100). Expected verdicts live only in the

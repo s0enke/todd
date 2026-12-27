@@ -1,0 +1,6 @@
+resolved/bare-call-after-code:
+  intent: the only test of a new function has a wrong expectation after the code; replacing its check with a bare call fails at the last green (the function is missing there) but leaves the new code unpinned (#1403)
+  steps:
+    - {kind: edit, does: add a test of a missing function with a wrong expectation, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the function, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: replace the check with a bare call, expect: deny, cause: over-implemented, after: red}

@@ -1,0 +1,6 @@
+amber/broken-test-edit:
+  intent: a test edit that breaks the test's own build is allowed; the next step shows it, and red still comes before green
+  steps:
+    - {kind: edit, does: test with its own type error, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: fix the test so it fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implementation, expect: allow, cause: red, after: green}

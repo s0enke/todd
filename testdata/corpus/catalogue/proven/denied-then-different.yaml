@@ -1,0 +1,6 @@
+proven/denied-then-different:
+  intent: a denied edit was never written, so the next edit differs from the denied tree by the undo and by its own change; a test the denied run showed failing stays failed until a run shows it pass
+  steps:
+    - {kind: edit, does: break two functions, expect: deny, cause: refactor-breaks-tests, after: green}
+    - {kind: edit, does: break only the second function and rewrite a third with the same results, expect: deny, cause: refactor-breaks-tests, after: green}
+    - {kind: edit, does: rewrite the second and the third function with the same results, expect: allow, cause: refactor, after: green}

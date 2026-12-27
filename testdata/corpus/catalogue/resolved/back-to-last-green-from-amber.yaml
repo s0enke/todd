@@ -1,0 +1,9 @@
+resolved/back-to-last-green-from-amber:
+  intent: as resolved/back-to-last-green, but the new function's test is in a new file and the last green's test file is left not parsing; putting that file back byte for byte as at the last green faces the cycle-end gates, which pass (#1493)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a check that cannot pass to the last green's test, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a new test file that pins the new function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: leave the last green's test file not parsing, expect: allow, cause: amber, after: amber/compile-error, changed: all}
+    - {kind: edit, does: put that file back byte for byte as at the last green, expect: allow, cause: red, after: green}

@@ -1,0 +1,5 @@
+bash/tautological-test:
+  intent: a committed failing test made to check nothing through Bash is denied as a Write of it would be, and put back
+  languages: [toy]
+  steps:
+    - {kind: bash, does: replace the failing check with one that cannot fail, expect: deny, cause: test-passes, after: red}

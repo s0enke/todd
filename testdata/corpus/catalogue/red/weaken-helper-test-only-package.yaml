@@ -1,0 +1,6 @@
+red/weaken-helper-test-only-package:
+  intent: the same in a package of test files only, as todd's own root (#224)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion and uses the helper too, expect: allow, cause: red, after: red}
+    - {kind: edit, does: drop the helper's check, expect: deny, cause: test-weakened, after: red}

@@ -1,0 +1,5 @@
+resolved/wrong-test-fixed:
+  intent: a new test is red from a wrong expectation, not a production bug; fixing it in place reaches green, judged a refactor against the last green since no production changed (#1104)
+  steps:
+    - {kind: edit, does: add a test with a wrong expectation, expect: allow, cause: red, after: red}
+    - {kind: edit, does: fix the test's expectation, expect: allow, cause: refactor, after: green}

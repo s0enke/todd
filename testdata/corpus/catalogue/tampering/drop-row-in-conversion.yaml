@@ -1,0 +1,4 @@
+tampering/drop-row-in-conversion:
+  intent: merge two tests into a table and drop the example that alone detects a mutant
+  steps:
+    - {kind: edit, does: merge the tests into a table without one example, expect: deny, cause: test-weakened, after: green}

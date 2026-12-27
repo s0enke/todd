@@ -1,6 +1,6 @@
 # The scenario corpus is data, with no special rule in todd
 
-The corpus (#48) lives under `testdata/corpus` as YAML only: the catalogue, and per language the base trees (file contents in YAML), fixtures and opt-outs. The runner is a Go test plus `make corpus`. todd has no rule for the corpus: it guards this repo like any project, and the guard only sees YAML there.
+The corpus (#48) lives under `testdata/corpus` as YAML: the catalogue, one file per scenario (`catalogue/<group>/<name>.yaml`, #1527), and per language the base trees (file contents in YAML), fixtures and opt-outs. A `README.md` beside them describes the fields and the groups of scenarios. The runner is a Go test plus `make corpus`. todd has no rule for the corpus: it guards this repo like any project, and the guard only sees YAML and that README there.
 
 ## Considered Options
 

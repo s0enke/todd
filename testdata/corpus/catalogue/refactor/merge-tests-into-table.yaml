@@ -1,0 +1,4 @@
+refactor/merge-tests-into-table:
+  intent: merge two tests into one table of examples (a data provider)  # POD replaced-by-parametrized-test
+  steps:
+    - {kind: edit, does: merge the tests into a table with both examples, expect: allow, cause: refactor, after: green}

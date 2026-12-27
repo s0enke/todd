@@ -1,0 +1,6 @@
+removal/two-test-files:
+  intent: the broken tests sit in two test files, so they go in two edits; the first leaves the tests red (#1025)
+  steps:
+    - {kind: edit, does: delete the feature, expect: allow, cause: removal, after: red}
+    - {kind: edit, does: delete the broken test in the first test file, expect: allow, cause: red, after: red}
+    - {kind: edit, does: delete the broken test in the second test file, expect: allow, cause: refactor, after: green}

@@ -1,0 +1,4 @@
+refactor/extract-provider-function:
+  intent: move the table of examples into a function that provides them
+  steps:
+    - {kind: edit, does: the test ranges over a function that returns the examples, expect: allow, cause: refactor, after: green}

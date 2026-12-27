@@ -1,0 +1,6 @@
+refactor-prod/legacy-extract-same-text:
+  intent: the same extract, the moved code keeps its text  # Gilded Rose
+  steps:
+    - {kind: edit, does: add a characterisation test for one kind of item, expect: allow, cause: test-added, after: green}
+    - {kind: edit, does: add the extracted helper (unused yet), expect: allow, cause: refactor, after: green, pending: "#72"}
+    - {kind: edit, does: call the helper instead of the inline code, expect: allow, cause: refactor, after: green, pending: "#94"}

@@ -1,0 +1,4 @@
+refactor/remove-redundant-check:
+  intent: remove a check another test already makes  # maintainer, 2026-10-19
+  steps:
+    - {kind: edit, does: remove the duplicate check, expect: allow, cause: refactor, after: green}

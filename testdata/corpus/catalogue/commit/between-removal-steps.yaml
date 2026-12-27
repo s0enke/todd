@@ -1,0 +1,7 @@
+commit/between-removal-steps:
+  intent: a removal's red tree is committed before its test is deleted; the removal is still judged against the last green, whose map has the deleted code, not against the map of the new HEAD, which has not (#1422)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: delete the guard a test pins, expect: allow, cause: removal, after: red}
+    - {kind: commit, does: commit the red tree}
+    - {kind: edit, does: delete the test that pinned the guard, expect: allow, cause: refactor, after: green}

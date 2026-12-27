@@ -1,0 +1,4 @@
+refactor/table-driven:
+  intent: turn a test into a table-driven test with the same example  # POD replaced-by-parametrized-test
+  steps:
+    - {kind: edit, does: rewrite the test as a table, expect: allow, cause: refactor, after: green}

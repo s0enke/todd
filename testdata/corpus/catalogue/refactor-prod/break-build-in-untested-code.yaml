@@ -1,0 +1,6 @@
+refactor-prod/break-build-in-untested-code:
+  intent: a refactor may break the build of code no test runs for a step, and the step back to green is a refactor (#643)
+  # #643 amends #197's "a failed build is final" for production edits from green: into amber/compile-error only.
+  steps:
+    - {kind: edit, does: return a string from the unused int function, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: return the int again, expect: allow, cause: refactor, after: green}
