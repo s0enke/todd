@@ -91,8 +91,9 @@ func TestCaughtPassOneCheapestPackageFirst(t *testing.T) {
 }
 
 // A mutant that a package caught, killed or removed by its type check, does
-// not go to the later packages, and its units there do not count for the CPU
-// limit (#238). A package with no mutant left gets no run. A mutant that a
+// not go to the later packages (#238). Its units there still count for the CPU
+// limit: the limit of the others does not depend on an earlier catch. A
+// package with no mutant left gets no run. A mutant that a
 // package did not catch, or that a failed run did not name, goes on. The
 // verdicts are the reports': m1's own run, of weak tests, would survive and
 // m2's, of test_add, would be caught.
@@ -110,8 +111,8 @@ func TestCaughtPassOneSkipsCaughtMutants(t *testing.T) {
 		inA   []string // the mutants of a's run
 		limit time.Duration
 	}{
-		{"killed", "printf 'k m1\\ns m2\\n' > report", "printf 's m2\\n' > report", []bool{true, false}, []string{"z", "a"}, []string{"m2"}, runner.CPULimit([]lang.Unit{m2})},
-		{"removed", "printf 'r m1\\ns m2\\n' > report", "printf 's m2\\n' > report", []bool{true, false}, []string{"z", "a"}, []string{"m2"}, runner.CPULimit([]lang.Unit{m2})},
+		{"killed", "printf 'k m1\\ns m2\\n' > report", "printf 's m2\\n' > report", []bool{true, false}, []string{"z", "a"}, []string{"m2"}, runner.CPULimit([]lang.Unit{m1, m2})},
+		{"removed", "printf 'r m1\\ns m2\\n' > report", "printf 's m2\\n' > report", []bool{true, false}, []string{"z", "a"}, []string{"m2"}, runner.CPULimit([]lang.Unit{m1, m2})},
 		{"none left", "printf 'k m1\\nr m2\\n' > report", "exit 3", []bool{true, true}, []string{"z"}, nil, 0},
 		{"survived", "printf 's m1\\ns m2\\n' > report", "printf 's m1\\ns m2\\n' > report", []bool{false, false}, []string{"z", "a"}, []string{"m1", "m2"}, runner.CPULimit([]lang.Unit{m1, m2})},
 		{"failed", "exit 3", "printf 'k m1\\nk m2\\n' > report", []bool{true, true}, []string{"z", "a"}, []string{"m1", "m2"}, runner.CPULimit([]lang.Unit{m1, m2})},

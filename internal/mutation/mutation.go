@@ -157,8 +157,8 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // the mutants whose own run is stored, so an own run stored since the report
 // does not change it (#1758); the helper runs only the others.
 //
-// The packages run in the order of their cost, the cheapest first: the sum of
-// the CPU times of the units of their run. A mutant that one package's report
+// The packages run in the order of their cost, set once before the first run,
+// the cheapest first: the sum of the CPU times of their units. A mutant that one package's report
 // names killed or removed goes to no later package, and a package with no
 // mutant left gets no helper run (#238). The key's whole group holds the
 // caught mutants too.
@@ -186,11 +186,13 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
 		oc = c.Outcomes.Start(vcs, c)
 	}
-	timed := func(dir string) []lang.Unit { // the units of dir's helper run, each once
+	// The units of dir's group without the stored, each once. The caught count
+	// too, so no CPU limit depends on what an earlier package caught (#238).
+	timed := func(dir string) []lang.Unit {
 		var us []lang.Unit
 		seen := map[lang.UnitID]bool{}
 		for _, i := range groups[dir] {
-			if stored[i] || done[i] {
+			if stored[i] {
 				continue
 			}
 			for _, u := range units(mutants[i]) {
