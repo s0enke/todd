@@ -36,6 +36,19 @@ func allowHint(v judge.Verdict, log []byte) string {
 	return s
 }
 
+// editHint is the hint of an allow v, whose check logged log, of an edit to
+// a file of this kind: stepHint (#1451), then its notes.
+func editHint(kind lang.Kind, v judge.Verdict, log []byte) string {
+	s := stepHint(kind, v) + pass2Hint(log)
+	if v.Cause == "committed-content" { // what the check said, and the last green stays (#1575)
+		s += "\ntodd: " + v.Reason
+	}
+	if h := wideHint(v, log); h != "" {
+		s += "\n" + h
+	}
+	return s
+}
+
 // wideHint is the hint of an allow on red or amber whose check reran a
 // wide part of the coverage map, from the check log's widest stale map run
 // line: its units and its largest cause (#1447). It says nothing of later
