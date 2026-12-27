@@ -747,11 +747,7 @@ func readsOf(log []byte, dir, root string) reads {
 				return reads{All: true} // a ".." after a link, which may lead elsewhere later
 			}
 		}
-		for _, base := range []string{root, realRoot} { // the root may be named through a link, the log has real names (#2054)
-			if rel, err := filepath.Rel(base, name); err == nil && filepath.IsLocal(rel) {
-				into[filepath.ToSlash(rel)] = true
-			}
-		}
+		addWithin(root, realRoot, name, into)
 		target, ok := followed(name) // through a link: its target too
 		if !ok {
 			return reads{All: true}
@@ -761,6 +757,16 @@ func readsOf(log []byte, dir, root string) reads {
 		}
 	}
 	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats))}
+}
+
+// addWithin puts the absolute name into the set, relative to the root, if it
+// is inside it by its given or its real name.
+func addWithin(root string, realRoot string, name string, into map[string]bool) {
+	for _, base := range []string{root, realRoot} { // the root may be named through a link, the log has real names (#2054)
+		if rel, err := filepath.Rel(base, name); err == nil && filepath.IsLocal(rel) {
+			into[filepath.ToSlash(rel)] = true
+		}
+	}
 }
 
 // followed is the absolute name with the links on its way followed, there or
