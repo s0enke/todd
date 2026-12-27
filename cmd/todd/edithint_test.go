@@ -30,8 +30,10 @@ func TestEditHint(t *testing.T) {
 				"todd: the check said test-passes: x; the last green did not move"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := editHint(lang.Test, c.v, []byte(c.log)); got != c.want {
-				t.Errorf("got\n%s\nwant\n%s", got, c.want)
+			for range 2 { // the second hint says all the first said (#1771)
+				if got := editHint(lang.Test, c.v, []byte(c.log)); got != c.want {
+					t.Errorf("got\n%s\nwant\n%s", got, c.want)
+				}
 			}
 		})
 	}
