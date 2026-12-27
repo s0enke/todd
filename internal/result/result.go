@@ -379,7 +379,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 		return s, ""
 	}
 	r, cause, results, _, problem := runner.UnitsIn(vcs, l, c, root, files, shadow, units)
-	if cause == "zero-tests" { // none of them is there, or a package failed before its tests: all tests say which (#1528)
+	if cause == "zero-tests" && s.Result != lang.Red { // none of them is there, or a package failed before its tests: all tests say which (#1528)
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
 	}
 	maps.Copy(s.Units, results)
