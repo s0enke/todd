@@ -500,7 +500,7 @@ func readsOf(log []byte, dir, root string) reads {
 			continue
 		case "chdir":
 			dir = name
-			continue
+			into = stats // cmd/go hashes its stat too
 		case "stat":
 			into = stats
 		case "open":
@@ -513,13 +513,28 @@ func readsOf(log []byte, dir, root string) reads {
 		if rel, err := filepath.Rel(root, name); err == nil && filepath.IsLocal(rel) {
 			into[filepath.ToSlash(rel)] = true
 		}
-		if target, err := filepath.EvalSymlinks(name); err == nil { // through a link: its target too
-			if rel, err := filepath.Rel(realRoot, target); err == nil && filepath.IsLocal(rel) {
-				into[filepath.ToSlash(rel)] = true
-			}
+		target, ok := followed(name) // through a link: its target too
+		if !ok {
+			return reads{All: true}
+		}
+		if rel, err := filepath.Rel(realRoot, target); err == nil && filepath.IsLocal(rel) {
+			into[filepath.ToSlash(rel)] = true
 		}
 	}
 	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats))}
+}
+
+// followed is the absolute name with the links on its way followed, there or
+// not; not ok if one leads to nothing: what it names may come later.
+func followed(name string) (string, bool) {
+	if target, err := filepath.EvalSymlinks(name); err == nil {
+		return target, true
+	}
+	if _, err := os.Lstat(name); err == nil {
+		return "", false
+	}
+	dir, ok := followed(filepath.Dir(name))
+	return filepath.Join(dir, filepath.Base(name)), ok
 }
 
 // merged are the blocks a test ran, each once: Child is set on what a child

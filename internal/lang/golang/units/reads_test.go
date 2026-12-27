@@ -21,21 +21,26 @@ func TestReadsOf(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := os.Symlink("../data/a.yaml", filepath.Join(root, "p", "link.yaml")); err != nil {
-		t.Fatal(err)
+	for link, target := range map[string]string{"link.yaml": "../data/a.yaml", "linked": "../data", "dangling": "../data/later"} {
+		if err := os.Symlink(target, filepath.Join(root, "p", link)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	const header = "# test log\n"
 	for _, c := range []struct {
 		name, log string
 		want      reads
 	}{
+		{"a chdir asks for the dir", header + "chdir " + root + "/data\n", reads{Stats: []string{"data"}}},
+		{"a file that is not there, through a linked dir", header + "open linked/new/none.yaml\n", reads{Files: []string{"data/new/none.yaml", "p/linked/new/none.yaml"}}},
+		{"a link to nothing on the way", header + "open dangling/in.txt\n", reads{All: true}},
 		{"content", header + "open testdata/in.txt\n", reads{Files: []string{"p/testdata/in.txt"}}},
 		{"an absolute name", header + "open " + root + "/data/a.yaml\n", reads{Files: []string{"data/a.yaml"}}},
 		{"a file that is not there", header + "open testdata/none.txt\n", reads{Files: []string{"p/testdata/none.txt"}}},
 		{"a listing", header + "open ../data\n", reads{Dirs: []string{"data"}}},
 		{"the root's listing", header + "open ..\n", reads{Dirs: []string{"."}}},
 		{"a stat", header + "stat ../data/a.yaml\n", reads{Stats: []string{"data/a.yaml"}}},
-		{"chdir moves the base", header + "open testdata/in.txt\nchdir " + root + "/data\nopen a.yaml\n", reads{Files: []string{"data/a.yaml", "p/testdata/in.txt"}}},
+		{"chdir moves the base", header + "open testdata/in.txt\nchdir " + root + "/data\nopen a.yaml\n", reads{Files: []string{"data/a.yaml", "p/testdata/in.txt"}, Stats: []string{"data"}}},
 		{"a link and its target", header + "open link.yaml\n", reads{Files: []string{"data/a.yaml", "p/link.yaml"}}},
 		{"each once", header + "open testdata/in.txt\nopen testdata/in.txt\n", reads{Files: []string{"p/testdata/in.txt"}}},
 		{"outside the module", header + "open /etc/hosts\nstat ../..\n", reads{}},
