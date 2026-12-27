@@ -83,6 +83,10 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	if problem != "" {
 		return testrun.MapA{Problem: problem}
 	}
+	return m.fromKept(q, s, start)
+}
+
+func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA {
 	only := append([]lang.Unit(nil), q.Also...) // never the caller's array
 	all := q.All
 	// The stale entries by cause, for the coverage map line (#1015).
