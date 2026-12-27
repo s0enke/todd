@@ -145,6 +145,9 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		if !runs(u.Package) {
 			continue
 		}
+		if u.Read != nil && u.Read.All { // it may have read any file (#1528)
+			return nil
+		}
 		for _, b := range u.Ran {
 			if !dirs[filepath.Dir(b.File)] {
 				return nil
@@ -152,6 +155,19 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		}
 	}
 	return dirs
+}
+
+// reads says whether a unit of package dir pkg read the file path, or
+// listed or asked for a dir above it (#1528). A unit that can't tell what
+// it read counts as none.
+func (s Selection) reads(pkg, path string) bool {
+	runs := runsIn(s.f.Map, pkg, s.l)
+	above := func(name string) bool {
+		return name == path || name == "." || strings.HasPrefix(path, name+"/")
+	}
+	return slices.ContainsFunc(s.f.Map.Units, func(u lang.Unit) bool {
+		return runs(u.Package) && u.Read != nil && slices.ContainsFunc(slices.Concat(u.Read.Files, u.Read.Dirs, u.Read.Stats), above)
+	})
 }
 
 // passes says whether u's test may run: every one, or only those of
