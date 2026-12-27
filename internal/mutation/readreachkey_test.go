@@ -24,7 +24,7 @@ func TestPassOneMappedByKeepsAFileATestReadInTheKey(t *testing.T) {
 		{"it listed the file's dir", calc, &lang.Reads{Dirs: []string{"other"}}, 0},
 		{"it listed the root", calc, &lang.Reads{Dirs: []string{"."}}, 0},
 		{"it went to the root", calc, &lang.Reads{Stats: []string{"."}}, 1}, // always there
-		{"it may have read every file", calc,&lang.Reads{All: true}, 0},
+		{"it may have read every file", calc, &lang.Reads{All: true}, 0},
 		{"it read another file", calc, &lang.Reads{Files: []string{"other/other"}}, 1},
 		{"it can't tell", calc, nil, 1},
 		{"another package's unit read the file", other, &lang.Reads{Files: []string{"other/other.toy"}}, 1},
