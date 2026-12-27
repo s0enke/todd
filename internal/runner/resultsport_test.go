@@ -70,66 +70,70 @@ func TestResultsTakesAStoredResultWithoutAShadowCopy(t *testing.T) {
 	}
 }
 
-// Outside a check nothing is stored: each question runs, in a shadow copy of
-// its own with the files set, which it removes, and logs the package times
-// (#515). A question that brings its copy runs there, leaves it to the
-// caller, and logs no package times.
+// seenRun asks the port, outside a check, for the units a and first of a tree
+// with calc.toy edited, in the caller's copy dir if it is set. It gives the
+// dir of the one run, which must have seen content in calc.toy, and the
+// package time lines.
+func seenRun(t *testing.T, dir, content string) (ranIn string, times []map[string]any) {
+	t.Helper()
+	l := seenRuns{log: filepath.Join(t.TempDir(), "log")}
+	c := LoadConfig()
+	c.UnitTimeout = time.Minute
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+
+	a := Results(git.Adapter{}, l, c).Units(testrun.UnitsQ{
+		Root:  fixture.Committed(t, map[string]string{"calc.toy": "of the root\n"}),
+		Files: map[string]string{"calc.toy": "of the edit\n"},
+		Units: []lang.Unit{{Package: ".", Test: "a", Elapsed: time.Second}},
+		First: []lang.Unit{{Package: "q", Test: "first"}},
+		Dir:   dir,
+	})
+
+	if a.Problem != "" || a.Result != lang.Green {
+		t.Fatalf("answer %+v, want a green run", a)
+	}
+	ran := askedLines(t, l.log)
+	if len(ran) != 3 || ran[1] != content || ran[2] != "a first" {
+		t.Fatalf("ran %q; want one run of a and first with %q", ran, content)
+	}
+	for _, rec := range records(t, c.Metrics) {
+		if rec["msg"] == "package time" {
+			times = append(times, rec)
+		}
+	}
+	return ran[0], times
+}
+
+// Outside a check nothing is stored: a question runs in a shadow copy of its
+// own with the files set, which it removes, and logs the package times (#515).
 func TestResultsRunsInACopyOfTheTree(t *testing.T) {
-	for _, own := range []bool{true, false} {
-		name := map[bool]string{true: "its own copy", false: "the caller's copy"}[own]
-		t.Run(name, func(t *testing.T) {
-			root := fixture.Committed(t, map[string]string{"calc.toy": "of the root\n"})
-			l := seenRuns{log: filepath.Join(t.TempDir(), "log")}
-			c := LoadConfig()
-			c.UnitTimeout = time.Minute
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-			q := testrun.UnitsQ{
-				Root:  root,
-				Files: map[string]string{"calc.toy": "of the edit\n"},
-				Units: []lang.Unit{{Package: ".", Test: "a", Elapsed: time.Second}},
-				First: []lang.Unit{{Package: "q", Test: "first"}},
-			}
-			content := "of the edit"
-			if !own {
-				dir, err := filepath.EvalSymlinks(t.TempDir())
-				if err != nil {
-					t.Fatal(err)
-				}
-				content = "of the copy"
-				if err := os.WriteFile(filepath.Join(dir, "calc.toy"), []byte(content+"\n"), 0o644); err != nil {
-					t.Fatal(err)
-				}
-				q.Dir = dir
-			}
+	ranIn, times := seenRun(t, "", "of the edit")
 
-			a := Results(git.Adapter{}, l, c).Units(q)
+	if _, err := os.Stat(ranIn); !os.IsNotExist(err) {
+		t.Errorf("its copy %s is still there (%v)", ranIn, err)
+	}
+	if len(times) != 1 || times[0]["expected_ms"] != 1000.0 || times[0]["limit"] != "1m0s" {
+		t.Errorf("package times %v, want one with 1000 ms expected and the limit 1m0s", times)
+	}
+}
 
-			if a.Problem != "" || a.Result != lang.Green {
-				t.Fatalf("answer %+v, want a green run", a)
-			}
-			ran := askedLines(t, l.log)
-			if len(ran) != 3 || ran[1] != content || ran[2] != "a first" {
-				t.Fatalf("ran %q; want one run of a and first with %q", ran, content)
-			}
-			_, err := os.Stat(ran[0])
-			if own && !os.IsNotExist(err) {
-				t.Errorf("its copy %s is still there (%v)", ran[0], err)
-			}
-			if !own && (err != nil || ran[0] != q.Dir) {
-				t.Errorf("ran in %s (%v), want in %s, which stays", ran[0], err, q.Dir)
-			}
-			var times []map[string]any
-			for _, rec := range records(t, c.Metrics) {
-				if rec["msg"] == "package time" {
-					times = append(times, rec)
-				}
-			}
-			if own && (len(times) != 1 || times[0]["expected_ms"] != 1000.0 || times[0]["limit"] != "1m0s") {
-				t.Errorf("package times %v, want one with 1000 ms expected and the limit 1m0s", times)
-			}
-			if !own && len(times) != 0 {
-				t.Errorf("package times %v, want none", times)
-			}
-		})
+// A question that brings its copy runs there, leaves it to the caller, and
+// logs no package times.
+func TestResultsRunsInTheCallersCopy(t *testing.T) {
+	dir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "calc.toy"), []byte("of the copy\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	ranIn, times := seenRun(t, dir, "of the copy")
+
+	if _, err := os.Stat(ranIn); err != nil || ranIn != dir {
+		t.Errorf("ran in %s (%v), want in %s, which stays", ranIn, err, dir)
+	}
+	if len(times) != 0 {
+		t.Errorf("package times %v, want none", times)
 	}
 }
