@@ -17,7 +17,9 @@ import (
 // test and none else (#1528): the tree is not green, and the reader is not
 // marked dirty.
 func TestStateRunsTheReadersOfAChangedDataFile(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", home)
 	files := map[string]string{
 		"edited_test.toy": "test_edited() {\n\t[ 1 = 1 ]\n}\n",
 		"reader_test.toy": "test_reader() {\n\t[ \"$(cat data/in.txt)\" = 4 ]\n}\ntest_other() {\n\t[ 3 = 3 ]\n}\n",

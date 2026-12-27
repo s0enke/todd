@@ -347,6 +347,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	whole := map[string]bool{}
 	head, _ := base.Map(l, c, root)            // none: StaleThrough says all
 	now, _ := mapTree(vcs, l, c, root, shadow) // ShadowWith just read each file of it
+	head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
 	// an unseen file through standing lines (#920)
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	if all {
@@ -361,11 +362,11 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 			}
 		}
 	}
-	readers := covcache.Rereads(head, now)
-	for u := range s.Units { // the dirty run has its result
-		delete(readers, u)
-	}
-	units := slices.DeleteFunc(stale, func(u lang.Unit) bool { return u.Test != "" && !readers[lang.UnitID{u.Package, u.Test}] })
+	data := len(covcache.ChangedData(head.Tree, now)) > 0
+	units := slices.DeleteFunc(stale, func(u lang.Unit) bool {
+		_, ran := s.Units[lang.UnitID{u.Package, u.Test}] // the dirty run has its result
+		return u.Test != "" && (ran || !data)
+	})
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
 	}

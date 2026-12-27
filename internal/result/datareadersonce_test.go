@@ -14,7 +14,9 @@ import (
 // A dirty test that read a changed data file is not run a second time as its
 // reader (#1528): the dirty run has its result.
 func TestStateRunsADirtyReaderOnce(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CACHE_HOME", home)
 	files := map[string]string{
 		"reader_test.toy": "test_reader() {\n\t[ \"$(cat data/in.txt)\" = 4 ]\n}\n",
 		"data/in.txt":     "4\n",
