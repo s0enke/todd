@@ -83,41 +83,6 @@ jobs:
       - if: always()
         working-directory: ${{ github.workspace }}
         run: rm -rf "$RUN_DIR"
-  # TEMPORARY (#2054): reverted before the merge. The full coverage map with
-  # the swapped log.go and without it, on one runner. Each side has a build
-  # cache of its own, so the first run of each is cold and the second warm.
-  measure-2054:
-    runs-on: ubuntu-latest
-    timeout-minutes: 240
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - run: |
-          make volume
-          nproc
-          docker compose run --quiet-pull --rm -T go sh -c '
-            set -e
-            hash=$(sha256sum "$(go env GOROOT)/src/internal/testlog/log.go" | cut -d" " -f1)
-            go version; echo "log.go $hash"
-            grep -q "$hash" internal/lang/golang/units/main.go
-            go mod download
-            mkdir -p .todd-units out
-            for n in 1 2; do for side in with without; do
-              cp internal/lang/golang/units/main.go .todd-units/main.go
-              if [ $side = without ]; then
-                sed -i "s/$hash/unknown/" .todd-units/main.go
-                if grep -q "$hash" .todd-units/main.go; then exit 1; fi
-              fi
-              start=$(date +%s)
-              GOCACHE=/go/cache-$side GOFLAGS="-trimpath -buildvcs=false" go run ./.todd-units/main.go 30m > out/$side-$n.json
-              echo "$side $n: $(($(date +%s) - start)) s"
-            done; done'
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: measure-2054
-          path: out
   # A PR branch is rebased onto main, never has main merged into it (the
   # PR itself merges with a merge commit). GitHub Pro would enforce this.
   no-merge-commits:
