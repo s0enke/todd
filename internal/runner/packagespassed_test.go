@@ -49,7 +49,13 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			if tc.passed {
 				wantPassed, want = map[lang.UnitID]bool{{"p", "a/sub"}: true}, []lang.Unit{named}
 			}
-			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "package pass" })
+			hit := false
+			for _, rec := range records(t, c.Metrics) {
+				if rec["store"] != nil && rec["store"] != "package pass" {
+					t.Errorf("logged %v, want no line of another store", rec)
+				}
+				hit = hit || rec["msg"] == "store hit" && rec["store"] == "package pass"
+			}
 			if !maps.Equal(passed, wantPassed) || !slices.EqualFunc(rest, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) || hit != tc.passed {
 				t.Errorf("passed %v, rest %v, store hit %v; want p passed %v, rest %v", passed, rest, hit, tc.passed, want)
 			}

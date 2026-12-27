@@ -71,7 +71,7 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 				UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.units)
 			}
 			if tc.first != nil {
-				Dirty(git.Adapter{}, k, c, nil, root, tc.first)
+				DirtyRun(git.Adapter{}, k, c, nil, root, tc.first)
 			}
 			before := askedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
@@ -102,7 +102,7 @@ func TestDirtyRunStoresTestResults(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	Dirty(git.Adapter{}, k, c, nil, root, []string{"a", "fail_b"})
+	DirtyRun(git.Adapter{}, k, c, nil, root, []string{"a", "fail_b"})
 	before := askedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 

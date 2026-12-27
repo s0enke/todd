@@ -8,11 +8,8 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// Dirty is DirtyRun; stdout is always nil.
-func Dirty(vcs vcs.VCS, l lang.Language, c Config, files map[string]string, shadow string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, stdout []byte) {
-	r, cause, units = DirtyRun(vcs, l, c, files, shadow, names)
-	return r, cause, units, nil
-}
+// Dirty is DirtyRun, until its last callers are gone (#1594).
+var Dirty = DirtyRun
 
 // buildsCommand is the key in the store of "every package of the tree
 // builds" (#1077): only a run by name, which builds them all, writes it.
