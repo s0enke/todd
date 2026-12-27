@@ -77,12 +77,12 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			r, cause, units, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
+			r, cause, units := DirtyRun(git.Adapter{}, k, c, nil, root, tc.second)
 
 			asked := askedLines(t, k.asked)[len(before):]
 			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "named tests" })
 			c.Outcomes = nil // one run of all the names
-			wantR, wantCause, wantUnits, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
+			wantR, wantCause, wantUnits := DirtyRun(git.Adapter{}, k, c, nil, root, tc.second)
 			if !slices.Equal(asked, tc.asked) || hit != tc.hit || r != wantR || cause != wantCause || !maps.Equal(units, wantUnits) {
 				t.Errorf("asked %q, store hit %v, got %v %q %v; want %q, a hit %v, %v %q %v", asked, hit, r, cause, units, tc.asked, tc.hit, wantR, wantCause, wantUnits)
 			}

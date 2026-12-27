@@ -92,7 +92,7 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 				if tc.dirty[0] == "slow_x" {
 					run.After = afterFileHas(t, k.asked, "slow_x") // the limit fires once the run asked for it
 				}
-				Dirty(git.Adapter{}, k, run, nil, root, tc.dirty)
+				DirtyRun(git.Adapter{}, k, run, nil, root, tc.dirty)
 			}
 			UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.units)
 			before := askedLines(t, k.asked)
@@ -143,7 +143,7 @@ func TestNamedByUnitsRunsAnEmptyRestOnce(t *testing.T) {
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-			Dirty(git.Adapter{}, k, c, nil, root, tc.dirty)
+			DirtyRun(git.Adapter{}, k, c, nil, root, tc.dirty)
 			UnitsRunBy(git.Adapter{}, k, c, root, nil, stored)
 			before := askedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
@@ -175,7 +175,7 @@ func TestNamedByUnitsAnswersAnEmptyRestByName(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	Dirty(git.Adapter{}, k, c, nil, root, []string{"a"})
+	DirtyRun(git.Adapter{}, k, c, nil, root, []string{"a"})
 	UnitsRunBy(git.Adapter{}, k, c, root, nil, []lang.Unit{{Package: "p"}}) // a whole package takes no stored result
 	before := askedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
