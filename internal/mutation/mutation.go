@@ -209,7 +209,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
 		oc = c.Outcomes.Start(vcs, c)
 	}
-	timed :=func(dir string) []lang.Unit {
+	timed := func(dir string) []lang.Unit {
 		return groupUnits(groups, dir, stored, units, mutants, packages)
 	}
 	for _, dir := range cheapestFirst(groups, timed) {
