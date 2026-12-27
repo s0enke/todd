@@ -158,15 +158,15 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 }
 
 // reads says whether a unit of package dir pkg read the file path, or
-// listed or asked for a dir above it (#1528). A unit that can't tell what
-// it read counts as none.
+// listed or asked for a dir above it (#1528); the root is always there, so
+// only its listing counts. A unit that can't tell what it read counts as
+// none.
 func (s Selection) reads(pkg, path string) bool {
 	runs := runsIn(s.f.Map, pkg, s.l)
-	above := func(name string) bool {
-		return name == path || name == "." || strings.HasPrefix(path, name+"/")
-	}
+	above := func(name string) bool { return name == path || strings.HasPrefix(path, name+"/") }
 	return slices.ContainsFunc(s.f.Map.Units, func(u lang.Unit) bool {
-		return runs(u.Package) && u.Read != nil && slices.ContainsFunc(slices.Concat(u.Read.Files, u.Read.Dirs, u.Read.Stats), above)
+		return runs(u.Package) && u.Read != nil &&
+			(slices.Contains(u.Read.Dirs, ".") || slices.ContainsFunc(slices.Concat(u.Read.Files, u.Read.Dirs, u.Read.Stats), above))
 	})
 }
 
