@@ -50,8 +50,8 @@ func List(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 //
 // units must have the facts of a coverage map of root with files set. Where
 // each of them passed there, with a time and a CPU time, pass one starts
-// without the unmutated run, at limits from those times, and the unmutated run
-// follows only if a mutant is left for a run of its own (#2058).
+// without the timing run (that unmutated run), at limits from those times, and
+// the timing run follows only if a mutant is left for a run of its own (#2058).
 func Caught(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	return caughtIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
 }
@@ -156,8 +156,7 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // passOneCaught decides through pass one each mutant that has units,
 // whatever package its file is in (#1148): one helper run per test package,
 // each mutant against its own tests of that package at limitOf the run's
-// units, and at
-// the CPU limit of the map's CPU times of its units (#1439). A package with
+// units, and at the CPU limit of their CPU times in the map (#1439). A package with
 // a unit that has no CPU time gets no helper run, also when only a caught
 // mutant has that unit: its mutants go to their own
 // runs, as after a failed one (#1791). A mutant whose
@@ -210,9 +209,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
 		oc = c.Outcomes.Start(vcs, c)
 	}
-	// The units of dir's group without the stored, each once. The caught count
-	// too, so no limit depends on what an earlier package caught (#238).
-	timed := func(dir string) []lang.Unit {
+	timed :=func(dir string) []lang.Unit {
 		return groupUnits(groups, dir, stored, units, mutants, packages)
 	}
 	for _, dir := range cheapestFirst(groups, timed) {
@@ -256,6 +253,9 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	}
 }
 
+// groupUnits are the units of dir's group without the stored, each once. The
+// caught count too, so no limit depends on what an earlier package caught
+// (#238).
 func groupUnits(groups map[string][]int, dir string, stored []bool, units func(lang.Mutant) []lang.Unit, mutants []lang.Mutant, packages map[string]string) []lang.Unit {
 	var us []lang.Unit
 	seen := map[lang.UnitID]bool{}
@@ -273,6 +273,10 @@ func groupUnits(groups map[string][]int, dir string, stored []bool, units func(l
 	return us
 }
 
+// groupRuns are the two runs of package dir in passOneCaught: whole, the
+// group's, which keys its report, and run, the helper's, without the stored
+// and the caught, which is still without its CPU limit. is are the indices of
+// run's mutants.
 func groupRuns(limitOf func([]lang.Unit) time.Duration, timed func(dir string) []lang.Unit, dir string, groups map[string][]int, units func(lang.Mutant) []lang.Unit, mutants []lang.Mutant, packages map[string]string, stored []bool, done []bool, srcs []string) ([]int, lang.PassOneRun, lang.PassOneRun) {
 	var is []int              // the group without the stored and the caught: the helper's run
 	var whole lang.PassOneRun // the group with them: the report's key
@@ -296,6 +300,9 @@ func groupRuns(limitOf func([]lang.Unit) time.Duration, timed func(dir string) [
 	return is, whole, run
 }
 
+// caughtReport is the report of run over package dir, with why it was cut or
+// failed and the mutants its type check removed: the stored one of command, or
+// that of a helper run, which it stores.
 func caughtReport(oc *outcomes.Check, files map[string]string, command outcomes.Command, c runner.Config, dir string, po lang.PassOner, vcs vcs.VCS, l lang.Language, run lang.PassOneRun, root string) ([]byte, string, []lang.PassOneRemoved) {
 	b, hit := oc.Report(files, command)
 	var problem string
