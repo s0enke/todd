@@ -120,8 +120,9 @@ func dirsOf(t Tree) map[string]bool {
 func embeddingOf(c Cache, now Tree, p string) []string {
 	_, inOld := c.Tree.Files[p]
 	_, inNow := now.Files[p]
+	_, wasTest := c.Tree.Tests[p]
 	_, isTest := now.Tests[p]
-	if inOld == inNow || isTest {
+	if inOld == inNow || wasTest || isTest {
 		return nil
 	}
 	var out []string

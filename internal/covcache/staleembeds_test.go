@@ -25,6 +25,19 @@ func embedMap(embedding ...string) Cache {
 	}
 }
 
+// A test file that goes is in no embeds: no embedding package runs for it.
+func TestStaleEmbeddingWithoutATestFileGone(t *testing.T) {
+	was, now := embedMap("m/e"), embedMap().Tree
+	was.Tree.Files["e/n/data/y_test.go"] = "h"
+	was.Tree.Tests = map[string]TestFile{"e/n/data/y_test.go": {NonTests: "n1"}}
+
+	stale, _, all := StaleWith(was, now, "", nil, nil)
+
+	if all || slices.ContainsFunc(stale, func(u lang.Unit) bool { return u.Package == "m/e" }) {
+		t.Errorf("stale %v, all %v; want nothing of m/e", stale, all)
+	}
+}
+
 // A data file that comes or goes under the folder of a package that embeds
 // may be in its embeds now: that package and the file's own run whole.
 func TestStaleEmbedding(t *testing.T) {

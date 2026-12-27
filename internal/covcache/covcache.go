@@ -284,19 +284,19 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	typed, converts := typeUsers(c, now, types, standing, conversions, dirs)
 	by = map[string]int{}
 	seen := map[lang.UnitID]bool{}
+	known, reads := map[lang.UnitID]bool{}, Rereads(c, now)
 	add := func(u lang.Unit, cause string) {
+		if test := (lang.UnitID{u.Package, lang.TopTest(u.Test)}); test[1] != u.Test && (tests[test] || reads[test]) {
+			return // a data set: its test re-runs it, changed (#156) or for what it read (#1528)
+		}
 		if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 			seen[k] = true
 			by[cause]++
 			stale = append(stale, u) // once: each reader compares it with the whole map (#1964)
 		}
 	}
-	known, reads := map[lang.UnitID]bool{}, Rereads(c, now)
 	for _, u := range c.Map.Units {
 		known[lang.UnitID{u.Package, u.Test}] = true
-		if test := (lang.UnitID{u.Package, lang.TopTest(u.Test)}); test[1] != u.Test && (tests[test] || reads[test]) {
-			continue // a data set: its test re-runs it, changed (#156) or for what it read (#1528)
-		}
 		switch {
 		case whole[u.Package]: // its package runs whole
 		case ranAny(u.Ran, changed):
