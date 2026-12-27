@@ -10,11 +10,13 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// Check is the cache of a check: it alone reads and writes the stored results
-// of tests, by the rules below. Store gives the outcome store of the check,
-// opened at the first need; nil, or a nil store: nothing is kept. Root is the
-// root whose trees the store's keys are of, Confirm says that the check's
-// runs are confirmation runs (Q89), and Log takes the metrics lines.
+// Check is the cache of a check: it reads and writes the stored results of
+// units, by the rules below. The run by name and the package pass still have
+// their own copy of these reads in the run package (#1594). Store gives the
+// outcome store of the check, opened at the first need; nil, or a nil store:
+// nothing is kept. Root is the root whose trees the store's keys are of,
+// Confirm says that the check's runs are confirmation runs (Q89), and Log
+// takes the metrics lines.
 type Check struct {
 	Store   func() *outcomes.Check
 	Root    string
