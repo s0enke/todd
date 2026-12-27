@@ -14,8 +14,8 @@ import (
 // its inner adapter for the other names only, for nothing if each has them.
 // With the units of the names it first takes a name whose units each have a
 // stored result (#1077), if a run by name saw the tree build; a confirmation
-// run (Q89) takes none of those. The names of a confirmation run and of
-// another root are taken as any others (#1592). A rest that gives zero tests
+// run (Q89) takes none of those. The names of another root are taken as any
+// others (#1592). A rest that gives zero tests
 // is gone if a name is stored by a run of it; beside names taken by their
 // units alone it may be a package that failed before its tests, so those
 // names run with it once more. One line tells the names taken and run (#698).
@@ -71,9 +71,6 @@ func TestResultsRunsOnlyTheNamesNotStored(t *testing.T) {
 		{name: "a part stored, and the rest gone", byName: map[string]results{"a": {pa: true}}, names: []string{"a", "c"},
 			runs: []testrun.NamedA{zero}, asked: [][]string{{"c"}},
 			want: green(results{pa: true}), lines: hit("hits 1 runs 1")},
-		{name: "a confirmation run", byName: map[string]results{"a": {pa: true}}, names: []string{"a"},
-			change: func(c *Check, _ *testrun.NamedQ) { c.Confirm = true },
-			want:   green(results{pa: true}), lines: hit("hits 1 runs 0")},
 		{name: "another root", byName: map[string]results{"a": {pa: true}}, names: []string{"a"},
 			change: func(_ *Check, q *testrun.NamedQ) { q.Root = "/elsewhere" },
 			want:   green(results{pa: true}), lines: hit("hits 1 runs 0")},
@@ -170,6 +167,31 @@ func TestResultsRunsOnlyTheNamesNotStored(t *testing.T) {
 				t.Errorf("logged %q and scanned %d times, want %q and %d", *lines, scans, tc.lines, tc.scans)
 			}
 		})
+	}
+}
+
+// A confirmation run takes no name's stored run (Q89, #1592): each name runs,
+// and the fresh result is the answer and replaces the stored one.
+func TestResultsConfirmsEachName(t *testing.T) {
+	t.Parallel()
+	id := lang.UnitID{"p", "a"}
+	check, lines := checkOf(t)
+	check.Confirm = true
+	key := argv("named", "a")
+	check.Store().Put(nil, key, outcome(id, false))
+	fresh := testrun.NamedA{Result: lang.Green, Units: map[lang.UnitID]bool{id: true}}
+	inner := &testruntest.Results{NamedA: []testrun.NamedA{fresh}}
+
+	got := Results{Inner: inner, Check: check}.Named(testrun.NamedQ{Root: check.Root, Names: []string{"a"}})
+
+	if !reflect.DeepEqual(got, fresh) || len(inner.AskedNames) != 1 {
+		t.Errorf("answer %+v after %d runs, want %+v after one", got, len(inner.AskedNames), fresh)
+	}
+	if o, _ := check.Store().Get(nil, key); !o.Units[id] {
+		t.Errorf("stored %+v, want the fresh pass", o)
+	}
+	if want := []string{"store miss [store named tests runs 1]"}; !reflect.DeepEqual(*lines, want) {
+		t.Errorf("logged %q, want %q", *lines, want)
 	}
 }
 

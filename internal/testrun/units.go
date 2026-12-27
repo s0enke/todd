@@ -33,7 +33,8 @@ type UnitsA struct {
 }
 
 // NamedQ asks for the results of the tests of Names on a tree, in whichever
-// packages have them. A run of them builds every package.
+// packages have them. A run of them builds every package. Root may be empty if
+// Dir is set, as the dirty run asks: #2047 passes the root and removes Dir.
 type NamedQ struct {
 	Root  string            // the project's root
 	Files map[string]string // files set over the root's

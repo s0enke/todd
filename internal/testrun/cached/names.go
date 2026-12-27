@@ -46,10 +46,13 @@ func (c Check) takeByUnits(q testrun.NamedQ) (known map[lang.UnitID]bool, taken,
 }
 
 // takeNamed are the units that runs by name stored for q's tree under names
-// (Q88, #595), and the names without a stored run. A confirmation run and
-// another root take them too (#1592).
+// (Q88, #595), and the names without a stored run. A confirmation run takes
+// none (Q89); another root takes them too (#1592).
 func (c Check) takeNamed(q testrun.NamedQ, names []string) (known map[lang.UnitID]bool, rest []string) {
 	known = map[lang.UnitID]bool{}
+	if c.Confirm {
+		return known, names
+	}
 	store := c.open()
 	for _, n := range names {
 		o, ok := store.Get(q.Files, nameKey(n))
