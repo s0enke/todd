@@ -108,7 +108,7 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 			}
 			var hits, left float64
 			for _, rec := range records(t, c.Metrics) {
-				if rec["msg"] == "store hit" && rec["store"] == "names by unit" {
+				if rec["msg"] == "store hit" && rec["store"] == "named tests" {
 					hits, left = rec["hits"].(float64), rec["runs"].(float64)
 				}
 			}

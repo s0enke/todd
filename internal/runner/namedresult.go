@@ -1,11 +1,8 @@
 package runner
 
 import (
-	"maps"
-	"os"
-	"slices"
-
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -25,73 +22,24 @@ func NamedResult(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 // packages, so it takes none, and does not ask of, unless a run by name saw
 // the whole tree build (Q88). A name of no unit runs.
 func NamedByUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string, of func() map[string][]lang.UnitID) (r lang.Result, cause, problem string) {
-	known := map[lang.UnitID]bool{}
-	rest := names
-	var byName []string // the taken names that a run by name stored too
-	store := c.Outcomes.Start(vcs, c)
-	if _, built := store.Get(files, buildsCommand); built {
-		unitsOf := of()
-		rest = slices.DeleteFunc(slices.Clone(names), func(n string) bool {
-			var units []lang.Unit
-			for _, u := range unitsOf[n] {
-				units = append(units, lang.Unit{Package: u[0], Test: u[1]})
-			}
-			stored, left := storedResults(vcs, c, files, units)
-			if len(stored) == 0 || len(left) > 0 {
-				return false
-			}
-			maps.Copy(known, stored)
-			if _, ok := store.Get(files, namedCommand(n)); ok {
-				byName = append(byName, n)
-			}
-			return true
-		})
-	}
-	if len(known) == 0 {
-		return NamedResult(vcs, l, c, root, files, names)
-	}
-	taken := len(names) - len(rest)
-	c.LogLine("store hit", "store", "names by unit", "hits", taken, "runs", len(rest)) // the hit rate (#698)
-	if len(rest) == 0 {
-		return settled(known), "", ""
-	}
-	r, cause, problem = NamedResult(vcs, l, c, root, files, rest)
-	if cause == "zero-tests" { // no match, or a package that failed before its tests: only a run with a test tells
-		if len(byName) == taken { // each had such a run: its results answer, another run would ask for the same rest
-			names = byName
-		}
-		return NamedResult(vcs, l, c, root, files, names)
-	}
-	if r == lang.Green { // it comes with no problem
-		r = settled(known)
-	}
+	r, cause, _, problem = askNamed(vcs, l, c, testrun.NamedQ{Root: root, Files: files, Names: names, UnitsOf: of})
 	return r, cause, problem
 }
 
 // NamedUnits is NamedResult with each unit's result, run or stored (#1403).
 func NamedUnits(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string, names []string) (r lang.Result, cause string, units map[lang.UnitID]bool, problem string) {
-	r, cause, units = runNamed(vcs, c, files, names, func(rest []string) (lang.Result, string, map[lang.UnitID]bool) {
-		shadow, prob := ShadowWith(vcs, root, files, VendorOf(l)...)
-		if prob != "" {
-			problem = prob
-			return lang.Amber, "shadow", nil
-		}
-		defer func() { _ = os.RemoveAll(shadow) }()
-		stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, l.NamedTestsCommand(c.TestTimeout, rest))
-		if timedOut {
-			return lang.Amber, "timeout", nil
-		}
-		if err != nil {
-			problem = "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
-			return lang.Amber, "run", nil
-		}
-		LogFailures(l, c.Exec, stdout)
-		res, cse := l.Parse(stdout)
-		putBuilds(vcs, c, files, res, cse, exit)
-		return res, cse, l.UnitResults(stdout)
-	})
-	if problem != "" {
-		return lang.Amber, "", nil, problem
+	return askNamed(vcs, l, c, testrun.NamedQ{Root: root, Files: files, Names: names})
+}
+
+// askNamed is the port's answer to q (Results): a run that timed out is amber
+// by that cause, and a problem has no result.
+func askNamed(vcs vcs.VCS, l lang.Language, c Config, q testrun.NamedQ) (r lang.Result, cause string, units map[lang.UnitID]bool, problem string) {
+	a := Results(vcs, l, c).Named(q)
+	if a.TimedOut {
+		return lang.Amber, "timeout", a.Units, ""
 	}
-	return r, cause, units, ""
+	if a.Problem != "" {
+		return lang.Amber, "", nil, a.Problem
+	}
+	return a.Result, a.Cause, a.Units, ""
 }
