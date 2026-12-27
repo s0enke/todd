@@ -3,9 +3,12 @@
 package cached
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"time"
+
+	"golang.org/x/sync/singleflight"
 
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
@@ -39,6 +42,10 @@ type Maps struct {
 	Stored func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool
 	Scan   func(q testrun.MapQ) (Scanned, string)
 	Log    func(msg string, args ...any)
+	// Flight holds the check's questions being answered now: a second asker
+	// of one waits and takes its answer, which is read only (#2067). Each
+	// adapter of the check gets the same one. Nil: each asker is on its own.
+	Flight *singleflight.Group
 }
 
 // taken are the units asked beside the map that need no run (#1476): each
@@ -83,6 +90,20 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	if problem != "" {
 		return testrun.MapA{Problem: problem}
 	}
+	if m.Flight == nil {
+		return m.fromKept(q, s, start)
+	}
+	// The key is the whole question and the tree scanned for it, as the answer
+	// is of that tree (#1767): %#v quotes strings and sorts map keys.
+	key := fmt.Sprintf("%#v", []any{q, s.Now.Files, s.Now.Environment})
+	a, _, _ := m.Flight.Do(key, func() (any, error) { return m.fromKept(q, s, start), nil })
+	return a.(testrun.MapA)
+}
+
+// fromKept answers q, of the tree s, from the nearest kept map: it picks the
+// stale units, runs and merges them, and keeps the map. start is when q was
+// asked.
+func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA {
 	only := append([]lang.Unit(nil), q.Also...) // never the caller's array
 	all := q.All
 	// The stale entries by cause, for the coverage map line (#1015).

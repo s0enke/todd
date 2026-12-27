@@ -53,7 +53,8 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 			now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
 			return cached.Scanned{Now: now, Dir: shadow, Standing: Standing(vcs, l, c, q.Root, q.Files), Conversions: Conversions(vcs, l, c, q.Root, q.Files)}, ""
 		},
-		Log: c.LogLine,
+		Log:    c.LogLine,
+		Flight: c.flight(),
 	}.Map(q)
 	return a, now
 }
