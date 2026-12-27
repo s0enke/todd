@@ -9,9 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// changedData are the files changed, added or removed in now that are
+// ChangedData are the files changed, added or removed in now that are
 // neither production code nor a test file in either tree, sorted.
-func changedData(was, now Tree) []string {
+func ChangedData(was, now Tree) []string {
 	paths := map[string]bool{}
 	for p, h := range now.Files {
 		if old, ok := was.Files[p]; !ok || old != h {
@@ -70,7 +70,7 @@ func Rereads(c Cache, now Tree) map[lang.UnitID]bool {
 		return n
 	}
 	sets, ids := perTest(c.Map.Units), map[lang.UnitID]bool{}
-	for _, p := range changedData(c.Tree, now) {
+	for _, p := range ChangedData(c.Tree, now) {
 		named, all := readers(c, now, p)
 		units := append(named, all...)
 		read := perTest(units)
