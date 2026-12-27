@@ -137,7 +137,7 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // the CPU limit of the map's CPU times of its units (#1439). A package with
 // a unit that has no CPU time gets no helper run: its mutants go to their own
 // runs, as after a failed one (#1791). A mutant whose
-// units span test packages joins the run of each (#1739). A mutant one
+// units span test packages joins the run of each (#1739), until one catches it. A mutant one
 // report names as killed is caught and done; one that every report of its
 // runs names as survived is not caught, and done. A run that fails, or a
 // mutant a report does not name, leaves it to its own run, as is a mutant
@@ -156,6 +156,12 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // open timeout (#1096, Q74). The key is of the package's whole group, also of
 // the mutants whose own run is stored, so an own run stored since the report
 // does not change it (#1758); the helper runs only the others.
+//
+// The packages run in the order of their cost, set once before the first run,
+// the cheapest first: the sum of the CPU times of their units. A mutant that one package's report
+// names killed or removed goes to no later package, and a package with no
+// mutant left gets no helper run (#238). The key's whole group holds the
+// caught mutants too.
 func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
@@ -180,27 +186,38 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
 		oc = c.Outcomes.Start(vcs, c)
 	}
-	for _, dir := range slices.Sorted(maps.Keys(groups)) {
-		var is []int              // the group without the stored: the helper's run
+	// The units of dir's group without the stored, each once. The caught count
+	// too, so no CPU limit depends on what an earlier package caught (#238).
+	timed := func(dir string) []lang.Unit {
+		var us []lang.Unit
+		seen := map[lang.UnitID]bool{}
+		for _, i := range groups[dir] {
+			if stored[i] {
+				continue
+			}
+			for _, u := range units(mutants[i]) {
+				if k := (lang.UnitID{u.Package, u.Test}); packages[u.Package] == dir && !seen[k] {
+					seen[k] = true
+					us = append(us, u)
+				}
+			}
+		}
+		return us
+	}
+	for _, dir := range cheapestFirst(groups, timed) {
+		var is []int              // the group without the stored and the caught: the helper's run
 		var whole lang.PassOneRun // the group with them: the report's key
 		run := lang.PassOneRun{Limit: c.TestTimeout, Mutated: map[string]string{}}
-		var timed []lang.Unit
-		seen := map[lang.UnitID]bool{}
 		for _, i := range groups[dir] {
 			var tests []string
 			for _, u := range units(mutants[i]) {
-				if packages[u.Package] != dir {
-					continue
-				}
-				tests = append(tests, u.Test)
-				if k := (lang.UnitID{u.Package, u.Test}); !stored[i] && !seen[k] {
-					seen[k] = true
-					timed = append(timed, u)
+				if packages[u.Package] == dir {
+					tests = append(tests, u.Test)
 				}
 			}
 			m := lang.PassOneMutant{Mutant: mutants[i], Tests: tests}
 			whole.Mutants = append(whole.Mutants, m)
-			if stored[i] {
+			if stored[i] || done[i] {
 				continue
 			}
 			is = append(is, i)
@@ -208,9 +225,9 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			run.Mutants = append(run.Mutants, m)
 		}
 		if len(is) == 0 {
-			continue // each mutant's own run is stored: no helper run (#1739)
+			continue // each mutant's own run is stored (#1739) or an earlier package caught it (#238): no helper run
 		}
-		run.CPULimit = runner.CPULimit(timed) // the map's CPU times of its units (#1439)
+		run.CPULimit = runner.CPULimit(timed(dir)) // the map's CPU times of its units (#1439)
 		if run.CPULimit == 0 {
 			c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", 0, "survived", 0, "removed", 0, "fallback", len(is), "problem", "a test has no CPU time in the map")
 			continue // no helper run without a CPU limit (#1791)

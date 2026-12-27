@@ -93,7 +93,8 @@ func TestCaughtInPassOneSpansTestPackages(t *testing.T) {
 		if problem != "" || !slices.Equal(got, []bool{tc.want}) {
 			t.Errorf("%s: caught %v, problem %q; want [%v]", tc.name, got, problem, tc.want)
 		}
-		if pkgs := slices.Sorted(maps.Keys(l.ran)); !slices.Equal(pkgs, []string{".", "other"}) {
+		settled := tc.scripts[0] == killed || tc.scripts[0] == removed // the run of . settles m1: other's run is not needed (#238)
+		if pkgs := slices.Sorted(maps.Keys(l.ran)); !settled && !slices.Equal(pkgs, []string{".", "other"}) {
 			t.Errorf("%s: pass-one runs of %v; want one of . and one of other", tc.name, pkgs)
 		}
 		for pkg, ms := range l.ran {
