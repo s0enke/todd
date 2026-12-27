@@ -69,9 +69,10 @@ func inFlight(run Runs, store Store, flight *singleflight.Group) Maps {
 	}
 }
 
-// Two askers of the same question at once share one run and its answer, a
-// problem too (#2067). Another question, another check, or no check at all
-// is a run of its own.
+// Two askers of the same question of the same scanned tree at once share one
+// run and its answer, a problem too (#2067). Another question, another tree
+// (a file changed on disk between the two scans, or another environment),
+// another check, or no check at all is a run of its own.
 func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 	question := func() testrun.MapQ { // equal, in maps and slices of its own
 		return testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set", "g": "set"}, Also: []lang.Unit{{Package: "p", Test: "TestAdd"}}}
@@ -81,30 +82,42 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 		change(&q)
 		return q
 	}
+	scanned := func() covcache.Tree {
+		return covcache.Tree{Files: map[string]string{"f": "hash", "g": "hash"}, Environment: "go"}
+	}
 	check := &singleflight.Group{}
 	for _, c := range []struct {
 		name          string
 		second        testrun.MapQ
+		tree          covcache.Tree // the second asker's
 		flight, other *singleflight.Group
 		problem       string
 		runs          int
 	}{
-		{"the same question", question(), check, check, "", 1},
-		{"a run with a problem", question(), check, check, "no map", 1},
-		{"other files", with(func(q *testrun.MapQ) { q.Files["g"] = "other" }), check, check, "", 2},
-		{"other units", with(func(q *testrun.MapQ) { q.Also[0].Test = "TestSub" }), check, check, "", 2},
-		{"every unit", with(func(q *testrun.MapQ) { q.All = true }), check, check, "", 2},
-		{"another root", with(func(q *testrun.MapQ) { q.Root = "/other" }), check, check, "", 2},
-		{"another check", question(), check, &singleflight.Group{}, "", 2},
-		{"outside a check", question(), nil, nil, "", 2},
+		{"the same question", question(), scanned(), check, check, "", 1},
+		{"a run with a problem", question(), scanned(), check, check, "no map", 1},
+		{"other files", with(func(q *testrun.MapQ) { q.Files["g"] = "other" }), scanned(), check, check, "", 2},
+		{"other units", with(func(q *testrun.MapQ) { q.Also[0].Test = "TestSub" }), scanned(), check, check, "", 2},
+		{"a unit of another package", with(func(q *testrun.MapQ) { q.Also[0].Package = "q" }), scanned(), check, check, "", 2},
+		{"every unit", with(func(q *testrun.MapQ) { q.All = true }), scanned(), check, check, "", 2},
+		{"another root", with(func(q *testrun.MapQ) { q.Root = "/other" }), scanned(), check, check, "", 2},
+		{"another scanned tree", question(), covcache.Tree{Files: map[string]string{"f": "hash", "g": "other"}, Environment: "go"}, check, check, "", 2},
+		{"another environment", question(), covcache.Tree{Files: scanned().Files, Environment: "other"}, check, check, "", 2},
+		{"another check", question(), scanned(), check, &singleflight.Group{}, "", 2},
+		{"outside a check", question(), scanned(), nil, nil, "", 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				run, store := &heldRun{open: make(chan struct{}), problem: c.problem}, &sharedMaps{}
+				asker := func(flight *singleflight.Group, now covcache.Tree) Maps {
+					m := inFlight(run, store, flight)
+					m.Scan = func(testrun.MapQ) (Scanned, string) { return Scanned{Now: now}, "" }
+					return m
+				}
 				var first, second testrun.MapA
 				var askers sync.WaitGroup
-				askers.Go(func() { first = inFlight(run, store, c.flight).Map(question()) })
-				askers.Go(func() { second = inFlight(run, store, c.other).Map(c.second) })
+				askers.Go(func() { first = asker(c.flight, scanned()).Map(question()) })
+				askers.Go(func() { second = asker(c.other, c.tree).Map(c.second) })
 				synctest.Wait() // each asker is in its run or waits for the other's
 				close(run.open)
 				askers.Wait()
@@ -112,11 +125,16 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 				if run.runs != c.runs {
 					t.Errorf("%d runs, want %d", run.runs, c.runs)
 				}
-				if same := reflect.DeepEqual(first, second); same != (c.runs == 1) {
-					t.Errorf("answers %+v and %+v; want the same one: %v", first, second, c.runs == 1)
+				units := []lang.Unit{ran("TestOfRun1", 1)}
+				shared := testrun.MapA{Map: lang.CoverageMap{Units: units, Packages: packages}, Ran: units}
+				if c.problem != "" {
+					shared = testrun.MapA{Problem: c.problem, TimedOut: true, Cause: "timeout"}
 				}
-				if first.Problem != c.problem || second.Problem != c.problem || first.TimedOut != (c.problem != "") {
-					t.Errorf("problems %q and %q, timed out %v; want %q for both", first.Problem, second.Problem, first.TimedOut, c.problem)
+				if c.runs == 1 && (!reflect.DeepEqual(first, shared) || !reflect.DeepEqual(second, shared)) {
+					t.Errorf("answers %+v and %+v; want %+v for both", first, second, shared)
+				}
+				if c.runs == 2 && reflect.DeepEqual(first, second) {
+					t.Errorf("both answers are %+v; want one of each run", first)
 				}
 			})
 		})
