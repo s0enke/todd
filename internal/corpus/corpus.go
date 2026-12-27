@@ -158,9 +158,26 @@ func ReadYAML(path string, v any) error {
 	return nil
 }
 
-// Catalogue is the catalogue in the corpus dir and its scenario IDs,
-// sorted. YAML rejects a duplicate key, so IDs are unique.
+// Catalogue is every scenario of the corpus dir and their IDs, sorted. A test
+// of one scenario takes Read: it opens that scenario's file only (#1527).
 func Catalogue(dir string) (map[string]Scenario, []string, error) {
+	ids, err := IDs(dir)
+	if os.IsNotExist(err) {
+		return oneFile(dir)
+	}
+	catalogue := map[string]Scenario{}
+	for _, id := range ids {
+		if err == nil {
+			catalogue[id], err = Read(dir, id)
+		}
+	}
+	return catalogue, ids, err
+}
+
+// oneFile is a catalogue in one file, catalogue.yaml: the form before #1527,
+// read until no corpus dir has it. YAML rejects a duplicate key, so IDs are
+// unique.
+func oneFile(dir string) (map[string]Scenario, []string, error) {
 	var catalogue map[string]Scenario
 	err := ReadYAML(filepath.Join(dir, "catalogue.yaml"), &catalogue)
 	ids := slices.Sorted(maps.Keys(catalogue))
