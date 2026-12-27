@@ -3,6 +3,7 @@ package cached
 import (
 	"fmt"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -82,8 +83,8 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 		change(&q)
 		return q
 	}
-	scanned := func() covcache.Tree {
-		return covcache.Tree{Files: map[string]string{"f": "hash", "g": "hash"}, Environment: "go"}
+	scanned := func() covcache.Tree { // onDisk is a file the question does not set
+		return covcache.Tree{Files: map[string]string{"f": "hash", "g": "hash", "onDisk": "hash"}, Environment: "go"}
 	}
 	check := &singleflight.Group{}
 	for _, c := range []struct {
@@ -101,7 +102,7 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 		{"a unit of another package", with(func(q *testrun.MapQ) { q.Also[0].Package = "q" }), scanned(), check, check, "", 2},
 		{"every unit", with(func(q *testrun.MapQ) { q.All = true }), scanned(), check, check, "", 2},
 		{"another root", with(func(q *testrun.MapQ) { q.Root = "/other" }), scanned(), check, check, "", 2},
-		{"another scanned tree", question(), covcache.Tree{Files: map[string]string{"f": "hash", "g": "other"}, Environment: "go"}, check, check, "", 2},
+		{"another scanned tree", question(), covcache.Tree{Files: map[string]string{"f": "hash", "g": "hash", "onDisk": "other"}, Environment: "go"}, check, check, "", 2},
 		{"another environment", question(), covcache.Tree{Files: scanned().Files, Environment: "other"}, check, check, "", 2},
 		{"another check", question(), scanned(), check, &singleflight.Group{}, "", 2},
 		{"outside a check", question(), scanned(), nil, nil, "", 2},
@@ -125,16 +126,23 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 				if run.runs != c.runs {
 					t.Errorf("%d runs, want %d", run.runs, c.runs)
 				}
-				units := []lang.Unit{ran("TestOfRun1", 1)}
-				shared := testrun.MapA{Map: lang.CoverageMap{Units: units, Packages: packages}, Ran: units}
-				if c.problem != "" {
-					shared = testrun.MapA{Problem: c.problem, TimedOut: true, Cause: "timeout"}
+				answer := func(test string) testrun.MapA {
+					if c.problem != "" {
+						return testrun.MapA{Problem: c.problem, TimedOut: true, Cause: "timeout"}
+					}
+					units := []lang.Unit{ran(test, 1)}
+					return testrun.MapA{Map: lang.CoverageMap{Units: units, Packages: packages}, Ran: units}
 				}
-				if c.runs == 1 && (!reflect.DeepEqual(first, shared) || !reflect.DeepEqual(second, shared)) {
-					t.Errorf("answers %+v and %+v; want %+v for both", first, second, shared)
+				got := []testrun.MapA{first, second}
+				want := []testrun.MapA{answer("TestOfRun1"), answer("TestOfRun1")}
+				if c.runs == 2 { // either asker's run may be the first
+					want[1] = answer("TestOfRun2")
+					if reflect.DeepEqual(first, want[1]) {
+						slices.Reverse(want)
+					}
 				}
-				if c.runs == 2 && reflect.DeepEqual(first, second) {
-					t.Errorf("both answers are %+v; want one of each run", first)
+				if !reflect.DeepEqual(got, want) {
+					t.Errorf("got %+v, want %+v", got, want)
 				}
 			})
 		})
