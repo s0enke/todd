@@ -33,7 +33,7 @@ func stepHint(kind lang.Kind, v judge.Verdict) string {
 		step = "red phase: a test fails after this test edit"
 	case result == lang.Red.String():
 		step = "red phase: a test still fails; make it pass next"
-		if v.Cause == "amber" { // no build before: no test failed yet
+		if v.Cause == "amber" { // amber before does not say that a test failed on an assertion
 			step = "red phase: a test fails; make it pass next"
 		}
 	case v.Cause == "red" && kind == lang.Test:
