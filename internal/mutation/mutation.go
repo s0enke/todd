@@ -41,11 +41,17 @@ func List(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 // (#335; Q56 times only the test binary, these runs build it too): a
 // mutant that hangs times out, which counts as caught.
 //
-// It sends each mutant through the pass-one run of each test package its
-// units are in, against its tests of that package, when l is a
+// It sends each mutant through the pass-one runs of the test packages its
+// units are in, against its tests of that package, the cheapest package first,
+// until one catches it (#238), when l is a
 // lang.PassOner and c.PassOne is on (#1148, #1739). packages maps
 // a unit's package to its dir, as a coverage map's Packages does; a nil map
 // runs every mutant alone.
+//
+// units must have the facts of a coverage map of root with files set. Where
+// each of them passed there, with a time and a CPU time, pass one starts
+// without the timing run (that unmutated run), at limits from those times, and
+// the timing run follows only if a mutant is left for a run of its own (#2058).
 func Caught(vcs vcs.VCS, l lang.Language, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit) ([]bool, string) {
 	return caughtIn(vcs, l, c, packages, root, files, mutants, units, nil, nil)
 }
@@ -84,18 +90,34 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 			}
 		}
 	}
-	var green bool
-	c.TestTimeout, green = confirmLimit(vcs, l, c, root, files, all, timed, mu)
+	unmutated := c        // the timing run's config: it runs every test
 	c.FirstFailure = true // the mutants' runs only ask whether any test fails (Q80)
-	done := make([]bool, len(mutants))
-	if po, ok := l.(lang.PassOner); ok && c.PassOne && packages != nil && green { // a timing run that is not green leaves each mutant to its own run (#1205)
-		passOneCaught(vcs, l, po, c, packages, root, files, mutants, units, out, done)
+	po, ok := l.(lang.PassOner)
+	ok = ok && c.PassOne && packages != nil
+	// The map says each test passed, and how long it took: pass one needs no timing run (#2058).
+	mapped := !c.Confirm && !slices.ContainsFunc(all, func(u lang.Unit) bool { return u.Failed || u.Elapsed == 0 || u.CPU == 0 })
+	green := mapped
+	limitOf := func(us []lang.Unit) time.Duration { return runner.UnitsLimit(runner.Config{}, us).UnitTimeout }
+	if !mapped {
+		c.TestTimeout, green = confirmLimit(vcs, l, unmutated, root, files, all, timed, mu)
+		limitOf = func([]lang.Unit) time.Duration { return c.TestTimeout }
 	}
-	settled := 0
-	for _, d := range done {
+	done, inStore := make([]bool, len(mutants)), make([]bool, len(mutants))
+	if ok && green { // a timing run that is not green leaves each mutant to its own run (#1205)
+		passOneCaught(vcs, l, po, c, limitOf, packages, root, files, mutants, units, out, done, inStore)
+	}
+	settled, open := 0, false // open: a mutant needs its own run of tests
+	for i, d := range done {
+		us := units(mutants[i])
+		none := us != nil && len(us) == 0 // no test to run; nil runs them all
 		if d {
 			settled++
+		} else if !none && (!inStore[i] || c.Outcomes.Root != root) { // another root's store answers no own run (#1295)
+			open = true
 		}
+	}
+	if mapped && open { // an own run keeps the limit of a timing run (Q136)
+		c.TestTimeout, _ = confirmLimit(vcs, l, unmutated, root, files, all, timed, mu)
 	}
 	problems := make([]string, len(mutants))
 	hit := make([]bool, len(mutants))
@@ -133,23 +155,25 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 
 // passOneCaught decides through pass one each mutant that has units,
 // whatever package its file is in (#1148): one helper run per test package,
-// each mutant against its own tests of that package at c's limit, and at
-// the CPU limit of the map's CPU times of its units (#1439). A package with
-// a unit that has no CPU time gets no helper run: its mutants go to their own
+// each mutant against its own tests of that package at limitOf the run's
+// units, and at the CPU limit of their CPU times in the map (#1439). A package with
+// a unit that has no CPU time gets no helper run, also when only a caught
+// mutant has that unit: its mutants go to their own
 // runs, as after a failed one (#1791). A mutant whose
 // units span test packages joins the run of each (#1739), until one catches it. A mutant one
 // report names as killed is caught and done; one that every report of its
 // runs names as survived is not caught, and done. A run that fails, or a
 // mutant a report does not name, leaves it to its own run, as is a mutant
-// whose run the outcome store has (#1739). A run cut off at
+// whose run the outcome store has (#1739), which stored then says. A run cut off at
 // TODD_MUTATION_TIMEOUT settles the mutants its helper named before the cut,
 // and is never stored (#1732). Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
 // mutant whose diff does not apply is left to its own run, which reports it.
 // A run that reads logs the helper's stats as SetBy does (#1169), and a mutant
-// its type check removed does not compile, so it is caught and done. caughtIn
-// calls it only after a green timing run of the mutants' units, as the helper
-// does not run the tests of the run unmutated (#1205, #1904); only the child
+// its type check removed does not compile, so it is caught and done.
+// caughtCountedIn calls it only when the coverage map or a green timing run
+// says that the mutants' units pass, as the helper
+// does not run the tests of the run unmutated (#1205, #1904, #2058); only the child
 // tests in the copy of the tree still run once so (#1740). A run's report goes
 // through the outcome store of the check's own root, keyed by caughtCommand:
 // a stored one runs no helper, and a report is stored once it reads with no
@@ -162,10 +186,9 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // names killed or removed goes to no later package, and a package with no
 // mutant left gets no helper run (#238). The key's whole group holds the
 // caught mutants too.
-func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Config, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool) {
+func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Config, limitOf func([]lang.Unit) time.Duration, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done, stored []bool) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
-	stored := make([]bool, len(mutants))                                     // its own run is in the outcome store
 	runs, survivedIn := make([]int, len(mutants)), make([]int, len(mutants)) // a mutant's runs, and those whose report names it survived
 	for i, m := range mutants {
 		us := units(m)
@@ -186,44 +209,11 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
 		oc = c.Outcomes.Start(vcs, c)
 	}
-	// The units of dir's group without the stored, each once. The caught count
-	// too, so no CPU limit depends on what an earlier package caught (#238).
 	timed := func(dir string) []lang.Unit {
-		var us []lang.Unit
-		seen := map[lang.UnitID]bool{}
-		for _, i := range groups[dir] {
-			if stored[i] {
-				continue
-			}
-			for _, u := range units(mutants[i]) {
-				if k := (lang.UnitID{u.Package, u.Test}); packages[u.Package] == dir && !seen[k] {
-					seen[k] = true
-					us = append(us, u)
-				}
-			}
-		}
-		return us
+		return groupUnits(groups, dir, stored, units, mutants, packages)
 	}
 	for _, dir := range cheapestFirst(groups, timed) {
-		var is []int              // the group without the stored and the caught: the helper's run
-		var whole lang.PassOneRun // the group with them: the report's key
-		run := lang.PassOneRun{Limit: c.TestTimeout, Mutated: map[string]string{}}
-		for _, i := range groups[dir] {
-			var tests []string
-			for _, u := range units(mutants[i]) {
-				if packages[u.Package] == dir {
-					tests = append(tests, u.Test)
-				}
-			}
-			m := lang.PassOneMutant{Mutant: mutants[i], Tests: tests}
-			whole.Mutants = append(whole.Mutants, m)
-			if stored[i] || done[i] {
-				continue
-			}
-			is = append(is, i)
-			run.Mutated[mutants[i].ID] = srcs[i]
-			run.Mutants = append(run.Mutants, m)
-		}
+		is, whole, run := groupRuns(limitOf, timed, dir, groups, units, mutants, packages, stored, done, srcs)
 		if len(is) == 0 {
 			continue // each mutant's own run is stored (#1739) or an earlier package caught it (#238): no helper run
 		}
@@ -233,24 +223,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			continue // no helper run without a CPU limit (#1791)
 		}
 		command := caughtCommand(po, dir, whole)
-		b, hit := oc.Report(files, command)
-		var problem string
-		var removed []lang.PassOneRemoved
-		if hit {
-			c.LogLine("store hit", "store", "pass one caught", "package", dir)
-			removed = po.PassOneStats(b).TypeCheckRemovedMutants
-		} else {
-			start := time.Now()
-			b, problem = reportCut(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run names none; a cut one, the verdicts it had (#1732)
-			if problem == "" {
-				removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
-				if !unconfirmedIn(l, b) {
-					oc.PutReport(files, command, b) // only a report with no open timeout (Q74, #1096)
-				}
-			} else {
-				removed = po.PassOneStats(b).TypeCheckRemovedMutants // never stored
-			}
-		}
+		b, problem, removed := caughtReport(oc, files, command, c, dir, po, vcs, l, run, root)
 		killed, _ := l.ParseMutation(b)
 		survived, _ := l.ParseSurvivors(b)
 		named := map[bool]int{} // by killed
@@ -280,6 +253,78 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 	}
 }
 
+// groupUnits are the units of dir's group without the stored, each once. The
+// caught count too, so no limit depends on what an earlier package caught
+// (#238).
+func groupUnits(groups map[string][]int, dir string, stored []bool, units func(lang.Mutant) []lang.Unit, mutants []lang.Mutant, packages map[string]string) []lang.Unit {
+	var us []lang.Unit
+	seen := map[lang.UnitID]bool{}
+	for _, i := range groups[dir] {
+		if stored[i] {
+			continue
+		}
+		for _, u := range units(mutants[i]) {
+			if k := (lang.UnitID{u.Package, u.Test}); packages[u.Package] == dir && !seen[k] {
+				seen[k] = true
+				us = append(us, u)
+			}
+		}
+	}
+	return us
+}
+
+// groupRuns are the two runs of package dir in passOneCaught: whole, the
+// group's, which keys its report, and run, the helper's, without the stored
+// and the caught, which is still without its CPU limit. is are the indices of
+// run's mutants.
+func groupRuns(limitOf func([]lang.Unit) time.Duration, timed func(dir string) []lang.Unit, dir string, groups map[string][]int, units func(lang.Mutant) []lang.Unit, mutants []lang.Mutant, packages map[string]string, stored []bool, done []bool, srcs []string) ([]int, lang.PassOneRun, lang.PassOneRun) {
+	var is []int              // the group without the stored and the caught: the helper's run
+	var whole lang.PassOneRun // the group with them: the report's key
+	run := lang.PassOneRun{Limit: limitOf(timed(dir)), Mutated: map[string]string{}}
+	for _, i := range groups[dir] {
+		var tests []string
+		for _, u := range units(mutants[i]) {
+			if packages[u.Package] == dir {
+				tests = append(tests, u.Test)
+			}
+		}
+		m := lang.PassOneMutant{Mutant: mutants[i], Tests: tests}
+		whole.Mutants = append(whole.Mutants, m)
+		if stored[i] || done[i] {
+			continue
+		}
+		is = append(is, i)
+		run.Mutated[mutants[i].ID] = srcs[i]
+		run.Mutants = append(run.Mutants, m)
+	}
+	return is, whole, run
+}
+
+// caughtReport is the report of run over package dir, with why it was cut or
+// failed and the mutants its type check removed: the stored one of command, or
+// that of a helper run, which it stores.
+func caughtReport(oc *outcomes.Check, files map[string]string, command outcomes.Command, c runner.Config, dir string, po lang.PassOner, vcs vcs.VCS, l lang.Language, run lang.PassOneRun, root string) ([]byte, string, []lang.PassOneRemoved) {
+	b, hit := oc.Report(files, command)
+	var problem string
+	var removed []lang.PassOneRemoved
+	if hit {
+		c.LogLine("store hit", "store", "pass one caught", "package", dir)
+		removed = po.PassOneStats(b).TypeCheckRemovedMutants
+	} else {
+		start := time.Now()
+		b, problem = reportCut(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run names none; a cut one, the verdicts it had (#1732)
+		if problem == "" {
+			removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
+			if !unconfirmedIn(l, b) {
+				oc.PutReport(files, command, b) // only a report with no open timeout (Q74, #1096)
+			}
+		} else {
+			removed = po.PassOneStats(b).TypeCheckRemovedMutants // never stored
+		}
+	}
+	return b, problem, removed
+}
+
 // storedRun says whether the outcome store has the run of mutant m, from
 // source src, against us, as MutantResult looks it up: its own run then
 // takes the stored outcome and needs no helper run (#1739). A hit that
@@ -296,7 +341,8 @@ func storedRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]s
 
 // caughtCommand is the store key of Caught's pass-one run of package dir
 // (#1096): the helper's fingerprint and each mutant's id with its tests.
-// It holds no limit: the timing run measures it anew in each check (#1743).
+// It holds no limit: that comes anew in each check, from the map or a timing
+// run (#1743, #2058).
 // Nor does it hold an order: the mutants by id, each one's tests sorted, as
 // the callers take both from maps.
 func caughtCommand(po lang.PassOner, dir string, run lang.PassOneRun) outcomes.Command {
