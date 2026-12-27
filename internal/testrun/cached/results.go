@@ -16,7 +16,7 @@ type Results struct {
 
 // Units asks Inner for the units without a stored result and for the
 // first-pass units, which have none (#418), and stores what it gives. A rest
-// that gives zero tests is gone (Q2): the stored results decide.
+// that gives zero tests is gone (Q88): the stored results decide.
 func (r Results) Units(q testrun.UnitsQ) testrun.UnitsA {
 	known, rest := r.Check.Take(q)
 	if len(known) > 0 && len(rest) == 0 && len(q.First) == 0 {

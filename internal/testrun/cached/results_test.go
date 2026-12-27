@@ -14,7 +14,7 @@ import (
 // adapter for the rest only (Q88, #594), for nothing if each has one. It
 // stores what that run gave, nothing of an amber run, and gives one answer: a
 // failed unit makes it red, stored or run. A rest that gives zero tests is
-// gone (Q2): the stored results decide. First-pass units have no stored
+// gone (Q88): the stored results decide. First-pass units have no stored
 // result (#418): they run also when each unit has one.
 func TestResultsRunsOnlyWhatIsNotStored(t *testing.T) {
 	t.Parallel()
