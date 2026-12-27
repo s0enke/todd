@@ -67,6 +67,18 @@ func readCatalogue(t *testing.T) (map[string]corpus.Scenario, []string) {
 	return catalogue, ids
 }
 
+// readScenario is corpus.Read of the corpus dir that fails t. A scenario's
+// subtest calls it itself, so that it depends on its own scenario's file
+// and on no other's (#1527).
+func readScenario(t *testing.T, id string) corpus.Scenario {
+	t.Helper()
+	sc, err := corpus.Read(corpusDir, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return sc
+}
+
 // readOptOut is corpus.OptOut of the corpus dir that fails t.
 func readOptOut(t *testing.T, language string) map[string]string {
 	t.Helper()
@@ -78,11 +90,10 @@ func readOptOut(t *testing.T, language string) map[string]string {
 }
 
 func TestCorpus(t *testing.T) {
-	catalogue, _ := readCatalogue(t)
 	for _, id := range toyScenarios(t) {
 		t.Run("toy/"+id, func(t *testing.T) {
 			t.Parallel()
-			runScenario(t, toy.Toy{}, "toy", id, catalogue[id])
+			runScenario(t, toy.Toy{}, "toy", id, readScenario(t, id))
 		})
 	}
 }
