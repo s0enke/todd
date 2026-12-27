@@ -5,8 +5,9 @@ import "time"
 // PassOneRun is what todd decides for a pass-one run of a package through the
 // embedded helper (#1090, #1118): the mutants its Listing lists. Core builds
 // one only when the tests this run names ran unmutated and passed: in
-// the coverage run, as the test run port's answer says (#1790), or in
-// caughtIn's timing run of the mutants' units (#1205). The helper does not
+// the coverage run, as the test run port's answer says (#1790) or the units of
+// the map that a caller gives mutation.Caught (#2058), or in
+// its timing run of the mutants' units (#1205). The helper does not
 // run these tests unmutated (#1904); only the child tests in the copy of the
 // tree still run once so (#1740). Each mutant runs against Tests (nil: all the
 // package's tests), stopped after Limit, which core always sets: Q84's limit for the
