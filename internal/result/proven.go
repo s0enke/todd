@@ -28,13 +28,21 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 		why = "timeout"
 	case problem != "":
 		why = "run-failed"
-	case !complete(ch.units, ran) || lost(ch, now, ran, m.Whole):
+	case !complete(notEnded(ch.units, m.Whole), ran) || lost(ch, now, ran, m.Whole):
 		why = "unrun"
 	default:
 		why = saveProven(l, list, root, now, ch, ran, m)
 	}
 	c.LogLine("proven map", "gate", gate, "asked", covcache.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why)
 	return ran, timedOut, problem
+}
+
+// notEnded are the units of no test in whole, which ran to its end: one of
+// such a test that has no result is gone (#2060).
+func notEnded(units []lang.Unit, whole []lang.UnitID) []lang.Unit {
+	return slices.DeleteFunc(slices.Clone(units), func(u lang.Unit) bool {
+		return slices.ContainsFunc(whole, func(w lang.UnitID) bool { return covcache.Covers(lang.Unit{Package: w[0], Test: w[1]}, u) })
+	})
 }
 
 // lost says whether ran has no result for a unit of the chosen map that the
@@ -50,10 +58,9 @@ func lost(ch choice, now covcache.Tree, ran []lang.Unit, whole []lang.UnitID) bo
 	for _, u := range ran {
 		has[lang.UnitID{u.Package, u.Test}] = true
 	}
-	return slices.ContainsFunc(covcache.Forget(ch.from.Map, covcache.Gone(ch.from, now)).Units, func(u lang.Unit) bool {
+	return slices.ContainsFunc(notEnded(covcache.Forget(ch.from.Map, covcache.Gone(ch.from, now)).Units, whole), func(u lang.Unit) bool {
 		asked := ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
-		return asked && !has[lang.UnitID{u.Package, u.Test}] &&
-			!slices.ContainsFunc(whole, func(w lang.UnitID) bool { return covcache.Covers(lang.Unit{Package: w[0], Test: w[1]}, u) })
+		return asked && !has[lang.UnitID{u.Package, u.Test}]
 	})
 }
 

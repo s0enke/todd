@@ -45,6 +45,7 @@ func TestProvenMapWithoutAGoneDataSet(t *testing.T) {
 		{"behind a panic, its namesake ended", table, "panic test_tab/a\n", []lang.UnitID{{"other", "test_tab"}}, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir()) // the user cache on macOS
 			root, log := toyProject(t)
 			l := endedRun{wideRun{cov: c.cov, log: log}, c.whole}
 			lastGreenOf(t, l, root, units)
