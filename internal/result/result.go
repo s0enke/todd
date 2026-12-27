@@ -108,9 +108,7 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		m, _ := base.Map(l, c, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, edit), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
-	var stdout []byte
-	s.Result, s.Cause, s.Units, stdout = runner.Dirty(vcs, l, c, files, shadow, dirty)
-	runner.LogFailures(l, c.Exec, stdout)
+	s.Result, s.Cause, s.Units = runner.DirtyRun(vcs, l, c, files, shadow, dirty)
 	s.Dirty = map[lang.UnitID]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true

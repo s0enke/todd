@@ -100,7 +100,7 @@ func TestBeforeResultTakesUnitResults(t *testing.T) {
 			if err := covcache.SaveHead(root, m); err != nil {
 				t.Fatal(err)
 			}
-			runner.Dirty(git.Adapter{}, l, c, nil, root, []string{"test_other"}) // it builds the tree
+			runner.DirtyRun(git.Adapter{}, l, c, nil, root, []string{"test_other"}) // it builds the tree
 			runner.UnitsRunBy(git.Adapter{}, l, c, root, nil, tc.units)
 			before := runs(t, k.log)
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // the next check, same tree

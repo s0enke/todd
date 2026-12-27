@@ -94,7 +94,7 @@ func TestBackstopRetryHitsTheStore(t *testing.T) {
 		if d.Decode(&m) != nil {
 			break
 		}
-		if m["msg"] == "store hit" && m["store"] == "tests" {
+		if m["msg"] == "store hit" && m["store"] == "named tests" {
 			return
 		}
 	}

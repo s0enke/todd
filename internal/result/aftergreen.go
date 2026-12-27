@@ -30,7 +30,6 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	var stdout []byte
 	since := base.Of(vcs, l, root)
 	dirty := DirtyTests(vcs, l, root, since, files)
 	// count is a run's result without the pre-existing failures (#561); the
@@ -42,8 +41,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, files), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var dirtyRan map[lang.UnitID]bool
-	s.Result, s.Cause, dirtyRan, stdout = runner.Dirty(vcs, l, c, files, shadow, dirty)
-	runner.LogFailures(l, c.Exec, stdout)
+	s.Result, s.Cause, dirtyRan = runner.DirtyRun(vcs, l, c, files, shadow, dirty)
 	var counting string
 	if s.Result, s.Cause, counting = count(s.Result, s.Cause, dirtyRan); counting != "" {
 		return s, counting

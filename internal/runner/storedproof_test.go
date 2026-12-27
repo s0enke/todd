@@ -30,39 +30,6 @@ func TestStoredResultsTakeNoOldEntry(t *testing.T) {
 	}
 }
 
-// Only a run by name that shows every package built stores it (#1077).
-func TestPutBuilds(t *testing.T) {
-	for _, tc := range []struct {
-		name   string
-		result lang.Result
-		cause  string
-		exit   int
-		stored bool
-	}{
-		{"green", lang.Green, "", 0, true},
-		{"green, exit 3", lang.Green, "", 3, false},
-		{"a test failed", lang.Red, "", 1, true},
-		{"a package failed outside its tests", lang.Red, "package-failed", 1, false},
-		{"zero tests", lang.Amber, "zero-tests", 0, true},
-		{"zero tests, exit 3", lang.Amber, "zero-tests", 3, false},
-		{"a package does not build", lang.Amber, "compile-error", 1, false},
-		{"a package does not build, exit 0", lang.Amber, "compile-error", 0, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-			c := LoadConfig()
-			c.Cache = t.TempDir()
-			c.Outcomes = &OutcomeCache{Lang: askedNames{}, Root: root} // its fingerprint lets it store
-
-			putBuilds(git.Adapter{}, c, nil, tc.result, tc.cause, tc.exit)
-
-			if _, stored := c.Outcomes.Start(git.Adapter{}, c).Get(nil, buildsCommand); stored != tc.stored {
-				t.Errorf("stored %v, want %v", stored, tc.stored)
-			}
-		})
-	}
-}
-
 // A before-run by name stores that the tree builds, as the dirty run does
 // (#1077); one that fails after a pass does not.
 func TestNamedResultStoresBuilds(t *testing.T) {

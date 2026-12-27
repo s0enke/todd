@@ -71,18 +71,18 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 				UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.units)
 			}
 			if tc.first != nil {
-				Dirty(git.Adapter{}, k, c, nil, root, tc.first)
+				DirtyRun(git.Adapter{}, k, c, nil, root, tc.first)
 			}
 			before := askedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			r, cause, units, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
+			r, cause, units := DirtyRun(git.Adapter{}, k, c, nil, root, tc.second)
 
 			asked := askedLines(t, k.asked)[len(before):]
-			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
+			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "named tests" })
 			c.Outcomes = nil // one run of all the names
-			wantR, wantCause, wantUnits, _ := Dirty(git.Adapter{}, k, c, nil, root, tc.second)
+			wantR, wantCause, wantUnits := DirtyRun(git.Adapter{}, k, c, nil, root, tc.second)
 			if !slices.Equal(asked, tc.asked) || hit != tc.hit || r != wantR || cause != wantCause || !maps.Equal(units, wantUnits) {
 				t.Errorf("asked %q, store hit %v, got %v %q %v; want %q, a hit %v, %v %q %v", asked, hit, r, cause, units, tc.asked, tc.hit, wantR, wantCause, wantUnits)
 			}
@@ -102,7 +102,7 @@ func TestDirtyRunStoresTestResults(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	Dirty(git.Adapter{}, k, c, nil, root, []string{"a", "fail_b"})
+	DirtyRun(git.Adapter{}, k, c, nil, root, []string{"a", "fail_b"})
 	before := askedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 

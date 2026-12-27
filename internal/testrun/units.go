@@ -32,8 +32,37 @@ type UnitsA struct {
 	Problem string
 }
 
+// NamedQ asks for the results of the tests of Names on a tree, in whichever
+// packages have them. A run of them builds every package. Root may be empty if
+// Dir is set, as the dirty run asks: #2047 passes the root and removes Dir.
+type NamedQ struct {
+	Root  string            // the project's root
+	Files map[string]string // files set over the root's
+	Names []string
+	Dir   string // as UnitsQ's
+	// UnitsOf gives every unit that a run of a name runs, by name; with it a
+	// name is also answered by the stored results of its units (#1077). It is
+	// a function because it scans the tree (a median of 2.2 s on this repo):
+	// that must not happen when no stored result of a unit may count, as no
+	// run by name saw the tree build. Nil: names are taken by name only.
+	UnitsOf func() map[string][]lang.UnitID
+}
+
+// NamedA is the answer to NamedQ: the run's result, with its cause if amber,
+// and whether each unit passed. A run that timed out, or that is a Problem as
+// it could not start, gives no output: its result says nothing of the tests.
+type NamedA struct {
+	Result   lang.Result
+	Cause    string
+	Units    map[lang.UnitID]bool
+	Builds   bool // the run showed that every package of the tree builds (#1077)
+	TimedOut bool
+	Problem  string
+}
+
 // Results answers for the results of tests on a tree. It is not part of
 // Maps: a result is taken by its key, a map as the nearest one kept (#1592).
 type Results interface {
 	Units(q UnitsQ) UnitsA
+	Named(q NamedQ) NamedA
 }
