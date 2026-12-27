@@ -136,7 +136,9 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 				whole = append(whole, u.Package)
 			}
 		}
+		ended := a.Map.Whole                                                                                       // the run's: the merged map has none
 		a.Map = covcache.Merge(covcache.Moved(covcache.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
+		a.Map.Whole = ended
 	}
 	_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: a.Map}) // no cache: the next map is built in full
 	m.Log("coverage map", slices.Concat([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(a.Map.Units), "timed_out", false}, causes, times)...)

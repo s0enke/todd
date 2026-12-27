@@ -28,7 +28,7 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 		why = "timeout"
 	case problem != "":
 		why = "run-failed"
-	case !complete(ch.units, ran) || lost(ch, now, ran):
+	case !complete(ch.units, ran) || lost(ch, now, ran, m.Whole):
 		why = "unrun"
 	default:
 		why = saveProven(l, list, root, now, ch, ran, m)
@@ -40,17 +40,20 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 // lost says whether ran has no result for a unit of the chosen map that the
 // run was asked for and whose test is still in now, such as a data set
 // behind one that panicked. A proven map without it would hide it from the
-// next check (Q140). A data set renamed or dropped counts as lost too, as
-// nothing tells it from one behind a panic. A new top-level test cannot be
-// missed: the adapters that list packages run each one in its own process.
-func lost(ch choice, now covcache.Tree, ran []lang.Unit) bool {
+// next check (Q140). A unit of a test in whole, which ran to its end, is
+// gone: renamed or dropped (#2060). Of any other test nothing tells a gone
+// data set from one behind a panic, so it counts as lost. A new top-level
+// test cannot be missed: the adapters that list packages run each one in its
+// own process.
+func lost(ch choice, now covcache.Tree, ran []lang.Unit, whole []lang.UnitID) bool {
 	has := map[lang.UnitID]bool{}
 	for _, u := range ran {
 		has[lang.UnitID{u.Package, u.Test}] = true
 	}
 	return slices.ContainsFunc(covcache.Forget(ch.from.Map, covcache.Gone(ch.from, now)).Units, func(u lang.Unit) bool {
 		asked := ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
-		return asked && !has[lang.UnitID{u.Package, u.Test}]
+		return asked && !has[lang.UnitID{u.Package, u.Test}] &&
+			!slices.ContainsFunc(whole, func(w lang.UnitID) bool { return covcache.Covers(lang.Unit{Package: w[0], Test: w[1]}, u) })
 	})
 }
 
