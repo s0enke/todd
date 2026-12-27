@@ -291,11 +291,11 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			stale = append(stale, u) // once: each reader compares it with the whole map (#1964)
 		}
 	}
-	known := map[lang.UnitID]bool{}
+	known, reads := map[lang.UnitID]bool{}, rereads(c, now)
 	for _, u := range c.Map.Units {
 		known[lang.UnitID{u.Package, u.Test}] = true
-		if test := lang.TopTest(u.Test); test != u.Test && tests[lang.UnitID{u.Package, test}] {
-			continue // a data set: its changed test re-runs it (#156)
+		if test := (lang.UnitID{u.Package, lang.TopTest(u.Test)}); test[1] != u.Test && (tests[test] || reads[test]) {
+			continue // a data set: its test re-runs it, changed (#156) or for what it read (#1528)
 		}
 		switch {
 		case whole[u.Package]: // its package runs whole
@@ -305,6 +305,8 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			add(u, "by_dir")
 		case tests[lang.UnitID{u.Package, u.Test}]:
 			add(u, "by_test")
+		case reads[lang.UnitID{u.Package, u.Test}]:
+			add(u, "by_read")
 		}
 	}
 	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
@@ -312,12 +314,9 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
 		}
 	}
-	for _, p := range changedData(c.Tree, now) {
-		named, all := readers(c, now, p)
-		for _, u := range append(named, all...) {
-			if !whole[u.Package] {
-				add(u, "by_read")
-			}
+	for t := range reads { // one with data sets
+		if !known[t] && !whole[t[0]] {
+			add(lang.Unit{Package: t[0], Test: t[1]}, "by_read")
 		}
 	}
 	lines := unseenLines(c, now, root)

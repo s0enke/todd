@@ -55,6 +55,36 @@ func readers(c Cache, now Tree, p string) (named, all []lang.Unit) {
 	return named, all
 }
 
+// rereads are the units to re-run for the changed data files of now: their
+// readers. If each of a test's data sets that says what it read read a file,
+// the test's own code did, and may name other data sets now: the test
+// re-runs in their place.
+func rereads(c Cache, now Tree) map[lang.UnitID]bool {
+	perTest := func(units []lang.Unit) map[lang.UnitID]int {
+		n := map[lang.UnitID]int{}
+		for _, u := range units {
+			if u.Read != nil {
+				n[lang.UnitID{u.Package, lang.TopTest(u.Test)}]++
+			}
+		}
+		return n
+	}
+	sets, ids := perTest(c.Map.Units), map[lang.UnitID]bool{}
+	for _, p := range changedData(c.Tree, now) {
+		named, all := readers(c, now, p)
+		units := append(named, all...)
+		read := perTest(units)
+		for _, u := range units {
+			id, test := lang.UnitID{u.Package, u.Test}, lang.UnitID{u.Package, lang.TopTest(u.Test)}
+			if read[test] == sets[test] {
+				id = test
+			}
+			ids[id] = true
+		}
+	}
+	return ids
+}
+
 // flipped are p and the dirs only one of the trees has because of it, and
 // the dir whose listing that changes: "" if both trees have p.
 func flipped(was, now Tree, p string) (paths []string, listing string) {
