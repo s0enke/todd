@@ -58,3 +58,32 @@ func (p plainResults) Units(q testrun.UnitsQ) (a testrun.UnitsA) {
 	}
 	return a
 }
+
+// Named runs the tests of q's names, in the copy that Units would run in, and
+// logs what failed (#802).
+func (p plainResults) Named(q testrun.NamedQ) (a testrun.NamedA) {
+	dir := q.Dir
+	if dir == "" {
+		dir, a.Problem = ShadowWith(p.vcs, q.Root, q.Files, VendorOf(p.l)...)
+		if a.Problem != "" {
+			return a
+		}
+		defer func() { _ = os.RemoveAll(dir) }()
+	}
+	stdout, exit, timedOut, err := p.c.Run(dir, p.c.TestTimeout, p.l.NamedTestsCommand(p.c.TestTimeout, q.Names))
+	LogFailures(p.l, p.c.Exec, stdout)
+	a.Result, a.Cause = p.l.Parse(stdout)
+	a.Units, a.TimedOut = p.l.UnitResults(stdout), timedOut
+	if err != nil {
+		a.Problem = "todd could not run the tests (" + err.Error() + "): check TODD_EXEC and that Docker or the toolchain runs"
+	}
+	a.Builds = !timedOut && err == nil && showsBuild(a.Result, a.Cause, exit)
+	return a
+}
+
+// showsBuild says that a run by name that ended shows that every package of
+// the tree builds (#1077): a test failed on its own, or the run exited 0.
+// Output no one can read gives zero tests too, so the exit code decides there.
+func showsBuild(r lang.Result, cause string, exit int) bool {
+	return r == lang.Red && cause == "" || exit == 0 && (r == lang.Green || cause == "zero-tests")
+}

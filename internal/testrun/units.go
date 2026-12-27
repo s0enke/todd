@@ -48,8 +48,8 @@ type NamedQ struct {
 }
 
 // NamedA is the answer to NamedQ: the run's result, with its cause if amber,
-// and whether each unit passed. The result of a run that timed out, or that
-// is a Problem as it could not start, is what its output says so far.
+// and whether each unit passed. A run that timed out, or that is a Problem as
+// it could not start, gives no output: its result says nothing of the tests.
 type NamedA struct {
 	Result   lang.Result
 	Cause    string
@@ -63,4 +63,5 @@ type NamedA struct {
 // Maps: a result is taken by its key, a map as the nearest one kept (#1592).
 type Results interface {
 	Units(q UnitsQ) UnitsA
+	Named(q NamedQ) NamedA
 }
