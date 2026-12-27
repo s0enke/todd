@@ -70,7 +70,9 @@ func TestWriteStart(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			WriteStart(repo, startDeps{}, runner.LoadConfig(), root, map[string]string{"calc.toy": add, "notes.md": "changed"}, tc.mapped)
+			if err := WriteStart(repo, startDeps{}, runner.LoadConfig(), root, map[string]string{"calc.toy": add, "notes.md": "changed"}, tc.mapped); err != nil {
+				t.Fatal(err)
+			}
 
 			got, _ := Load(root)
 			want := Record{
