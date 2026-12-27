@@ -7,6 +7,8 @@ import (
 	"slices"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
@@ -39,6 +41,10 @@ type Maps struct {
 	Stored func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool
 	Scan   func(q testrun.MapQ) (Scanned, string)
 	Log    func(msg string, args ...any)
+	// Flight holds the check's questions being answered now: a second asker
+	// of one waits and takes its answer, which is read only (#2067). Each
+	// adapter of the check gets the same one. Nil: each asker is on its own.
+	Flight *singleflight.Group
 }
 
 // taken are the units asked beside the map that need no run (#1476): each
