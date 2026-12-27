@@ -85,8 +85,12 @@ The other scenarios of `amber/`.
 
 Amber in between (#76, amended by Q67): production edits may pass
 through amber when they break no test that passed (#221), but amber ->
-green skips real red. Green -> amber breaks the tests of a refactor:
-moves go through a refactoring tool (#96).
+green skips real red. A refactor may pass through broken code (Q107,
+`refactor-prod/extract-function-through-broken-code`): a production edit
+from green to `amber/compile-error` is allowed, and one from amber to
+green while every test file is the last green's is judged as a refactor
+against that last green. Green -> any other amber breaks the tests of a
+refactor. Moves go through a refactoring tool (#96).
 
 ## Red tree
 
@@ -111,11 +115,13 @@ passes: a mutant it caught before must be caught by a passing test after.
 `helper/`.
 
 A testing helper (Q104, #1684) is test code in every check of one tree:
-the edit check of any file, the checkpoint and the tree check. Each starts
-from a helper package of the last green, whose dir a file marks. The
-edit scenarios add a comment line to a production file, which leaves it
-changed since the last green by its bytes, and a red test of a stub in
-that package. A file is test code where the listing of the tree a check
+the edit check of any file, the checkpoint and the tree check. Each but
+`marker-added-with-code` starts from a helper package of the last green,
+whose dir a file marks; that one marks a production dir and adds untested
+code in one edit. `take-back-red-test`, `make-red-test-pass` and
+`make-red-test-pass-last-green` add a comment line to a production file,
+which leaves it changed since the last green by its bytes, and a red test
+of a stub in that package. A file is test code where the listing of the tree a check
 judges and the check's base both mark its dir. Known gap: a checkpoint or
 tree check that changes only test code replays the changed files one at a
 time in path order, so a helper file changed together with a test that
@@ -144,9 +150,11 @@ MIT, ideas only).
 `refactor-prod/`, without `legacy-*`.
 
 Production refactors (#72, Q33): a green -> green production edit is judged
-at the edit. Allowed if the tests stay green and no mutant on the lines
-changed vs git HEAD survives; fast paths (#94) decide some without
-mutation, with the same verdict. Disguised changes after EqBench,
+at the edit. Allowed if the tests stay green, the lines changed since the
+last green are covered (an embedded file and its directive through the uses
+of their variable, Q105) and no mutant on them survives (Q86; before there
+is a last green, since T0, the tree before the first judged transition);
+fast paths (#94) decide some without mutation, with the same verdict. Disguised changes after EqBench,
 SafeRefactor, PurityChecker (more: #98).
 
 ## Legacy code
@@ -184,8 +192,10 @@ dropped.
 Back to the last green (#1147): a test edit that reaches green from red or
 amber while production changed since the last green is allowed when every
 test function it touches ends with its last-green shape, or is deleted and
-was not there. The cycle-end gates (Q57) then run on that production. Any
-other test edit to green stays test-passes.
+was not there. The cycle-end gates (Q57) then run on that production. An
+edit of only the cycle's own tests, once their red step is shown, faces
+the gates too (Q117 amended, #1403: the next section). Outside a removal
+(Q111, `removal/`), any other test edit to green stays test-passes.
 
 ## A wrong expectation after the code
 
