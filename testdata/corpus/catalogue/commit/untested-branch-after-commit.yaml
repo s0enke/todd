@@ -1,7 +1,3 @@
-# Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
-# the last green. The step is no edit that todd judges, so it has no
-# expect, cause or after, and its fixture step names no file.
-
 commit/untested-branch-after-commit:
   intent: a red-green cycle adds a test and its code and is committed; a branch no test reaches, added after the commit, is denied on the edit path, and at the checkpoint against the new HEAD, which holds the new test (without the commit the test would differ from HEAD and fail there)
   languages: [toy]

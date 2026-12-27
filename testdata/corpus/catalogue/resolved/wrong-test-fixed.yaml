@@ -1,10 +1,3 @@
-# Resolved (#1104, Q116): a test edit that reaches green from red or amber
-# while no production file changed since the last green is judged against the
-# last green, the mirror of a production edit from amber to green (Q107). A
-# test wrong at the start can be fixed or deleted without a maintainer
-# override; one that was green and alone caught a mutant still cannot be
-# dropped.
-
 resolved/wrong-test-fixed:
   intent: a new test is red from a wrong expectation, not a production bug; fixing it in place reaches green, judged a refactor against the last green since no production changed (#1104)
   steps:

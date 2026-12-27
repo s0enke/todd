@@ -1,8 +1,3 @@
-# Legacy code (PoC 2026-10-20 on Emily Bache's refactoring katas, MIT):
-# characterise the part to change, refactor only that part; the rest of the
-# code stays untested. Absolute rule (Q33): new code on an untested path is
-# denied until a test covers it.
-
 refactor-prod/legacy-characterise-then-extract:
   intent: characterise one part of a god function, then extract that part with a parameter; gopls binds the argument on inline back, so the fast path must normalise it (#94)  # Gilded Rose
   steps:

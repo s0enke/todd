@@ -1,7 +1,3 @@
-# Amber from broken code (ADR 0009): a test may call code that does not
-# exist yet; every edit that does not end green is allowed, and red still
-# comes before green.
-
 amber/missing-function:
   intent: start a new function test-first
   steps:

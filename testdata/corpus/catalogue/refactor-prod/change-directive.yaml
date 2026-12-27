@@ -1,9 +1,3 @@
-# Production refactors (#72, Q33): a green -> green production edit is judged
-# at the edit. Allowed if the tests stay green and no mutant on the lines
-# changed vs git HEAD survives; fast paths (#94) decide some without
-# mutation, with the same verdict. Disguised changes after EqBench,
-# SafeRefactor, PurityChecker (more: #98).
-
 refactor-prod/change-directive:
   intent: a changed directive comment changes behaviour, but no mutant covers that line, so changed-lines mutation alone sees nothing
   # go: split (#787, Q105): the directive stands for its var's uses, which no test runs; contract/directive_test.go and standing TestStandingEmbedded; the core's verdict by refactor-prod/legacy-threshold-change

@@ -1,6 +1,3 @@
-# Q71 (#223): a test edit that ends red may not weaken a test that still
-# passes: a mutant it caught before must be caught by a passing test after.
-
 red/weaken-passing-test:
   intent: while another test is red, replacing a passing test's check with a bare call loses its mutants
   steps:

@@ -1,15 +1,3 @@
-# A testing helper (Q104, #1684) is test code in every check of one tree:
-# the edit check of any file, the checkpoint and the tree check. Each starts
-# from a helper package of the last green, whose dir a file marks. The
-# edit scenarios add a comment line to a production file, which leaves it
-# changed since the last green by its bytes, and a red test of a stub in
-# that package. A file is test code where the listing of the tree a check
-# judges and the check's base both mark its dir. Known gap: a checkpoint or
-# tree check that changes only test code replays the changed files one at a
-# time in path order, so a helper file changed together with a test that
-# depends on it can be denied test-passes: a removal, a rename, or an
-# addition whose test sorts first (#1676).
-
 helper/take-back-red-test:
   intent: deleting the red test of the helper's stub takes the cycle's own test back (Q117); the stub is test code there too, so no gate names its lines (#1684)
   languages: [toy]

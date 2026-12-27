@@ -1,6 +1,3 @@
-# Red tree (#219, Q67): no production edit may break a test that passed
-# before it; a test that was red stays ordinary red.
-
 red/breaks-passing-test:
   intent: a production edit on a red tree that breaks a committed passing test is denied
   steps:

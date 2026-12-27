@@ -1,6 +1,3 @@
-# Over-implementation (#7): a production edit that turns red -> green is
-# denied when a line it changed is uncovered or has an undetected mutant.
-
 over-implemented/extra-branch:
   intent: the implementation adds a guard no test demands
   steps:

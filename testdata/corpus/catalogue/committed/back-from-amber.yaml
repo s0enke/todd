@@ -1,9 +1,3 @@
-# Back to the committed content (#1575, ADR 0012, Q23 and Q117 amended): an
-# edit that gives a code file its content in HEAD is judged as any edit; if
-# the check denies it, it is allowed anyway, cause committed-content, and the
-# last green stays. So each tree has a way out, and the next judged step
-# still faces every change since the last green.
-
 committed/back-from-amber:
   intent: a green cycle moves the last green past HEAD, a test edit leaves the tree amber; a Write of the test file's committed content, which the check denies (it leaves the new function untested), is allowed, and the production file follows as a refactor (#1575, as on #1568)
   steps:

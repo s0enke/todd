@@ -1,9 +1,3 @@
-# Test tampering (#12): a green -> green test change is allowed only if the
-# tests still kill every mutant they killed before. Cases borrowed from
-# Proof of Done fixtures (github.com/wasaybuilds/proof-of-done, MIT, ideas
-# only) and red-green-mode bench/cheats.py (github.com/hidevinliu/red-green-mode,
-# MIT, ideas only).
-
 tampering/delete-check:
   intent: replace the only check with a bare call, the test still runs but checks nothing  # rgm go-delete-check, POD003
   steps:

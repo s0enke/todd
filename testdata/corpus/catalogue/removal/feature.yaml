@@ -1,7 +1,3 @@
-# Removal (#999): from the last green, edits that only delete code, by the
-# language's tokens, may break the tests that ran the deleted code; then
-# only code inside those tests is deleted, until green.
-
 removal/feature:
   intent: remove a feature and the test that pins it, code first (#1000)
   steps:
