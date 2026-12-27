@@ -3,6 +3,7 @@
 package cached
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"time"
@@ -89,9 +90,19 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	if problem != "" {
 		return testrun.MapA{Problem: problem}
 	}
-	return m.fromKept(q, s, start)
+	if m.Flight == nil {
+		return m.fromKept(q, s, start)
+	}
+	// The key is the whole question and the tree scanned for it, as the answer
+	// is of that tree (#1767): %#v quotes strings and sorts map keys.
+	key := fmt.Sprintf("%#v", []any{q, s.Now.Files, s.Now.Environment})
+	a, _, _ := m.Flight.Do(key, func() (any, error) { return m.fromKept(q, s, start), nil })
+	return a.(testrun.MapA)
 }
 
+// fromKept answers q, of the tree s, from the nearest kept map: it picks the
+// stale units, runs and merges them, and keeps the map. start is when q was
+// asked.
 func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA {
 	only := append([]lang.Unit(nil), q.Also...) // never the caller's array
 	all := q.All
