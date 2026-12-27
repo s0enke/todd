@@ -335,9 +335,10 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // package its edit changes more than tests in (#755, Q59): as the map
 // base.Map gives says (covcache.StaleThrough), or without one (all),
 // the packages of the dirty tests if an edited file's other declarations
-// differ from b, the base the dirty tests are found against. With the map it
-// runs the other readers of the changed data files too (#1528). A red dirty
-// run stays red. s for an edit that is no test edit.
+// differ from b, the base the dirty tests are found against. If a data file
+// changed since the map, it runs the other stale tests too, among them the
+// file's readers; without an answer from StaleThrough, the readers alone
+// (#1528). A red dirty run stays red. s for an edit that is no test edit.
 func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
@@ -351,6 +352,9 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	// an unseen file through standing lines (#920)
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	if all {
+		for u := range covcache.Rereads(head, now) { // the map still knows these (#1528)
+			stale = append(stale, lang.Unit{Package: u[0], Test: u[1]})
+		}
 		for f, content := range files {
 			old, _ := b.File(vcs, root, f) // a new file: none
 			was, err1 := l.NonTests(old)
