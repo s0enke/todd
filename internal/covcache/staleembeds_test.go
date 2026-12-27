@@ -18,6 +18,8 @@ func embedMap(embedding ...string) Cache {
 			Packages:  map[string]string{"m": ".", "m/e": "e", "m/e/n": "e/n", "m/ex": "ex", "m/r": "r"},
 			Embedding: embedding,
 			Units: []lang.Unit{
+				{Package: "m", Test: "TestRoot", Read: &lang.Reads{}},
+				{Package: "m/e", Test: "TestEmbeds", Read: &lang.Reads{}},
 				{Package: "m/r", Test: "TestLists", Read: &lang.Reads{Dirs: []string{"e/n/data", "ex/data"}}},
 				{Package: "m/r", Test: "TestReads", Read: &lang.Reads{Files: []string{"e/n/data/x"}}},
 			},

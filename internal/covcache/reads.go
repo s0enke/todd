@@ -127,7 +127,8 @@ func embeddingOf(c Cache, now Tree, p string) []string {
 	}
 	var out []string
 	for _, pkg := range c.Map.Embedding {
-		if dir := c.Map.Packages[pkg]; dir == "." || strings.HasPrefix(p, dir+"/") {
+		tested := slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == pkg }) // else it has nothing to run again
+		if dir := c.Map.Packages[pkg]; tested && (dir == "." || strings.HasPrefix(p, dir+"/")) {
 			out = append(out, pkg)
 		}
 	}
