@@ -291,7 +291,7 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			stale = append(stale, u) // once: each reader compares it with the whole map (#1964)
 		}
 	}
-	known, reads := map[lang.UnitID]bool{}, rereads(c, now)
+	known, reads := map[lang.UnitID]bool{}, Rereads(c, now)
 	for _, u := range c.Map.Units {
 		known[lang.UnitID{u.Package, u.Test}] = true
 		if test := (lang.UnitID{u.Package, lang.TopTest(u.Test)}); test[1] != u.Test && (tests[test] || reads[test]) {

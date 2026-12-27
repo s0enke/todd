@@ -55,11 +55,11 @@ func readers(c Cache, now Tree, p string) (named, all []lang.Unit) {
 	return named, all
 }
 
-// rereads are the units to re-run for the changed data files of now: their
+// Rereads are the units to re-run for the changed data files of now: their
 // readers. If each of a test's data sets that says what it read read a file,
 // the test's own code did, and may name other data sets now: the test
 // re-runs in their place.
-func rereads(c Cache, now Tree) map[lang.UnitID]bool {
+func Rereads(c Cache, now Tree) map[lang.UnitID]bool {
 	perTest := func(units []lang.Unit) map[lang.UnitID]int {
 		n := map[lang.UnitID]int{}
 		for _, u := range units {
