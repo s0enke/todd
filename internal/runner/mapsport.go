@@ -71,7 +71,13 @@ type plainMaps struct {
 func (p plainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testrun.MapA {
 	werr, timedOut, err, cov, perr := CoverageUnits(p.l, p.c, only, p.dir)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
-		return testrun.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")"}
+		cause := ""
+		if timedOut {
+			cause = "timeout"
+		} else if errors.Is(perr, lang.ErrNoBuild) {
+			cause = "compile-error"
+		}
+		return testrun.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")", Cause: cause}
 	}
 	return testrun.MapA{Map: cov, Ran: cov.Units}
 }
