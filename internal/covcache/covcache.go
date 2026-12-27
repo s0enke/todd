@@ -315,7 +315,7 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 		}
 	}
 	for t := range reads { // one with data sets
-		if !known[t] && !whole[t[0]] {
+		if !whole[t[0]] {
 			add(lang.Unit{Package: t[0], Test: t[1]}, "by_read")
 		}
 	}
