@@ -72,9 +72,11 @@ func (p plainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testru
 	werr, timedOut, err, cov, perr := CoverageUnits(p.l, p.c, only, p.dir)
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		cause := ""
-		if timedOut {
+		switch {
+		case errors.Is(err, errAtDeadline): // no fact about the tree
+		case timedOut:
 			cause = "timeout"
-		} else if errors.Is(perr, lang.ErrNoBuild) {
+		case errors.Is(perr, lang.ErrNoBuild):
 			cause = "compile-error"
 		}
 		return testrun.MapA{TimedOut: timedOut, Problem: "todd could not build the coverage map (" + fmt.Sprint(err) + ")", Cause: cause}
