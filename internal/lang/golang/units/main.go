@@ -148,28 +148,41 @@ func run(timeout string) error {
 	// A test with data sets (direct subtests) is its data sets, each run
 	// alone (#156). They run the test's own code too: parents run.
 	sets, all := slices.Clone(listed), slices.Clone(listed)
+	alone := map[*unit][]*unit{} // test -> what stands for it in all
 	for _, u := range units {
 		if len(u.sets) == 0 {
 			all = append(all, u)
+			alone[u] = []*unit{u}
 			continue
 		}
 		for _, name := range u.sets {
 			s := &unit{Package: u.Package, Test: name, dir: u.dir, binary: u.binary}
 			sets = append(sets, s)
 			all = append(all, s)
+			alone[u] = append(alone[u], s)
 		}
 	}
 	if err := runAll(sets, filepath.Join(tmp, "s"), timeout, dirs); err != nil {
 		return err
 	}
 	took.Sets = time.Since(tested)
-	all = slices.DeleteFunc(all, func(u *unit) bool { return u.gone }) // no result, as in a run of the named tests
+	gone := func(u *unit) bool { return u.gone }
+	all = slices.DeleteFunc(all, gone) // no result, as in a run of the named tests
+	// The tests that ran to their end, passing, with a result for each of
+	// their data sets: the output has all they have (#2060).
+	var whole [][2]string
+	for _, u := range units {
+		if !u.Failed && !slices.ContainsFunc(alone[u], gone) {
+			whole = append(whole, [2]string{u.Package, u.Test})
+		}
+	}
 	return json.NewEncoder(os.Stdout).Encode(struct {
 		Units    []*unit
 		Unseen   []string
 		Packages map[string]string
 		Times    times
-	}{all, embedded, dirs, took})
+		Whole    [][2]string
+	}{all, embedded, dirs, took, whole})
 }
 
 // times is where a run's time went, by phase (#1511): the builds and lists
