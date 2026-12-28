@@ -4,23 +4,23 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// The root package has no reach dirs (#1389), also when the map's tree has
-// its tests as they are now; another package in the same state has its own.
+// The root package has no reach dirs (#1389), also when the map knows what
+// its tests read; another package in the same state has its own.
 func TestReachDirsAreNilForTheRootPackageAlone(t *testing.T) {
 	test := "test_one() {\n\t:\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc_test.toy": test, "lib/lib_test.toy": test})
-	hash := covcache.FileHash([]byte(test))
 	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{
-		Map:     lang.CoverageMap{Packages: map[string]string{"example": ".", "example/lib": "lib"}},
-		Reach:   map[string]map[string]bool{".": {".": true}, "lib": {"lib": true}},
-		MapTree: map[string]string{"calc_test.toy": hash, "lib/lib_test.toy": hash},
+		Map: lang.CoverageMap{
+			Packages: map[string]string{"example": ".", "example/lib": "lib"},
+			Units:    []lang.Unit{{Package: "example", Test: "test_one", Read: &lang.Reads{}}, {Package: "example/lib", Test: "test_one", Read: &lang.Reads{}}},
+		},
+		Reach: map[string]map[string]bool{".": {".": true}, "lib": {"lib": true}},
 	})
 
 	if got := s.reachDirs("."); got != nil {

@@ -124,7 +124,7 @@ A mutant is detected when the tests fail or time out with it in place. A mutant 
 _Avoid_: killed (go-mutesting's word for failing only)
 
 **Detection map**:
-For one state of the production code: which test detected which mutant, and which mutants no covering test detected. A test is known by its code's shape, so it keeps its detections while its code stays the same; a deleted or changed test loses them. A mutant needs no run when an unchanged test detected it, or when no covering test did.
+For one state of what a package's tests can reach: the Go files they build with, and the non-Go files they read or a build could take in (Q94 lists what else counts, and when it is the whole tree): which test detected which mutant, and which mutants no covering test detected. A test is known by its code's shape, so it keeps its detections while its code stays the same; a deleted or changed test loses them. A mutant needs no run when an unchanged test detected it, or when no covering test did.
 _Avoid_: kill map, mutant map, kill matrix (that one holds every detecting test; a detection map may hold only the first)
 
 **Idle cut**:

@@ -1,0 +1,6 @@
+reach/file-read-as-text-changes:
+  intent: a package's test reads a production file of a package it does not link, and detects mutants only since that file changed; a test added later elsewhere that detects no more is redundant (#1391)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: refactor the file that the other package's test reads as text, expect: allow, cause: refactor, after: green, reach: {p: [p], q: [q]}, built: true}
+    - {kind: edit, does: add a test of the first package in a new dir that passes at once, expect: allow, cause: test-redundant, after: green}

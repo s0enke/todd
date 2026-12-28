@@ -250,6 +250,17 @@ last green's map ask for more tests than the proven map, which is picked
 only if it asks for fewer. PHP has no package links, so its runs save no
 proven map yet (#1838): its fixtures pin the test results after each step.
 
+## What a package's tests reach
+
+`reach/`.
+
+What a package's tests reach (#1391, Q94): a change outside package p
+changes what p's tests detect, once through a package they link, once
+through a file they read as text. The last step adds a test elsewhere, so
+p's own tests stay the same and p's stored answers are asked for again: a
+stale answer makes that test test-added. Toy keeps no answers, so
+TestStoredAnswersEqualRecomputed plays the steps with a toy that does.
+
 ## Commit steps
 
 `commit/`.

@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -17,8 +16,8 @@ import (
 
 // A detection map answer is keyed on what its package's tests reach
 // (#1389): a production change in a package they don't import keeps it.
-// A change in the reach, a non-code file's change, or no reach known
-// misses as before.
+// A change in the reach or of a non-code file a test read, or no reach
+// known, misses as before.
 func TestPassOneMappedByKeysAnswersOnTheReach(t *testing.T) {
 	inCalc := map[string]map[string]bool{"calc": {"calc": true}}
 	for _, tc := range []struct {
@@ -29,7 +28,7 @@ func TestPassOneMappedByKeysAnswersOnTheReach(t *testing.T) {
 	}{
 		{"production outside the reach", inCalc, "other/other.toy", []string{"map pass one"}},
 		{"production in the reach", inCalc, "calc/util.toy", nil},
-		{"a non-code file", inCalc, "other/README", nil},
+		{"a non-code file a test read", inCalc, "other/README", nil},
 		{"no reach known", nil, "other/other.toy", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -56,10 +55,9 @@ func reachKeyHits(t *testing.T, reach map[string]map[string]bool, change string)
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	facts := SelectionFacts{
-		Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}},
-		Reach:   reach,
-		Built:   map[string]bool{"calc/calc.toy": true, "calc/util.toy": true, "other/other.toy": true},
-		MapTree: map[string]string{"calc/calc_test.toy": covcache.FileHash([]byte(". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"))},
+		Map:   lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{Files: []string{"other/README"}}}}},
+		Reach: reach,
+		Built: map[string]bool{"calc/calc.toy": true, "calc/util.toy": true, "other/other.toy": true},
 	}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}

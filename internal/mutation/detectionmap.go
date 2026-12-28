@@ -54,7 +54,12 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		built: s.f.Built,
 		reads: s.reads,
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
+			key := "tree"
+			if s.reachDirs(pkg) != nil {
+				key = "reach"
+			}
 			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
+				key: key,
 				argv: func(f string) []string {
 					argv, _ := keyed(s.run(pkg, []string{f})).Mutation(pkg, []string{f})
 					return argv
@@ -83,15 +88,16 @@ func keyed(m lang.Language) lang.Language {
 
 // mappedRuns are a mapped pass one's runs of a package: none says whether
 // its run of names runs no test, reach gives the dirs its tests link (nil:
-// unknown), built are the files a build compiles, the only ones that can
-// leave the reach's key (nil: unknown, none), reads says whether its tests
-// read a file, which keeps it in the key (#1528), mapped runs names through
-// the detection map, and plain runs the package as PassOneBy.
+// unknown), built are the files a build compiles (nil: unknown, so no file
+// leaves the reach's key, see leaves), reads gives the names its tests
+// opened or asked for, which stay in the key (#1528), asked only where the
+// reach is known, mapped runs names through the detection map, and plain
+// runs the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
 	reach  func(pkg string) map[string]bool
 	built  map[string]bool
-	reads  func(pkg, path string) bool
+	reads  func(pkg string) map[string]bool
 	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
@@ -122,10 +128,9 @@ func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		}
 		if mapped {
 			pc, pp := oc, production
-			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too, unless a test read it (#1528)
-				out := func(path string) bool {
-					return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) && !r.reads(pkg, path)
-				}
+			if dirs := r.reach(pkg); dirs != nil { // a file that leaves is no input (#1389), the edit's too, unless a test read it (#1528)
+				read := r.reads(pkg)
+				out := func(path string) bool { return leaves(l, r.built, dirs, path) && !read[path] }
 				pc, pp = oc.Production(out), maps.Clone(production)
 				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
 			}
@@ -213,8 +218,11 @@ func vendored(l lang.Language, path string) bool {
 // mappedRun is how mappedPackageOf runs a package: argv is the mutation
 // run of function f alone, its answer's key; survivors reads a run's
 // report; set runs the functions funcs, its report read by parse, and gives
-// known the pass-one helper's report before the reruns alone (#2141).
+// known the pass-one helper's report before the reruns alone (#2141); key
+// says in the hit and miss lines what the answers are keyed on (#1391):
+// "reach" or "tree".
 type mappedRun struct {
+	key       string
 	argv      func(f string) []string
 	survivors func([]byte) ([]lang.Mutant, error)
 	set       func(known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
@@ -241,11 +249,11 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		var ds []detection
 		b, _ := oc.Report(production, command(f))
 		if json.Unmarshal(b, &ds) != nil { // a miss has no bytes
-			c.LogLine("store miss", "store", "map pass one", "argv", command(f)(nil)) // the hit rate's other half
+			c.LogLine("store miss", "store", "map pass one", "key", r.key, "argv", command(f)(nil)) // the hit rate's other half
 			miss = append(miss, f)
 			continue
 		}
-		c.LogLine("store hit", "store", "map pass one", "argv", command(f)(nil))
+		c.LogLine("store hit", "store", "map pass one", "key", r.key, "argv", command(f)(nil))
 		for _, d := range ds {
 			if !d.Detected {
 				all = append(all, d.Mutant)

@@ -1,0 +1,38 @@
+base: calc
+files:
+  q/q.toy: |
+    floor() {
+    	echo 0
+    }
+  q/q_test.toy: |
+    . ./q/q.toy
+    test_floor() {
+    	[ "$(floor)" = 0 ] || { echo "want 0"; return 1; }
+    }
+  p/p.toy: |
+    . ./q/q.toy
+    clamp() {
+    	n=$1
+    	[ "$n" -ge "$(floor)" ] || n=$(floor)
+    	echo $n
+    }
+  # Without clamp's second line, clamp 3 is still at least 0, and no longer
+  # at least 5.
+  p/p_test.toy: |
+    . ./p/p.toy
+    test_clamp() {
+    	[ "$(clamp 3)" -ge "$(floor)" ] || { echo "want at least the floor"; return 1; }
+    }
+steps:
+  - file: q/q_test.toy
+    old: '= 0 ] || { echo "want 0"'
+    new: '= 5 ] || { echo "want 5"'
+  - file: q/q.toy
+    old: "echo 0"
+    new: "echo 5"
+  - file: e2e/e2e_test.toy
+    write: |
+      . ./p/p.toy
+      test_clamp_e2e() {
+      	[ "$(clamp 2)" = 5 ] || { echo "want 5"; return 1; }
+      }

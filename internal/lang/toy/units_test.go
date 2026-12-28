@@ -54,6 +54,7 @@ func TestUnits(t *testing.T) {
 
 			for i := range m.Units {
 				m.Units[i].Elapsed = 0 // a timing: TestUnitsElapsed's
+				m.Units[i].Read = nil  // TestUnitsRead's
 			}
 			want := lang.CoverageMap{Units: c.want, Packages: map[string]string{".": "."}}
 			if err != nil || !reflect.DeepEqual(m, want) {

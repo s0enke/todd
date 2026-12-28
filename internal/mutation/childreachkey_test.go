@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -24,11 +23,11 @@ func TestPassOneMappedByKeysTestsThatRunCodeOutsideTheReachOnTheWholeTree(t *tes
 		cov  lang.CoverageMap
 		hits int
 	}{
-		{"a unit ran a file outside the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 0},
-		{"a unit ran a file in the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Ran: []lang.Block{{File: "calc/calc.toy", From: 2, To: 2}}}}}, 1},
-		{"another package's unit ran it", lang.CoverageMap{Units: []lang.Unit{{Package: "example/other", Test: "test_one", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 1},
-		{"an embedded file, as the reach holds what a copy of it runs (#1913)", lang.CoverageMap{Unseen: []string{"other/other.toy"}}, 1},
-		{"a unit failed while mapped, so what it ran is unknown (#1913)", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Failed: true}}}, 0},
+		{"a unit ran a file outside the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}, Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 0},
+		{"a unit ran a file in the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}, Ran: []lang.Block{{File: "calc/calc.toy", From: 2, To: 2}}}}}, 1},
+		{"another package's unit ran it", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}, {Package: "example/other", Test: "test_one", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 1},
+		{"an embedded file, as the reach holds what a copy of it runs (#1913)", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}, Unseen: []string{"other/other.toy"}}, 1},
+		{"a unit failed while mapped, so what it ran is unknown (#1913)", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}, Failed: true}}}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if hits := childReachKeyHits(t, tc.cov); len(hits) != tc.hits {
@@ -53,8 +52,7 @@ func childReachKeyHits(t *testing.T, cov lang.CoverageMap) []string {
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	cov.Packages = map[string]string{"example/calc": "calc", "example/other": "other"}
-	mapTree := map[string]string{"calc/calc_test.toy": covcache.FileHash([]byte(". ./calc.toy\n. ../other/other.toy\ntest_add() {\n\tadd 2 3\n}\n"))}
-	facts := SelectionFacts{Map: cov, Reach: map[string]map[string]bool{"calc": {"calc": true}}, Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true}, MapTree: mapTree}
+	facts := SelectionFacts{Map: cov, Reach: map[string]map[string]bool{"calc": {"calc": true}}, Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true}}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}

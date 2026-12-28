@@ -4,6 +4,7 @@ import (
 	"maps"
 	"path/filepath"
 	"slices"
+	"strings"
 )
 
 // TestDeps reads go list's JSON stream: the packages the tests of the
@@ -32,8 +33,9 @@ func (g Go) TestDeps(stdout []byte, dir string) (map[string]bool, error) {
 // may run a copy of a .go file one of them embeds, so the package compiling
 // that file and all it links count too (#1913). Nil, unknown, if no listed
 // package's own build compiles it, if go list reports an error of the
-// package, its tests or another of these packages, in the tree or not, or
-// if it lists one of them only as its build for a test.
+// package, its tests or another of these packages, in the tree or not, if
+// it lists one of them only as its build for a test, or if a build of one in
+// the tree may take in what the listing does not tell (buildsUnlisted).
 func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	deps, err := g.TestDeps(stdout, dir)
 	if err != nil {
@@ -65,6 +67,9 @@ func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 			if !filepath.IsLocal(rel) {
 				continue
 			}
+			if buildsUnlisted(p, rel == dir) {
+				return nil, nil
+			}
 			out[rel] = true
 			for _, f := range embeddedGoFiles(p, rel == dir) {
 				by := compiling[f] // "" if none does: no package's name
@@ -76,6 +81,16 @@ func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 		grew = len(deps) > n
 	}
 	return out, nil
+}
+
+// buildsUnlisted says whether a build of p may take in what go list does not
+// tell (#1391): a C, assembly or SWIG file can include any file, and one a
+// build condition leaves out of the listing may be in the mutation wrapper's
+// build, which has cgo off (mutagoRun), and link further packages. With
+// tests, a test file left out counts too.
+func buildsUnlisted(p listedPackage, tests bool) bool {
+	return len(p.CgoFiles)+len(p.SFiles)+len(p.SwigFiles)+len(p.SwigCXXFiles)+len(p.IgnoredOtherFiles) > 0 ||
+		slices.ContainsFunc(p.IgnoredGoFiles, func(f string) bool { return tests || !strings.HasSuffix(f, "_test.go") })
 }
 
 // compilingPackages are the paths of the files the listed packages' own

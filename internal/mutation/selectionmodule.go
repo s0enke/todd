@@ -1,6 +1,8 @@
 package mutation
 
 import (
+	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -28,13 +30,9 @@ type SelectionFacts struct {
 	// (#1389); nil: unknown, as is one package's nil (#1913).
 	Reach map[string]map[string]bool
 	// Built are the files a build of the listed packages compiles, from
-	// the same listing (ListReachBuiltBy); only these can leave a key. nil:
-	// unknown, so none does.
+	// the same listing (ListReachBuiltBy). nil: unknown, so no file leaves
+	// a key (leaves).
 	Built map[string]bool
-	// MapTree are the hashes of the files of the tree Map was made on
-	// (covcache's Tree.Files); a reach needs the tests there to be the
-	// tests now. nil: unknown, so no reach.
-	MapTree map[string]string
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
@@ -133,8 +131,10 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 // tests run code they don't link, as a program they start: a unit of pkg
 // ran a file outside the reach, or failed while mapped, so what it ran is
 // unknown (#1913), if the map's units ran other tests than those in the
-// reach now, and if a unit of pkg may have read every file (#1528). What a
-// copy of an embedded file runs is in the reach (lang.TestDepDirser).
+// reach now, and if what pkg's tests read is unknown (#1391): a unit of pkg
+// can't tell or may have read every file (#1528), it listed a dir or its
+// record may be out of date (dataOnly), or the map has none. What a copy of
+// an embedded file runs is in the reach (lang.TestDepDirser).
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	dirs, ok := s.f.Reach[pkg]
 	if !ok || pkg == "." {
@@ -144,11 +144,12 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		return nil
 	}
 	runs := runsIn(s.f.Map, pkg, s.l)
+	var known map[string]bool // dirs once a unit of pkg is seen
 	for _, u := range s.f.Map.Units {
 		if !runs(u.Package) {
 			continue
 		}
-		if u.Failed || u.Read != nil && u.Read.All { // it may have run (#1913) or read (#1528) any file
+		if u.Failed || u.Read == nil || u.Read.All || len(u.Read.Dirs) > 0 { // it may have run (#1913) or read (#1528) any file
 			return nil
 		}
 		for _, b := range u.Ran {
@@ -156,21 +157,50 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 				return nil
 			}
 		}
+		known = dirs
 	}
-	return dirs
+	if !s.dataOnly(s.reads(pkg)) {
+		return nil
+	}
+	return known
 }
 
-// reads says whether a unit of package dir pkg read the file path, or
-// listed or asked for a dir above it (#1528); the root is always there, so
-// only its listing counts. A unit that can't tell what it read counts as
-// none.
-func (s Selection) reads(pkg, path string) bool {
+// reads are the names the units of package dir pkg opened or asked for
+// (#1528). Each of its units can tell.
+func (s Selection) reads(pkg string) map[string]bool {
 	runs := runsIn(s.f.Map, pkg, s.l)
-	above := func(name string) bool { return name == path || strings.HasPrefix(path, name+"/") }
-	return slices.ContainsFunc(s.f.Map.Units, func(u lang.Unit) bool {
-		return runs(u.Package) && u.Read != nil &&
-			(slices.Contains(u.Read.Dirs, ".") || slices.ContainsFunc(slices.Concat(u.Read.Files, u.Read.Dirs, u.Read.Stats), above))
-	})
+	out := map[string]bool{}
+	for _, u := range s.f.Map.Units {
+		if runs(u.Package) {
+			for _, name := range slices.Concat(u.Read.Files, u.Read.Stats) {
+				out[name] = true
+			}
+		}
+	}
+	return out
+}
+
+// dataOnly says whether each of names, but the root, is data. Only a changed
+// data file re-runs its readers (#1528): a test that read code as text, or
+// asked for a dir, whose code files come and go, may read other files now
+// than its record says (#1391).
+func (s Selection) dataOnly(names map[string]bool) bool {
+	for name := range names {
+		if name != "." && !s.data(name) {
+			return false
+		}
+	}
+	return true
+}
+
+// data says whether name is a data file or a missing manifest. Any other
+// name that is gone may have been a dir (#1391).
+func (s Selection) data(name string) bool {
+	info, err := os.Stat(filepath.Join(s.root, name))
+	if filepath.Base(name) == s.l.Manifest() && errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	return err == nil && !info.IsDir() && s.l.Classify(name) == lang.Other
 }
 
 // passes says whether u's test may run: every one, or only those of

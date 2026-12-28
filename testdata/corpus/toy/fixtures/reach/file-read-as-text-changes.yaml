@@ -1,0 +1,35 @@
+base: calc
+files:
+  q/q.toy: |
+    limit() {
+    	echo 5
+    }
+  q/q_test.toy: |
+    . ./q/q.toy
+    test_limit() {
+    	[ "$(limit)" = 5 ] || { echo "want 5"; return 1; }
+    }
+  p/p.toy: |
+    double() {
+    	n=$((2 * $1))
+    	echo $n
+    }
+  # Checks double only while q.toy holds the word.
+  p/p_test.toy: |
+    . ./p/p.toy
+    test_double() {
+    	got=$(double 4)
+    	if grep -q strict q/q.toy; then
+    		[ "$got" = 8 ] || { echo "want 8"; return 1; }
+    	fi
+    }
+steps:
+  - file: q/q.toy
+    old: "\techo 5\n"
+    new: "\tstrict=5\n\techo $strict\n"
+  - file: e2e/e2e_test.toy
+    write: |
+      . ./p/p.toy
+      test_double_e2e() {
+      	[ "$(double 2)" = 4 ] || { echo "want 4"; return 1; }
+      }
