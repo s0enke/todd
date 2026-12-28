@@ -5,6 +5,9 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -43,9 +46,10 @@ const (
 	failA = "\x16--- FAIL: TestA (0.00s)\n\x16FAIL\n"
 )
 
-// The name of the test that caught a mutant is the first test with a fail
-// event of Go's test2json tool, as its top-level test (#2134). A run that a
-// panic, an exit in a test or a limit ended has none.
+// The name of the test that caught a mutant is the last test with a fail event
+// of Go's test2json tool, as its top-level test (#2134): a test that forwards
+// the marked output of another run fails after that output. A run that a panic,
+// an exit in a test or a limit ended has none.
 func TestCaughtBy(t *testing.T) {
 	for _, tc := range []struct {
 		name, out, end, verdict, want string
@@ -53,7 +57,8 @@ func TestCaughtBy(t *testing.T) {
 		{"a failed test", runA + "    a_test.go:9: want 5\n" + failA, "exit 1", "killed", "TestA"},
 		{"a failed subtest", runA + "\x16=== RUN   TestA/x\n\x16--- FAIL: TestA/x (0.00s)\n" + failA, "exit 1", "killed", "TestA"},
 		{"a failed test after one that passed", "\x16=== RUN   TestB\n\x16--- PASS: TestB (0.00s)\n" + runA + failA, "exit 1", "killed", "TestA"},
-		{"two parallel tests that fail", runA + "\x16=== PAUSE TestA\n\x16=== RUN   TestB\n\x16=== PAUSE TestB\n\x16=== CONT  TestA\n\x16=== CONT  TestB\n\x16--- FAIL: TestB (0.00s)\n" + failA, "exit 1", "killed", "TestB"},
+		{"two parallel tests that fail", runA + "\x16=== PAUSE TestA\n\x16=== RUN   TestB\n\x16=== PAUSE TestB\n\x16=== CONT  TestA\n\x16=== CONT  TestB\n\x16--- FAIL: TestB (0.00s)\n" + failA, "exit 1", "killed", "TestA"},
+		{"a failed test that forwards a run in which another fails", runA + "\x16=== RUN   TestB\n\x16--- FAIL: TestB (0.00s)\n\x16FAIL\n" + failA, "exit 1", "killed", "TestA"},
 		{"a printed line that looks like a failure", runA + "--- FAIL: TestNone (0.00s)\n" + failA, "exit 1", "killed", "TestA"},
 		{"a panic", runA + failA, "exit 2", "killed", ""},
 		{"an exit in a test", runA, "exit 1", "killed", ""},
@@ -128,11 +133,21 @@ func TestCaughtByWithoutTheTool(t *testing.T) {
 // A child process that outlives the test and holds its output open does not
 // hold the helper (#2134).
 func TestCaughtByWithAChildAlive(t *testing.T) {
-	rr := realRunner(failing(t, runA+failA, "sleep 300 &\nexit 1"))
-	start := time.Now()
+	root := failing(t, runA+failA, "sleep 300 &\necho $! > pid\nexit 1")
+	rr := realRunner(root)
 	v := rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: []string{"^(TestA)$"}}, "calc")
-	if got, took := rr.caughtBy(), time.Since(start); v != "killed" || got["a"] != "TestA" || took > 200*time.Second {
-		t.Errorf("%s by %v after %v, want killed by TestA before the child ends", v, got, took)
+	b, err := os.ReadFile(filepath.Join(root, "calc", "pid"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(strings.TrimSpace(string(b)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	alive := syscall.Kill(pid, 0)
+	_ = syscall.Kill(pid, syscall.SIGKILL)
+	if got := rr.caughtBy(); v != "killed" || got["a"] != "TestA" || alive != nil {
+		t.Errorf("%s by %v, child: %v; want killed by TestA while the child is alive", v, got, alive)
 	}
 }
 
