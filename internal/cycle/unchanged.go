@@ -16,8 +16,8 @@ import (
 // (#1713): then the checkpoint runs as before.
 func CodeUnchangedSince(vcs vcs.VCS, l lang.Language, root, base string) bool {
 	// Both names of a rename: a file moved away is a delete, on one side only.
-	changed, _ := vcs.Changed(root, base)
-	if len(changed) == 0 {
+	changed, err := vcs.Changed(root, base)
+	if err != nil || len(changed) == 0 { // a list with a gap may lack new code (#2161)
 		return false
 	}
 	for _, name := range changed {

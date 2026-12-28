@@ -32,6 +32,9 @@ func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	if broke, ok := brokenSinceSkipBase(vcs, l, c, root, files, after); ok {
 		return broke
 	}
+	if v = sure(vcs, v); v.Verdict != "allow" {
+		return v
+	}
 	base.Checked(root)
 	return v
 }

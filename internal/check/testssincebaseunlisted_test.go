@@ -1,6 +1,7 @@
 package check
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/s0enke/todd/internal/judge"
@@ -13,7 +14,9 @@ import (
 // noChanged cannot list what changed, as a git whose diff fails.
 type noChanged struct{ vcs.VCS }
 
-func (noChanged) Changed(string, string) ([]string, bool) { return nil, false }
+func (noChanged) Changed(string, string) ([]string, error) {
+	return nil, errors.New("fatal: a lock")
+}
 
 // Changed tests that git cannot list are a problem (#562, roborev 466): the
 // ones not listed would go unjudged. The base copy no longer asks for the
@@ -24,7 +27,7 @@ func TestTestsSinceBaseWithoutTheList(t *testing.T) {
 
 	got := testsSinceBase(noChanged{project}, toy.Toy{}, runner.Config{Base: "HEAD"}, root)
 
-	if want := judge.Denied("todd-error", "git could not list the changes since HEAD"); got.Verdict != want.Verdict || got.Cause != want.Cause || got.Reason != want.Reason {
+	if want := judge.Denied("todd-error", "git could not list the changes since the base (fatal: a lock): run the same step again; if it ends here again, fix what git names"); got.Verdict != want.Verdict || got.Cause != want.Cause || got.Reason != want.Reason {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

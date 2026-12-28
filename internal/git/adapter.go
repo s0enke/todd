@@ -59,9 +59,10 @@ func (Adapter) File(root, rev, name string) ([]byte, error) {
 
 // Changed are the files under root that git's diff against rev names, and
 // the untracked ones it does not ignore, relative to root; a rename is
-// both names. False when a git command failed: its names are left out.
-func (Adapter) Changed(root, rev string) ([]string, bool) {
-	return changedNames(root, rev, "--relative", "--no-renames")
+// both names. The error is of the first git command that failed, with git's
+// message; the names of a failed command are left out.
+func (Adapter) Changed(root, rev string) ([]string, error) {
+	return listNames(root, rev, "--relative", "--no-renames")
 }
 
 // ChangedInRepo are the files of the whole repo that git's diff against

@@ -18,10 +18,10 @@ func TestRevListedRename(t *testing.T) {
 		Earlier: map[string]string{"a_test.toy": test},
 	}.Memory(t, dir)
 
-	names, ok := Rev(revs.Earlier).Listed(git, dir)
+	names, err := Rev(revs.Earlier).Listed(git, dir)
 	slices.Sort(names)
 
-	if !ok || !slices.Equal(names, []string{"a_test.toy", "c_test.toy"}) {
-		t.Errorf("got %v, %v; want [a_test.toy c_test.toy], true", names, ok)
+	if err != nil || !slices.Equal(names, []string{"a_test.toy", "c_test.toy"}) {
+		t.Errorf("got %v, %v; want [a_test.toy c_test.toy]", names, err)
 	}
 }

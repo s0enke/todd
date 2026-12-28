@@ -27,9 +27,9 @@ type treeView struct {
 }
 
 // viewOf is the view of project, whose root is root, for dir, which holds the
-// files of tree and nothing else yet. False when project cannot tell what
+// files of tree and nothing else yet. An error when project cannot tell what
 // changed between base and tree.
-func viewOf(project vcs.VCS, root, base, tree, dir string) (treeView, bool) {
+func viewOf(project vcs.VCS, root, base, tree, dir string) (treeView, error) {
 	v := treeView{VCS: project, dir: dir, root: root, base: base, tree: tree}
 	known := map[string]bool{}
 	listed, _ := project.Files(root)
@@ -48,13 +48,13 @@ func viewOf(project vcs.VCS, root, base, tree, dir string) (treeView, bool) {
 		}
 		return nil
 	})
-	_, ok := v.Changed(dir, base)
-	return v, ok
+	_, err := v.Changed(dir, base)
+	return v, err
 }
 
 // Changed asks each time it is called: the dir gets files beside the tree's,
 // the project's ignored ones and what the tests write.
-func (v treeView) Changed(root, rev string) ([]string, bool) {
+func (v treeView) Changed(root, rev string) ([]string, error) {
 	if root != v.dir {
 		return v.VCS.Changed(root, rev)
 	}

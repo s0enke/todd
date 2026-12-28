@@ -13,8 +13,8 @@ import (
 // nothingChangedIn is a port that finds no change in any dir.
 type nothingChangedIn struct{ vcs.VCS }
 
-func (nothingChangedIn) ChangedIn(string, string, string, string) ([]string, bool) {
-	return nil, true
+func (nothingChangedIn) ChangedIn(string, string, string, string) ([]string, error) {
+	return nil, nil
 }
 
 // An ignored path of the project that the judged dir lacks, as one todd could

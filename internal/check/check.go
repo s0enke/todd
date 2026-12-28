@@ -107,7 +107,10 @@ func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, cont
 // (git write-tree), against base (#280): in a temp dir that git writes
 // tree's files into (#978). The project at root and its repo are never
 // changed.
-func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
+func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
+	port := watch(vcs, root)
+	vcs = port
+	defer func() { verdict = port.or(verdict) }()
 	if !vcs.Knows(root, base) {
 		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
 	}
@@ -123,9 +126,9 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	// A tree with no file of the project: its dir is there and empty, as in
 	// a checkout. One that todd cannot make, viewOf cannot tell about.
 	_ = os.MkdirAll(dir, os.ModePerm)
-	view, ok := viewOf(vcs, root, base, tree, dir)
-	if !ok {
-		return judge.Denied("todd-error", "git could not list the changes between "+base+" and "+tree)
+	view, err := viewOf(vcs, root, base, tree, dir)
+	if err != nil {
+		return unlisted(err)
 	}
 	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
 	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
@@ -135,10 +138,17 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		_ = covcache.SaveHead(dir, head)
 	}
 	v := CheckTree(view, l, runner.WithRoot(c, root), dir, "HEAD")
-	if head, ok := covcache.LoadHead(dir); ok {
+	// After a failed list the map can be of a copy without the ignored files.
+	if head, ok := covcache.LoadHead(dir); ok && port.first.Load() == nil {
 		_ = covcache.SaveHead(root, head)
 	}
 	return v
+}
+
+// unlisted is the verdict when git failed with err to list the changes
+// (#2161).
+func unlisted(err error) judge.Verdict {
+	return judge.Denied("todd-error", "git could not list the changes since the base ("+err.Error()+"): run the same step again; if it ends here again, fix what git names")
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
@@ -147,9 +157,9 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 // (runner.Removed, #1222).
 func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
-	names, ok := cycle.Rev(c.Base).Listed(vcs, root)
-	if !ok {
-		return judge.Denied("todd-error", "git could not list the changes since "+c.Base)
+	names, err := cycle.Rev(c.Base).Listed(vcs, root)
+	if err != nil {
+		return unlisted(err)
 	}
 	for _, f := range names {
 		if _, err := os.Stat(filepath.Join(root, f)); err != nil && l.Classify(f) == lang.Test {

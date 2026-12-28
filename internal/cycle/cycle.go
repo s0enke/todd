@@ -41,10 +41,10 @@ func (r Rev) ChangedBy(v vcs.VCS, root string) []string {
 	return names
 }
 
-// Listed is ChangedBy and whether git could list them all.
-func (r Rev) Listed(vcs vcs.VCS, root string) (names []string, ok bool) {
-	names, ok = vcs.Changed(root, string(r)) // a rename's old path too (roborev 489)
-	return NotIgnored(vcs, root, names), ok
+// Listed is ChangedBy and the error of git when it could not list them all.
+func (r Rev) Listed(vcs vcs.VCS, root string) ([]string, error) {
+	names, err := vcs.Changed(root, string(r)) // a rename's old path too (roborev 489)
+	return NotIgnored(vcs, root, names), err
 }
 
 // NotIgnored drops from names the files root's .toddignore lists (Q78), so a

@@ -1,6 +1,7 @@
 package check
 
 import (
+	"errors"
 	"path/filepath"
 	"testing"
 
@@ -12,8 +13,8 @@ import (
 // noChangedIn cannot tell what changed in a dir, as git with no temp dir.
 type noChangedIn struct{ vcs.VCS }
 
-func (noChangedIn) ChangedIn(string, string, string, string) ([]string, bool) {
-	return nil, false
+func (noChangedIn) ChangedIn(string, string, string, string) ([]string, error) {
+	return nil, errors.New("no temp dir")
 }
 
 // With the changes of the judged dir unknown, no ignored file is named

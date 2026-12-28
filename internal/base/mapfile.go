@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -88,8 +89,17 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 
 func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
 	since := For(vcs, l, root, c)
+	var changed []string
+	if rev, ok := since.(cycle.Rev); ok { // git lists them: a list with a gap maps the tree on disk as the last green's (#2161)
+		var err error
+		if changed, err = rev.Listed(vcs, root); err != nil {
+			return "git could not list the changes since the last green (" + err.Error() + "): run the same step again; if it ends here again"
+		}
+	} else {
+		changed = since.ChangedBy(vcs, root)
+	}
 	files := map[string]string{}
-	for _, f := range since.ChangedBy(vcs, root) {
+	for _, f := range changed {
 		b, err := LastGreenFile(vcs, root, since, f)
 		if err == nil {
 			files[f] = string(b)

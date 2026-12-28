@@ -13,11 +13,11 @@ import (
 // not ignore, relative to root, each once. dir is the dir of root in the
 // files that ReadTree wrote. The index is one of its own outside the repo; it
 // has no stat data, so the diff refreshes it whatever the user's config says.
-// False when a git command failed.
-func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, bool) {
+// The error is of the git command that failed, with git's message.
+func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, error) {
 	tmp, err := os.MkdirTemp("", "todd-index-")
 	if err != nil {
-		return nil, false
+		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
 	at, _ := command(root, "rev-parse", "--absolute-git-dir", "--show-cdup").Output()
@@ -31,13 +31,13 @@ func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 		cmd := command(root, append([]string{"--git-dir=" + gitDir, "--work-tree=" + filepath.Join(dir, up)}, args...)...)
 		cmd.Dir = dir
 		cmd.Env = append(cmd.Environ(), "GIT_INDEX_FILE="+filepath.Join(tmp, "index"))
-		out, err := cmd.Output()
+		out, err := run(cmd)
 		if err != nil {
-			return nil, false
+			return nil, err
 		}
 		names = append(names, out...)
 	}
 	all := strings.FieldsFunc(string(names), func(c rune) bool { return c == 0 })
 	slices.Sort(all)
-	return slices.Compact(all), true
+	return slices.Compact(all), nil
 }

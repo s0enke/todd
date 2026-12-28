@@ -56,9 +56,9 @@ func TestChangedInReadsTheDir(t *testing.T) {
 		{"", []string{"crlf.txt", "gen.txt", "sub/b.txt", "sub/gen.txt"}},
 		{"sub", []string{"b.txt", "gen.txt"}},
 	} {
-		got, ok := Adapter{}.ChangedIn(filepath.Join(root, r.below), "HEAD", tree, filepath.Join(dir, r.below))
-		if slices.Sort(got); !ok || !slices.Equal(got, r.want) {
-			t.Errorf("below %q: %q, %v; want %q", r.below, got, ok, r.want)
+		got, err := Adapter{}.ChangedIn(filepath.Join(root, r.below), "HEAD", tree, filepath.Join(dir, r.below))
+		if slices.Sort(got); err != nil || !slices.Equal(got, r.want) {
+			t.Errorf("below %q: %q, %v; want %q", r.below, got, err, r.want)
 		}
 	}
 }
@@ -73,8 +73,8 @@ func TestChangedInNamesAFileOnce(t *testing.T) {
 	dir := t.TempDir()
 	fixture.WriteFiles(t, dir, files)
 
-	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", tree, dir); !ok || !slices.Equal(got, []string{"b.txt", "c.txt"}) {
-		t.Errorf("ChangedIn = %q, %v; want b.txt and c.txt, each once", got, ok)
+	if got, err := (Adapter{}).ChangedIn(root, "HEAD", tree, dir); err != nil || !slices.Equal(got, []string{"b.txt", "c.txt"}) {
+		t.Errorf("ChangedIn = %q, %v; want b.txt and c.txt, each once", got, err)
 	}
 }
 
@@ -85,8 +85,8 @@ func TestChangedInNamesAnEmptyFileGoneFromTheDir(t *testing.T) {
 	dir := t.TempDir()
 	fixture.WriteFile(t, filepath.Join(dir, "e.txt"), "")
 
-	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", "HEAD", dir); !ok || !slices.Equal(got, []string{"gone.txt"}) {
-		t.Errorf("ChangedIn = %q, %v; want gone.txt", got, ok)
+	if got, err := (Adapter{}).ChangedIn(root, "HEAD", "HEAD", dir); err != nil || !slices.Equal(got, []string{"gone.txt"}) {
+		t.Errorf("ChangedIn = %q, %v; want gone.txt", got, err)
 	}
 }
 
@@ -94,8 +94,8 @@ func TestChangedInNamesAnEmptyFileGoneFromTheDir(t *testing.T) {
 func TestChangedInTakesNoOption(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"a.txt": "a\n"})
 
-	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", "--empty", t.TempDir()); ok {
-		t.Errorf("the tree --empty: ChangedIn = %q, true; want false", got)
+	if got, err := (Adapter{}).ChangedIn(root, "HEAD", "--empty", t.TempDir()); err == nil {
+		t.Errorf("the tree --empty: ChangedIn = %q; want an error", got)
 	}
 }
 
@@ -107,8 +107,8 @@ func TestChangedInNeedsNoRefreshedIndex(t *testing.T) {
 	dir := t.TempDir()
 	fixture.WriteFile(t, filepath.Join(dir, "a.txt"), "a\n")
 
-	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", "HEAD", dir); !ok || len(got) != 0 {
-		t.Errorf("ChangedIn = %q, %v; want none", got, ok)
+	if got, err := (Adapter{}).ChangedIn(root, "HEAD", "HEAD", dir); err != nil || len(got) != 0 {
+		t.Errorf("ChangedIn = %q, %v; want none", got, err)
 	}
 }
 
@@ -120,10 +120,10 @@ func TestChangedInLeavesNothingBehind(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	before := gitFiles(t, root)
 
-	if _, ok := (Adapter{}).ChangedIn(root, "HEAD", tree, dir); !ok {
-		t.Error("cannot tell the changes")
+	if _, err := (Adapter{}).ChangedIn(root, "HEAD", tree, dir); err != nil {
+		t.Errorf("cannot tell the changes: %v", err)
 	}
-	if _, ok := (Adapter{}).ChangedIn(root, "HEAD", "no-such-tree", dir); ok {
+	if _, err := (Adapter{}).ChangedIn(root, "HEAD", "no-such-tree", dir); err == nil {
 		t.Error("an unknown tree: it says it can tell")
 	}
 
@@ -134,7 +134,7 @@ func TestChangedInLeavesNothingBehind(t *testing.T) {
 		t.Errorf("left on disk: %v", left)
 	}
 	t.Setenv("TMPDIR", gone)
-	if got, ok := (Adapter{}).ChangedIn(root, "HEAD", tree, dir); ok {
+	if got, err := (Adapter{}).ChangedIn(root, "HEAD", tree, dir); err == nil {
 		t.Errorf("no temp dir: %q, and it says it can tell", got)
 	}
 }

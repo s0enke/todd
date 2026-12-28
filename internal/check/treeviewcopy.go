@@ -25,8 +25,8 @@ func (v treeView) Ignored(root string) []string {
 	if root != v.dir {
 		return v.VCS.Ignored(root)
 	}
-	changed, ok := v.Changed(root, v.base)
-	if !ok {
+	changed, err := v.Changed(root, v.base)
+	if err != nil {
 		return nil
 	}
 	var ignored []string

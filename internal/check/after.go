@@ -46,7 +46,7 @@ func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Langu
 			return w
 		}
 	}
-	return base.Recorded(vcs, l, c, root, file, content, v)
+	return base.Recorded(vcs, l, c, root, file, content, sure(vcs, v))
 }
 
 // gate is gateOf, whose allow moves the record.

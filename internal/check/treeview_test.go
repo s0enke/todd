@@ -37,16 +37,16 @@ func earlierJudged(t *testing.T) (project vcstest.Memory, revs vcstest.Revs, dir
 func TestTreeViewAnswersForTheJudgedDir(t *testing.T) {
 	project, revs, dir := earlierJudged(t)
 
-	v, ok := viewOf(project, "/repo", revs.Head, revs.Earlier, dir)
-	if !ok {
-		t.Fatal("viewOf cannot tell the changes")
+	v, err := viewOf(project, "/repo", revs.Head, revs.Earlier, dir)
+	if err != nil {
+		t.Fatalf("viewOf cannot tell the changes: %v", err)
 	}
 	fixture.WriteFile(t, filepath.Join(dir, "ignored.txt"), "copied later")
 
-	changed, ok := v.Changed(dir, "HEAD")
+	changed, err := v.Changed(dir, "HEAD")
 	slices.Sort(changed)
-	if want := []string{"a.toy", "b.toy", "c.toy"}; !ok || !slices.Equal(changed, want) {
-		t.Errorf("Changed = %q, %v; want %q", changed, ok, want)
+	if want := []string{"a.toy", "b.toy", "c.toy"}; err != nil || !slices.Equal(changed, want) {
+		t.Errorf("Changed = %q, %v; want %q", changed, err, want)
 	}
 	files, ok := v.Files(dir)
 	slices.Sort(files)
@@ -89,8 +89,8 @@ type namesIn struct {
 	names []string
 }
 
-func (n namesIn) ChangedIn(string, string, string, string) ([]string, bool) {
-	return n.names, true
+func (n namesIn) ChangedIn(string, string, string, string) ([]string, error) {
+	return n.names, nil
 }
 
 // A file differs when git names it and the judged dir has not the base's
@@ -115,8 +115,8 @@ func TestTreeViewPassesAnotherRootOn(t *testing.T) {
 	project, revs, dir := earlierJudged(t)
 	v, _ := viewOf(project, "/repo", revs.Head, revs.Earlier, dir)
 
-	if got, ok := v.Changed("/repo", revs.Head); !ok || !slices.Equal(got, []string{"same.toy", "new.toy"}) {
-		t.Errorf("Changed = %q, %v; want the project's same.toy and new.toy", got, ok)
+	if got, err := v.Changed("/repo", revs.Head); err != nil || !slices.Equal(got, []string{"same.toy", "new.toy"}) {
+		t.Errorf("Changed = %q, %v; want the project's same.toy and new.toy", got, err)
 	}
 	if got, _ := v.Files("/repo"); !slices.Contains(got, "b.toy") {
 		t.Errorf("Files = %q, want the project's", got)
@@ -192,17 +192,17 @@ func TestViewOfTheTreesFiles(t *testing.T) {
 	}
 
 	gone := filepath.Join(dir, "gone")
-	v, ok := viewOf(project, "/repo", revs.Head, revs.Earlier, gone)
-	if got, listed := v.Files(gone); ok || !listed || len(got) != 0 {
-		t.Errorf("Files of a dir that is not there = %q, %v, %v; want none, and no view", got, listed, ok)
+	v, err := viewOf(project, "/repo", revs.Head, revs.Earlier, gone)
+	if got, listed := v.Files(gone); err == nil || !listed || len(got) != 0 {
+		t.Errorf("Files of a dir that is not there = %q, %v, %v; want none, and no view", got, listed, err)
 	}
 	empty := t.TempDir()
-	v, ok = viewOf(project, "/repo", revs.Head, revs.Earlier, empty)
-	if got, listed := v.Files(empty); !ok || !listed || len(got) != 0 {
-		t.Errorf("Files of an empty dir = %q, %v, %v; want none", got, listed, ok)
+	v, err = viewOf(project, "/repo", revs.Head, revs.Earlier, empty)
+	if got, listed := v.Files(empty); err != nil || !listed || len(got) != 0 {
+		t.Errorf("Files of an empty dir = %q, %v, %v; want none", got, listed, err)
 	}
 
-	if _, ok := viewOf(project, "/repo", "nope", revs.Earlier, dir); ok {
+	if _, err := viewOf(project, "/repo", "nope", revs.Earlier, dir); err == nil {
 		t.Error("an unknown base: viewOf says it can tell the changes")
 	}
 }
