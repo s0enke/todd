@@ -7,12 +7,85 @@ linters:
     - depguard
     - dupl
     - gocognit
+    - gocritic # only ruleguard: todd's own rules, see settings
     - gocyclo
+  # The debt list of the rule in internal/lint/vcs.go (#2165, Q156): the old
+  # places that drop the failure of a VCS answer, each by its source line. It
+  # may only shrink: repair a place and delete its entry, never add one. The
+  # linter warns about an entry that no place matches.
+  exclusions:
+    warn-unused: true
+    rules:
+      - linters: [gocritic]
+        path: ^cmd/todd/configurator\.go$
+        source: 'ignored, _ := vcsPort\(\)\.Ignored\(root\)' # #2166
+      - linters: [gocritic]
+        path: ^internal/base/greenmap\.go$
+        source: 'was, _ := g\.since\.File\(vcs, g\.root, file\)'
+      - linters: [gocritic]
+        path: ^internal/base/greenmap\.go$
+        source: '^\t\twas, _ := g\.since\.File\(vcs, g\.root, f\)'
+      - linters: [gocritic]
+        path: ^internal/base/greenmap\.go$
+        source: 'if was, _ := g\.since\.File\(vcs, g\.root, f\); g\.Tree\.Holds\(f, was\)'
+      - linters: [gocritic]
+        path: ^internal/base/lastgreenfile\.go$
+        source: 'at, _ := cycle\.Rev\(rev\)\.File\(vcs, root, file\)'
+      - linters: [gocritic]
+        path: ^internal/base/mapfile\.go$
+        source: 'now, _ := covcache\.Scan\(vcs, root, l\)'
+      - linters: [gocritic]
+        path: ^internal/check/check\.go$
+        source: '_ = copyIgnored\(vcs, l, root, dir\)' # #1995
+      - linters: [gocritic]
+        path: ^internal/check/check\.go$
+        source: 'head, _ := vcs\.File\(root, c\.Base, f\)'
+      - linters: [gocritic]
+        path: ^internal/check/testedit\.go$
+        source: 'last, _ := r\.File\(vcs, root, file\)'
+      - linters: [gocritic]
+        path: ^internal/check/testedit\.go$
+        source: 'b, _ := since\.File\(vcs, root, f\)'
+      - linters: [gocritic]
+        path: ^internal/check/treeview\.go$
+        source: 'listed, _ := project\.Files\(root\)'
+      - linters: [gocritic]
+        path: ^internal/cycle/cycle\.go$
+        source: 'names, _ := r\.Listed\(v, root\)'
+      - linters: [gocritic]
+        path: ^internal/refactor/lastgreen\.go$
+        source: 'old, _ := since\.File\(vcs, root, f\)'
+      - linters: [gocritic]
+        path: ^internal/refactor/owntests\.go$
+        source: 'last, _ := since\.File\(vcs, root, file\)'
+      - linters: [gocritic]
+        path: ^internal/refactor/refactor\.go$
+        source: 'old, _ := since\.File\(vcs, root, file\)'
+      - linters: [gocritic]
+        path: ^internal/refactor/refactor\.go$
+        source: 'was, _ := since\.File\(vcs, root, f\)'
+      - linters: [gocritic]
+        path: ^internal/result/codechangedtests\.go$
+        source: 'old, _ := b\.File\(vcs, root, f\)'
+      - linters: [gocritic]
+        path: ^internal/result/result\.go$
+        source: 'now, _ := mapTree\(vcs, l, c, root, shadow\)'
+      - linters: [gocritic]
+        path: ^internal/result/result\.go$
+        source: 'old, _ := b\.File\(vcs, root, f\)'
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only
   # cmd/todd wires an adapter in. Tests are exempt.
   settings:
+    gocritic:
+      disable-all: true
+      enabled-checks:
+        - ruleguard
+      settings:
+        ruleguard:
+          rules: ${base-path}/internal/lint/vcs.go
+          failOn: all # a rule that does not load fails the lint
     depguard:
       rules:
         adapters:
