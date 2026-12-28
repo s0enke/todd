@@ -52,7 +52,8 @@ type answer struct {
 
 // holds says whether a still answers each of its mutants if the tests now,
 // ids by name, would run on it (#2133). The test that caught a mutant is
-// trusted while it is unchanged; a mutant caught by no named test needs the
+// trusted while it is unchanged, with the same data sets where the run chose
+// only some (#2134); a mutant caught by no named test needs the
 // same tests, one not caught needs that no test is new or changed, and one
 // that does not compile needs nothing.
 func (a answer) holds(now map[string]string) bool {
@@ -61,13 +62,19 @@ func (a answer) holds(now map[string]string) bool {
 		id, runs := now[name]
 		return ran && runs && was == id
 	}
+	of := func(tests map[string]string, top string) map[string]string {
+		out := maps.Clone(tests)
+		maps.DeleteFunc(out, func(name, _ string) bool { return lang.TopTest(name) != top })
+		return out
+	}
 	for _, d := range a.Mutants {
 		var ok bool
 		switch {
 		case d.Unbuilt:
 			ok = true
 		case d.Test != "":
-			ok = same(d.Test)
+			was := of(a.Tests, d.Test)
+			ok = len(was) > 0 && maps.Equal(was, of(now, d.Test))
 		case d.Detected:
 			ok = maps.Equal(a.Tests, now)
 		default:
