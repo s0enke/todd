@@ -31,7 +31,7 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	if c.Bad != nil {
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
-	c = runner.WithRoot(c, root)
+	c = runner.WithProject(vcs, c, root)
 	c.Base = "HEAD" // until #280
 	c.Listings = &runner.Listings{}
 	c.Checkpoint = &runner.OutcomeCache{Lang: l, Root: root}

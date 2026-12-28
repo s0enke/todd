@@ -16,7 +16,7 @@ func Result(vcs vcs.VCS, l lang.Language, c runner.Config, dir string) (problem 
 	if l == nil {
 		return "todd found no project root at or above " + dir + ": run todd inside a project (a go.mod marks one)"
 	}
-	c = runner.WithRoot(c, dir)
+	c = runner.WithProject(vcs, c, dir)
 	if c.Bad != nil {
 		problem = c.Bad.Error()
 	} else if shadow, err := runner.ShadowCopy(vcs, dir, runner.VendorOf(l)...); err != nil {
