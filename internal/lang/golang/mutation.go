@@ -1,6 +1,7 @@
 package golang
 
 import (
+	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,9 +13,18 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+// mutago.version and mutago.yaml, mutago's config, are also what CI's
+// mutants job reads (.github/mutants.sh, #1556).
+//
+//go:embed mutago.version
+var mutagoVersion string
+
+//go:embed mutago.yaml
+var mutagoConfig string
+
 // mutago is the pinned mutation tool (#124). It needs Go >= 1.26.6
 // (GOTOOLCHAIN=auto fetches it) and CGO_ENABLED=0 to build on linux/arm64.
-const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
+var mutago = strings.TrimSpace(mutagoVersion)
 
 // mutagoRun writes mutago's config, then runs mutago with the arguments that
 // follow. The config writes report.json, mutates files without tests and
@@ -47,7 +57,8 @@ const mutago = "github.com/quality-gates/mutago/v2/cmd/mutago@v2.10.37"
 // time into the limit by Q84's rule (#754); --todd-checked skips the
 // self-check: the preamble ran it, or a rerun alone after a helper run trusts
 // the test run port's answer, whose tests ran with the same exit rule (#1790).
-const mutagoRun = `printf 'json_output: true\nskip_without_test: false\nskip_with_build_tags: false\nenable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]\nignore_source_lines:\n  - ^\\s*\\w+ := runtime\\.GOMAXPROCS\\(0\\)$\n' > .todd-mutago.yaml || exit 3
+var mutagoRun = `cat > .todd-mutago.yaml <<'EOF' || exit 3
+` + mutagoConfig + `EOF
 export GOFLAGS="-trimpath $GOFLAGS" CGO_ENABLED=0
 case $1 in --todd-limit=*)
 	limit=${1#--todd-limit=} run=${2#--todd-run=} mode=
