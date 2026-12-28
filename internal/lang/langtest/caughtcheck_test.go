@@ -3,6 +3,7 @@ package langtest
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang"
@@ -76,6 +77,59 @@ func TestCheckCaught(t *testing.T) {
 
 			if tc.err == "" && err != nil || tc.err != "" && (err == nil || !strings.Contains(err.Error(), tc.err)) {
 				t.Errorf("got %v, want an error with %q", err, tc.err)
+			}
+		})
+	}
+}
+
+// aloneRun is toy whose run of some tests only is argv; it counts them.
+type aloneRun struct {
+	toy.Toy
+	argv []string
+	runs *int
+}
+
+func (a aloneRun) TestsMutation(dir string, funcs, tests []string, limit time.Duration) ([]string, string) {
+	*a.runs++
+	if a.argv != nil {
+		return a.argv, ""
+	}
+	return a.Toy.TestsMutation(dir, funcs, tests, limit)
+}
+
+// A test that is named for two mutants runs alone once, and a run alone that
+// fails is an error for each of them.
+func TestCheckCaughtAlone(t *testing.T) {
+	const prod = "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"
+	step := corpus.Change{File: "calc_test.toy", Write: ". ./calc.toy\ntest_both() {\n\t[ \"$(add 2 3)\" = 5 ] && [ \"$(sub 3 2)\" = 1 ]\n}\n"}
+	r := Row{Name: "s/step1", Want: "green", Files: map[string]string{"calc.toy": prod, "calc_test.toy": calcTest}, Changes: []corpus.Change{step}, Step: step, Caught: "named"}
+	for _, tc := range []struct {
+		name string
+		argv []string
+		errs []string
+	}{
+		{"it catches both", nil, nil},
+		{"it fails", []string{"sh", "-c", "exit 3"}, []string{
+			"s/step1: caught: calc.toy:2 by test_both alone: the mutation run failed: ",
+			"s/step1: caught: calc.toy:5 by test_both alone: the mutation run failed: ",
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TODD_EXEC", "")
+			runs := 0
+
+			err := r.Check(aloneRun{argv: tc.argv, runs: &runs}, t.TempDir(), nil)
+
+			if (err != nil) != (tc.errs != nil) {
+				t.Errorf("got %v, want errors %q", err, tc.errs)
+			}
+			for _, want := range tc.errs {
+				if err != nil && !strings.Contains(err.Error(), want) {
+					t.Errorf("got %v, want an error with %q", err, want)
+				}
+			}
+			if runs != 1 {
+				t.Errorf("test_both ran alone %d times, want once", runs)
 			}
 		})
 	}

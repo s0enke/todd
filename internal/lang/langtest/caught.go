@@ -56,6 +56,11 @@ func (r Row) checkCaught(l lang.Language, dir string, env []string) error {
 	if len(all) == 0 {
 		return fail("no mutant")
 	}
+	type answer struct {
+		caught map[string]string
+		err    error
+	}
+	alone := map[string]answer{} // each named test's own run, for all its mutants
 	var errs []error
 	for _, id := range slices.Sorted(maps.Keys(all)) {
 		test := all[id]
@@ -65,10 +70,14 @@ func (r Row) checkCaught(l lang.Language, dir string, env []string) error {
 		case r.Caught == "named" && test == "":
 			errs = append(errs, fail("%s by no named test, want named", id))
 		case r.Caught == "named":
-			alone, err := names(one.TestsMutation(pkg, nil, []string{test}, runner.LoadConfig().TestTimeout))
-			if err != nil {
-				errs = append(errs, fail("%s by %s alone: %v", id, test, err))
-			} else if _, catches := alone[id]; !catches {
+			a, ran := alone[test]
+			if !ran {
+				a.caught, a.err = names(one.TestsMutation(pkg, nil, []string{test}, runner.LoadConfig().TestTimeout))
+				alone[test] = a
+			}
+			if a.err != nil {
+				errs = append(errs, fail("%s by %s alone: %v", id, test, a.err))
+			} else if _, catches := a.caught[id]; !catches {
 				errs = append(errs, fail("%s by %s, which alone does not catch it", id, test))
 			}
 		}

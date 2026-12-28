@@ -113,9 +113,30 @@ func TestStoredAnswersOfAReachThatLacksAPackageDiffer(t *testing.T) {
 	}
 }
 
+// sameIDs is storedToy whose test ids never change, so an answer that names
+// a test holds after an edit of that test.
+type sameIDs struct{ storedToy }
+
+func (s sameIDs) TestIDs(pkg, tests []lang.Shape) map[string]string {
+	ids := s.storedToy.TestIDs(pkg, tests)
+	for name := range ids {
+		ids[name] = "same"
+	}
+	return ids
+}
+
+// The comparison finds a stale answer that names its test (#2133): the
+// denied step takes the check out of the catching test.
+func TestStoredAnswersOfTestIDsThatNeverChangeDiffer(t *testing.T) {
+	t.Parallel()
+	if stale, _ := staleAnswers(t, sameIDs{}, "refactor/edit-test-beside-catching-test"); len(stale) == 0 {
+		t.Error("no stale answer found")
+	}
+}
+
 // staleAnswers plays scenario id and asks pass one for every function,
-// before the first step and after each: once with one store for the whole
-// scenario, once with an empty one. It gives a line per tree where the two
+// before the first step, after each, and with the change of each denied edit:
+// once with one store for the whole scenario, once with an empty one. It gives a line per tree where the two
 // differ, and how many answers were reused under the reach's key. A tree
 // whose coverage map does not build has no answers.
 func staleAnswers(t *testing.T, l lang.Language, id string) (stale []string, reused int) {
@@ -146,6 +167,16 @@ func staleAnswers(t *testing.T, l lang.Language, id string) (stale []string, reu
 			commit(t, dir)
 		case step.Lands():
 			land(t, dir, fx.Steps[i])
+		case step.Kind == "edit":
+			// A denied edit is in the tree while todd judges it, then taken back.
+			path := filepath.Join(dir, fx.Steps[i].File)
+			old, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			land(t, dir, fx.Steps[i])
+			compare(fmt.Sprintf("with the denied step %d (%s)", i+1, step.Does))
+			write(t, path, string(old))
 		}
 		compare(fmt.Sprintf("after step %d (%s)", i+1, step.Does))
 	}
