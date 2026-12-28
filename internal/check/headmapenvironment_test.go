@@ -28,7 +28,7 @@ func TestCheckTreeStampsHeadsMapWithHeadsToolchain(t *testing.T) {
 		"toolchain":     "1\n",
 	})
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
-	want := runner.MapEnvironment(treePrint{}, runner.WithRoot(c, root), root)
+	want := runner.MapEnvironment(treePrint{}, runner.WithProject(git.Adapter{}, c, root), root)
 	fixture.WriteFile(t, filepath.Join(root, "toolchain"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 

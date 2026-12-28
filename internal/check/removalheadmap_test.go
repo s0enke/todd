@@ -31,7 +31,7 @@ func TestRemovalVerdictsWithoutAMapOfTheLastGreen(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 			root := fixture.Committed(t, map[string]string{"fee.toy": fee(""), "fee_test.toy": feeTest})
 			l, c := toy.Toy{}, runner.LoadConfig()
-			if m, _ := result.HeadMap(git.Adapter{}, l, runner.WithRoot(c, root), root); len(m.Units) != 1 {
+			if m, _ := result.HeadMap(git.Adapter{}, l, runner.WithProject(git.Adapter{}, c, root), root); len(m.Units) != 1 {
 				t.Fatalf("HEAD's map has the units %v, want test_fee", m.Units)
 			}
 			fixture.WriteFiles(t, root, green)
