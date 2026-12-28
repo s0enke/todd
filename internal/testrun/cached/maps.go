@@ -94,8 +94,14 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 		return m.fromKept(q, s, start)
 	}
 	// The key is the whole question and the tree scanned for it, as the answer
-	// is of that tree (#1767): %#v quotes strings and sorts map keys.
-	key := fmt.Sprintf("%#v", []any{q, s.Now.Files, s.Now.Environment})
+	// is of that tree (#1767): %#v quotes strings and sorts map keys. A unit is
+	// named by its package and test: a run reads no more of it (#2101).
+	asked := q
+	asked.Also = nil
+	for _, u := range q.Also {
+		asked.Also = append(asked.Also, lang.Unit{Package: u.Package, Test: u.Test})
+	}
+	key := fmt.Sprintf("%#v", []any{asked, s.Now.Files, s.Now.Environment})
 	a, _, _ := m.Flight.Do(key, func() (any, error) { return m.fromKept(q, s, start), nil })
 	return a.(testrun.MapA)
 }
