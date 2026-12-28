@@ -212,7 +212,8 @@ func run(timeout string) error {
 // build (#2059). It builds what a plain run does, packages without tests and
 // the vet of each included, so both give the same result, and runs no test
 // binary (-exec true). A go test that fails and names no build is an error:
-// it did not tell.
+// it did not tell. It fails so too if the module has no package, where
+// nothing is to build.
 func buildsNot() (string, error) {
 	test := exec.Command("go", "test", "-json", "-run", "^$", "-exec", "true", "./...")
 	var why bytes.Buffer
@@ -230,6 +231,9 @@ func buildsNot() (string, error) {
 		}
 	}
 	if err != nil {
+		if pkgs, lerr := exec.Command("go", "list", "-e", "./...").Output(); lerr == nil && len(pkgs) == 0 {
+			return "", nil
+		}
 		return "", fmt.Errorf("go test of no test: %w\n%s", err, &why)
 	}
 	return "", nil

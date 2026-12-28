@@ -84,12 +84,13 @@ func TestRunOfAnUnseenTreeOnlyBuilds(t *testing.T) {
 }
 
 // fakeGo puts a go command first in PATH that notes its arguments in the file
-// it returns, and for go test runs the shell lines test.
+// it returns, for go list -e names a package, and for go test runs the shell
+// lines test.
 func fakeGo(t *testing.T, test string) string {
 	t.Helper()
 	bin := t.TempDir()
 	log := filepath.Join(bin, "log")
-	script := "#!/bin/sh\necho \"$*\" >> '" + log + "'\n[ \"$1\" = test ] || exit 0\n" + test + "\n"
+	script := "#!/bin/sh\necho \"$*\" >> '" + log + "'\n[ \"$1 $2\" != 'list -e' ] || echo example.com/m/a\n[ \"$1\" = test ] || exit 0\n" + test + "\n"
 	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -130,6 +131,35 @@ func TestRunOfAnUnseenTreeWithUnreadableOutput(t *testing.T) {
 
 	if out != "" || err == nil {
 		t.Errorf("run: %v, output %q; want an error and no output", err, out)
+	}
+}
+
+// A go test that fails and names no build is no error if the module has no
+// package, as go list tells; if it has one, the error stays.
+func TestRunOfAnUnseenTreeWithoutAPackage(t *testing.T) {
+	for name, c := range map[string]struct {
+		list string
+		ok   bool
+	}{
+		"no package":     {"", true},
+		"a package":      {"echo example.com/m/a", false},
+		"go list failed": {"exit 1", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin, dir := t.TempDir(), t.TempDir()
+			script := "#!/bin/sh\ncase \"$1 $2\" in\n'list -e')\n:\n" + c.list + "\n;;\n'test '*) exit 1 ;;\nesac\n"
+			if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			writeFiles(t, dir, map[string]string{".todd-units/unseen": ""})
+
+			out, err := printed(t, dir)
+
+			if (err == nil) != c.ok || (out != "") != c.ok || strings.Contains(out, "NoBuild") {
+				t.Errorf("run: %v, output %q; want the usual answer %v, else an error alone", err, out, c.ok)
+			}
+		})
 	}
 }
 

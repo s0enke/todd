@@ -96,6 +96,38 @@ func TestUnseenTreeWithABrokenFileBehindATagBuilds(t *testing.T) {
 	}
 }
 
+// A module without a package has nothing that does not build: its map is
+// empty, as that of Units is.
+func TestUnseenTreeWithoutAPackageBuilds(t *testing.T) {
+	t.Parallel()
+	for name, files := range map[string]map[string]string{
+		"only a go.mod":               {"go.mod": builds["go.mod"]},
+		"each file behind an off tag": {"go.mod": builds["go.mod"], "tool/off.go": "//go:build off\n\npackage tool\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for way, a := range map[string]*lang.Analysis{
+				"Units":         golang.Go{}.Units(time.Minute, []lang.Unit{}),
+				"UnitsOfUnseen": golang.Go{}.UnitsOfUnseen(time.Minute, []lang.Unit{}),
+			} {
+				dir := t.TempDir()
+				for name, content := range files {
+					write(t, filepath.Join(dir, name), content)
+				}
+				for name, content := range a.Files {
+					write(t, filepath.Join(dir, name), string(content))
+				}
+
+				m, err := golang.Go{}.ParseUnits(unseenRun(t, dir, a.Argv))
+
+				if err != nil || len(m.Units) != 0 || len(m.Packages) != 0 {
+					t.Errorf("%s: units %v, packages %v (%v); want an empty map", way, m.Units, m.Packages, err)
+				}
+			}
+		})
+	}
+}
+
 // For a vet finding the units run of an unseen tree tells what the plain run
 // of the same tree does: a start and a check agree on it.
 func TestUnseenTreeWithAVetFindingIsAsThePlainRun(t *testing.T) {
