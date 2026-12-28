@@ -41,13 +41,12 @@ func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Langu
 	v := gateOf(vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
-	v = sure(vcs, v)
 	if v.Verdict == "allow" {
 		if w := refactor.ChangedTestsSince(vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
 	}
-	return base.Recorded(vcs, l, c, root, file, content, v)
+	return base.Recorded(vcs, l, c, root, file, content, sure(vcs, v))
 }
 
 // gate is gateOf, whose allow moves the record.
