@@ -297,6 +297,19 @@ func TestFailedInMode(t *testing.T) {
 	})
 }
 
+// The output is read from its first byte (#2134). Go's test2json tool takes a
+// line without a marker as a report until it has seen a marker, so here the
+// first byte decides whether there is a fail event.
+func TestFailedInFromTheFirstByte(t *testing.T) {
+	_, test := failedIn(filepath.Join(t.TempDir(), "out"), 1000, func(out *os.File) outcome {
+		_, _ = out.WriteString("--- FAIL: TestA (0.00s)\nFAIL\n")
+		return outcome{exited: true, code: 1}
+	})
+	if test != "TestA" {
+		t.Errorf("test %q, want TestA", test)
+	}
+}
+
 // A failed test after the output was cut gives no name (#2134): what is left is
 // only a part of the output, and the helper does not guess.
 func TestFailedInAfterTheCut(t *testing.T) {
