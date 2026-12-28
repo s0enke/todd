@@ -35,8 +35,8 @@ type Store interface {
 
 // refreshBase is the map the coverage map refresh of now starts from, and
 // what it leaves stale: the nearest kept map of root or, its gate open, the
-// proven map with the fewest stale units, if it has fewer (#1769, Q140). The
-// gate is open if the kept map's are more than 1 in 100 of its units. The
+// proven map with the fewest stale units, if it has fewer (#1769, Q140). A
+// proven map that notes a missing data set is not taken (#2060). The gate is open if the kept map's are more than 1 in 100 of its units. The
 // log says how many each map leaves and the ms from the start of the first
 // stale read to the line (#1964); nothing if the kept map leaves none.
 // Without a kept map every unit is stale and no proven map is read.
@@ -53,6 +53,9 @@ func refreshBase(maps Store, log func(msg string, args ...any), root string, now
 		gate = "open"
 		fewest := kept
 		for _, p := range maps.Proven(root) {
+			if len(p.Missing) > 0 {
+				continue // the refreshed map has no notes: a data set still missing would be lost (#2060)
+			}
 			s := staleOf(p)
 			if s.every {
 				continue // it cannot answer, such as one of another environment

@@ -12,7 +12,8 @@ import (
 // chosenRun is the coverage run of a production edit's affected units, as
 // ch has them, in ch's copy of root with files set. If ch's gate is open, a
 // complete run leaves a proven map of that copy's tree, whatever its results
-// (#1767, Q140); the log says whether, or why not.
+// (#1767, Q140); the log says whether, or why not, and how many data sets
+// the map notes as missing (#2060).
 func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, ch choice) (ran []lang.Unit, timedOut bool, problem string) {
 	gate, why := "open", ""
 	var list func() ([]byte, int, bool, error)
@@ -28,30 +29,58 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 		why = "timeout"
 	case problem != "":
 		why = "run-failed"
-	case !complete(ch.units, ran) || lost(ch, now, ran):
+	case !complete(ch.units, ran):
 		why = "unrun"
 	default:
+		missing, lost := unreported(ch, now, ran)
+		if lost {
+			why = "unrun"
+			break
+		}
+		ch.missing = missing
 		why = saveProven(l, list, root, now, ch, ran, m)
 	}
-	c.LogLine("proven map", "gate", gate, "asked", covcache.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why)
+	c.LogLine("proven map", "gate", gate, "asked", covcache.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why, "missing", len(ch.missing))
 	return ran, timedOut, problem
 }
 
-// lost says whether ran has no result for a unit of the chosen map that the
-// run was asked for and whose test is still in now, such as a data set
-// behind one that panicked. A proven map without it would hide it from the
-// next check (Q140). A data set renamed or dropped counts as lost too, as
-// nothing tells it from one behind a panic. A new top-level test cannot be
-// missed: the adapters that list packages run each one in its own process.
-func lost(ch choice, now covcache.Tree, ran []lang.Unit) bool {
+// unreported are the data sets that the chosen map knows or notes as
+// missing, that the run was asked for or brought its table's own result in
+// place of, whose test is still in now, and that ran has no result for
+// (#2060): renamed, dropped, skipped or behind one that panicked, as nothing
+// tells which. A proven map without a note of them would
+// hide them from the next check (Q140). lost says whether a top-level test
+// asked for whole has no result at all, its own or one of a data set. A new
+// top-level test cannot be missed: the adapters that list packages run each
+// one in its own process.
+func unreported(ch choice, now covcache.Tree, ran []lang.Unit) (missing []lang.UnitID, lost bool) {
 	has := map[lang.UnitID]bool{}
 	for _, u := range ran {
 		has[lang.UnitID{u.Package, u.Test}] = true
 	}
-	return slices.ContainsFunc(covcache.Forget(ch.from.Map, covcache.Gone(ch.from, now)).Units, func(u lang.Unit) bool {
-		asked := ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
-		return asked && !has[lang.UnitID{u.Package, u.Test}]
-	})
+	asked := func(u lang.Unit) bool {
+		return ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
+	}
+	known := lang.CoverageMap{Units: slices.Clone(ch.from.Map.Units)}
+	for _, id := range ch.from.Missing {
+		known.Units = append(known.Units, lang.Unit{Package: id[0], Test: id[1]})
+	}
+	replaced := func(u lang.Unit) bool { // saveProven forgets it for its table's own result, asked for or not
+		return slices.ContainsFunc(ran, func(r lang.Unit) bool { return covcache.Covers(r, u) })
+	}
+	for _, u := range covcache.Forget(known, covcache.Gone(ch.from, now)).Units {
+		if has[lang.UnitID{u.Package, u.Test}] || !asked(u) && !replaced(u) {
+			continue
+		}
+		top := lang.Unit{Package: u.Package, Test: lang.TopTest(u.Test)}
+		if asked(top) && !slices.ContainsFunc(ran, func(r lang.Unit) bool { return covcache.Covers(top, r) }) {
+			return nil, true
+		}
+		if u.Test != top.Test {
+			missing = append(missing, lang.UnitID{u.Package, u.Test})
+		}
+	}
+	return missing, false
 }
 
 // depsListed is the adapter's dependency tree of the project that list lists
@@ -73,7 +102,8 @@ func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[st
 
 // saveProven saves the proven map of now, the tree of ch's copy that list
 // lists: the results of ran, which m has too, and the chosen map's for the
-// units not affected. It says why it could not, "" if it did.
+// units not affected, with ch's missing data sets noted. It says why it could
+// not, "" if it did.
 func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covcache.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
 	deps, testPackages := depsListed(l, list)
 	if deps == nil {
@@ -91,16 +121,17 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 		rerun.Units = ran
 		m = covcache.Merge(covcache.Moved(covcache.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
-	if covcache.SaveProven(root, covcache.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages}) != nil {
+	if covcache.SaveProven(root, covcache.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing}) != nil {
 		return "write"
 	}
 	return ""
 }
 
-// complete says whether ran has a result at all, and one for each of units
-// (every unit if nil) asked for by name.
+// complete says whether ran has a result at all, and one for each top-level
+// test of units (every unit if nil) asked for by name. A data set asked for
+// by name may have none (#2060).
 func complete(units, ran []lang.Unit) bool {
 	return len(ran) > 0 && !slices.ContainsFunc(units, func(a lang.Unit) bool {
-		return a.Test != "" && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covcache.Covers(a, u) })
+		return a.Test != "" && a.Test == lang.TopTest(a.Test) && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covcache.Covers(a, u) })
 	})
 }
