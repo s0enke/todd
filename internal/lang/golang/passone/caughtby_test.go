@@ -260,7 +260,8 @@ func TestFailedIn(t *testing.T) {
 		file = out
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("the file is still there: %v", err)
-		}		_, _ = out.WriteString(runA + failA)
+		}
+		_, _ = out.WriteString(runA + failA)
 		return outcome{exited: true, code: 1}
 	})
 	if o.code != 1 || test != "TestA" {
