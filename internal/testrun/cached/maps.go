@@ -113,6 +113,8 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	if !all {
 		var stale staleness
 		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left staleness) {
+			// a deleted test tells nothing about who reads a file (#1528)
+			from.Map = covcache.Forget(from.Map, covcache.Gone(from, s.Now))
 			left.units, left.by, left.every = covcache.StaleWith(from, s.Now, s.Dir, s.Standing, s.Conversions) // an unseen file through standing lines (#920)
 			return left
 		})
@@ -125,7 +127,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 			m.Log("store hit", "store", "tests", "hits", len(taken), "runs", len(only)) // the hit rate, as the plain run's (#698)
 		}
 		only = append(only, stale.units...)
-		for _, k := range []string{"by_func", "by_dir", "by_test", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
+		for _, k := range []string{"by_func", "by_dir", "by_test", "by_read", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
 			if stale.by[k] > 0 {
 				causes = append(causes, k, stale.by[k])
 			}

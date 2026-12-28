@@ -52,6 +52,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		none:  s.choosesNone,
 		reach: s.reachDirs,
 		built: s.f.Built,
+		reads: s.reads,
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
 			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
 				argv: func(f string) []string {
@@ -83,12 +84,14 @@ func keyed(m lang.Language) lang.Language {
 // mappedRuns are a mapped pass one's runs of a package: none says whether
 // its run of names runs no test, reach gives the dirs its tests link (nil:
 // unknown), built are the files a build compiles, the only ones that can
-// leave the reach's key (nil: unknown, none), mapped runs names through
+// leave the reach's key (nil: unknown, none), reads says whether its tests
+// read a file, which keeps it in the key (#1528), mapped runs names through
 // the detection map, and plain runs the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
 	reach  func(pkg string) map[string]bool
 	built  map[string]bool
+	reads  func(pkg, path string) bool
 	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
@@ -119,8 +122,10 @@ func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		}
 		if mapped {
 			pc, pp := oc, production
-			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too
-				out := func(path string) bool { return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) }
+			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too, unless a test read it (#1528)
+				out := func(path string) bool {
+					return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) && !r.reads(pkg, path)
+				}
 				pc, pp = oc.Production(out), maps.Clone(production)
 				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
 			}

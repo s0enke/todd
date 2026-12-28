@@ -59,7 +59,11 @@ type CoverageMap struct {
 	// list every package, one without tests too; PHP's only the classes
 	// that ran.
 	Packages map[string]string
-	Times    *MapTimes `json:"-"` // of the run that gave the map, not kept with it; nil: the adapter does not measure them
+	// Embedding are the packages whose code, tests' too, embeds files: a new
+	// file under a package's folder may be in its embeds (#1528). Whether one
+	// is, only the tool knows.
+	Embedding []string  `json:",omitempty"`
+	Times     *MapTimes `json:"-"` // of the run that gave the map, not kept with it; nil: the adapter does not measure them
 }
 
 // MapTimes is where a coverage map run's time went, by phase (#1511): the
@@ -84,6 +88,15 @@ type Unit struct {
 	Failed        bool          // failed while mapped: counts as running everything
 	Elapsed       time.Duration // how long it ran while mapped (#396)
 	CPU           time.Duration // its CPU time then, user + sys; zero: not measured (#1439)
+	Read          *Reads        `json:",omitempty"` // the files it read; nil: the adapter can't tell (#1528)
+}
+
+// Reads are the files of the project one unit read, relative to the root.
+type Reads struct {
+	All   bool     `json:",omitempty"` // it may have read every file
+	Files []string `json:",omitempty"` // opened, there or not
+	Dirs  []string `json:",omitempty"` // listed
+	Stats []string `json:",omitempty"` // asked for by stat
 }
 
 // UnitID is a unit's identity: its package and test (#1230).

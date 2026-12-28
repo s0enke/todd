@@ -172,7 +172,9 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 			tree.Files[f], tree.Shapes[f], tree.Decls[f] = h, now.Shapes[f], now.Decls[f]
 		}
 	}
-	m.Map = covcache.Merge(covcache.Forget(cov, read), lang.CoverageMap{Unseen: cov.Unseen, Packages: cov.Packages, Units: ran}) // a deleted test ran a deleted line: read forgets it
+	rerun := cov
+	rerun.Units = ran
+	m.Map = covcache.Merge(covcache.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
 	// the tree's own listing, never the old map's (#1684)
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})

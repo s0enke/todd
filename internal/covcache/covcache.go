@@ -242,7 +242,10 @@ func Write(root, name string, c any) error {
 // does any other test or other file
 // changed, added or removed: the package of its dir, or of the nearest dir
 // above. Only a file in no package, or a new package whose path cannot be
-// told, rebuilds the map (#192). A changed file a copy may run unseen
+// told, rebuilds the map (#192). Where the units say what they read, such an
+// other file re-runs its readers in every package, and its own package only
+// if readersTold says that is not enough (#1528). A changed file a copy may
+// run unseen
 // re-runs the units covering its lines, its own and those of the lines
 // standing gives for them (#696, #920, Q105); with none, nothing. Without
 // a standing answer the map is rebuilt, as it is when it was built in
@@ -255,7 +258,8 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 // StaleWith is StaleThrough with the count of the run's distinct entries by
 // what made each stale first (#1015): a changed function it ran
 // (by_func), a change to a package dir it ran (by_dir), its test changed
-// (by_test), an unseen file through standing lines (by_unseen), a changed
+// (by_test), a changed data file it read (by_read, #1528), an unseen file
+// through standing lines (by_unseen), a changed
 // const through standing lines (by_decl, Q115), its package run whole
 // (whole_pkgs, one entry each). It also takes conversions, the lines where
 // a value of a type containing one declared on the asked lines becomes an
@@ -280,19 +284,19 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	typed, converts := typeUsers(c, now, types, standing, conversions, dirs)
 	by = map[string]int{}
 	seen := map[lang.UnitID]bool{}
+	known, reads := map[lang.UnitID]bool{}, Rereads(c, now)
 	add := func(u lang.Unit, cause string) {
+		if test := (lang.UnitID{u.Package, lang.TopTest(u.Test)}); test[1] != u.Test && (tests[test] || reads[test]) {
+			return // a data set: its test re-runs it, changed (#156) or for what it read (#1528)
+		}
 		if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 			seen[k] = true
 			by[cause]++
 			stale = append(stale, u) // once: each reader compares it with the whole map (#1964)
 		}
 	}
-	known := map[lang.UnitID]bool{}
 	for _, u := range c.Map.Units {
 		known[lang.UnitID{u.Package, u.Test}] = true
-		if test := lang.TopTest(u.Test); test != u.Test && tests[lang.UnitID{u.Package, test}] {
-			continue // a data set: its changed test re-runs it (#156)
-		}
 		switch {
 		case whole[u.Package]: // its package runs whole
 		case ranAny(u.Ran, changed):
@@ -301,11 +305,18 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			add(u, "by_dir")
 		case tests[lang.UnitID{u.Package, u.Test}]:
 			add(u, "by_test")
+		case reads[lang.UnitID{u.Package, u.Test}]:
+			add(u, "by_read")
 		}
 	}
 	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
 		if !known[t] {
 			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
+		}
+	}
+	for t := range reads { // one with data sets
+		if !whole[t[0]] {
+			add(lang.Unit{Package: t[0], Test: t[1]}, "by_read")
 		}
 	}
 	lines := unseenLines(c, now, root)
@@ -511,7 +522,15 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			if !found {
 				return nil, nil, nil, nil, nil, nil, true
 			}
-			testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
+			embedding := embeddingOf(c, now, p)
+			for _, e := range embedding {
+				if slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == e }) { // else it has nothing to run again
+					whole[e] = true
+				}
+			}
+			if len(embedding) > 0 || !readersTold(c, now, p, pkg) { // else StaleThrough re-runs its readers (#1528)
+				testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
+			}
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
@@ -916,13 +935,14 @@ func Moved(m lang.CoverageMap, was, is Tree) lang.CoverageMap {
 
 // Merge is old with the units of rerun in place of those of the same name,
 // and in place of all units of the packages re-run whole. The embedded
-// files are rerun's: a re-run lists those of every package (#863).
+// files and the packages that embed are rerun's: a re-run lists those of
+// every package (#863).
 func Merge(old, rerun lang.CoverageMap, whole ...string) lang.CoverageMap {
 	fresh := map[lang.UnitID]bool{}
 	for _, u := range rerun.Units {
 		fresh[lang.UnitID{u.Package, u.Test}] = true
 	}
-	m := lang.CoverageMap{Unseen: rerun.Unseen, Packages: map[string]string{}}
+	m := lang.CoverageMap{Unseen: rerun.Unseen, Embedding: rerun.Embedding, Packages: map[string]string{}}
 	for _, u := range old.Units {
 		if !fresh[lang.UnitID{u.Package, u.Test}] && !slices.Contains(whole, u.Package) {
 			m.Units = append(m.Units, u)

@@ -335,8 +335,11 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // package its edit changes more than tests in (#755, Q59): as the map
 // base.Map gives says (covcache.StaleThrough), or without one (all),
 // the packages of the dirty tests if an edited file's other declarations
-// differ from b, the base the dirty tests are found against. A red dirty
-// run stays red. s for an edit that is no test edit.
+// differ from b, the base the dirty tests are found against. If a data file
+// changed since the map, it runs the other stale tests too, among them the
+// file's readers; without an answer from StaleThrough, the readers alone
+// (#1528). A red dirty run stays red: only the whole packages run beside it.
+// s for an edit that is no test edit.
 func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
@@ -346,9 +349,13 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	whole := map[string]bool{}
 	head, _ := base.Map(l, c, root)            // none: StaleThrough says all
 	now, _ := mapTree(vcs, l, c, root, shadow) // ShadowWith just read each file of it
+	head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
 	// an unseen file through standing lines (#920)
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	if all {
+		for u := range covcache.Rereads(head, now) { // the map still knows these (#1528)
+			stale = append(stale, lang.Unit{Package: u[0], Test: u[1]})
+		}
 		for f, content := range files {
 			old, _ := b.File(vcs, root, f) // a new file: none
 			was, err1 := l.NonTests(old)
@@ -359,21 +366,22 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 				}
 			}
 		}
-	} else {
-		for _, u := range stale {
-			if u.Test == "" {
-				whole[u.Package] = true
-			}
-		}
 	}
-	if len(whole) == 0 {
-		return s, ""
-	}
-	var units []lang.Unit
+	data := s.Result != lang.Red && len(covcache.ChangedData(head.Tree, now)) > 0 // red stays red without them
+	units := slices.DeleteFunc(stale, func(u lang.Unit) bool {
+		_, ran := s.Units[lang.UnitID{u.Package, u.Test}] // the dirty run has its result
+		return u.Test != "" && (ran || !data)
+	})
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
 	}
+	if len(units) == 0 {
+		return s, ""
+	}
 	r, cause, results, _, problem := runner.UnitsIn(vcs, l, c, root, files, shadow, units)
+	if cause == "zero-tests" && s.Result != lang.Red { // none of them is there, or a package failed before its tests: all tests say which (#1528)
+		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
+	}
 	maps.Copy(s.Units, results)
 	if s.Result != lang.Red {
 		s.Result, s.Cause = r, cause

@@ -131,7 +131,8 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 // the project's programs, which they don't link. It is nil too if the
 // tests run code they don't link, as a program they start: a unit of pkg
 // ran a file outside the reach, or the map has files only a copy runs,
-// and if the map's units ran other tests than those in the reach now.
+// if the map's units ran other tests than those in the reach now, and if
+// a unit of pkg may have read every file (#1528).
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	dirs, ok := s.f.Reach[pkg]
 	if !ok || pkg == "." || len(s.f.Map.Unseen) > 0 {
@@ -145,6 +146,9 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		if !runs(u.Package) {
 			continue
 		}
+		if u.Read != nil && u.Read.All { // it may have read any file (#1528)
+			return nil
+		}
 		for _, b := range u.Ran {
 			if !dirs[filepath.Dir(b.File)] {
 				return nil
@@ -152,6 +156,19 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		}
 	}
 	return dirs
+}
+
+// reads says whether a unit of package dir pkg read the file path, or
+// listed or asked for a dir above it (#1528); the root is always there, so
+// only its listing counts. A unit that can't tell what it read counts as
+// none.
+func (s Selection) reads(pkg, path string) bool {
+	runs := runsIn(s.f.Map, pkg, s.l)
+	above := func(name string) bool { return name == path || strings.HasPrefix(path, name+"/") }
+	return slices.ContainsFunc(s.f.Map.Units, func(u lang.Unit) bool {
+		return runs(u.Package) && u.Read != nil &&
+			(slices.Contains(u.Read.Dirs, ".") || slices.ContainsFunc(slices.Concat(u.Read.Files, u.Read.Dirs, u.Read.Stats), above))
+	})
 }
 
 // passes says whether u's test may run: every one, or only those of
