@@ -18,6 +18,7 @@ type choice struct {
 	lastGreen int            // how many units the last green's map has
 	wide      bool           // the gate is open
 	dir       string         // a copy of the project with the edit that no test ran in; the caller removes it
+	missing   []lang.UnitID  // the data sets its run had no result for, once it ran (#2060)
 }
 
 // choose picks the affected units of an edit that sets files in root: those

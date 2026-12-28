@@ -58,6 +58,9 @@ type Cache struct {
 	Deps map[string][]string // the adapter's ParseDeps of Tree, in the HEAD slot (Q66)
 	// TestPackages: a lang.TestPackager's ParseTestPackages of Tree (#629).
 	TestPackages []string
+	// Missing are the data sets the run of a proven map had no result for
+	// (#2060): a check that uses the map runs their whole tables.
+	Missing []lang.UnitID `json:",omitempty"`
 }
 
 // Shaper is the part of a language adapter Scan needs.
@@ -260,7 +263,8 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 // (by_func), a change to a package dir it ran (by_dir), its test changed
 // (by_test), a changed data file it read (by_read, #1528), an unseen file
 // through standing lines (by_unseen), a changed
-// const through standing lines (by_decl, Q115), its package run whole
+// const through standing lines (by_decl, Q115), a data set of it c notes as
+// missing (by_missing, #2060), its package run whole
 // (whole_pkgs, one entry each). It also takes conversions, the lines where
 // a value of a type containing one declared on the asked lines becomes an
 // interface (#1443): a changed type makes stale the units covering its uses
@@ -270,6 +274,16 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 func StaleWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, all bool) {
 	stale, by, _, all = staleIn(c, now, root, standing, conversions)
 	return stale, by, all
+}
+
+// missingTables are the top-level tests of the data sets c notes as missing
+// (#2060), without those now no longer has (Q90).
+func missingTables(c Cache, now Tree) []lang.Unit {
+	var tables []lang.Unit
+	for _, m := range c.Missing {
+		tables = append(tables, lang.Unit{Package: m[0], Test: lang.TopTest(m[1])})
+	}
+	return Forget(lang.CoverageMap{Units: tables}, Gone(c, now)).Units
 }
 
 // staleIn is StaleWith with the package dirs changed in a way the map
@@ -285,9 +299,13 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	by = map[string]int{}
 	seen := map[lang.UnitID]bool{}
 	known, reads := map[lang.UnitID]bool{}, Rereads(c, now)
+	tables := slices.DeleteFunc(missingTables(c, now), func(t lang.Unit) bool { return whole[t.Package] })
 	add := func(u lang.Unit, cause string) {
 		if test := (lang.UnitID{u.Package, lang.TopTest(u.Test)}); test[1] != u.Test && (tests[test] || reads[test]) {
 			return // a data set: its test re-runs it, changed (#156) or for what it read (#1528)
+		}
+		if lang.TopTest(u.Test) != u.Test && slices.ContainsFunc(tables, func(t lang.Unit) bool { return Covers(t, u) }) {
+			return // a data set: its table runs whole (#2060)
 		}
 		if k := (lang.UnitID{u.Package, u.Test}); !seen[k] {
 			seen[k] = true
@@ -334,6 +352,9 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	}
 	for _, u := range converts {
 		add(u, "by_conv")
+	}
+	for _, t := range tables {
+		add(t, "by_missing")
 	}
 	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
 	for p := range now.Files {
@@ -789,7 +810,8 @@ func AffectedWith(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 	if all {
 		return nil
 	}
-	stale = append([]lang.Unit{}, stale...) // none is not all
+	stale = append([]lang.Unit{}, stale...)      // none is not all
+	c.Map = Forget(c.Map, missingTables(c, now)) // stale has these tables whole (#2060)
 	for _, u := range c.Map.Units {
 		if u.Failed {
 			stale = append(stale, u)
