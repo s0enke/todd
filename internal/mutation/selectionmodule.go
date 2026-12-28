@@ -28,8 +28,8 @@ type SelectionFacts struct {
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 	// LeftOut are units that passed at the last green and that the run after
-	// the edit left out (#1270). BoundSelection adds those that the run's tree
-	// still has to Passing, which is given beside them (#2128).
+	// the edit left out (#1270). BoundSelection counts each as passing if the
+	// run's tree still has it (#2128). Passing is given beside them, not nil.
 	LeftOut    []lang.UnitID
 	MapProblem string // why Map failed to load, if it did (#1326)
 	// Reach is the package dirs each package dir's tests reach
@@ -109,7 +109,8 @@ func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root strin
 // standing are the units of ids that the tree of the map m still has
 // (#2128). A data set and its table are the same test: a table whose process
 // ended early is one unit. A package that m does not list keeps its units: a
-// run that broke off gives a map without them, and no map lists no package.
+// run that broke off gives a map without them. So does a map that failed to
+// load, which has no package.
 func standing(m lang.CoverageMap, ids []lang.UnitID) []lang.UnitID {
 	has, tables := map[lang.UnitID]bool{}, map[lang.UnitID]bool{}
 	for _, u := range m.Units {
@@ -130,10 +131,10 @@ func newChosen() *chosen {
 	return &chosen{by: map[string]Choice{}, ran: map[[3]string]funcsRan{}}
 }
 
-// PassesNone says whether no unit passes: Passing is given and empty, so
-// no run runs a test (#1028, #1362). A unit left out that the run's tree lacks
-// counts (#2128): its test is deleted, not broken, and the last green says
-// whether a mutant is lost with it.
+// PassesNone says whether no unit passes and none was left out: Passing is
+// given and empty, so no run runs a test (#1028, #1362). With a unit left out
+// it is false, also if the run's tree lacks that unit (#2128): its test is
+// deleted, not broken, and the last green says whether a mutant is lost.
 func (s Selection) PassesNone() bool {
 	return s.f.Passing != nil && len(s.f.Passing) == 0 && len(s.f.LeftOut) == 0
 }

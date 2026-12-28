@@ -13,9 +13,10 @@ import (
 
 // The end of a removal runs against the last green, whose map has the test
 // that the edit deletes. The run names only tests of its own tree (#2128), so
-// it goes through the pass-one helper, with no reason. If the deleted test was
-// the only one of the function, or of its package, the code that is left has
-// lost its test.
+// it goes through the pass-one helper, with no reason. The code that is left
+// has lost its test only if the deleted one detected a mutant of it at the
+// last green: TestFeeFree with only the check of Fee(200) did not, as the
+// removed line set that result.
 func TestTheEndOfARemovalRunsTheTestsOfItsTree(t *testing.T) {
 	t.Parallel()
 	const (
@@ -38,13 +39,18 @@ func TestTheEndOfARemovalRunsTheTestsOfItsTree(t *testing.T) {
 			"allow", "refactor", true,
 		},
 		{
-			"the only test of the function", negCode,
+			"the only test of the function, which detected nothing of the rest", negCode,
 			opsTests([2]string{"TestNeg", neg}, [2]string{"TestFeeFree", free}), opsTests([2]string{"TestNeg", neg}),
+			"allow", "refactor", true,
+		},
+		{
+			"the only test of the function, which checked the rest too", negCode,
+			opsTests([2]string{"TestNeg", neg}, [2]string{"TestFeeFree", fee + free}), opsTests([2]string{"TestNeg", neg}),
 			"deny", "test-weakened", true,
 		},
 		{
-			"the only test of the package", "",
-			opsTests([2]string{"TestFeeFree", free}), "package calc\n",
+			"the only test of the package, which checked the rest too", "",
+			opsTests([2]string{"TestFeeFree", fee + free}), "package calc\n",
 			"deny", "test-weakened", false,
 		},
 	} {
@@ -83,7 +89,9 @@ func TestTheEndOfARemovalRunsTheTestsOfItsTree(t *testing.T) {
 }
 
 // A test deleted outside the guard is judged at the next production edit
-// (#1579), with the tests of the tree as it is then (#2128).
+// (#1579), with the tests of the tree as it is then (#2128). A green check
+// before the deletion records the last green, which has the test: without a
+// record, the tree of the first check is the base.
 func TestARefactorAfterATestDeletedOutsideTheGuard(t *testing.T) {
 	t.Parallel()
 	const (
@@ -110,10 +118,15 @@ func TestARefactorAfterATestDeletedOutsideTheGuard(t *testing.T) {
 				"calc/calc.go":      src + "\treturn a + b\n}\n",
 				"calc/calc_test.go": tc.tests,
 			})
-			fixture.WriteFile(t, filepath.Join(dir, "calc/calc_test.go"), tc.left)
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_PASS_ONE=helper", "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
+			green := src + "\tsum := a + b\n\treturn sum\n}\n"
+			if first := check.Check(git.Adapter{}, golang.Go{}, c, dir, "calc/calc.go", green); first.Verdict != "allow" || first.Cause != "refactor" {
+				t.Fatalf("the green check: got %+v, want allow refactor", first)
+			}
+			fixture.WriteFile(t, filepath.Join(dir, "calc/calc.go"), green)
+			fixture.WriteFile(t, filepath.Join(dir, "calc/calc_test.go"), tc.left)
 
-			got := check.Check(git.Adapter{}, golang.Go{}, c, dir, "calc/calc.go", src+"\tsum := a + b\n\treturn sum\n}\n")
+			got := check.Check(git.Adapter{}, golang.Go{}, c, dir, "calc/calc.go", src+"\ttotal := a + b\n\treturn total\n}\n")
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
