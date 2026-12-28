@@ -28,7 +28,8 @@ type Base interface {
 type Rev string
 
 // File is file, relative to root, as v has it at r; fs.ErrNotExist if r has
-// no such file, another error if v cannot tell or file is a dir there.
+// no such file, vcs.ErrNoFile if it is a dir there, vcs.ErrNoCommit if the
+// repo lost r, another error if v cannot tell.
 func (r Rev) File(v vcs.VCS, root, file string) ([]byte, error) {
 	return v.File(root, string(r), file)
 }

@@ -214,6 +214,7 @@ type FileRow struct {
 	Fails   bool   // File answers another error
 	Index   bool   // the empty rev is asked for, in place of Rev and RevName: git's index
 	NoFile  bool   // File answers vcs.ErrNoFile
+	Lost    bool   // File answers vcs.ErrNoCommit
 }
 
 // FileRows are the contract rows of File.
@@ -223,7 +224,7 @@ var FileRows = []FileRow{
 	{Name: "the index outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Index: true, File: "a.go", Fails: true},
 	{Name: "a file at HEAD", State: State{Tracked: []string{"a.go"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
 	{Name: "HEAD by its name", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}}, RevName: "HEAD", File: "a.go", Want: "a.go\n"},
-	{Name: "HEAD by its name, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, RevName: "HEAD", File: "a.go", Fails: true},
+	{Name: "HEAD by its name, no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, RevName: "HEAD", File: "a.go", Lost: true},
 	{Name: "an empty file", State: State{Tracked: []string{"a.go"}, Content: map[string]string{"a.go": ""}}, Rev: HeadRev, File: "a.go"},
 	{Name: "HEAD's content, not the disk's", State: State{Tracked: []string{"a.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
 	{Name: "a file gone on disk", State: State{Tracked: []string{"a.go"}, Gone: []string{"a.go"}}, Rev: HeadRev, File: "a.go", Want: "a.go\n"},
@@ -234,10 +235,15 @@ var FileRows = []FileRow{
 	{Name: "a file above the root only", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Root: "sub", Rev: HeadRev, File: "a.go", Missing: true},
 	{Name: "a dir at the rev", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Rev: HeadRev, File: "sub", NoFile: true},
 	{Name: "a submodule at the rev", State: State{Tracked: []string{"a.go"}, Submodules: []string{"lib"}}, Rev: HeadRev, File: "lib", NoFile: true},
-	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev, File: "a.go", Fails: true},
-	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Rev: NoRev, File: "a.go", Fails: true},
+	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev, File: "a.go", Lost: true},
+	{Name: "the id of a lost commit", State: State{Tracked: []string{"a.go"}}, RevName: lostID, File: "a.go", Lost: true},
+	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Rev: NoRev, File: "a.go", Lost: true},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Rev: NoRev, File: "a.go", Fails: true},
+	{Name: "the id of a lost commit outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, RevName: lostID, File: "a.go", Fails: true},
 }
+
+// lostID is a full object id that no State has.
+const lostID = "1111111111111111111111111111111111111111"
 
 // Check asks v the row's question about the project at Root below top,
 // the dir of the row's state, and tells an answer that is not the row's,
@@ -253,8 +259,9 @@ func (r FileRow) Check(v vcs.VCS, top string, revs Revs) error {
 	got, err := v.File(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.File)
 	missing := errors.Is(err, fs.ErrNotExist)
 	noFile := errors.Is(err, vcs.ErrNoFile)
-	if fails := err != nil && !missing && !noFile; string(got) != r.Want || missing != r.Missing || noFile != r.NoFile || fails != r.Fails {
-		return fmt.Errorf("File(%q, %q, %q) = %q, %v; want %q, missing %v, no file %v, fails %v", r.Root, rev, r.File, got, err, r.Want, r.Missing, r.NoFile, r.Fails)
+	lost := errors.Is(err, vcs.ErrNoCommit)
+	if fails := err != nil && !missing && !noFile && !lost; string(got) != r.Want || missing != r.Missing || noFile != r.NoFile || lost != r.Lost || fails != r.Fails {
+		return fmt.Errorf("File(%q, %q, %q) = %q, %v; want %q, missing %v, no file %v, lost %v, fails %v", r.Root, rev, r.File, got, err, r.Want, r.Missing, r.NoFile, r.Lost, r.Fails)
 	}
 	return nil
 }

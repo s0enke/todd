@@ -49,23 +49,9 @@ func TestCheckpointWithoutAFileOfTheBaseNeverAllows(t *testing.T) {
 	} {
 		for _, staged := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/staged=%v", name, staged), func(t *testing.T) {
-				_, works := stepOf(t, changes, staged)
-				right := works(git.Adapter{})
-				if right.Verdict != "deny" || right.Cause == "todd-error" {
-					t.Fatalf("with a git that works: got %+v, want a deny of the change", right)
-				}
-				for at := 1; ; at++ {
-					root, step := stepOf(t, changes, staged)
-					asked, about := 0, ""
-					got := step(unreadAt{git.Adapter{}, at, &asked, &about})
-					if asked < at {
-						break // each read has failed once
-					}
-					wantWithoutAList(t, at, got, right, about == root)
-					if again := step(git.Adapter{}); again.Verdict != right.Verdict || again.Cause != right.Cause {
-						t.Errorf("read %d failed, the same step again: got %s %q, want %s %q", at, again.Verdict, again.Cause, right.Verdict, right.Cause)
-					}
-				}
+				neverAllows(t, changes, staged, func(at int, asked *int, about *string) vcs.VCS {
+					return unreadAt{git.Adapter{}, at, asked, about}
+				})
 			})
 		}
 	}

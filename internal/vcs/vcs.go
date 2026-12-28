@@ -11,6 +11,10 @@ import "errors"
 // a dir or a submodule.
 var ErrNoFile = errors.New("no file at the revision")
 
+// ErrNoCommit is the error of File for a revision that names no commit of
+// the repo, such as a commit that a rebase left behind and git deleted.
+var ErrNoCommit = errors.New("no such commit in the repository")
+
 // VCS answers the core's questions about a project in a repository. Each
 // method is one question, but for one command: ReadTree writes a tree's
 // files into a dir. None passes a command line through.
@@ -28,10 +32,11 @@ type VCS interface {
 	Blobs(root, rev string, names []string) map[string]string
 	// File is name, relative to root, as the revision rev has it;
 	// fs.ErrNotExist when rev has no such path, ErrNoFile when name is a dir
-	// or a submodule there. These two are answers. Any other error, which
-	// holds the VCS's message, is a failure: the VCS cannot tell, as with an
-	// unknown rev or no repo. The empty rev is git's index, and a file it
-	// lacks is such a failure.
+	// or a submodule there, ErrNoCommit when rev names no commit of the
+	// repo. These three are answers. Any other error, which holds the VCS's
+	// message, is a failure: the VCS cannot tell, as with a broken object or
+	// no repo. The empty rev is git's index, and a file it lacks is such a
+	// failure.
 	File(root, rev, name string) ([]byte, error)
 	// Changed are the files under root that differ on disk from the
 	// revision rev, or that the repo neither tracks nor ignores, by slash
