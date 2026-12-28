@@ -549,10 +549,7 @@ const outputCap = 16 << 20
 // the file does not open (run then gets nil) or when the output was larger
 // than limit. The file leaves its folder at once, so none stays.
 func failedIn(path string, limit int64, run func(out *os.File) outcome) (o outcome, test string) {
-	out, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600)
-	if err != nil {
-		return run(nil), ""
-	}
+	out, _ := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600) // nil has no size: bounded counts it as too large
 	_ = os.Remove(path)
 	stop := bounded(out, limit)
 	o = run(out)
@@ -581,7 +578,7 @@ func bounded(out *os.File, limit int64) (stop func() bool) {
 		defer close(ended)
 		for {
 			select {
-			case <-time.After(100 * time.Millisecond):
+			case <-time.After(time.Millisecond):
 				check()
 			case <-done:
 				check()

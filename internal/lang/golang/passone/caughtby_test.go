@@ -162,6 +162,15 @@ func TestCaughtByWithTooMuchOutput(t *testing.T) {
 	}
 }
 
+// A run that prints a little less than the cap of 16 MB has its name (#2134).
+func TestCaughtByWithMuchOutput(t *testing.T) {
+	rr := realRunner(failing(t, runA, "head -c 16000000 /dev/zero | tr '\\0' x\necho\nprintf '\\026--- FAIL: TestA (0.00s)\\n\\026FAIL\\n'\nexit 1"))
+	v := rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: []string{"^(TestA)$"}}, "calc")
+	if got := rr.caughtBy(); v != "killed" || got["a"] != "TestA" {
+		t.Errorf("%s by %v, want killed by TestA", v, got)
+	}
+}
+
 // While a run goes, its output file is emptied each time it is larger than the
 // limit (#2134), so the output cannot fill the disk; at the limit it stays.
 func TestBounded(t *testing.T) {
@@ -251,6 +260,9 @@ func TestFailedIn(t *testing.T) {
 		file = out
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("the file is still there: %v", err)
+		}
+		if info, err := out.Stat(); err != nil || info.Mode().Perm() != 0o600 {
+			t.Errorf("the file has %v, %v; want that only its owner reads and writes it", info, err)
 		}
 		_, _ = out.WriteString(runA + failA)
 		return outcome{exited: true, code: 1}
