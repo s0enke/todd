@@ -72,9 +72,22 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 
 // leaves says whether the file path leaves the key of package dir pkg,
 // whose tests link dirs: a built file outside them is no input (#1389),
-// unless a test of pkg read it (#1528). Built unknown: none leaves.
+// unless a test of pkg read it (#1528), nor is an embedded one, built or
+// not, that no unit of pkg covers (#1913). Built unknown: only those leave.
 func (s Selection) leaves(pkg, path string, dirs map[string]bool) bool {
-	return s.f.Built[path] && !dirs[filepath.Dir(path)] && !vendored(s.l, path) && !s.reads(pkg, path)
+	out := s.f.Built[path]
+	if slices.Contains(s.f.Map.Unseen, path) {
+		out = !s.coversEmbedded(pkg, path)
+	}
+	return out && !dirs[filepath.Dir(path)] && !vendored(s.l, path) && !s.reads(pkg, path)
+}
+
+// coversEmbedded says whether a unit of package dir pkg covers the embedded
+// file path (Q105), or may have read it: one with no read record (#1528).
+func (s Selection) coversEmbedded(pkg, path string) bool {
+	runs := runsIn(s.f.Map, pkg, s.l)
+	return slices.ContainsFunc(s.f.Embedded[path], func(u lang.Unit) bool { return runs(u.Package) }) ||
+		slices.ContainsFunc(s.f.Map.Units, func(u lang.Unit) bool { return runs(u.Package) && u.Read == nil })
 }
 
 // keyed is mutator m for a store key: a run of some tests with no limit
