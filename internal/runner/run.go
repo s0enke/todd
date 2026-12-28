@@ -389,6 +389,11 @@ var errAtDeadline = errors.New("the check's deadline stopped the run")
 // no kept map and saves none.
 func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
 	a := l.Units(c.TestTimeout, once(only))
+	return coverageOf(shadow, a, c, l)
+}
+
+// coverageOf is CoverageUnits of the units command a.
+func coverageOf(shadow string, a *lang.Analysis, c Config, l lang.Language) (error, bool, error, lang.CoverageMap, error) {
 	if err := WriteFiles(shadow, a.Files); err != nil {
 		return err, false, nil, lang.CoverageMap{}, nil
 	}
