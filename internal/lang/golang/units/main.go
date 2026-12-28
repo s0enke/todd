@@ -6,6 +6,10 @@
 // todd embeds it and runs it in a shadow copy from the module root:
 //
 //	go run ./.todd-units/main.go <test timeout>
+//
+// If .todd-units/unseen is there, todd has not run this tree: a package that
+// does not build, needed by a test or not, is then the whole answer,
+// {"NoBuild": "<package>"} (#2059).
 package main
 
 import (
@@ -72,6 +76,15 @@ func run(timeout string) error {
 	root, err := os.Getwd()
 	if err != nil {
 		return err
+	}
+	if _, err := os.Stat(".todd-units/unseen"); err == nil { // todd has not run this tree (#2059)
+		broken, err := buildsNot()
+		if err != nil {
+			return err
+		}
+		if broken != "" {
+			return json.NewEncoder(os.Stdout).Encode(struct{ NoBuild string }{broken})
+		}
 	}
 	out, err := exec.Command("go", "list", "-json", "./...").Output()
 	if err != nil {
@@ -192,6 +205,33 @@ func run(timeout string) error {
 		Packages  map[string]string
 		Times     times
 	}{all, embedded, embedders, dirs, took})
+}
+
+// buildsNot is a package of the module that does not build, as go test names
+// its failed build; "" if all build (#2059). It builds what a plain run does,
+// packages without tests and the vet of each included, so both give the same
+// result, and runs no test binary (-exec true). A go test that fails and
+// names no build is an error: it did not tell.
+func buildsNot() (string, error) {
+	test := exec.Command("go", "test", "-json", "-run", "^$", "-exec", "true", "./...")
+	var why bytes.Buffer
+	test.Stderr = &why
+	out, err := test.Output()
+	dec := json.NewDecoder(bytes.NewReader(out))
+	for dec.More() {
+		var ev struct{ FailedBuild string }
+		if derr := dec.Decode(&ev); derr != nil {
+			err = errors.Join(err, derr)
+			break
+		}
+		if ev.FailedBuild != "" {
+			return ev.FailedBuild, nil
+		}
+	}
+	if err != nil {
+		return "", fmt.Errorf("go test of no test: %w\n%s", err, &why)
+	}
+	return "", nil
 }
 
 // times is where a run's time went, by phase (#1511): the builds and lists

@@ -1,0 +1,113 @@
+package main
+
+import (
+	"encoding/json"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// printed is what run writes to stdout in dir, and its error.
+func printed(t *testing.T, dir string) (string, error) {
+	t.Helper()
+	t.Chdir(dir)
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = w
+	out := make(chan string)
+	go func() { b, _ := io.ReadAll(r); out <- string(b) }()
+
+	err = run("1m")
+
+	os.Stdout = stdout
+	_ = w.Close()
+	return <-out, err
+}
+
+// In a tree that todd has not run, run also builds the packages that no asked
+// test needs: one that does not build is the whole answer. If all build, the
+// answer is the usual one (#2059).
+func TestRunOfAnUnseenTree(t *testing.T) {
+	for name, c := range map[string]struct{ tool, noBuild string }{
+		"a package without tests does not build": {"package main\n\nfunc main() { undefinedName() }\n", "example.com/m/tool"},
+		"every package builds":                   {"package main\n\nfunc main() {}\n", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{
+				"go.mod":             "module example.com/m\n\ngo 1.24\n",
+				"a/a_test.go":        "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n",
+				"tool/main.go":       c.tool,
+				".todd-units/unseen": "",
+			})
+
+			out, err := printed(t, dir)
+
+			var got struct {
+				NoBuild string
+				Units   []struct{ Test string }
+			}
+			if err != nil || json.Unmarshal([]byte(out), &got) != nil {
+				t.Fatalf("run: %v, output %q", err, out)
+			}
+			if got.NoBuild != c.noBuild || (len(got.Units) == 1) != (c.noBuild == "") {
+				t.Errorf("got %+v, want no build of %q, else the one unit", got, c.noBuild)
+			}
+		})
+	}
+}
+
+// fakeGo puts a go command first in PATH that notes its arguments in the file
+// it returns, and for go test runs the shell lines test.
+func fakeGo(t *testing.T, test string) string {
+	t.Helper()
+	bin := t.TempDir()
+	log := filepath.Join(bin, "log")
+	script := "#!/bin/sh\necho \"$*\" >> " + log + "\n[ \"$1\" = test ] || exit 0\n" + test + "\n"
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return log
+}
+
+// A go test that fails and names no build that failed did not tell whether the
+// tree builds: an error with what it printed, and no answer (#2059). Go leaves
+// the field out under GODEBUG=gotestjsonbuildtext=1.
+func TestRunOfAnUnseenTreeWithoutAnAnswer(t *testing.T) {
+	for name, stdout := range map[string]string{
+		"no event":     "",
+		"no field":     `{"Action":"fail","Package":"example.com/m/a"}`,
+		"not an event": "go: no",
+	} {
+		t.Run(name, func(t *testing.T) {
+			fakeGo(t, "echo '"+stdout+"'; echo the reason >&2; exit 1")
+			dir := t.TempDir()
+			writeFiles(t, dir, map[string]string{".todd-units/unseen": ""})
+
+			out, err := printed(t, dir)
+
+			if out != "" || err == nil || !strings.Contains(err.Error(), "exit status 1") || !strings.Contains(err.Error(), "the reason") {
+				t.Errorf("run: %v, output %q; want go test's error with its reason and no output", err, out)
+			}
+		})
+	}
+}
+
+// Without the marker of an unseen tree no go test runs: a normal check does
+// not make the extra build (#2059).
+func TestRunOfASeenTreeMakesNoExtraBuild(t *testing.T) {
+	log := fakeGo(t, "exit 1")
+
+	_, err := printed(t, t.TempDir())
+
+	calls, rerr := os.ReadFile(log)
+	if err != nil || rerr != nil || !strings.HasPrefix(string(calls), "list ") || strings.Contains(string(calls), "test ") {
+		t.Errorf("run: %v, go calls %q (%v); want go list and no go test", err, calls, rerr)
+	}
+}
