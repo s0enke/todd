@@ -293,20 +293,21 @@ func (a adaptive) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
 
 func (adaptive) DepsCommand() []string { return []string{"true"} }
 
-// A start runs only the units that the nearest kept map leaves stale. Its
-// result is that of every unit of the map: a failed one that did not run
-// now makes it red (#2044).
+// A start runs only the units that the nearest kept map leaves stale and those
+// that failed in it (#2095). Its result is that of every unit of the map, also
+// of one that did not run now (#2044).
 func TestBeforeRunsTheStaleUnitsOnly(t *testing.T) {
-	disk := files{"a/calc.toy": add, "a/calc_test.toy": addTest, "b/calc.toy": add, "b/calc_test.toy": addTest}
+	disk := files{"a/calc.toy": add, "a/calc_test.toy": addTest, "b/calc.toy": add, "b/calc_test.toy": addTest, "c/calc.toy": add, "c/calc_test.toy": addTest}
 	edited := maps.Clone(disk)
 	edited["a/calc.toy"] = sub
 	ofA := "package a\nran a/calc.toy 2\npass test_add\n"
-	inA, inB := lang.UnitID{"a", "test_add"}, lang.UnitID{"b", "test_add"}
-	want := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{inA: true, inB: false}}
+	ofB := "package b\nran b/calc.toy 2\nfail test_add\n"
+	inA, inB, inC := lang.UnitID{"a", "test_add"}, lang.UnitID{"b", "test_add"}, lang.UnitID{"c", "test_add"}
+	want := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{inA: true, inB: false, inC: true}}
 	eachVCS(t, disk, func(t *testing.T, root string, vcs vcstest.Memory) {
 		c := ownCache(t)
 		var asked [][]lang.UnitID
-		l := adaptive{full: ofA + "package b\nran b/calc.toy 2\nfail test_add\n", stale: ofA, asked: &asked}
+		l := adaptive{full: ofA + ofB + "package c\nran c/calc.toy 2\npass test_add\n", stale: ofA + ofB, asked: &asked}
 		Before(vcs, l, c, root)
 		fixture.WriteFile(t, filepath.Join(root, "a", "calc.toy"), sub)
 
@@ -318,14 +319,14 @@ func TestBeforeRunsTheStaleUnitsOnly(t *testing.T) {
 		if k := keptOf(root); !maps.Equal(k.record.Files, edited.hashes()) || !maps.Equal(k.units(), want.Units) {
 			t.Errorf("record %v, map %v; want both of the edited disk", k.record, k.cov)
 		}
-		if lines := startLines(t, c); len(lines) != 2 || lines[1]["units"] != 1.0 {
-			t.Errorf("start lines %v, want two, the second of one unit", lines)
+		if lines := startLines(t, c); len(lines) != 2 || lines[1]["units"] != 2.0 {
+			t.Errorf("start lines %v, want two, the second of two units", lines)
 		}
 		if _, again, problem := Before(vcs, l, c, root); again || problem != "" {
 			t.Errorf("started again %v, problem %q; want no third start", again, problem)
 		}
-		if !reflect.DeepEqual(asked, [][]lang.UnitID{nil, {inA}}) {
-			t.Errorf("asked for %v, want every unit, then only a's", asked)
+		if !reflect.DeepEqual(asked, [][]lang.UnitID{nil, {inA, inB}}) {
+			t.Errorf("asked for %v, want every unit, then only a's and b's", asked)
 		}
 	})
 }
