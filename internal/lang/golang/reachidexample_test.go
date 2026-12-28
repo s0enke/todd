@@ -125,6 +125,22 @@ func TestTestIDsOneNameInBothClauses(t *testing.T) {
 	}
 }
 
+// A file that the build leaves out can have another package clause and a test
+// of the same name. An edit of the test that runs changes the id, whatever the
+// other clause is called (#2013).
+func TestReachTestIDsOneNameInAnotherClause(t *testing.T) {
+	for _, other := range []string{"a", "z"} {
+		srcs := map[string]string{
+			"p/a_test.go": "package p\n\nfunc TestA() {}\n",
+			"p/b_test.go": "//go:build ignore\n\npackage " + other + "\n\nfunc TestA() {}\n",
+		}
+		after := maps.Clone(srcs)
+		after["p/a_test.go"] = "package p\n\nfunc TestA() { print() }\n"
+
+		reachChanged(t, reachIDs(t, srcs, testIDFixture), reachIDs(t, after, testIDFixture), []string{"TestA"}, []string{"TestA"})
+	}
+}
+
 // With the ids of the whole package (TestIDs) an Example has its own id too,
 // and an edit of it keeps the ids of the other tests (#2132).
 func TestTestIDsExample(t *testing.T) {

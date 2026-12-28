@@ -27,8 +27,8 @@ import (
 // not resolve, as no package is imported. A //go:linkname directive names
 // a function by its name: then every test's id hashes all test code
 // (TestIDs). An Example is a test here, and its id hashes its expected
-// output too (#2132). Tests of one name in p and p_test share an id, which
-// hashes both. Not ok if a file does not parse.
+// output too (#2132). Tests of one name in two package clauses share an
+// id, which hashes both. Not ok if a file does not parse.
 func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[string]string, bool) {
 	fset := token.NewFileSet()
 	files, shapes := map[string][]*ast.File{}, map[string][]lang.Shape{}
@@ -55,7 +55,7 @@ func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[str
 		return g.TestIDs(all, testOnly), true
 	}
 	ids := map[string]string{}
-	for _, name := range slices.Sorted(maps.Keys(files)) { // p before p_test
+	for _, name := range slices.Sorted(maps.Keys(files)) { // sorted: two clauses can share an id
 		clauseIDs(fset, name, files[name], shapes, testOnly, ids)
 	}
 	return ids, true
@@ -149,7 +149,7 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 				pieces[s.Funcs[test].Body] = true
 			}
 		}
-		// ids[test] is the id of p's test of that name, "" if there is none.
+		// ids[test] is the id from an earlier clause's test of that name, "" if there is none.
 		ids[test] = hash([]byte(ids[test] + strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
 	}
 }
