@@ -396,10 +396,13 @@ func line(to, s string) {
 	}
 	if err := syscall.Mkdir(to+".lost", 0o777); err != nil && err != syscall.EEXIST {
 		_, _ = syscall.Write(2, []byte("todd: can't record what this test reads\n"))
-		syscall.Exit(87)
+		syscall.Exit(` + lostExit + `)
 	}
 }
 `
+
+// lostExit is the exit code of a process that can't write down what it reads.
+const lostExit = "87"
 
 // builder is how the test binaries build.
 type builder struct {
@@ -661,7 +664,7 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		}
 	}
 	u.sets = direct(u.Test, names)
-	u.gone = !names[u.Test]
+	u.gone = !names[u.Test] && strconv.Itoa(test.ProcessState.ExitCode()) != lostExit // else it ended before its test (#2054)
 	byTest, testErr := blocks(u, dir, dirs)
 	byChild, childErr := blocks(u, child, dirs)
 	u.Ran = merged(byTest, byChild)
