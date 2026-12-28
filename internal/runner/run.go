@@ -398,7 +398,7 @@ func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (
 	}
 	LogFailures(l, c.Exec, ran.Stdout)
 	cov, perr := l.ParseUnits(ran.Stdout)
-	if ran.Exit != 0 && perr == nil { // e.g. an exec prefix that printed its error (#2065)
+	if ran.Exit != 0 && !errors.Is(perr, lang.ErrNoBuild) { // e.g. an exec prefix that printed its error (#2065)
 		err = ErrTestCommand{ran.Exit, ran.Stderr}
 	}
 	return nil, ran.TimedOut, err, cov, perr
