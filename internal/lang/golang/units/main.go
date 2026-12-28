@@ -208,10 +208,11 @@ func run(timeout string) error {
 }
 
 // buildsNot is a package of the module that does not build, as go test names
-// its failed build; "" if all build (#2059). It builds what a plain run does,
-// packages without tests and the vet of each included, so both give the same
-// result, and runs no test binary (-exec true). A go test that fails and
-// names no build is an error: it did not tell.
+// its failed build (for a missing module the import that has none); "" if all
+// build (#2059). It builds what a plain run does, packages without tests and
+// the vet of each included, so both give the same result, and runs no test
+// binary (-exec true). A go test that fails and names no build is an error:
+// it did not tell.
 func buildsNot() (string, error) {
 	test := exec.Command("go", "test", "-json", "-run", "^$", "-exec", "true", "./...")
 	var why bytes.Buffer

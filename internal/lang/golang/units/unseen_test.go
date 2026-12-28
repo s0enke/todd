@@ -55,10 +55,31 @@ func TestRunOfAnUnseenTree(t *testing.T) {
 			if err != nil || json.Unmarshal([]byte(out), &got) != nil {
 				t.Fatalf("run: %v, output %q", err, out)
 			}
-			if got.NoBuild != c.noBuild || (len(got.Units) == 1) != (c.noBuild == "") {
-				t.Errorf("got %+v, want no build of %q, else the one unit", got, c.noBuild)
+			if got.NoBuild != c.noBuild || (len(got.Units) == 1 && got.Units[0].Test == "TestA") != (c.noBuild == "") {
+				t.Errorf("got %+v, want no build of %q, else the unit TestA", got, c.noBuild)
 			}
 		})
+	}
+}
+
+// The extra build runs no test binary: a TestMain that leaves a file and
+// fails neither runs nor makes the tree one that does not build.
+func TestRunOfAnUnseenTreeOnlyBuilds(t *testing.T) {
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"go.mod":                "module example.com/m\n\ngo 1.24\n",
+		"a/a_test.go":           "package a\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(*testing.M) {\n\t_ = os.WriteFile(\"ran\", nil, 0o644)\n\tos.Exit(1)\n}\n",
+		".todd-units/unseen":    "",
+		".todd-units/only.json": "[]",
+	})
+
+	out, err := printed(t, dir)
+
+	if err != nil || strings.Contains(out, "NoBuild") {
+		t.Errorf("run: %v, output %q; want the usual answer", err, out)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "a", "ran")); !os.IsNotExist(err) {
+		t.Errorf("TestMain's file: %v, want none", err)
 	}
 }
 
@@ -68,7 +89,7 @@ func fakeGo(t *testing.T, test string) string {
 	t.Helper()
 	bin := t.TempDir()
 	log := filepath.Join(bin, "log")
-	script := "#!/bin/sh\necho \"$*\" >> " + log + "\n[ \"$1\" = test ] || exit 0\n" + test + "\n"
+	script := "#!/bin/sh\necho \"$*\" >> '" + log + "'\n[ \"$1\" = test ] || exit 0\n" + test + "\n"
 	if err := os.WriteFile(filepath.Join(bin, "go"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +117,19 @@ func TestRunOfAnUnseenTreeWithoutAnAnswer(t *testing.T) {
 				t.Errorf("run: %v, output %q; want go test's error with its reason and no output", err, out)
 			}
 		})
+	}
+}
+
+// Output that is no event tells nothing, also of a go test that succeeds.
+func TestRunOfAnUnseenTreeWithUnreadableOutput(t *testing.T) {
+	fakeGo(t, "echo 'go: no'")
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{".todd-units/unseen": ""})
+
+	out, err := printed(t, dir)
+
+	if out != "" || err == nil {
+		t.Errorf("run: %v, output %q; want an error and no output", err, out)
 	}
 }
 
