@@ -39,18 +39,25 @@ type Exec struct {
 	// KillGrace is how long a stopped run's group has between SIGTERM and
 	// SIGKILL; zero is killGrace (#996: a test sets ms).
 	KillGrace time.Duration
+	// PipeGrace is how long Wait keeps a run's pipes open once its process
+	// exited; zero is a second past the kill grace (#1714: a test sets ms).
+	PipeGrace time.Duration
 }
 
 // Graces gives a run's kill grace and how long Wait keeps its pipes open
-// once its process exited (#940): a second past the kill grace, so a
-// stopped run's group gets its SIGKILL before the pipes close. Pinned by
-// TestRunWithinKillsTheGroupBeforeThePipesClose and TestGraces.
+// once its process exited (#940): a second past the kill grace unless
+// PipeGrace is set, so a stopped run's group gets its SIGKILL before the
+// pipes close. Pinned by TestRunWithinKillsTheGroupBeforeThePipesClose and
+// TestGraces.
 func (c Exec) Graces() (kill, pipe time.Duration) {
-	kill = c.KillGrace
+	kill, pipe = c.KillGrace, c.PipeGrace
 	if kill == 0 {
 		kill = killGrace
 	}
-	return kill, kill + time.Second
+	if pipe == 0 {
+		pipe = kill + time.Second
+	}
+	return kill, pipe
 }
 
 // Run runs a test command like runWithin, the watchdog grace on top of
