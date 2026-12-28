@@ -55,14 +55,14 @@ func TestSetByAskingForTheUnmutatedResults(t *testing.T) {
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 			units := []lang.Unit{{Package: ".", Test: "test_add", Elapsed: time.Second, CPU: time.Second}, {Package: ".", Test: "test_sub", Elapsed: time.Second, CPU: 2 * time.Second, Failed: tc.failed}}
 			port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units}, Ran: units}}
-			ask := func() (map[lang.Mutant]bool, []byte, string) {
-				return setByAsking(port, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", extended, nil)
+			ask := func() (map[lang.Mutant]bool, string) {
+				return setByAsking(nil, port, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", extended, nil)
 			}
 
-			set, own, problem := ask()
+			set, problem := ask()
 
-			if problem != tc.problem || own != nil || !reflect.DeepEqual(setIDs(set), tc.set) {
-				t.Errorf("set %v, report %q, problem %q; want %v, none, %q", setIDs(set), own, problem, tc.set, tc.problem)
+			if problem != tc.problem || !reflect.DeepEqual(setIDs(set), tc.set) {
+				t.Errorf("set %v, problem %q; want %v, %q", setIDs(set), problem, tc.set, tc.problem)
 			}
 			var cpu []time.Duration
 			for _, run := range runs {
@@ -75,7 +75,7 @@ func TestSetByAskingForTheUnmutatedResults(t *testing.T) {
 				t.Errorf("the prepare run's log: %v; want none", err)
 			}
 			if tc.problem == "" {
-				if _, _, problem := ask(); problem != "" {
+				if _, problem := ask(); problem != "" {
 					t.Error(problem)
 				}
 			}

@@ -40,7 +40,7 @@ func TestSetByAskingSettlesAFailedResultPlainly(t *testing.T) {
 			units := []lang.Unit{{Package: ".", Test: "test_add", CPU: time.Second, Failed: true}}
 			port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units}, Ran: units}}
 
-			set, _, problem := setByAsking(port, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, nil)
+			set, problem := setByAsking(nil, port, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, nil)
 
 			if problem != tc.problem || !reflect.DeepEqual(setIDs(set), tc.set) {
 				t.Errorf("set %v, problem %q; want %v, %q", setIDs(set), problem, tc.set, tc.problem)

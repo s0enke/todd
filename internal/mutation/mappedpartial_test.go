@@ -59,10 +59,13 @@ func partialRun(l partialReported, full map[string]string, runs *[][]string, rep
 			}
 			return l.ParseSurvivors(b)
 		},
-		setReport: func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, []byte, string) {
+		set: func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string) {
 			*runs = append(*runs, funcs)
 			if problem != "" {
-				return nil, report, problem
+				if report != nil {
+					known(report)
+				}
+				return nil, problem
 			}
 			b := ""
 			for _, f := range funcs {
@@ -73,7 +76,7 @@ func partialRun(l partialReported, full map[string]string, runs *[][]string, rep
 			for _, m := range ms {
 				set[m] = true
 			}
-			return set, nil, ""
+			return set, ""
 		},
 	}
 }

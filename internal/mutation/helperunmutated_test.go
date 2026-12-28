@@ -45,7 +45,7 @@ func TestHelperSetTakesTheUnmutatedValues(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	pl := helperRun{unmutated: unmutated{limit: 24 * time.Second}}
 
-	_, _, _, problem := helperSet(git.Adapter{}, l, l, resolveRun{}, c, parseStatus("e"), root, ".", nil, nil, nil, pl)
+	_, _, problem := helperSet(git.Adapter{}, l, l, resolveRun{}, c, parseStatus("e"), root, ".", nil, nil, nil, pl)
 
 	if problem != "" {
 		t.Fatal(problem)

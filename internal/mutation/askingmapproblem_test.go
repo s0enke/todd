@@ -24,7 +24,7 @@ func TestSetByAskingNothingAfterAMapProblem(t *testing.T) {
 	s := NewSelection(l, c, root, SelectionFacts{MapProblem: "the coverage run failed (exit 1)"})
 	port := &testruntest.Maps{}
 
-	set, _, problem := setByAsking(port, git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, nil)
+	set, problem := setByAsking(nil, port, git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, nil)
 
 	if problem != "" || !reflect.DeepEqual(setIDs(set), []string{"w1"}) {
 		t.Errorf("set %v, problem %q; want w1 and none", setIDs(set), problem)

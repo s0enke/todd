@@ -24,6 +24,5 @@ func setByAnswering(l lang.Language, s Selection, c runner.Config, parse func([]
 		units[i].CPU = time.Second
 	}
 	port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: map[string]string{pkg: pkg}, Units: units}}}
-	set, _, problem := setByAsking(port, git.Adapter{}, l, s, c, parse, root, pkg, files, funcs)
-	return set, problem
+	return setByAsking(nil, port, git.Adapter{}, l, s, c, parse, root, pkg, files, funcs)
 }
