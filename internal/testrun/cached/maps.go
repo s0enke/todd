@@ -113,6 +113,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	if !all {
 		var stale staleness
 		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left staleness) {
+			from.Map = covcache.Forget(from.Map, covcache.Gone(from, s.Now)) // a deleted test tells nothing about who reads a file (#1528)
 			left.units, left.by, left.every = covcache.StaleWith(from, s.Now, s.Dir, s.Standing, s.Conversions) // an unseen file through standing lines (#920)
 			return left
 		})
