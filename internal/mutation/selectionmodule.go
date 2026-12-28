@@ -30,9 +30,6 @@ type SelectionFacts struct {
 	// the same listing (ListReachBuiltBy); only these can leave a key. nil:
 	// unknown, so none does.
 	Built map[string]bool
-	// Embedded are the units covering each file of Map.Unseen, from
-	// covcache.EmbeddedUnits (#1913); a file with no entry has no answer.
-	Embedded map[string][]lang.Unit
 	// MapTree are the hashes of the files of the tree Map was made on
 	// (covcache's Tree.Files); a reach needs the tests there to be the
 	// tests now. nil: unknown, so no reach.
@@ -133,19 +130,13 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 // keeps the whole tree's key: its tests are where end-to-end tests start
 // the project's programs, which they don't link. It is nil too if the
 // tests run code they don't link, as a program they start: a unit of pkg
-// ran a file outside the reach, or the map has a file only a copy runs
-// that Embedded has no answer for (#1913), if the map's units ran other
-// tests than those in the reach now, and if a unit of pkg may have read
-// every file (#1528) or failed while mapped, which covers every line.
+// ran a file outside the reach, or the map has files only a copy runs,
+// if the map's units ran other tests than those in the reach now, and if
+// a unit of pkg may have read every file (#1528).
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	dirs, ok := s.f.Reach[pkg]
-	if !ok || pkg == "." {
+	if !ok || pkg == "." || len(s.f.Map.Unseen) > 0 {
 		return nil
-	}
-	for _, f := range s.f.Map.Unseen {
-		if _, ok := s.f.Embedded[f]; !ok {
-			return nil
-		}
 	}
 	if !s.testsMapped(dirs) { // the map's units ran other tests
 		return nil
@@ -155,7 +146,7 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		if !runs(u.Package) {
 			continue
 		}
-		if u.Failed || u.Read != nil && u.Read.All { // it may have read any file (#1528)
+		if u.Read != nil && u.Read.All { // it may have read any file (#1528)
 			return nil
 		}
 		for _, b := range u.Ran {
