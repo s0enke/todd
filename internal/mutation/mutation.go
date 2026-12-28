@@ -512,7 +512,8 @@ type helperRun struct {
 
 	// known takes the helper's report as it read, once, before the reruns
 	// alone of its timed-out and unconfirmed mutants: they may wait for the
-	// package slots and be cut off (#2141). nil: nobody asks for it.
+	// package slots and be cut off (#2141). A report with no such mutant is
+	// not given: the run ends at once. nil: nobody asks for it.
 	known func(report []byte)
 }
 
@@ -743,7 +744,7 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 	var done map[string][]byte
 	if problem == "" {
 		s := logPassOneStats(po, b, c, pkg, ms)
-		if pl.known != nil {
+		if pl.known != nil && rerunsFollow(l, b, s.TimedOut) {
 			pl.known(b)
 		}
 		done, problem = timedOutAlone(vcs, l, po, c, root, pkg, files, funcs, por, s.TimedOut)
@@ -756,6 +757,21 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 	}
 	set, problem = Parse(parse, b)
 	return set, b, problem
+}
+
+// rerunsFollow says whether helperSet reruns a mutant of the helper's report
+// b alone: one of timedOut (timedOutAlone) or an unconfirmed one
+// (resolvedWith).
+func rerunsFollow(l lang.Language, b []byte, timedOut []lang.Mutant) bool {
+	if len(timedOut) > 0 {
+		return true
+	}
+	r, ok := l.(lang.Resolver)
+	if !ok {
+		return false
+	}
+	unconfirmed, _ := r.ParseUnconfirmed(b) // unreadable: resolvedWith reruns none
+	return len(unconfirmed) > 0
 }
 
 // helperRunOf is the pass-one helper's run of pl, with listingBytes the
