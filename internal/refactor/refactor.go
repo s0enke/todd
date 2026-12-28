@@ -426,7 +426,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	after[file] = content
 	var missed []lang.Mutant
 	if problem == "" {
-		reach, built := mutation.ListReachBuiltBy(vcs, l, c, root, file, content, slices.Collect(maps.Keys(targets)))
+		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
 		sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content, Reach: reach, Built: built}) // the map above, not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
 		// tests are not the edited ones.

@@ -30,7 +30,7 @@ func Of(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content strin
 		// The mutants are of the tree before the edit: its map chooses their
 		// tests. No map: the selection logs the whole package and why (#1326).
 		before, mapProblem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, nil)
-		reach, built := mutation.ListReachBuiltBy(vcs, l, c, root, file, content, slices.Collect(maps.Keys(targets)))
+		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
 		sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: before, File: file, Content: content, MapProblem: mapProblem, Reach: reach, Built: built})
 		// Pass one through the detection map (#660): the old tests' answers
 		// hold while only test code elsewhere changed, or code outside the

@@ -217,6 +217,8 @@ type listedPackage struct {
 	Match, Deps, Imports, TestImports, XTestImports []string
 	GoFiles, CgoFiles, TestGoFiles, XTestGoFiles    []string
 	InvalidGoFiles                                  []string
+	IgnoredGoFiles, IgnoredOtherFiles               []string
+	SFiles, SwigFiles, SwigCXXFiles                 []string
 	EmbedFiles, TestEmbedFiles, XTestEmbedFiles     []string
 	Error                                           *struct{}
 }

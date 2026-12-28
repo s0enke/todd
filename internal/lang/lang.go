@@ -334,14 +334,15 @@ type TestDepDirser interface {
 	// each code file one of those packages or the tests embed, the dir of
 	// the package that compiles it and of all that one links, and so on for
 	// what these embed: a test may run a copy of it (#1913). nil: unknown,
-	// as no listed package compiles such a file, or the list lacks one of
-	// those packages or has an error for it.
+	// as no listed package compiles such a file, the list lacks one of
+	// those packages or has an error for it, or a build of one may take in
+	// files the list does not tell (#1391).
 	TestDepDirs(stdout []byte, dir string) (map[string]bool, error)
 }
 
 // BuiltFileser is an adapter whose package list says which of the
-// project's files a build of its listed packages compiles (#1389): only
-// those can leave a detection map answer's key.
+// project's files a build of its listed packages compiles (#1389): of the
+// production files, only those can leave a detection map answer's key.
 type BuiltFileser interface {
 	// BuiltFiles reads DepsCommand's stdout: the files, relative to the
 	// project root, that its listed packages in the project compile.

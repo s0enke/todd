@@ -19,7 +19,7 @@ func TestTestDepDirsOfEmbeddedGoFiles(t *testing.T) {
 {"ImportPath": "m/calc/page", "Dir": "/m/calc/page", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["page.go"]}
 {"ImportPath": "m/shop", "Dir": "/m/shop", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["shop.go"], "Deps": ["m/calc"]}
 {"ImportPath": "m/in", "Dir": "/m/in", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["in.go"], "TestEmbedFiles": ["prog/main.go"]}
-{"ImportPath": "m/in/prog", "Dir": "/m/in/prog", "Module": {"Dir": "/m"}, "Match": ["./..."], "CgoFiles": ["main.go"]}
+{"ImportPath": "m/in/prog", "Dir": "/m/in/prog", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["main.go"]}
 {"ImportPath": "m/ex", "Dir": "/m/ex", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["ex.go"], "XTestEmbedFiles": ["prog/main.go"]}
 {"ImportPath": "m/ex/prog", "Dir": "/m/ex/prog", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["main.go"]}
 {"ImportPath": "m/user", "Dir": "/m/user", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["user.go"], "Deps": ["m/ex", "m/in"]}

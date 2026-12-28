@@ -134,9 +134,12 @@ func (Toy) UnitResults(stdout []byte) map[lang.UnitID]bool {
 //
 // What a test read is what its trace names, with that of its test file's top
 // level (a file of its own, .top): a "read <file>" record per word that is a
-// file, a "listed <dir>" record per word that is a dir (#1391). The trace
-// names neither the file of an input redirect nor the dir after a cd, so a
-// file with one gives an "untold <file>" record. Not seen: a file that was
+// file, a "listed <dir>" record per word that is a dir (#1391). A sourced
+// file is no read one if it is the test file or one that has a source line
+// for it, which the listing names (DepsCommand). The trace names neither the
+// file of an input redirect nor the dir after a cd, so a file with one gives
+// an "untold <file>" record, as does a word with ".." in it that names a
+// file or dir: it is not its path. Not seen: a file that was
 // not there, and one a glob would match later.
 const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
 toy_trace=.todd-toy-trace
@@ -146,12 +149,13 @@ tracing() { set +x; exec 3>"$toy_trace/$toy_t$1"; BASH_XTRACEFD=3; export BASH_E
 traced() {
 	echo "took $((${EPOCHREALTIME/./} - ${toy_s/./}))"
 	sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$toy_t" | sort -u
-	sed 's/^++*[^ ]* \(\. \)\{0,1\}//' "$toy_trace/$toy_t.top" "$toy_trace/$toy_t" | tr " \t\"'=" '\n' | sort -u | while read -r toy_w; do
+	sed 's/^++*[^ ]* //; s/^\. /:/' "$toy_trace/$toy_t.top" "$toy_trace/$toy_t" | tr " \t\"'=" '\n' | sort -u | while read -r toy_w; do
+		toy_src=; [ "${toy_w#:}" = "$toy_w" ] || { toy_w=${toy_w#:}; [ "$toy_w" != "./$toy_f" ] && ! grep -qxF ". $toy_w" "$toy_f" || toy_src=1; }
 		toy_w=${toy_w%/}; [ "$toy_w" = "$PWD" ] && toy_w=.
 		toy_w=${toy_w#"$PWD"/}; toy_w=${toy_w#./}
-		case $toy_w in ''|/*|..*|"$toy_trace"*) continue ;; esac
+		case $toy_w in *..*) [ -e "$toy_w" ] && echo "untold $toy_w"; continue ;; ''|/*|"$toy_trace"*) continue ;; esac
 		if [ -d "$toy_w" ]; then echo "listed $toy_w"; elif [ -f "$toy_w" ]; then
-			echo "read $toy_w"
+			[ -n "$toy_src" ] || echo "read $toy_w"
 			grep -qE '<|(^|[^A-Za-z0-9_])(cd|pushd) ' "$toy_w" && echo "untold $toy_w"
 		fi
 	done | sort -u

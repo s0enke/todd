@@ -96,7 +96,7 @@ type mappedRuns struct {
 	none   func(pkg string, names []string) bool
 	reach  func(pkg string) map[string]bool
 	built  map[string]bool
-	reads  func(pkg, path string) bool
+	reads  func(pkg string) map[string]bool
 	mapped func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
@@ -128,7 +128,8 @@ func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		if mapped {
 			pc, pp := oc, production
 			if dirs := r.reach(pkg); dirs != nil { // a file that leaves is no input (#1389), the edit's too, unless a test read it (#1528)
-				out := func(path string) bool { return leaves(l, r.built, dirs, path) && !r.reads(pkg, path) }
+				read := r.reads(pkg)
+				out := func(path string) bool { return leaves(l, r.built, dirs, path) && !read[path] }
 				pc, pp = oc.Production(out), maps.Clone(production)
 				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
 			}

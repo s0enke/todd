@@ -12,7 +12,8 @@ import (
 )
 
 // Each unit of the coverage map says which files it read and which dirs it
-// listed: those its trace names, also at its test file's top (#1391). It
+// listed: those its trace names, also at its test file's top, but not the
+// test file and the code it sources, which are its build (#1391). It
 // can't tell for a test whose files use an input redirect or a cd: the trace
 // does not name what they read.
 func TestUnitsRead(t *testing.T) {
@@ -49,10 +50,10 @@ func TestUnitsRead(t *testing.T) {
 		got[u.Test] = u.Read
 	}
 	want := map[string]*lang.Reads{
-		"test_text":     {Files: []string{"calc.toy", "calc_test.toy", "q/q.toy", "top.txt"}},
-		"test_add":      {Files: []string{"calc.toy", "calc_test.toy", "top.txt"}},
-		"test_list":     {Files: []string{"calc.toy", "calc_test.toy", "top.txt"}, Dirs: []string{"q"}},
-		"test_root":     {Files: []string{"calc.toy", "calc_test.toy", "top.txt"}, Dirs: []string{"."}},
+		"test_text":     {Files: []string{"q/q.toy", "top.txt"}},
+		"test_add":      {Files: []string{"top.txt"}},
+		"test_list":     {Files: []string{"top.txt"}, Dirs: []string{"q"}},
+		"test_root":     {Files: []string{"top.txt"}, Dirs: []string{"."}},
 		"test_redirect": nil,
 		"test_cd":       nil,
 	}

@@ -45,7 +45,6 @@ func (r readsKnown) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // production change outside it keeps them.
 func TestOfKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	old := ". ./calc/calc.toy\ntest_e2e() {\n\tadd 2 3\n}\n"
 	root := fixture.Committed(t, map[string]string{
 		"calc/calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
@@ -54,7 +53,7 @@ func TestOfKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 		"other/other.toy":    "one() {\n\techo 1\n}\n",
 	})
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	add := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
 		if _, problem := Of(git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", old+"test_more() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"); problem != "" {

@@ -1,8 +1,12 @@
 package mutation
 
 import (
+	"maps"
 	"os"
+	"path/filepath"
+	"slices"
 
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -15,6 +19,18 @@ import (
 func ListReachBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) map[string]map[string]bool {
 	reach, _ := ListReachBuiltBy(vcs, l, c, root, file, content, dirs)
 	return reach
+}
+
+// ListReachOfTargets is ListReachBuiltBy for the package dirs of targets,
+// with the test file file edited; nil, without a listing, if none of them
+// can have a reach's key (reachDirs): the root package never has it, nor
+// does file's, whose tests the map ran before the edit.
+func ListReachOfTargets(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, targets map[string]cycle.Target) (reach map[string]map[string]bool, built map[string]bool) {
+	dirs := slices.Collect(maps.Keys(targets))
+	if !slices.ContainsFunc(dirs, func(d string) bool { return d != "." && d != filepath.Dir(file) }) {
+		return nil, nil
+	}
+	return ListReachBuiltBy(vcs, l, c, root, file, content, dirs)
 }
 
 // ListReachBuiltBy is ListReachBy with the files a build of the listed

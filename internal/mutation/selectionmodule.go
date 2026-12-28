@@ -130,8 +130,9 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 // ran a file outside the reach, or failed while mapped, so what it ran is
 // unknown (#1913), if the map's units ran other tests than those in the
 // reach now, and if what pkg's tests read is unknown (#1391): a unit of pkg
-// can't tell or may have read every file (#1528), or the map has none. What
-// a copy of an embedded file runs is in the reach (lang.TestDepDirser).
+// can't tell or may have read every file (#1528), it listed a dir or its
+// record may be out of date (dataOnly), or the map has none. What a copy of
+// an embedded file runs is in the reach (lang.TestDepDirser).
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	dirs, ok := s.f.Reach[pkg]
 	if !ok || pkg == "." {
@@ -146,7 +147,7 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		if !runs(u.Package) {
 			continue
 		}
-		if u.Failed || u.Read == nil || u.Read.All { // it may have run (#1913) or read (#1528) any file
+		if u.Failed || u.Read == nil || u.Read.All || len(u.Read.Dirs) > 0 { // it may have run (#1913) or read (#1528) any file
 			return nil
 		}
 		for _, b := range u.Ran {
@@ -156,20 +157,43 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		}
 		known = dirs
 	}
+	if known != nil && !s.dataOnly(s.reads(pkg)) {
+		return nil
+	}
 	return known
 }
 
-// reads says whether a unit of package dir pkg read the file path, or
-// listed or asked for a dir above it (#1528); the root is always there, so
-// only its listing counts. pkg has reach dirs, so each of its units can
-// tell what it read.
-func (s Selection) reads(pkg, path string) bool {
+// reads are the names the units of package dir pkg opened or asked for
+// (#1528). Each of its units can tell.
+func (s Selection) reads(pkg string) map[string]bool {
 	runs := runsIn(s.f.Map, pkg, s.l)
-	above := func(name string) bool { return name == path || strings.HasPrefix(path, name+"/") }
-	return slices.ContainsFunc(s.f.Map.Units, func(u lang.Unit) bool {
-		return runs(u.Package) &&
-			(slices.Contains(u.Read.Dirs, ".") || slices.ContainsFunc(slices.Concat(u.Read.Files, u.Read.Dirs, u.Read.Stats), above))
-	})
+	out := map[string]bool{}
+	for _, u := range s.f.Map.Units {
+		if runs(u.Package) {
+			for _, name := range slices.Concat(u.Read.Files, u.Read.Stats) {
+				out[name] = true
+			}
+		}
+	}
+	return out
+}
+
+// dataOnly says whether each of names, but the root, is a data file or a
+// manifest that may be missing. Only a changed data file re-runs its
+// readers (#1528): a test that read code as text, or asked for a dir, whose
+// code files come and go, may read other files now than its record says
+// (#1391). A name that is gone may have been a dir.
+func (s Selection) dataOnly(names map[string]bool) bool {
+	for name := range names {
+		if name == "." || filepath.Base(name) == s.l.Manifest() {
+			continue
+		}
+		info, err := os.Stat(filepath.Join(s.root, name))
+		if err != nil || info.IsDir() || s.l.Classify(name) != lang.Other {
+			return false
+		}
+	}
+	return true
 }
 
 // passes says whether u's test may run: every one, or only those of
