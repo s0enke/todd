@@ -7,8 +7,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// A stale reader is the map's own unit, with what it ran and how long: the
-// run is weighed by them (#1528).
+// A stale reader is the map's own unit, with what it ran and how long, not
+// its name alone (#1528).
 func TestStaleReaderIsTheMapsUnit(t *testing.T) {
 	tree := func(data string) Tree {
 		return Tree{Files: map[string]string{"p/p.s": "h", "p/data/x": data}}
