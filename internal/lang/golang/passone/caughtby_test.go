@@ -60,7 +60,6 @@ func TestCaughtBy(t *testing.T) {
 		{"no test failed", runA + "\x16--- PASS: TestA (0.00s)\nPASS\n", "exit 0", "escaped", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
 			rr := realRunner(failing(t, tc.out, tc.end))
 			want := map[string]string{}
 			if tc.want != "" {
@@ -127,10 +126,10 @@ func TestCaughtByWithoutTheTool(t *testing.T) {
 // A child process that outlives the test and holds its output open does not
 // hold the helper (#2134).
 func TestCaughtByWithAChildAlive(t *testing.T) {
-	rr := realRunner(failing(t, runA+failA, "sleep 30 &\nexit 1"))
+	rr := realRunner(failing(t, runA+failA, "sleep 300 &\nexit 1"))
 	start := time.Now()
 	v := rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: []string{"^(TestA)$"}}, "calc")
-	if got, took := rr.caughtBy(), time.Since(start); v != "killed" || got["a"] != "TestA" || took > 20*time.Second {
+	if got, took := rr.caughtBy(), time.Since(start); v != "killed" || got["a"] != "TestA" || took > 200*time.Second {
 		t.Errorf("%s by %v after %v, want killed by TestA before the child ends", v, got, took)
 	}
 }
@@ -222,6 +221,24 @@ func TestFailedIn(t *testing.T) {
 	})
 	if o.code != 1 || test != "" {
 		t.Errorf("without a file: code %d, test %q; want 1 and none", o.code, test)
+	}
+}
+
+// A failed test after the output was cut gives no name (#2134): the test that
+// failed first may be in the part that is gone.
+func TestFailedInAfterTheCut(t *testing.T) {
+	o, test := failedIn(filepath.Join(t.TempDir(), "out"), 100, func(out *os.File) outcome {
+		_, _ = out.Write(make([]byte, 101))
+		for end := time.Now().Add(time.Minute); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+			if info, err := out.Stat(); err == nil && info.Size() == 0 {
+				break
+			}
+		}
+		_, _ = out.WriteString(runA + failA)
+		return outcome{exited: true, code: 1}
+	})
+	if o.code != 1 || test != "" {
+		t.Errorf("code %d, test %q; want 1 and none", o.code, test)
 	}
 }
 

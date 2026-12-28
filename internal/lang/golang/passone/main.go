@@ -780,7 +780,7 @@ func realRunner(root string) runner {
 	// The wall and CPU time of each mutant's test runs since used was last
 	// asked for it (#1499), and whether the idle cut ended the last of them
 	// (#1918), and the test that failed first in it (#2134); metered is
-	// runBinCPU, cut when idle at m's cut point, that adds a run of m to them.
+	// runBinTo, cut when idle at m's cut point, that adds a run of m to them.
 	type times struct{ wall, cpu time.Duration }
 	runs := map[int]times{}
 	cuts := map[int]bool{}
