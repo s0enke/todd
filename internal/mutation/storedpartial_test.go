@@ -266,6 +266,29 @@ func TestAMutantRunsAgainstNoTestOutsideTheRun(t *testing.T) {
 	}
 }
 
+// A unit that failed while it was mapped covers every line, but no function
+// chooses it, so the run did not check it without a mutant (#2135). A mutant
+// that needs a test outside the run does not run against that unit's test.
+func TestAMutantRunsAgainstNoFailedUnitOutsideTheRun(t *testing.T) {
+	root := t.TempDir()
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), spareCalc)
+	slow := lang.Unit{Package: ".", Test: "test_slow", Failed: true}
+	old := lang.Unit{Package: ".", Test: "test_old", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}}
+	for _, units := range [][]lang.Unit{{old, slow}, {slow}} {
+		pl := helperRun{
+			tests: []string{"test_old"}, selected: true,
+			cov:    lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units},
+			spared: spared{only: map[string][]string{"calc.toy:2": {"test_new"}}},
+		}
+
+		por, problem := helperRunOf(git.Adapter{}, sparing{}, runner.Config{}, root, ".", nil, []byte("killed calc.toy 2 \tx=$1\n"), pl)
+
+		if problem != "" || len(por.Mutants) != 1 || !slices.Equal(por.Mutants[0].Tests, []string{"test_old"}) {
+			t.Errorf("%d units: problem %q, mutants %+v; want one against test_old", len(units), problem, por.Mutants)
+		}
+	}
+}
+
 // A new test counts as known to the map only by a unit of its own package
 // (#2135): a test of that name elsewhere is another test. A unit of a data set
 // makes its test known.

@@ -46,6 +46,27 @@ func (sp spared) within(tests []string) spared {
 	return spared{kept: sp.kept, only: only}
 }
 
+// inRun is pm with only those of its tests that a run of tests (nil: every
+// test) has. The plan can hold another one: a unit that failed while it was
+// mapped covers every line, but the run did not check its test without a
+// mutant. With none left, pm has the tests and the limits of the run.
+func inRun(pm lang.PassOneMutant, tests []string) lang.PassOneMutant {
+	if tests == nil {
+		return pm
+	}
+	var own []string
+	for _, t := range pm.Tests {
+		if slices.Contains(tests, t) || slices.Contains(tests, lang.TopTest(t)) {
+			own = append(own, t)
+		}
+	}
+	if len(own) == 0 {
+		own, pm.Limit, pm.CPULimit = tests, 0, 0
+	}
+	pm.Tests = own
+	return pm
+}
+
 // sameTest says whether test names a and b mean the same test: one name, or a
 // test and one of its data sets. Two data sets are two tests.
 func sameTest(a, b string) bool {

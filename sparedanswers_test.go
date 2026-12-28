@@ -2,6 +2,7 @@ package todd_test
 
 import (
 	"bytes"
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -70,7 +71,8 @@ func (r helpedRun) Mutation(dir string, funcs []string) ([]string, string) {
 		all += pm.Mutant.ID + " "
 	}
 	script := ": > " + report + "\n"
-	for tests, of := range ids {
+	for _, tests := range slices.Sorted(maps.Keys(ids)) {
+		of := ids[tests]
 		argv, out := r.TestsMutation(dir, funcs, strings.Fields(tests), 0)
 		script += quoted(argv) + "\n" +
 			"awk -v ids=" + quoted([]string{of}) + ` 'index(ids, " " $2 ":" $3 " ")' ` + out + " >> " + report + "\n" +
@@ -94,7 +96,8 @@ func quoted(argv []string) string {
 // function has three mutants (lines 3, 4 and 6); a function of the corpus has
 // one, so its runs are never partial.
 func TestPartialRunsEqualWholeRuns(t *testing.T) {
-	t.Parallel()
+	t.Setenv("HOME", t.TempDir()) // the coverage maps go to the user's cache
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const (
 		plus      = "test_plus() {\n\t[ \"$(sign 1)\" = plus ]\n}\n"
 		plusRuns  = "test_plus() {\n\tsign 1 > /dev/null\n}\n"
@@ -108,7 +111,7 @@ func TestPartialRunsEqualWholeRuns(t *testing.T) {
 		"sign_test.toy": ". ./sign.toy\n" + plus,
 	})
 	kept := runner.LoadConfig()
-	kept.Cache = t.TempDir()
+	kept.Cache, kept.PassOne = t.TempDir(), true
 	for _, step := range []struct {
 		does, tests string
 		undetected  []string
@@ -123,7 +126,7 @@ func TestPartialRunsEqualWholeRuns(t *testing.T) {
 	} {
 		write(t, filepath.Join(dir, "sign_test.toy"), ". ./sign.toy\n"+step.tests)
 		empty := runner.LoadConfig()
-		empty.Cache = t.TempDir()
+		empty.Cache, empty.PassOne = t.TempDir(), true
 		empty.Outcomes = &runner.OutcomeCache{Lang: l, Root: dir}
 		kept.Outcomes = &runner.OutcomeCache{Lang: l, Root: dir}
 		cov, problem := testrun.UnitsMap(runner.Maps(gitAdapter, l, empty), dir, nil)

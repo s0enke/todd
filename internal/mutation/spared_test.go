@@ -75,6 +75,30 @@ func TestSparedWithin(t *testing.T) {
 	}
 }
 
+// A mutant keeps only the planned tests that the run has, at its limits; with
+// none left, it has the tests and the limits of the run (#2135). A test of the
+// run has its data sets.
+func TestInRun(t *testing.T) {
+	planned := func(tests ...string) lang.PassOneMutant {
+		return lang.PassOneMutant{Tests: tests, Limit: time.Second, CPULimit: time.Minute}
+	}
+	run := []string{"TestOld", "TestTable"}
+	for _, tc := range []struct {
+		name     string
+		tests    []string
+		pm, want lang.PassOneMutant
+	}{
+		{"one outside", run, planned("TestOld", "TestSlow"), planned("TestOld")},
+		{"a data set of a test of the run", run, planned("TestTable/a"), planned("TestTable/a")},
+		{"all outside", run, planned("TestSlow"), lang.PassOneMutant{Tests: run}},
+		{"a run of every test", nil, planned("TestSlow"), planned("TestSlow")},
+	} {
+		if got := inRun(tc.pm, tc.tests); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
+		}
+	}
+}
+
 // A run that is spared something has another store key than a whole run and
 // than a run that is spared something else (#2135).
 func TestSparedKey(t *testing.T) {

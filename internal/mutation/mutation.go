@@ -840,7 +840,9 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 	}
 	sp := pl.spared.within(por.Tests)
 	for i, pm := range por.Mutants {
-		por.Mutants[i] = sp.narrowed(pm, mapped)
+		if _, open := pl.spared.only[pm.Mutant.ID]; open {
+			por.Mutants[i] = sp.narrowed(inRun(pm, por.Tests), mapped)
+		}
 	}
 	return por, ""
 }
