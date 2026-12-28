@@ -22,7 +22,8 @@ const seenFile = "seen-tree.json"
 
 // Before is asked before a judgement: if the code on disk is neither the seen
 // tree nor the tree of the record, or no record loads, it starts. A start is
-// one coverage run, of the units the nearest kept map leaves stale; the
+// one coverage run, of the units the nearest kept map leaves stale, also if
+// that is none: the run tells whether the tree builds (#2065). The
 // record, the map beside it and the seen tree are then of the tree on disk,
 // whatever the result, which is s. Without a start s is the zero State. A run
 // that did not take place is a problem and no start: nothing is written.
@@ -38,7 +39,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		}
 		cause = "unseen tree"
 	}
-	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root})
+	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root, Unseen: true})
 	if a.Problem != "" && a.Cause == "" {
 		return judge.State{}, false, a.Problem
 	}

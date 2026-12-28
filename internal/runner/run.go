@@ -403,13 +403,14 @@ func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (
 
 // once is units without repeats, in their order, and without a data set of
 // a unit listed too (#816): that one runs it, by Forget's prefix rule. A
-// package listed whole (test "") runs every unit of it.
+// package listed whole (test "") runs every unit of it. Nil (every unit)
+// stays nil, and an empty list (none) stays empty.
 func once(units []lang.Unit) []lang.Unit {
 	listed := map[lang.UnitID]bool{}
 	for _, u := range units {
 		listed[lang.UnitID{u.Package, u.Test}] = true
 	}
-	var out []lang.Unit
+	out := units[:0:0] // no capacity: an append never writes to the caller's array
 	seen := map[lang.UnitID]bool{}
 	for _, u := range units {
 		k := lang.UnitID{u.Package, u.Test}

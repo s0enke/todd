@@ -88,6 +88,11 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	start := time.Now()
 	s, problem := m.Scan(q)
 	if problem != "" {
+		if q.Unseen { // the run may tell why, as a fact about the tree
+			if a := m.Inner.Units(q.Root, q.Files, []lang.Unit{}); a.Cause != "" {
+				return a
+			}
+		}
 		return testrun.MapA{Problem: problem}
 	}
 	if m.Flight == nil {
@@ -139,7 +144,10 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 			}
 		}
 	}
-	if !all && len(only) == 0 {
+	if len(only) == 0 {
+		only = []lang.Unit{} // none: nil is every unit
+	}
+	if !all && len(only) == 0 && !q.Unseen {
 		moved := covcache.Moved(kept.Map, kept.Tree, s.Now)
 		_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: moved}) // the map of now: of HEAD if clean (#194)
 		return testrun.MapA{Map: moved, Ran: withTaken(nil, moved, taken)}
