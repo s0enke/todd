@@ -47,9 +47,10 @@ func TestTestAddAfterAnUnrelatedProductionChangeHits(t *testing.T) {
 	}
 }
 
-// An embedded file that p's test reads changes so that the test stops
-// checking: p's kept answers no longer hold, and an edit that weakens the
-// only other check of p is denied (#1391, #1913).
+// A file that a package linked by p's test embeds changes so that the test
+// stops checking: p's kept answers no longer hold, and an edit that weakens
+// the only other check of p is denied (#1391, #1913). The file is outside
+// p's folder: one below it stays in the key as the test runs there (#1528).
 func TestEmbeddedFileChangeEndsTheAnswersOfItsPackage(t *testing.T) {
 	t.Parallel()
 	e2e := func(check string) string {
@@ -57,17 +58,18 @@ func TestEmbeddedFileChangeEndsTheAnswersOfItsPackage(t *testing.T) {
 	}
 	const tool = "package tool\n\nfunc One() int { return 1 }\n"
 	step := reachSteps(t, map[string]string{
-		"go.mod":              "module example.com/m\n\ngo 1.24\n",
-		"p/p.go":              "package p\n\nfunc Double(n int) int { return 2 * n }\n",
-		"p/p_test.go":         "package p\n\nimport (\n\t_ \"embed\"\n\t\"strings\"\n\t\"testing\"\n)\n\n//go:embed tool/tool.go\nvar src string\n\nfunc TestDouble(t *testing.T) {\n\tif got := Double(3); strings.Contains(src, \"strict\") && got != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n",
-		"p/tool/tool.go":      "// Package tool is strict.\n" + tool,
-		"p/tool/tool_test.go": "package tool\n\nimport \"testing\"\n\nfunc TestOne(t *testing.T) {\n\tif One() != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n",
-		"e2e/e2e_test.go":     e2e("p.Double(3) != 6 {\n\t\tt.Fatal(\"want 6\")"),
+		"go.mod":                  "module example.com/m\n\ngo 1.24\n",
+		"p/p.go":                  "package p\n\nfunc Double(n int) int { return 2 * n }\n",
+		"p/p_test.go":             "package p\n\nimport (\n\t\"strings\"\n\t\"testing\"\n\n\t\"example.com/m/rules\"\n)\n\nfunc TestDouble(t *testing.T) {\n\tif got := Double(3); strings.Contains(rules.Src, \"strict\") && got != 6 {\n\t\tt.Fatal(\"want 6\")\n\t}\n}\n",
+		"rules/rules.go":          "package rules\n\nimport _ \"embed\"\n\n// Src is the tool's code.\n//\n//go:embed tool/tool.go\nvar Src string\n",
+		"rules/tool/tool.go":      "// Package tool is strict.\n" + tool,
+		"rules/tool/tool_test.go": "package tool\n\nimport \"testing\"\n\nfunc TestOne(t *testing.T) {\n\tif One() != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n",
+		"e2e/e2e_test.go":         e2e("p.Double(3) != 6 {\n\t\tt.Fatal(\"want 6\")"),
 	})
 	if got, lines := step("e2e/e2e_test.go", e2e("p.Double(3) != 6 {\n\t\tt.Fatal(\"Double(3) should be 6\")")); got.Verdict != "allow" || !slices.Contains(lines, "store miss reach") {
 		t.Fatalf("another message: got %+v, store lines %v; want allow and a miss of the reach's key", got, lines)
 	}
-	if got, _ := step("p/tool/tool.go", "// Package tool is lenient.\n"+tool); got.Verdict != "allow" {
+	if got, _ := step("rules/tool/tool.go","// Package tool is lenient.\n"+tool); got.Verdict != "allow" {
 		t.Fatalf("the embedded file's change: got %+v, want allow", got)
 	}
 
