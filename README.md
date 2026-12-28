@@ -108,7 +108,7 @@ A test edit can be judged by the mutants of every package its tests ran. The `to
 - `changed-tests-since`: the tests changed since the last green are judged, also when a production edit is about to move the last green;
 - `weakened`: the tests are red after the edit.
 
-For a language whose mutation report names the test that caught a mutant (the toy language only, so far), a `detection map` line for each package counts mutants:
+For a language that gives each test an id and whose mutation report names the test that caught a mutant, a `detection map` line for each package counts mutants. No shipped language logs this line yet: Go and PHP do not name the test, and the toy language has no test ids. The counts are:
 - `kept`: the function's stored answer still holds;
 - `again`: there is a stored answer but it no longer holds, so the function runs again;
 - `unnamed`: of those kept or run now, the ones caught by a test the report does not name, so the answer holds only while all the tests stay the same.
