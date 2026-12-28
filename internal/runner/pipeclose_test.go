@@ -70,7 +70,9 @@ func appears(path string) bool {
 // return finds the pipe closed.
 func TestRunWithinReturnsOnceThePipesClose(t *testing.T) {
 	dir := t.TempDir()
-	e := Exec{Env: []string{"TODD_PIPE_WRITER=" + dir}, After: afterHolderNoted(t, filepath.Join(dir, "pid")), KillGrace: 100 * time.Millisecond} // a short wait (#996)
+	// A short wait (#996, #1714). The pipe grace stays well past the kill
+	// grace: a run that returned at its SIGKILL would leave the pipe open.
+	e := Exec{Env: []string{"TODD_PIPE_WRITER=" + dir}, After: afterHolderNoted(t, filepath.Join(dir, "pid")), KillGrace: 100 * time.Millisecond, PipeGrace: 500 * time.Millisecond}
 
 	_, _, timedOut, _ := e.RunWithin(t.TempDir(), time.Minute, []string{os.Args[0], "-test.run=^TestPipeWriter$"})
 
