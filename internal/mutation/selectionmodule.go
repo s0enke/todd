@@ -130,12 +130,13 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 // keeps the whole tree's key: its tests are where end-to-end tests start
 // the project's programs, which they don't link. It is nil too if the
 // tests run code they don't link, as a program they start: a unit of pkg
-// ran a file outside the reach, or the map has files only a copy runs,
-// if the map's units ran other tests than those in the reach now, and if
-// a unit of pkg may have read every file (#1528).
+// ran a file outside the reach, or failed while mapped, so what it ran is
+// unknown (#1913), if the map's units ran other tests than those in the
+// reach now, and if a unit of pkg may have read every file (#1528). What a
+// copy of an embedded file runs is in the reach (lang.TestDepDirser).
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	dirs, ok := s.f.Reach[pkg]
-	if !ok || pkg == "." || len(s.f.Map.Unseen) > 0 {
+	if !ok || pkg == "." {
 		return nil
 	}
 	if !s.testsMapped(dirs) { // the map's units ran other tests
@@ -146,7 +147,7 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		if !runs(u.Package) {
 			continue
 		}
-		if u.Read != nil && u.Read.All { // it may have read any file (#1528)
+		if u.Failed || u.Read != nil && u.Read.All { // it may have read any file (#1528)
 			return nil
 		}
 		for _, b := range u.Ran {

@@ -16,8 +16,8 @@ import (
 
 // Code a package's tests run without linking it, as a program they start,
 // keeps today's key (#1389): a unit of the package that ran a file outside
-// the reach, or a map with files only a copy runs, misses on a change
-// outside the reach. Another package's unit that ran it does not count.
+// the reach, or failed while mapped, misses on a change outside the reach.
+// Another package's unit that ran it does not count.
 func TestPassOneMappedByKeysTestsThatRunCodeOutsideTheReachOnTheWholeTree(t *testing.T) {
 	for _, tc := range []struct {
 		name string
@@ -27,7 +27,8 @@ func TestPassOneMappedByKeysTestsThatRunCodeOutsideTheReachOnTheWholeTree(t *tes
 		{"a unit ran a file outside the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 0},
 		{"a unit ran a file in the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Ran: []lang.Block{{File: "calc/calc.toy", From: 2, To: 2}}}}}, 1},
 		{"another package's unit ran it", lang.CoverageMap{Units: []lang.Unit{{Package: "example/other", Test: "test_one", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 1},
-		{"a file only a copy runs", lang.CoverageMap{Unseen: []string{"other/other.toy"}}, 0},
+		{"an embedded file, as the reach holds what a copy of it runs (#1913)", lang.CoverageMap{Unseen: []string{"other/other.toy"}}, 1},
+		{"a unit failed while mapped, so what it ran is unknown (#1913)", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Failed: true}}}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if hits := childReachKeyHits(t, tc.cov); len(hits) != tc.hits {
