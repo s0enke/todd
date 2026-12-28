@@ -107,7 +107,10 @@ func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, cont
 // (git write-tree), against base (#280): in a temp dir that git writes
 // tree's files into (#978). The project at root and its repo are never
 // changed.
-func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) judge.Verdict {
+func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
+	port := watch(vcs, root)
+	vcs = port
+	defer func() { verdict = port.or(verdict) }()
 	if !vcs.Knows(root, base) {
 		return judge.Denied("todd-error", "git does not know the base "+base+": pass a branch, tag or commit")
 	}

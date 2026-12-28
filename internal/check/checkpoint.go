@@ -21,6 +21,9 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	defer func(start time.Time) {
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
 	}(time.Now())
+	port := watch(vcs, root)
+	vcs = port
+	defer func() { verdict = port.or(verdict) }()
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
 	}
