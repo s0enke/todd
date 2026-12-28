@@ -122,7 +122,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 			if s.reachDirs(pkg) != nil {
 				key = "reach"
 			}
-			some := func(sp spared, known func([]byte), parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
+			partial := func(sp spared, known func([]byte), parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
 				return setBySparing(sp, known, runner.Maps(vcs, l, c), vcs, l, s, c, parse, root, pkg, mutated, miss)
 			}
 			r := mappedRun{
@@ -133,7 +133,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 				},
 				survivors: s.l.ParseSurvivors,
 				set: func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
-					return some(spared{}, known, parse, miss)
+					return partial(spared{}, known, parse, miss)
 				},
 			}
 			inKey := idLines(ids)
@@ -147,7 +147,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 				_, helps := l.(lang.PassOner)
 				_, lists := l.(lang.Partitioner)
 				if helps && lists && c.PassOne { // the helper runs single mutants, by the listing (#2135)
-					r.some = some
+					r.partial = partial
 				}
 			}
 			return mappedPackageOf(l, c, oc, root, pkg, names, inKey, mutated, production, keep, r)
@@ -326,7 +326,7 @@ func vendored(l lang.Language, path string) bool {
 // "reach" or "tree". tests are the ids of the tests that a run of funcs
 // chooses, which the answer of a function holds (#2133), not ok if one has no
 // id; nil for an adapter that names no test: argv and the ids in the key say
-// them. some is set without the mutants and tests that the answers spare it
+// them. partial is set without the mutants and tests that the answers spare it
 // (#2135); nil if the adapter runs a function only whole.
 type mappedRun struct {
 	key       string
@@ -334,7 +334,7 @@ type mappedRun struct {
 	tests     func(funcs []string) (map[string]string, bool)
 	survivors func([]byte) ([]lang.Mutant, error)
 	set       func(known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
-	some      func(sp spared, known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
+	partial   func(sp spared, known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
 }
 
 // mappedPackageOf is pass one of the functions funcs of package pkg through
@@ -344,10 +344,10 @@ type mappedRun struct {
 // keyed on r's argv for it alone, with its test selection (#1237) and no limit
 // (#1743): a run of other tests is another answer. With r.tests, the ids and
 // the selection are in the answer and not in the key (#2133): it counts while
-// it holds. Of a function whose answer does not, r.some runs only the mutants
-// that need it (#2135): those that the answer keeps join the results of the
-// run, in what it gives and in the new answer; without r.some the function
-// runs whole. A function with a chosen test without an id is neither read nor
+// it holds. Of a function whose answer does not, r.partial runs only the
+// mutants that need it (#2135): those that the answer keeps join the results of
+// the run, in what it gives and in the new answer; without r.partial the
+// function runs whole. A function with a chosen test without an id is neither read nor
 // stored; one with a mutant caught by no named test is not stored if the run
 // of all missed functions chose other tests than its own. The key is per
 // function, not per run, so a run of another set of functions takes each
@@ -392,10 +392,10 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			miss = append(miss, f)
 			for _, d := range a.Mutants {
 				switch {
-				case r.some != nil && a.keeps(d, now):
+				case r.partial != nil && a.keeps(d, now):
 					sp.kept[d.Mutant.ID] = true
 					held[f] = append(held[f], d)
-				case r.some != nil && !d.Detected:
+				case r.partial != nil && !d.Detected:
 					sp.only[d.Mutant.ID] = a.fresh(now)
 					newOnly++
 				default:
@@ -414,7 +414,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			return r.survivors(b)
 		}
 		// The wrapper runs a function whole, its kept mutants too: their answer stays (#2135).
-		ran := func(ds []detection) []detection {
+		withoutKept := func(ds []detection) []detection {
 			return slices.DeleteFunc(ds, func(d detection) bool { return sp.kept[d.Mutant.ID] })
 		}
 		// The run has the tests chosen for all of miss: one that f did not choose
@@ -429,7 +429,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		}
 		store := func(by map[string][]detection) {
 			for f, ds := range by {
-				ds = ran(ds)
+				ds = withoutKept(ds)
 				if now, ok := tests[f]; ok && sound(f, ds) {
 					b, _ := json.Marshal(answer{now, append(ds, held[f]...)}) // strings, ints and bools: no error
 					oc.PutReport(production, command(f), b)
@@ -442,16 +442,16 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			}
 		}
 		run := r.set
-		if sp.some() {
+		if sp.any() {
 			run = func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string) {
-				return r.some(sp, known, parse, funcs)
+				return r.partial(sp, known, parse, funcs)
 			}
 		}
 		set, problem := run(known, both, miss)
 		if problem != "" {
 			return nil, problem
 		}
-		detected = ran(detected)
+		detected = withoutKept(detected)
 		survived := slices.DeleteFunc(slices.Collect(maps.Keys(set)), func(m lang.Mutant) bool { return sp.kept[m.ID] })
 		if by, ok := byFunction(l, root, mutated, miss, slices.Concat(detected, undetected(survived))); ok {
 			store(by)

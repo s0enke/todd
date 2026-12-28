@@ -117,6 +117,7 @@ type sparePass struct {
 	tests   string // the edited test file; "": no edit
 	ran     map[string][]int
 	noMap   bool // no test of the map ran a line, so each run has every test
+	oldMap  bool // the map does not know test_new, which passes
 	caught  map[int]string
 	omitted int
 	slow    int
@@ -156,6 +157,12 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 			on, ok := ran[name]
 			if !ok {
 				continue
+			}
+			if p.oldMap {
+				facts.Passing = append(facts.Passing, lang.UnitID{".", name})
+				if name == "test_new" {
+					continue
+				}
 			}
 			u := lang.Unit{Package: ".", Test: name, Elapsed: time.Second, CPU: time.Second}
 			for _, line := range on {
@@ -209,6 +216,8 @@ func TestOnlyTheMutantsThatNeedItRun(t *testing.T) {
 			[]string{"2:test_more"}, []int{2}},
 		{"not caught, the new test does not run its line", sparePass{caught: open}, sparePass{caught: open, tests: added, ran: map[string][]int{"test_new": {3}}},
 			[]string{"2:test_new"}, []int{2}},
+		{"not caught, a changed test and a new one that the map does not know", sparePass{caught: open}, sparePass{caught: caughtNow, tests: strings.Replace(added, "add 1 1", "add 1 2", 1), oldMap: true},
+			[]string{"2:test_more+test_new"}, []int{}},
 		{"no answer", sparePass{caught: named, omitted: 2}, sparePass{caught: named, tests: addEdited},
 			[]string{"2:test_add+test_more 3:test_add+test_more"}, []int{}},
 		{"every test, not caught", sparePass{caught: open, noMap: true}, sparePass{caught: open, noMap: true, tests: added},

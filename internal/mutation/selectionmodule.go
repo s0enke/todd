@@ -50,9 +50,9 @@ type Selection struct {
 
 // chosen are a selection's choices by package and functions: each is
 // chosen, and a whole package logged, once (#1362). Beside them is what each
-// unit ran, by its package, its test and the package dir asked for: a caller
-// asks for each function of a package in turn, and to read it parses each
-// file the unit ran (#2135).
+// unit ran, by its package, its test and the package dir asked for (#2135). A
+// caller asks for each function of a package in turn, and each time todd would
+// parse every file that the unit ran.
 type chosen struct {
 	mu  sync.Mutex
 	by  map[string]Choice

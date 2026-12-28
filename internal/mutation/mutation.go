@@ -746,7 +746,7 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 	if problem != "" {
 		return nil, nil, problem
 	}
-	if pl.spared.some() && len(por.Mutants) == 0 {
+	if pl.spared.any() && len(por.Mutants) == 0 {
 		return nil, nil, ""
 	}
 	if r, ok := mutator.(running); ok { // its reruns alone stop where the helper's run does (#1903)
@@ -823,14 +823,20 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 			return lang.PassOneRun{}, problem
 		}
 		por.Listing = nil
-	} else if pl.spared.some() { // the listing has the kept mutants too
+	} else if pl.spared.any() { // the listing has the kept mutants too
 		for _, m := range listed {
 			por.Mutants = append(por.Mutants, lang.PassOneMutant{Mutant: m, Tests: por.Tests})
 		}
 		por.Listing = nil
 	}
+	mapped, runs := map[string]bool{}, runsIn(pl.cov, pkg, l)
+	for _, u := range pl.cov.Units {
+		if runs(u.Package) {
+			mapped[u.Test], mapped[lang.TopTest(u.Test)] = true, true
+		}
+	}
 	for i, pm := range por.Mutants {
-		por.Mutants[i] = pl.spared.narrowed(pm)
+		por.Mutants[i] = pl.spared.narrowed(pm, mapped)
 	}
 	return por, ""
 }
