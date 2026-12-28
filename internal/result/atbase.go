@@ -38,6 +38,9 @@ func UnitsAtBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sin
 	files := map[string]string{}
 	for _, f := range since.ChangedBy(vcs, root) {
 		b, err := base.LastGreenFile(vcs, root, since, f)
+		if problem := base.Unread(f, err); problem != "" { // left out, the key would be of a tree without it (#2162)
+			return nil, problem
+		}
 		if err == nil {
 			files[f] = string(b)
 		} else if !errors.Is(err, base.ErrNoContent) {

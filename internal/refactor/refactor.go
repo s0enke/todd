@@ -209,7 +209,10 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 			case !slices.Contains(slices.Collect(maps.Values(k)), mu.Line):
 				continue
 			default:
-				old, _ := since.File(vcs, root, f)
+				old, err := since.File(vcs, root, f)
+				if problem := base.Unread(f, err); problem != "" {
+					return nil, problem
+				}
 				var ok bool
 				if back[mu], ok = mutation.MovedBack(mu, string(old), k); !ok {
 					reason := spanningMutantReason(mu)

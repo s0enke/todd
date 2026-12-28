@@ -48,12 +48,17 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 // File is name, relative to root, as show gives it at rev. When show fails,
 // git ls-tree says what rev has at name. It lists nothing: the error is
 // fs.ErrNotExist. It lists an object that is no blob, a dir (tree) or a
-// submodule (commit): the error is vcs.ErrNoFile. Else the error is show's.
+// submodule (commit): the error is vcs.ErrNoFile. When git ls-tree fails too
+// and rev is a commit that the repo lacks (lost): vcs.ErrNoCommit. Else the
+// error is show's.
 func (Adapter) File(root, rev, name string) ([]byte, error) {
 	content, err := show(rev, name, root)
 	if err != nil {
 		listed, lsErr := command(root, "ls-tree", "-z", rev, "--", "./"+filepath.ToSlash(name)).Output()
 		if lsErr != nil {
+			if rev != "" && lost(root, rev) {
+				return nil, vcs.ErrNoCommit
+			}
 			return nil, err
 		}
 		if len(listed) == 0 {
@@ -64,6 +69,16 @@ func (Adapter) File(root, rev, name string) ([]byte, error) {
 		}
 	}
 	return content, err
+}
+
+// lost says that the repo at root has no commit rev: git cat-file
+// --batch-check answers "missing" for it. A broken object or no repo gives no
+// answer. An object file that git may not open is "missing" to git too.
+func lost(root, rev string) bool {
+	cmd := command(root, "cat-file", "--batch-check")
+	cmd.Stdin = strings.NewReader(rev + "^{commit}\n")
+	answer, _ := cmd.Output() // git failed: no answer
+	return string(answer) == rev+"^{commit} missing\n"
 }
 
 // Changed are the files under root that git's diff against rev names, and

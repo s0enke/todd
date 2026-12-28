@@ -109,6 +109,7 @@ func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, cont
 // changed.
 func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
 	port := watch(vcs, root)
+	port.base = base
 	vcs = port
 	defer func() { verdict = port.or(verdict) }()
 	if !vcs.Knows(root, base) {

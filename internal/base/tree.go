@@ -36,6 +36,9 @@ func TreeKept(vcs vcs.VCS, root string, since cycle.Base) (string, []string, str
 			back[f] = string(b)
 		case errors.Is(ferr, ErrNoContent): // the last green had it: as on disk
 			kept = append(kept, f)
+		case Unread(f, ferr) != "":
+			_ = os.RemoveAll(dir)
+			return "", nil, Unread(f, ferr)
 		default: // new since
 			back[f] = runner.Removed
 		}

@@ -191,10 +191,10 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 
 // File is the content of name, relative to root, at rev, HeadID (also by
 // the name HEAD) or EarlierID: fs.ErrNotExist when that commit has no such path,
-// vcs.ErrNoFile when it is a dir or one of the Submodules there, and another
-// error at any other rev. The empty rev is the
-// index, which holds AtHead: another error when it has no such file. The
-// index of a repo without a commit fails T: no contract row pins it.
+// vcs.ErrNoFile when it is a dir or one of the Submodules there, and
+// vcs.ErrNoCommit at any other rev. The empty rev is the index, which holds
+// AtHead: another error when it has no such file, and with NoRepo. The index
+// of a repo without a commit fails T: no contract row pins it.
 func (m Memory) File(root, rev, name string) ([]byte, error) {
 	if rev == "" && m.HeadID == "" && !m.NoRepo {
 		m.T.Fatalf("vcstest: no contract row pins the index without a commit (File of %s)", name)
@@ -206,8 +206,11 @@ func (m Memory) File(root, rev, name string) ([]byte, error) {
 		return []byte(c), nil
 	}
 	files, ok := m.at(rev)
+	if !ok && (m.NoRepo || rev == "") {
+		return nil, fmt.Errorf("vcstest: no repo, or no %s in the index", name)
+	}
 	if !ok {
-		return nil, fmt.Errorf("vcstest: no commit %q", rev)
+		return nil, vcs.ErrNoCommit
 	}
 	if c, ok := files[p]; ok {
 		return []byte(c), nil

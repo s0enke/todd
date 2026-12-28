@@ -88,12 +88,13 @@ func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string)
 }
 
 func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
+	const noMap = ". If it ends here again, todd has no map of the last green"
 	since := For(vcs, l, root, c)
 	var changed []string
 	if rev, ok := since.(cycle.Rev); ok { // git lists them: a list with a gap maps the tree on disk as the last green's (#2161)
 		var err error
 		if changed, err = rev.Listed(vcs, root); err != nil {
-			return "git could not list the changes since the last green (" + err.Error() + "): run the same step again; if it ends here again"
+			return "git could not list the changes since the last green (" + err.Error() + "): run the same step again" + noMap
 		}
 	} else {
 		changed = since.ChangedBy(vcs, root)
@@ -101,6 +102,9 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 	files := map[string]string{}
 	for _, f := range changed {
 		b, err := LastGreenFile(vcs, root, since, f)
+		if problem := Unread(f, err); problem != "" { // left out, the map would be of a tree without it (#2162)
+			return problem + noMap
+		}
 		if err == nil {
 			files[f] = string(b)
 		} else if fi, serr := os.Stat(filepath.Join(root, f)); !errors.Is(err, ErrNoContent) && (serr != nil || !fi.IsDir()) {

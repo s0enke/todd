@@ -26,9 +26,12 @@ func LastGreenFile(vcs vcs.VCS, root string, since cycle.Base, file string) ([]b
 		revs = []string{"HEAD"}
 	}
 	for _, rev := range revs {
+		if rev == "" { // no commit: the port would read git's index (#1999)
+			continue
+		}
 		at, _ := cycle.Rev(rev).File(vcs, root, file)
 		sum := sha256.Sum256(at)
-		if rev != "" && hex.EncodeToString(sum[:]) == nc.Hash {
+		if hex.EncodeToString(sum[:]) == nc.Hash {
 			return at, nil
 		}
 	}
