@@ -16,29 +16,38 @@ import (
 // The judging of the tests changed since the last green keys the answers
 // of a package on what its tests reach (#1800): of two production edits,
 // the second reuses them if it is outside the reach, and runs pass one
-// again if it is inside.
+// again if it is inside. The first edit is on disk by then, and the last
+// green did not move.
 func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 	in := func(dir, source string) string { return strings.Replace(source, "./calc.toy", "./"+dir+"/calc.toy", 1) }
 	const one = "one() {\n\techo 1\n}\n"
+	type edit struct{ file, content string }
+	otherTwo := edit{"other/other.toy", strings.Replace(one, "1", "2", 1)}
+	otherThree := edit{"other/other.toy", strings.Replace(one, "1", "3", 1)}
+	swapped := strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1)
 	for name, tc := range map[string]struct {
 		changed []string // the packages with a test changed since the last green
-		file    string   // the production file of both edits
-		edits   [2]string
+		edits   [2]edit
 		want    []string
 	}{
 		"outside": {
-			[]string{"calc"}, "other/other.toy",
-			[2]string{strings.Replace(one, "1", "2", 1), strings.Replace(one, "1", "3", 1)},
+			[]string{"calc"},
+			[2]edit{otherTwo, otherThree},
 			[]string{"store miss reach", "store hit reach"},
 		},
 		"outside two packages": {
-			[]string{"calc", "near"}, "other/other.toy",
-			[2]string{strings.Replace(one, "1", "2", 1), strings.Replace(one, "1", "3", 1)},
+			[]string{"calc", "near"},
+			[2]edit{otherTwo, otherThree},
 			[]string{"store miss reach", "store miss reach", "store hit reach", "store hit reach"},
 		},
+		"outside, after an edit of the package itself": {
+			[]string{"calc"},
+			[2]edit{{"calc/calc.toy", swapped}, otherTwo},
+			[]string{"store miss reach", "store hit reach"},
+		},
 		"inside": {
-			[]string{"calc"}, "near/calc.toy",
-			[2]string{strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1), strings.Replace(sinceCalc, "$1 + $2", "$1 + $2 + 0", 1)},
+			[]string{"calc"},
+			[2]edit{{"near/calc.toy", swapped}, {"near/calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$1 + $2 + 0", 1)}},
 			[]string{"store miss reach", "store miss reach"},
 		},
 	} {
@@ -72,11 +81,12 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 			c := headConfig()
 			c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			for _, content := range tc.edits {
+			for _, e := range tc.edits {
 				c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
-				if v := ChangedTestsSince(git.Adapter{}, readsKnown{}, c, root, tc.file, content); v.Verdict != "allow" {
+				if v := ChangedTestsSince(git.Adapter{}, readsKnown{}, c, root, e.file, e.content); v.Verdict != "allow" {
 					t.Fatalf("got %s %q (%s), want allow", v.Verdict, v.Cause, v.Reason)
 				}
+				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)
 			}
 
 			if lines := passOneLines(t, c.Metrics); !slices.Equal(lines, tc.want) {

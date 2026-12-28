@@ -49,3 +49,15 @@ func TestListReachOfTargetsListsOnlyForATargetThatCanUseIt(t *testing.T) {
 		})
 	}
 }
+
+// The package of an edited production file is listed too (#1800): a later
+// edit outside its reach looks for the answers under the reach's key.
+func TestListReachOfTargetsListsForTheEditedProductionFilesPackage(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"calc/calc_test.toy": ". ./calc/calc.toy\n"})
+
+	reach, _ := ListReachOfTargets(git.Adapter{}, selfReachLister{}, runner.Config{TestTimeout: time.Minute}, root, "calc/calc.toy", "add() {\n\techo 5\n}\n", map[string]cycle.Target{"calc": {}})
+
+	if !reach["calc"]["calc"] {
+		t.Errorf("reach %v, want calc's", reach)
+	}
+}
