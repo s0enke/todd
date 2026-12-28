@@ -23,7 +23,7 @@ import (
 
 // lastGreenRun is how a last green judgment runs pass one: none says
 // whether no unit passes after the edit, so no run runs a test (#1028).
-// Its one run is selectionRun.
+// Its runs are selectionRun and, around it, passingRun.
 type lastGreenRun interface {
 	none(targets map[string]cycle.Target) bool
 	passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string)
@@ -439,6 +439,24 @@ func (r selectionRun) none(map[string]cycle.Target) bool {
 
 func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	return mutation.PassOneMappedBy(r.vcs, targets, l, r.s, c, root, after, keep)
+}
+
+// passingRun is the selectionRun of sel's selection. Without a target it does
+// not ask sel, which may need a coverage run (#2128).
+type passingRun struct {
+	sel func() mutation.Selection
+	vcs vcs.VCS
+}
+
+func (r passingRun) none(targets map[string]cycle.Target) bool {
+	return len(targets) > 0 && selectionRun{r.sel(), r.vcs}.none(targets)
+}
+
+func (r passingRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	if len(targets) == 0 {
+		return nil, ""
+	}
+	return selectionRun{r.sel(), r.vcs}.passOne(targets, l, c, root, after, keep)
 }
 
 // LastGreenMap is the last green's map for a check with c (base.Map),

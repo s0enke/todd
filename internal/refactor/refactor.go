@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
@@ -94,17 +95,27 @@ func OfGated(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content 
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
 func removalStep(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	selOf := passingSelectionOf(l, c, root, after)
-	v := lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov), vcs: vcs} })
+	v := lastGreenRunBy(vcs, l, c, root, file, content, passingRunOf(vcs, l, c, root, file, content, after))
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
 	return v
 }
 
+// passingRunOf gives, for the last green's map, the run of only the units that
+// pass after the edit of file to content, by the map of the tree with that
+// edit (#2128). It asks for that map once, and only for a target.
+func passingRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) func(lang.CoverageMap) lastGreenRun {
+	selOf := passingSelectionOf(runner.Maps(vcs, l, c), l, c, root, map[string]string{file: content}, after)
+	return func(cov lang.CoverageMap) lastGreenRun {
+		return passingRun{sel: sync.OnceValue(func() mutation.Selection { return selOf(cov) }), vcs: vcs}
+	}
+}
+
 // passingSelectionOf gives, for the last green's map, the selection of
-// only the units that pass after the edit, as after says (#1028, #1362).
-func passingSelectionOf(l lang.Language, c runner.Config, root string, after judge.State) func(lang.CoverageMap) mutation.Selection {
+// only the units that pass after the edit, as after says (#1028, #1362), by
+// m's map of root's tree with files, the edit, set (#2128).
+func passingSelectionOf(m testrun.Maps, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) func(lang.CoverageMap) mutation.Selection {
 	passed := []lang.UnitID{} // none passing: not nil, which would run every test
 	for u, ok := range after.Units {
 		if ok {
@@ -112,16 +123,16 @@ func passingSelectionOf(l lang.Language, c runner.Config, root string, after jud
 		}
 	}
 	return func(cov lang.CoverageMap) mutation.Selection {
-		units := passed
-		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270)
+		var leftOut []lang.UnitID
+		if after.Result == lang.Green { // the affected run ran too: a unit it left out ran no changed code and passes, as at the last green (#1270), if it is still there (#2128)
 			for _, u := range cov.Units {
 				id := lang.UnitID{u.Package, u.Test}
 				if _, ran := after.Units[id]; !ran && !u.Failed { // a failure the last green kept fails on every mutant (roborev 704)
-					units = append(units, id)
+					leftOut = append(leftOut, id)
 				}
 			}
 		}
-		return mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, Passing: units})
+		return mutation.BoundSelection(m, l, c, root, files, mutation.SelectionFacts{Passing: passed, LeftOut: leftOut})
 	}
 }
 
@@ -327,8 +338,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 		// green's: judge against that last green, not the broken tree, which
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
-		selOf := passingSelectionOf(l, c, root, after)
-		return lastGreenRunBy(vcs, l, c, root, file, content, func(cov lang.CoverageMap) lastGreenRun { return selectionRun{s: selOf(cov), vcs: vcs} })
+		return lastGreenRunBy(vcs, l, c, root, file, content, passingRunOf(vcs, l, c, root, file, content, after))
 	case judge.OwnTestsAtLastGreen:
 		// The cycle's own tests face the gates below once each fails
 		// before the edit and at the last green (#1403).
@@ -440,7 +450,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	after := maps.Clone(sources)
 	after[file] = content
 	var missed []lang.Mutant
-	if problem == "" {
+	if problem == "" && len(targets) > 0 { // without a target nothing is mutated, and no map is needed
 		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
 		sel := mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}) // one map of the tree after the edit (#2127), not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'

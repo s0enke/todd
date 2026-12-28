@@ -10,6 +10,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A removal step's selection chooses among the units that pass after it
@@ -22,7 +24,7 @@ func TestPassingSelectionOfChoosesThePassingUnits(t *testing.T) {
 	}}
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_sub"}: true}}
 
-	got := passingSelectionOf(toy.Toy{}, runner.Config{}, root, after)(cov).For(".", []string{"add"})
+	got := passingSelectionOf(&testruntest.Maps{A: testrun.MapA{Map: cov}}, toy.Toy{}, runner.Config{}, root, nil, after)(cov).For(".", []string{"add"})
 
 	if !slices.Equal(got.Tests, []string{"test_sub"}) {
 		t.Errorf("tests %v, want the passing test_sub", got.Tests)
@@ -38,7 +40,7 @@ func TestPassingSelectionOfChoosesNoneWithNonePassing(t *testing.T) {
 	}}
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_add"}: false}}
 
-	got := passingSelectionOf(toy.Toy{}, runner.Config{}, root, after)(cov).For(".", []string{"add"})
+	got := passingSelectionOf(&testruntest.Maps{A: testrun.MapA{Map: cov}}, toy.Toy{}, runner.Config{}, root, nil, after)(cov).For(".", []string{"add"})
 
 	if got.Tests == nil || len(got.Tests) != 0 {
 		t.Errorf("tests %#v, want none, not nil", got.Tests)
