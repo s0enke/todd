@@ -3,6 +3,7 @@ package runner
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
@@ -27,8 +28,8 @@ func TestAttemptRunsOnce(t *testing.T) {
 
 // Each edit check has its own attempt at the last green's map (#1422).
 func TestForEditTriesTheLastGreensMapPerCheck(t *testing.T) {
-	one := ForEdit(Config{}, toy.Toy{}, "proj")
-	two := ForEdit(one, toy.Toy{}, "proj")
+	one := ForEditOf(git.Adapter{}, Config{}, toy.Toy{}, "proj")
+	two := ForEditOf(git.Adapter{}, one, toy.Toy{}, "proj")
 
 	if one.LastGreenMap == nil || two.LastGreenMap == nil || one.LastGreenMap == two.LastGreenMap {
 		t.Errorf("attempts %p and %p, want two of their own", one.LastGreenMap, two.LastGreenMap)
