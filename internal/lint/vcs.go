@@ -4,11 +4,7 @@
 // (.golangci.yml, gocritic's ruleguard); no build of todd has them.
 package lint
 
-import (
-	"strings"
-
-	"github.com/quasilyte/go-ruleguard/dsl"
-)
+import "github.com/quasilyte/go-ruleguard/dsl"
 
 // vcsAnswer flags an answer of the VCS port (GLOSSARY.md) whose failure is
 // dropped with _ (#2165, Q156): the reader then takes a failure of git for an
@@ -30,13 +26,10 @@ func vcsAnswer(m dsl.Matcher) {
 		`$_, _ := $f($v, $*_)`, `$_, _ = $f($v, $*_)`,
 		`$_, $_, _ := $f($v, $*_)`, `$_, $_, _ = $f($v, $*_)`,
 	).
-		Where(m["v"].Type.Implements("vcs.VCS") && m["f"].Filter(failsWithError) &&
+		Where(m["v"].Type.Implements("vcs.VCS") &&
+			(m["f"].Type.Is(`func($*_) error`) ||
+				m["f"].Type.Is(`func($*_) ($_, error)`) ||
+				m["f"].Type.Is(`func($*_) ($_, $_, error)`)) &&
 			!m.File().Name.Matches(`_test\.go$`)).
 		Report("the error of $f, which asks the VCS port, is dropped with _: pass it up (Q156)")
-}
-
-// failsWithError says that the last result of a function is an error. The DSL
-// has no type for a signature, only the text that the type checker prints.
-func failsWithError(ctx *dsl.VarFilterContext) bool {
-	return strings.HasSuffix(ctx.Type.String(), " error)") || strings.HasSuffix(ctx.Type.String(), ") error")
 }
