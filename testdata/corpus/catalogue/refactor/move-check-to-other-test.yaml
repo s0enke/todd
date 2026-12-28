@@ -1,0 +1,4 @@
+refactor/move-check-to-other-test:
+  intent: move a check into another existing test, the moved one alone tells a mutant apart  # maintainer, 2026-12-28 (#2127)
+  steps:
+    - {kind: edit, does: move the check into the other test, expect: allow, cause: refactor, after: green}
