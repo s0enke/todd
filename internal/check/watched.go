@@ -39,10 +39,10 @@ func (w watched) note(root string, err error) {
 	}
 }
 
-// or is v, or the todd-error of the first error. A todd-error that is already
-// there is more exact: it stays.
+// or is v, or the todd-error of the first error. It replaces another
+// todd-error too: the failed list can be what led to that one.
 func (w watched) or(v judge.Verdict) judge.Verdict {
-	if err := w.first.Load(); err != nil && v.Cause != "todd-error" {
+	if err := w.first.Load(); err != nil {
 		return unlisted("since the base", *err)
 	}
 	return v

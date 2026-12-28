@@ -85,6 +85,7 @@ func TestCheckpointWithoutAListOfTheChangesNeverAllows(t *testing.T) {
 func stepOf(t *testing.T, changes map[string]string, staged bool) func(vcs.VCS) judge.Verdict {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root := treeOfProject(t, nil)
 	for f, src := range changes {
 		fixture.WriteFile(t, filepath.Join(root, f), src)

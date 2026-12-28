@@ -147,7 +147,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 // unlisted is the verdict when git failed with err to list the changes that
 // which names (#2161).
 func unlisted(which string, err error) judge.Verdict {
-	return judge.Denied("todd-error", "git could not list the changes "+which+" ("+err.Error()+"): run the same step again")
+	return judge.Denied("todd-error", "git could not list the changes "+which+" ("+err.Error()+"): run the same step again; if it ends here again, fix what git names")
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each

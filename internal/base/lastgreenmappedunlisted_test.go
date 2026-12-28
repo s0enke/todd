@@ -36,6 +36,7 @@ func TestLastGreenMappedWithoutTheList(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# a note\n"+add)
+	repo.OnDisk["calc.toy"] = "# a note\n" + add
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 	port := unlistedOnce{repo, new(int)}

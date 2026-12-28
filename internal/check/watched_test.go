@@ -70,14 +70,16 @@ func TestWatchedLeavesOutTheCopyOfTheBase(t *testing.T) {
 	}
 }
 
-// A todd-error that is already there is more exact (#2161).
-func TestWatchedKeepsAnExactToddError(t *testing.T) {
+// The failed list can be what led to another todd-error, such as a mutant that
+// todd could not apply: the reason is the first cause (#2161).
+func TestWatchedReplacesALaterToddError(t *testing.T) {
 	w := watch(unlistable{}, "/judged")
 	_, _ = w.Changed("/judged", "HEAD")
-	exact := judge.Denied("todd-error", "the exact reason")
 
-	if got := sure(w, exact); got != exact {
-		t.Errorf("got %+v, want %+v", got, exact)
+	got := sure(w, judge.Denied("todd-error", "todd could not apply the mutant"))
+
+	if want := unlisted("since the base", errors.New("Changed /judged")); got != want {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 
