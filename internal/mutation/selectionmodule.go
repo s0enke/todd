@@ -159,7 +159,7 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		}
 		known = dirs
 	}
-	if known != nil && !s.dataOnly(s.reads(pkg)) {
+	if !s.dataOnly(s.reads(pkg)) {
 		return nil
 	}
 	return known
@@ -180,25 +180,27 @@ func (s Selection) reads(pkg string) map[string]bool {
 	return out
 }
 
-// dataOnly says whether each of names, but the root, is a data file or a
-// missing manifest. Only a changed data file re-runs its readers (#1528): a
-// test that read code as text, or asked for a dir, whose code files come and
-// go, may read other files now than its record says (#1391). Any other name
-// that is gone may have been a dir.
+// dataOnly says whether each of names, but the root, is data. Only a changed
+// data file re-runs its readers (#1528): a test that read code as text, or
+// asked for a dir, whose code files come and go, may read other files now
+// than its record says (#1391).
 func (s Selection) dataOnly(names map[string]bool) bool {
 	for name := range names {
-		if name == "." {
-			continue
-		}
-		info, err := os.Stat(filepath.Join(s.root, name))
-		if filepath.Base(name) == s.l.Manifest() && errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil || info.IsDir() || s.l.Classify(name) != lang.Other {
+		if name != "." && !s.data(name) {
 			return false
 		}
 	}
 	return true
+}
+
+// data says whether name is a data file or a missing manifest. Any other
+// name that is gone may have been a dir (#1391).
+func (s Selection) data(name string) bool {
+	info, err := os.Stat(filepath.Join(s.root, name))
+	if filepath.Base(name) == s.l.Manifest() && errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	return err == nil && !info.IsDir() && s.l.Classify(name) == lang.Other
 }
 
 // passes says whether u's test may run: every one, or only those of
