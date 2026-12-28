@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -22,31 +21,23 @@ import (
 // program outside the reach.
 func TestPassOneMappedByKeysTestsNewerThanTheMapOnTheWholeTree(t *testing.T) {
 	calcTest := ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"
-	mapTree := map[string]string{
-		"calc/calc_test.toy":   covcache.FileHash([]byte(calcTest)),
-		"other/other.toy":      covcache.FileHash([]byte("one() {\n\techo 1\n}\n")),
-		"other/other_test.toy": covcache.FileHash([]byte("test_one() {\n\tone\n}\n")), // outside the reach: not compared
-	}
-	withLib := maps.Clone(mapTree)
-	withLib["lib/lib_test.toy"] = covcache.FileHash([]byte("test_two() {\n\ttwo\n}\n"))
 	inCalc, inLib := map[string]bool{"calc": true}, map[string]bool{"calc": true, "lib": true}
 	for _, tc := range []struct {
-		name    string
-		reach   map[string]bool
-		files   map[string]string
-		edit    map[string]string
-		mapTree map[string]string
-		hits    []string
+		name  string
+		reach map[string]bool
+		files map[string]string
+		edit  map[string]string
+		hits  []string
 	}{
-		{"the map's tests", inCalc, nil, nil, mapTree, []string{"map pass one"}},
-		{"the edit changes a test", inCalc, nil, map[string]string{"calc/calc_test.toy": ". ./calc.toy\n. ../other/other.toy\n" + calcTest[len(". ./calc.toy\n"):]}, mapTree, nil},
-		{"the edit adds a test file", inCalc, nil, map[string]string{"calc/more_test.toy": "test_more() {\n\t:\n}\n"}, mapTree, nil},
-		{"the edit writes the map's test again", inCalc, nil, map[string]string{"calc/calc_test.toy": calcTest}, mapTree, []string{"map pass one"}},
-		{"the reach's tests are the map's", inLib, map[string]string{"lib/lib_test.toy": "test_two() {\n\ttwo\n}\n"}, nil, withLib, []string{"map pass one"}},
-		{"the edit changes a test of the reach", inLib, map[string]string{"lib/lib_test.toy": "test_two() {\n\ttwo\n}\n"}, map[string]string{"lib/lib_test.toy": "test_two() {\n\techo 2\n}\n"}, withLib, nil},
+		{"the map's tests", inCalc, nil, nil, []string{"map pass one"}},
+		{"the edit changes a test", inCalc, nil, map[string]string{"calc/calc_test.toy": ". ./calc.toy\n. ../other/other.toy\n" + calcTest[len(". ./calc.toy\n"):]}, nil},
+		{"the edit adds a test file", inCalc, nil, map[string]string{"calc/more_test.toy": "test_more() {\n\t:\n}\n"}, nil},
+		{"the edit writes the map's test again", inCalc, nil, map[string]string{"calc/calc_test.toy": calcTest}, []string{"map pass one"}},
+		{"the reach's tests are the map's", inLib, map[string]string{"lib/lib_test.toy": "test_two() {\n\ttwo\n}\n"}, nil, []string{"map pass one"}},
+		{"the edit changes a test of the reach", inLib, map[string]string{"lib/lib_test.toy": "test_two() {\n\ttwo\n}\n"}, map[string]string{"lib/lib_test.toy": "test_two() {\n\techo 2\n}\n"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if hits := testReachKeyHits(t, tc.reach, tc.files, tc.edit, tc.mapTree); !slices.Equal(hits, tc.hits) {
+			if hits := testReachKeyHits(t, tc.reach, tc.files, tc.edit); !slices.Equal(hits, tc.hits) {
 				t.Errorf("store hits %v, want %v", hits, tc.hits)
 			}
 		})
@@ -54,9 +45,9 @@ func TestPassOneMappedByKeysTestsNewerThanTheMapOnTheWholeTree(t *testing.T) {
 }
 
 // testReachKeyHits are the store hits of two mapped pass ones of calc's
-// add with reach, files added to the tree, the edit (one file or none) and
-// the map's tree; other/other.toy changes between them.
-func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit, mapTree map[string]string) []string {
+// add with reach, files added to the tree and the edit (one file or none);
+// other/other.toy changes between them.
+func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit map[string]string) []string {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	tree := map[string]string{
 		"calc/calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
@@ -71,10 +62,9 @@ func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit, mapTree 
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	facts := SelectionFacts{
-		Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/lib": "lib", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}},
-		Reach:   map[string]map[string]bool{"calc": reach},
-		Built:   map[string]bool{"calc/calc.toy": true, "lib/lib.toy": true, "other/other.toy": true},
-		MapTree: mapTree,
+		Map:   lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/lib": "lib", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}},
+		Reach: map[string]map[string]bool{"calc": reach},
+		Built: map[string]bool{"calc/calc.toy": true, "lib/lib.toy": true, "other/other.toy": true},
 	}
 	for file, content := range edit {
 		facts.File, facts.Content = file, content
