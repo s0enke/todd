@@ -20,8 +20,9 @@ import (
 )
 
 // SelectionFacts are what a caller holds for choosing a mutation run's
-// tests (#1330): the coverage map, and the edited file with its content
-// (the map's lines of file are content's, #620).
+// tests (#1330): the edited file with its content, and for NewSelection the
+// coverage map (its lines of file are content's, #620). BoundSelection asks
+// for the map of the run's tree itself, and sets Map and MapProblem (#2126).
 type SelectionFacts struct {
 	Map           lang.CoverageMap
 	File, Content string
@@ -67,8 +68,9 @@ type Choice struct {
 	Whole    string
 }
 
-// NewSelection is the selection of l's mutation runs in root by f, whose map
-// is of root's tree with the edit.
+// NewSelection is the selection of l's mutation runs in root by f, with the
+// map that the caller holds: of root's tree with the edit, or of an older one,
+// as the last green's. Only f's file is read as f's content.
 func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFacts) Selection {
 	return Selection{l, c, root, f, map[string]string{filepath.Clean(f.File): f.Content}, &chosen{by: map[string]Choice{}}}
 }
@@ -77,10 +79,14 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 // set over it, by m's map of that very tree (#2126): f's own map and its
 // problem do not count, and f's edit names tests only if files hold it. In a
 // run on the tree before the edit, a test that the edit adds has no result.
+// The files count by their clean paths, as the map names files.
 func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root string, files map[string]string, f SelectionFacts) Selection {
-	files = cycle.Undiffed(files)
-	f.Map, f.MapProblem = testrun.UnitsMap(m, root, files)
-	return Selection{l, c, root, f, files, &chosen{by: map[string]Choice{}}}
+	clean := map[string]string{}
+	for file, content := range cycle.Undiffed(files) {
+		clean[filepath.Clean(file)] = content
+	}
+	f.Map, f.MapProblem = testrun.UnitsMap(m, root, clean)
+	return Selection{l, c, root, f, clean, &chosen{by: map[string]Choice{}}}
 }
 
 // PassesNone says whether no unit passes: Passing is given and empty, so
@@ -92,7 +98,8 @@ func (s Selection) PassesNone() bool {
 // For is the choice for funcs of package dir pkg: of the tests a mutation
 // run of pkg can run (and that pass, if Passing is given), those that ran
 // one of funcs or a line outside every function, those the edit changes or
-// adds, and the passing units the map does not know (#1319). If no unit ran
+// adds, if the run's tree holds the edit (#2126), but none that it removes
+// (#2127), and the passing units the map does not know (#1319). If no unit ran
 // funcs, or funcs is nil (a run of every function), it is the whole
 // package: with Passing given, its passing units. Each is chosen once.
 func (s Selection) For(pkg string, funcs []string) Choice {
@@ -117,8 +124,9 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 	if content, ok := s.files[filepath.Clean(s.f.File)]; ok && content == s.f.Content { // else the run's tree lacks the edit (#2126)
 		of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
 		if runs(of) {
+			gone := s.gone()
 			for _, name := range edited {
-				if s.passes(lang.Unit{Package: of, Test: name}) {
+				if !gone[name] && s.passes(lang.Unit{Package: of, Test: name}) {
 					tests[name] = true
 				}
 			}
@@ -138,6 +146,22 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 	}
 	limit, cpu := s.limit(tests, runs)
 	return Choice{Tests: slices.Sorted(maps.Keys(tests)), Limit: limit, CPULimit: cpu}
+}
+
+// gone are the tests that the edited file had and its content lacks, by the
+// language's parser: a run on the tree with the edit has no result of them
+// (#2127).
+func (s Selection) gone() map[string]bool {
+	old, _ := os.ReadFile(filepath.Join(s.root, s.f.File)) // a new file: it had none
+	had, _ := s.l.Tests(old)
+	has, _ := s.l.Tests([]byte(s.f.Content))
+	gone := map[string]bool{}
+	for name := range had {
+		if _, ok := has[name]; !ok {
+			gone[name] = true
+		}
+	}
+	return gone
 }
 
 // reachDirs are the dirs of the packages package dir pkg's tests link

@@ -15,8 +15,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// toyOneMap is toyPicked whose coverage map builds only once, counting
-// the runs of all tests.
+// toyOneMap is toyPicked whose coverage map builds only twice, for the tree
+// before the edit and the one after it, counting the runs of all tests.
 type toyOneMap struct {
 	toyPicked
 	maps  *atomic.Int32
@@ -24,7 +24,7 @@ type toyOneMap struct {
 }
 
 func (k toyOneMap) Units(d time.Duration, units []lang.Unit) *lang.Analysis {
-	if k.maps.Add(1) > 1 {
+	if k.maps.Add(1) > 2 {
 		return &lang.Analysis{Argv: []string{"sh", "-c", "exit 1"}}
 	}
 	return k.toyPicked.Units(d, units)
@@ -35,10 +35,11 @@ func (k toyOneMap) Mutation(pkg string, funcs []string) ([]string, string) {
 	return k.toyPicked.Mutation(pkg, funcs)
 }
 
-// A test-only package's pass one selects its tests by the map
-// testOnlyRefactor loaded (#1325): the selector loads none of its own, so a
-// map that builds only once leaves no run of all tests. The cache dir is a
-// file: each map load builds.
+// A test-only package's pass one selects its tests by one map of the tree
+// after the edit (#2127), beside the one of the tree before it that names the
+// targets: it loads none per function (#1325), so maps that build only once
+// each leave no run of all tests. The cache dir is a file: each map load
+// builds.
 func TestOfTestOnlyPackageSelectsByItsOneMap(t *testing.T) {
 	cache := filepath.Join(t.TempDir(), "cache")
 	if err := os.WriteFile(cache, nil, 0o600); err != nil {

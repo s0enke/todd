@@ -229,13 +229,12 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// the map of the tree with the edit, as the gate does (Q82, Q126,
 	// #1604); pass two reads the same map. With none, every test of its
 	// package, and the selection line says why.
-	now, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, map[string]string{file: content})
-	chosen := selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: now, File: file, Content: content, MapProblem: problem}), vcs: vcs}
+	edited := map[string]string{file: content}
+	chosen := selectionRun{s: mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content}), vcs: vcs}
 	// A production edit (#1579): only the test files changed since. Which tests
 	// a changed helper reaches is asked by its lines at the last green, so of
 	// the map as recorded there: cov lacks its changed lines (#1864).
 	judged := editsSince(vcs, l, root, file, old, content, since, m.Map)
-	edited := map[string]string{file: content}
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
 	for _, e := range judged {
@@ -367,9 +366,11 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so only the rest, if any, run before it, each alone (#960).
 	// A run of the whole package (nil funcs) goes through it too: it logs why (#1330).
-	cov, mapProblem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, nil)
-	sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content, MapProblem: mapProblem})
-	missed, problem := mutation.SetBy(vcs, l, sel, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, funcs)
+	// The map is that of the tree after the edit: a check may move into a test
+	// that did not run its code before (#2127).
+	edited := map[string]string{file: content}
+	sel := mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content})
+	missed, problem := mutation.SetBy(vcs, l, sel, c, l.ParseSurvivors, root, pkg, edited, funcs)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -427,7 +428,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	var missed []lang.Mutant
 	if problem == "" {
 		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-		sel := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov, File: file, Content: content, Reach: reach, Built: built}) // the map above, not one per function (#1325)
+		sel := mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}) // one map of the tree after the edit (#2127), not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
 		// tests are not the edited ones.
 		missed, problem = mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, after, func(m lang.Mutant) bool {
