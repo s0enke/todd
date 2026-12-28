@@ -32,6 +32,9 @@ type VCS interface {
 	// False when the VCS could not list them all: an unknown rev (the
 	// untracked ones still come), no repo.
 	Changed(root, rev string) ([]string, bool)
+	// ListChanged is Changed with an error, which holds the VCS's message,
+	// in place of false.
+	ListChanged(root, rev string) ([]string, error)
 	// ChangedInRepo is Changed for the whole repo that holds root: the
 	// files that differ from rev lie anywhere in it, by slash path from
 	// its top, and a rename is its new name only. The untracked ones are
@@ -45,6 +48,9 @@ type VCS interface {
 	// both names. dir is the dir of root in it, as ReadTree gives it. False when the
 	// VCS cannot tell: an unknown base or tree, no dir, no repo.
 	ChangedIn(root, base, tree, dir string) ([]string, bool)
+	// ListChangedIn is ChangedIn with an error, which holds the VCS's
+	// message, in place of false.
+	ListChangedIn(root, base, tree, dir string) ([]string, error)
 	// UpstreamBase is the merge base of the HEAD of the repo that holds
 	// root with its upstream; "" without a repo, an upstream or a merge
 	// base.

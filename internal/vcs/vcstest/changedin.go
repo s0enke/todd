@@ -75,17 +75,23 @@ func (r ChangedInRow) Check(v vcs.VCS, top string, revs Revs) error {
 	return nil
 }
 
-// ChangedIn are the files that differ between the commit base and dir, the
+// ChangedIn is ListChangedIn with false for an error.
+func (m Memory) ChangedIn(root, base, tree, dir string) ([]string, bool) {
+	names, err := m.ListChangedIn(root, base, tree, dir)
+	return names, err == nil
+}
+
+// ListChangedIn are the files that differ between the commit base and dir, the
 // dir of root in the files of the commit tree, relative to root: those of
 // either commit whose content in dir is not base's, and the files of neither
 // that neither the .gitignore at the top of dir's files nor Excluded names.
-// It reads dir. False when dir is not there, or base or tree is not HeadID
+// It reads dir. An error when dir is not there, or base or tree is not HeadID
 // (also by the name HEAD) or EarlierID.
-func (m Memory) ChangedIn(root, base, tree, dir string) ([]string, bool) {
+func (m Memory) ListChangedIn(root, base, tree, dir string) ([]string, error) {
 	was, okBase := m.at(base)
 	staged, okTree := m.at(tree)
 	if _, err := os.Stat(dir); err != nil || !okBase || !okTree {
-		return nil, false
+		return nil, fmt.Errorf("vcstest: no commit %q, no commit %q or no dir %s", base, tree, dir)
 	}
 	up, _ := filepath.Rel(root, m.Top)
 	disk := filesIn(filepath.Join(dir, up))
@@ -103,7 +109,7 @@ func (m Memory) ChangedIn(root, base, tree, dir string) ([]string, bool) {
 			names = append(names, p)
 		}
 	}
-	return m.below(root, names), true
+	return m.below(root, names), nil
 }
 
 // excluded says p, by path from Top, is in Excluded, or in a dir that is.
