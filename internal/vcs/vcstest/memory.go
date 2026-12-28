@@ -111,6 +111,8 @@ type Memory struct {
 	HeadID string            // the commit of HEAD; "" without a commit or a repo
 	AtHead map[string]string // HEAD's content of each tracked file, by slash path from Top
 
+	RootIDs []string // the root commits of HEAD; none without a commit
+
 	UpstreamID string // the merge base of HEAD with its upstream; "" without one
 
 	EarlierID string            // the commit before HEAD; "" without one
