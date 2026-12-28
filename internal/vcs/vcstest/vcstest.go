@@ -61,6 +61,7 @@ func (s State) Memory(t testing.TB, top string) (Memory, Revs) {
 		return m, revs
 	}
 	m.EarlierID, m.AtEarlier, m.OnDisk = revs.Earlier, s.Earlier, map[string]string{}
+	m.Submodules = s.Submodules
 	for _, f := range s.Tracked {
 		m.AtHead[f] = f + "\n"
 		if c, ok := s.Content[f]; ok {
@@ -212,6 +213,7 @@ type FileRow struct {
 	Missing bool   // File answers fs.ErrNotExist
 	Fails   bool   // File answers another error
 	Index   bool   // the empty rev is asked for, in place of Rev and RevName: git's index
+	NoFile  bool   // File answers vcs.ErrNoFile
 }
 
 // FileRows are the contract rows of File.
@@ -230,7 +232,8 @@ var FileRows = []FileRow{
 	{Name: "a file the rev lacks", State: State{Tracked: []string{"a.go"}, Untracked: []string{"new.go"}}, Rev: HeadRev, File: "new.go", Missing: true},
 	{Name: "a file new since the rev", State: State{Tracked: []string{"a.go", "b.go"}, Earlier: map[string]string{"a.go": "a\n"}}, Rev: EarlierRev, File: "b.go", Missing: true},
 	{Name: "a file above the root only", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Root: "sub", Rev: HeadRev, File: "a.go", Missing: true},
-	{Name: "a dir at the rev", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Rev: HeadRev, File: "sub", Fails: true},
+	{Name: "a dir at the rev", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Rev: HeadRev, File: "sub", NoFile: true},
+	{Name: "a submodule at the rev", State: State{Tracked: []string{"a.go"}, Submodules: []string{"lib"}}, Rev: HeadRev, File: "lib", NoFile: true},
 	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev, File: "a.go", Fails: true},
 	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Rev: NoRev, File: "a.go", Fails: true},
 	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Rev: NoRev, File: "a.go", Fails: true},
@@ -249,8 +252,9 @@ func (r FileRow) Check(v vcs.VCS, top string, revs Revs) error {
 	}
 	got, err := v.File(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.File)
 	missing := errors.Is(err, fs.ErrNotExist)
-	if fails := err != nil && !missing; string(got) != r.Want || missing != r.Missing || fails != r.Fails {
-		return fmt.Errorf("File(%q, %q, %q) = %q, %v; want %q, missing %v, fails %v", r.Root, rev, r.File, got, err, r.Want, r.Missing, r.Fails)
+	noFile := errors.Is(err, vcs.ErrNoFile)
+	if fails := err != nil && !missing && !noFile; string(got) != r.Want || missing != r.Missing || noFile != r.NoFile || fails != r.Fails {
+		return fmt.Errorf("File(%q, %q, %q) = %q, %v; want %q, missing %v, no file %v, fails %v", r.Root, rev, r.File, got, err, r.Want, r.Missing, r.NoFile, r.Fails)
 	}
 	return nil
 }
@@ -362,6 +366,8 @@ type State struct {
 	Repos []string // untracked dirs that are a repo of their own, each ending in "/"; only Files is asked about them
 
 	TrackedLinks []string // links to a dir outside the repo, committed in HEAD; only Files is asked about them
+
+	Submodules []string // submodules committed in HEAD, with no dir on disk; only File is asked about them
 }
 
 // Rev names a commit of a State; the adapter of a row gives its id (Revs).

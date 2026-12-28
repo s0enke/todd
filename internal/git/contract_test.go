@@ -105,7 +105,7 @@ func TestChangedContract(t *testing.T) {
 }
 
 // repoOf makes s in a temp dir and gives the dir: its Earlier files
-// committed first, then its Tracked files and its TrackedLinks committed as
+// committed first, then its Tracked files, its TrackedLinks and its Submodules committed as
 // HEAD (staged only with NoCommit), its upstream branch set, its Ignored ones in the exclude
 // file, with its IgnoredDirs, and on disk, its Gone files deleted, its
 // Untracked ones on disk, then its Disk content, its Links and its Repos;
@@ -138,6 +138,9 @@ func repoOf(t *testing.T, s vcstest.State) string {
 			}
 		}
 		fixture.Git(t, dir, "add", "-A")
+		for _, sub := range s.Submodules {
+			fixture.Git(t, dir, "update-index", "--add", "--cacheinfo", "160000,"+strings.Repeat("1", 40)+","+sub)
+		}
 		if !s.NoCommit {
 			fixture.Git(t, dir, "commit", "-q", "--allow-empty", "-m", "head")
 		}

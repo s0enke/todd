@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // OffHead are the tracked files under root whose content on disk is not
@@ -105,6 +107,8 @@ type Memory struct {
 	EarlierID string            // the commit before HEAD; "" without one
 	AtEarlier map[string]string // EarlierID's content of each file, by slash path from Top
 	OnDisk    map[string]string // the content on disk of each file, by slash path from Top
+
+	Submodules []string // the submodules of each commit, by slash path from Top; only File knows them
 }
 
 // Files are the Paths under root, relative to root; false with NoRepo.
@@ -186,8 +190,9 @@ func (m Memory) Blobs(root, rev string, names []string) map[string]string {
 }
 
 // File is the content of name, relative to root, at rev, HeadID (also by
-// the name HEAD) or EarlierID: fs.ErrNotExist when that commit has no such path, another
-// error when it is a dir there, and at any other rev. The empty rev is the
+// the name HEAD) or EarlierID: fs.ErrNotExist when that commit has no such path,
+// vcs.ErrNoFile when it is a dir or one of the Submodules there, and another
+// error at any other rev. The empty rev is the
 // index, which holds AtHead: another error when it has no such file. The
 // index of a repo without a commit fails T: no contract row pins it.
 func (m Memory) File(root, rev, name string) ([]byte, error) {
@@ -207,9 +212,12 @@ func (m Memory) File(root, rev, name string) ([]byte, error) {
 	if c, ok := files[p]; ok {
 		return []byte(c), nil
 	}
+	if slices.Contains(m.Submodules, p) {
+		return nil, vcs.ErrNoFile
+	}
 	for f := range files {
 		if strings.HasPrefix(f, p+"/") {
-			return nil, fmt.Errorf("vcstest: %s is a dir at %s", p, rev)
+			return nil, vcs.ErrNoFile
 		}
 	}
 	return nil, fs.ErrNotExist

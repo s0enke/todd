@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // Adapter is the Git adapter as one value: its methods answer the VCS
@@ -44,14 +46,21 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 }
 
 // File is name, relative to root, as show gives it at rev. When show fails,
-// git ls-tree says whether rev lacks the file: it then succeeds and lists
-// nothing, and the error is fs.ErrNotExist. A dir at rev is listed, so its
-// error is another one.
+// git ls-tree says what rev has at name. It lists nothing: the error is
+// fs.ErrNotExist. It lists an object that is no blob, a dir (tree) or a
+// submodule (commit): the error is vcs.ErrNoFile. Else the error is show's.
 func (Adapter) File(root, rev, name string) ([]byte, error) {
 	content, err := show(rev, name, root)
 	if err != nil {
-		if listed, lsErr := command(root, "ls-tree", "-z", rev, "--", "./"+filepath.ToSlash(name)).Output(); lsErr == nil && len(listed) == 0 {
+		listed, lsErr := command(root, "ls-tree", "-z", rev, "--", "./"+filepath.ToSlash(name)).Output()
+		if lsErr != nil {
+			return nil, err
+		}
+		if len(listed) == 0 {
 			return nil, os.ErrNotExist
+		}
+		if strings.Fields(string(listed))[1] != "blob" { // "<mode> <type> <id>\t<path>"
+			return nil, vcs.ErrNoFile
 		}
 	}
 	return content, err
