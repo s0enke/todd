@@ -51,6 +51,8 @@ func (r countedRun) Mutation(dir string, funcs []string) ([]string, string) {
 // helper's run (#2141): after a run whose rerun alone was cut, the next one
 // runs only the function with the timed-out mutant.
 func TestPassOneMappedByKeepsTheFinishedFunctionsOfACutRun(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 	root := fixture.Committed(t, map[string]string{"calc.toy": waitingCalc, "calc_test.toy": ". ./calc.toy\ntest_calc() {\n\t:\n}\n"})
 	var ran [][]string
 	l := cutAlonePassOne{waitingPassOne{full: waitingRecords}, &ran}
