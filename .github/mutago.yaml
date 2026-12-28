@@ -1,0 +1,6 @@
+json_output: true
+skip_without_test: false
+skip_with_build_tags: false
+enable_mutators: [arithmetic/assignment, arithmetic/base, arithmetic/bitwise, branch/case, branch/else, branch/if, conditional/negated, expression/comparison, expression/logical, expression/remove, loop/break, loop/condition, numbers/decrementer, numbers/incrementer, statement/remove]
+ignore_source_lines:
+  - ^\s*\w+ := runtime\.GOMAXPROCS\(0\)$

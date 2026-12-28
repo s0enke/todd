@@ -8,7 +8,7 @@ INSTALL_DIR ?= $(HOME)/.local/bin
 # go test's exit code is the recipe's.
 GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; go test -json $(1) >> "$$GOTEST_JSON"; s=$$?; go run ./cmd/failedtests < "$$GOTEST_JSON"; exit $$s'
 
-.PHONY: test corpus corpus-php lint vuln refactor-tools check install install-if-stale volume
+.PHONY: test corpus corpus-php lint vuln refactor-tools mutants check install install-if-stale volume
 # The packages make test runs; each of CI's two test jobs sets its own (#1546).
 PKGS ?= ./...
 test: volume
@@ -50,6 +50,11 @@ refactor-tools: volume
 	s=$$?; rm -rf $$d; exit $$s
 	$(COMPOSE) -w /w/internal/lang/php refactor sh -c "rf -diff 'mv PHP PHPx' > /tmp/rf.diff && grep -q '^+++ new/internal/lang/php/fingerprint_test.go$$' /tmp/rf.diff"
 	$(COMPOSE) -w /w/internal/lang/golang/passone refactor sh -c "rf -diff 'mv switchFile switchFileX' > /tmp/rf.diff && grep -q '^+++ new/internal/lang/golang/passone/census_test.go$$' /tmp/rf.diff"
+
+# CI's second net behind the guard (#1556), not part of make check: it takes
+# minutes per package. BASE is the commit or branch the change starts from.
+mutants: volume
+	COMPOSE='$(COMPOSE)' .github/mutants.sh
 
 check: lint vuln test corpus-php refactor-tools
 

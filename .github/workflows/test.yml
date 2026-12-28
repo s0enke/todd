@@ -83,6 +83,25 @@ jobs:
       - if: always()
         working-directory: ${{ github.workspace }}
         run: rm -rf "$RUN_DIR"
+  # The second net behind the guard: no mutant survives on the PR's changed
+  # production lines (#1556).
+  mutants:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ${{ env.RUN_DIR }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ env.RUN_DIR }}
+          fetch-depth: 0 # the merge base
+      - run: make mutants
+        env:
+          BASE: origin/${{ github.base_ref }}
+      - if: always()
+        working-directory: ${{ github.workspace }}
+        run: rm -rf "$RUN_DIR"
   # A PR branch is rebased onto main, never has main merged into it (the
   # PR itself merges with a merge commit). GitHub Pro would enforce this.
   no-merge-commits:
