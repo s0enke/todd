@@ -209,6 +209,37 @@ func TestStoredCatchIsReplaced(t *testing.T) {
 	}
 }
 
+// The first pass one runs add and mul in one run, with the tests of both. No
+// named test caught add's mutant, so test_mul, which add does not choose, may
+// have: add runs again, alone, and that answer is kept (#2133).
+func TestStoredCatchOfARunForTwoFunctions(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      catchCalc + "mul() {\n\techo $(($1 * $2))\n}\n",
+		"calc_test.toy": ". ./calc.toy\n" + catchCheck + catchAdd + "test_mul() {\n\tcheck \"$(mul 2 3)\" 6\n}\n",
+	})
+	k := catching{records: caughtNoName, log: filepath.Join(t.TempDir(), "runs")}
+	c := runner.LoadConfig()
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	facts := SelectionFacts{Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 4}}},
+		{Package: ".", Test: "test_mul", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 5, To: 7}}},
+	}}}
+	var got []int
+	for range 3 {
+		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
+		_, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "mul"}}}, k, NewSelection(k, c, root, facts), c, root, nil, func(lang.Mutant) bool { return true })
+		if problem != "" {
+			t.Fatal(problem)
+		}
+		b, _ := os.ReadFile(k.log)
+		got = append(got, strings.Count(string(b), "run\n"))
+	}
+	if want := []int{1, 2, 2}; !slices.Equal(got, want) {
+		t.Errorf("mutation runs after each pass %v, want %v", got, want)
+	}
+}
+
 // An adapter that names no test keeps the ids and the choice of its tests in
 // the key (#2133): any edit of a test runs the function, and the edit undone
 // takes the first answer again.
