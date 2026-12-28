@@ -3,7 +3,6 @@ package todd_test
 import (
 	"encoding/json"
 	"fmt"
-	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -213,5 +212,3 @@ func reachHits(t *testing.T, path string) int {
 	}
 	return n
 }
-
-var _ fs.FileInfo // placeholder
