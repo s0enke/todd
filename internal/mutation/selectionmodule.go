@@ -133,8 +133,9 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 // tests run code they don't link, as a program they start: a unit of pkg
 // ran a file outside the reach, or failed while mapped, so what it ran is
 // unknown (#1913), if the map's units ran other tests than those in the
-// reach now, and if a unit of pkg may have read every file (#1528). What a
-// copy of an embedded file runs is in the reach (lang.TestDepDirser).
+// reach now, and if what pkg's tests read is unknown (#1391): a unit of pkg
+// can't tell or may have read every file (#1528), or the map has none. What
+// a copy of an embedded file runs is in the reach (lang.TestDepDirser).
 func (s Selection) reachDirs(pkg string) map[string]bool {
 	dirs, ok := s.f.Reach[pkg]
 	if !ok || pkg == "." {
@@ -144,11 +145,12 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		return nil
 	}
 	runs := runsIn(s.f.Map, pkg, s.l)
+	var known map[string]bool // dirs once a unit of pkg is seen
 	for _, u := range s.f.Map.Units {
 		if !runs(u.Package) {
 			continue
 		}
-		if u.Failed || u.Read != nil && u.Read.All { // it may have run (#1913) or read (#1528) any file
+		if u.Failed || u.Read == nil || u.Read.All { // it may have run (#1913) or read (#1528) any file
 			return nil
 		}
 		for _, b := range u.Ran {
@@ -156,19 +158,20 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 				return nil
 			}
 		}
+		known = dirs
 	}
-	return dirs
+	return known
 }
 
 // reads says whether a unit of package dir pkg read the file path, or
 // listed or asked for a dir above it (#1528); the root is always there, so
-// only its listing counts. A unit that can't tell what it read counts as
-// none.
+// only its listing counts. pkg has reach dirs, so each of its units can
+// tell what it read.
 func (s Selection) reads(pkg, path string) bool {
 	runs := runsIn(s.f.Map, pkg, s.l)
 	above := func(name string) bool { return name == path || strings.HasPrefix(path, name+"/") }
 	return slices.ContainsFunc(s.f.Map.Units, func(u lang.Unit) bool {
-		return runs(u.Package) && u.Read != nil &&
+		return runs(u.Package) &&
 			(slices.Contains(u.Read.Dirs, ".") || slices.ContainsFunc(slices.Concat(u.Read.Files, u.Read.Dirs, u.Read.Stats), above))
 	})
 }
