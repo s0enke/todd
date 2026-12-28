@@ -21,6 +21,8 @@ func (lostFiles) File(_, _, _ string) ([]byte, error) { return nil, vcs.ErrNoCom
 // that git could not compare is no changed one, which skips the checkpoint
 // (#2162).
 func TestCheckTreeOfNotesALostBase(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root := treeOfProject(t, map[string]string{"deps.lock": "1\n"})
 	base := fixture.Git(t, root, "rev-parse", "HEAD")
 	fixture.WriteFile(t, filepath.Join(root, "deps.lock"), "2\n")
@@ -29,7 +31,8 @@ func TestCheckTreeOfNotesALostBase(t *testing.T) {
 
 	got := CheckTreeOf(lostFiles{}, vendoredToy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=false"}), root, base, tree)
 
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Errorf("got %s %q (%s), want deny todd-error", got.Verdict, got.Cause, got.Reason)
+	want := "git could not read deps.lock at the base (" + vcs.ErrNoCommit.Error() + "): run the same step again; if it ends here again, fix what git names"
+	if got.Verdict != "deny" || got.Cause != "todd-error" || got.Reason != want {
+		t.Errorf("got %s %q (%s), want deny todd-error (%s)", got.Verdict, got.Cause, got.Reason, want)
 	}
 }
