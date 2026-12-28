@@ -7,7 +7,7 @@ import (
 
 // go list reports an error of a package, as an embed pattern without a file,
 // on the package's entry and lists less of it (#1913): the reach of a package
-// that links one of the tree is nil, unknown. An error of the package's own
+// that links one, in the tree or not, is nil, unknown. An error of the package's own
 // tests is on an entry of their build; no other package links those.
 func TestTestDepDirsOfAPackageWithAnError(t *testing.T) {
 	stdout := []byte(`{"ImportPath": "x/gone", "Error": {"Err": "no required module provides package x/gone"}}
@@ -20,7 +20,8 @@ func TestTestDepDirsOfAPackageWithAnError(t *testing.T) {
 {"ImportPath": "m/ex_test [m/ex.test]", "ForTest": "m/ex", "Dir": "/m/ex", "Module": {"Dir": "/m"}, "GoFiles": ["ex_test.go"], "Error": {"Err": "pattern gen.txt: no matching files found"}}
 {"ImportPath": "m/main", "Dir": "/m/main", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["main.go"]}
 {"ImportPath": "m/main.test", "Dir": "/m/main", "Module": {"Dir": "/m"}, "GoFiles": ["_testmain.go"], "Error": {"Err": "expected declaration"}}
-{"ImportPath": "m/user", "Dir": "/m/user", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["user.go"], "Deps": ["m/in", "m/ex", "x/gone"]}
+{"ImportPath": "m/tester", "Dir": "/m/tester", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["tester.go"], "Deps": ["m/in", "m/ex"]}
+{"ImportPath": "m/misser", "Dir": "/m/misser", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["misser.go"], "Deps": ["x/gone"]}
 `)
 	for _, tc := range []struct {
 		name, dir string
@@ -32,7 +33,8 @@ func TestTestDepDirsOfAPackageWithAnError(t *testing.T) {
 		{"its tests have it", "in", nil},
 		{"its external tests have it", "ex", nil},
 		{"its test binary has it", "main", nil},
-		{"tests of linked packages and a package outside the tree have it", "user", map[string]bool{"user": true, "in": true, "ex": true}},
+		{"tests of linked packages have it", "tester", map[string]bool{"tester": true, "in": true, "ex": true}},
+		{"a linked package outside the tree has it", "misser", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := Go{}.TestDepDirs(stdout, tc.dir)

@@ -32,8 +32,8 @@ func (g Go) TestDeps(stdout []byte, dir string) (map[string]bool, error) {
 // may run a copy of a .go file one of them embeds, so the package compiling
 // that file and all it links count too (#1913). Nil, unknown, if no listed
 // package's own build compiles it, if go list reports an error of the
-// package, its tests or another of these packages in the tree, or if it
-// lists one of them only as its build for a test.
+// package, its tests or another of these packages, in the tree or not, or
+// if it lists one of them only as its build for a test.
 func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	deps, err := g.TestDeps(stdout, dir)
 	if err != nil {
@@ -58,12 +58,12 @@ func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 			if !listed { // only its build for a test is, or no package compiles the file
 				return nil, nil
 			}
+			if p.Error != nil { // the listing may lack what it embeds or links
+				return nil, nil
+			}
 			rel, _ := filepath.Rel(root, p.Dir)
 			if !filepath.IsLocal(rel) {
 				continue
-			}
-			if p.Error != nil { // the listing may lack what it embeds
-				return nil, nil
 			}
 			out[rel] = true
 			for _, f := range embeddedGoFiles(p, rel == dir) {
