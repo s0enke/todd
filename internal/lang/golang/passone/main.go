@@ -8,8 +8,10 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -100,6 +102,10 @@ type report struct {
 	// VetFindings counts those vet runs' findings in switched files by
 	// analyzer (#1276); todd logs it. mutago omits it.
 	VetFindings map[string]int `json:"vetFindings,omitempty"`
+	// CaughtBy is the top-level test that caught each mutant, by the mutant's
+	// ID (#2134): the last that failed. A mutant has none if a panic or
+	// a limit ended its run, or an exit before any test failed. mutago omits it.
+	CaughtBy map[string]string `json:"caughtBy,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -145,7 +151,10 @@ type runner struct {
 	// vetFindings is those vet runs' findings by analyzer (#1276); nil
 	// counted none.
 	vetFindings func() map[string]int
-	switched    func(m mutant, pkg string) string
+	// caughtBy is the test that caught each mutant so far, by the mutant's ID
+	// (#2134); nil names none.
+	caughtBy func() map[string]string
+	switched func(m mutant, pkg string) string
 	// tree makes the copy of the tree with the switched sources on its disk
 	// (#1740), for the tests of plan's mutants that reach them through a child
 	// process, and runs those tests there with no mutant; a non-empty return
@@ -414,6 +423,9 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	if rr.vetFindings != nil {
 		rep.VetFindings = rr.vetFindings()
 	}
+	if rr.caughtBy != nil {
+		rep.CaughtBy = rr.caughtBy()
+	}
 	// The removed mutants' listing entries, in plan order, so todd logs each by
 	// its file, line and mutator (#1119).
 	for _, m := range plan {
@@ -474,6 +486,13 @@ func runBinUsed(dir string, limit, cpu time.Duration, env []string, bin string, 
 // when idleAt ends, it takes the CPU time of the run's process from reading,
 // and an idle run ends there.
 func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid int) (time.Duration, bool), env []string, bin string, args ...string) (o outcome, used time.Duration) {
+	return runBinTo(nil, dir, limit, idleAt, cpu, reading, env, bin, args...)
+}
+
+// runBinTo is runBinIdle with the binary's standard output in out, unless out
+// is nil (#2134). It is a file, as a child process that outlives the binary
+// would hold a pipe open.
+func runBinTo(out *os.File, dir string, limit, idleAt, cpu time.Duration, reading func(pid int) (time.Duration, bool), env []string, bin string, args ...string) (o outcome, used time.Duration) {
 	var budget time.Duration
 	if cpu != 0 {
 		secs := cpuSeconds(cpu)
@@ -486,6 +505,9 @@ func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid i
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(), env...)
+	if out != nil {
+		cmd.Stdout = out
+	}
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	if cmd.Start() == nil {
@@ -514,6 +536,84 @@ func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid i
 		cpuLimited: cpu != 0 && ws.Signaled() && limited == nil && spent(used, budget),
 		idleCut:    limited == context.Canceled,
 	}, used
+}
+
+// outputCap is the largest output of a test run that the helper keeps (#2134):
+// far more than tests print, and small on a disk.
+const outputCap = 16 << 20
+
+// failedIn is run with a file at path for the output of a test binary in the
+// test2json mode, and the test that failed last in it (#2134). The test is
+// empty unless the binary exited with 1, its code when tests failed: a panic
+// and a signal have others. It is also empty when a limit ended the run, when
+// the file does not open (run then gets nil) or when the output was larger
+// than limit. The file leaves its folder at once, so none stays.
+func failedIn(path string, limit int64, run func(out *os.File) outcome) (o outcome, test string) {
+	out, _ := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600) // nil has no size: bounded counts it as too large
+	_ = os.Remove(path)
+	stop := bounded(out, limit)
+	o = run(out)
+	if over := stop(); !over && o.code == 1 && verdict(o) == "killed" { // a binary can exit with 1 just at a limit
+		test = failedTest(io.NewSectionReader(out, 0, limit)) // reads from the start, whatever the binary's children still add
+	}
+	_ = out.Close()
+	return o, test
+}
+
+// bounded empties out each time it is larger than limit, until stop, which
+// says whether it ever was (#2134): a test that prints without end must not
+// fill the disk, where it would make the tests of other mutants fail. The
+// binary runs on, so its verdict stays its own; out is open for appending, so
+// it writes on from the start. A size that cannot be read counts as larger.
+func bounded(out *os.File, limit int64) (stop func() bool) {
+	over := false
+	check := func() {
+		if info, err := out.Stat(); err != nil || info.Size() > limit {
+			over = true
+			_ = out.Truncate(0)
+		}
+	}
+	done, ended := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(ended)
+		for {
+			select {
+			case <-time.After(time.Millisecond):
+				check()
+			case <-done:
+				check()
+				return
+			}
+		}
+	}()
+	return func() bool {
+		close(done)
+		<-ended
+		return over
+	}
+}
+
+// failedTest is the top-level test of the last fail event that Go's test2json
+// tool makes of out (#2134), empty when there is none or when the tool fails.
+// The last one, because a test can forward the marked output of another run:
+// its own fail event comes after that. The event of the whole binary has no
+// test.
+func failedTest(out io.Reader) (test string) {
+	cmd := exec.Command("go", "tool", "test2json")
+	cmd.Stdin = out
+	b, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	for events := json.NewDecoder(bytes.NewReader(b)); ; {
+		var e struct{ Action, Test string }
+		if events.Decode(&e) != nil {
+			return test // no more events
+		}
+		if e.Action == "fail" && e.Test != "" {
+			test, _, _ = strings.Cut(e.Test, "/")
+		}
+	}
 }
 
 // idle is the rule of the idle cut (#1918): a run that has used under 1 s of
@@ -677,22 +777,31 @@ func realRunner(root string) runner {
 	}
 	// The wall and CPU time of each mutant's test runs since used was last
 	// asked for it (#1499), and whether the idle cut ended the last of them
-	// (#1918); metered is runBinCPU, cut when idle at m's cut point, that adds a
-	// run of m to them.
+	// (#1918), and the test that failed last in it (#2134); metered is
+	// runBinTo, cut when idle at m's cut point, that adds a run of m to them.
 	type times struct{ wall, cpu time.Duration }
 	runs := map[int]times{}
 	cuts := map[int]bool{}
+	names := map[string]string{}
 	metered := func(m mutant) func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
 		idleAt := time.Duration(m.idleCutMs) * time.Millisecond
 		return func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
-			start := time.Now()
-			o, used := runBinIdle(dir, limit, idleAt, cpu, cpuTime, env, bin, args...)
-			wall := time.Since(start)
+			var wall, used time.Duration
+			o, test := failedIn(filepath.Join(root, ".todd-passone", "out-"+strconv.Itoa(m.N)), outputCap, func(out *os.File) (o outcome) {
+				start := time.Now()
+				o, used = runBinTo(out, dir, limit, idleAt, cpu, cpuTime, env, bin, args...)
+				wall = time.Since(start)
+				return o
+			})
 			mu.Lock()
 			defer mu.Unlock()
 			sum := runs[m.N]
 			runs[m.N] = times{sum.wall + wall, sum.cpu + used}
 			cuts[m.N] = o.idleCut // a cut ends m's runs, so the last tells
+			delete(names, m.ID)   // as does a failed test
+			if test != "" {
+				names[m.ID] = test
+			}
 			return o
 		}
 	}
@@ -708,10 +817,15 @@ func realRunner(root string) runner {
 			return cut
 		},
 		verdict: func(v string, e entry) {
+			var id struct{ ID string }
+			_ = json.Unmarshal(e, &id)
+			mu.Lock()
+			defer mu.Unlock()
 			b, _ := json.Marshal(struct {
 				Verdict string `json:"verdict"`
 				Entry   entry  `json:"entry"`
-			}{v, e})
+				Test    string `json:"test,omitempty"` // that caught it (#2134)
+			}{v, e, names[id.ID]})
 			_, _ = verdicts.Write(append(b, '\n')) // one whole line per write
 		},
 		mutant: func(m mutant, _ entry, pkg string) string {
@@ -759,6 +873,7 @@ func realRunner(root string) runner {
 		},
 		vetStats:    func() (int, int64) { return views, vetMs },
 		vetFindings: func() map[string]int { return analyzers },
+		caughtBy:    func() map[string]string { return names }, // asked once no run goes
 		tree: func(plan []mutant, pkg string) string {
 			problem, line := childTree(root, treeOf(root), treeOf(root)+".test", pkg, plan)
 			line["event"], line["mutants"], line["problem"] = "tree", len(plan), problem

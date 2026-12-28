@@ -32,11 +32,18 @@ func patternRun(dir, bin string, env []string, m mutant, run func(dir string, li
 		patterns = []string{""}
 	}
 	for _, p := range patterns {
-		if v := verdict(run(dir, limit, env, bin, "-test.run="+p, "-test.failfast", "-test.paniconexit0")); v != "escaped" {
+		if v := verdict(run(dir, limit, env, bin, testArgs(p)...)); v != "escaped" {
 			return v
 		}
 	}
 	return "escaped"
+}
+
+// testArgs are the arguments of each start of a test binary, with a mutant or
+// with none, for the tests of pattern. The test2json mode marks the lines of
+// the test framework, so Go's tool tells them from what a test prints (#2134).
+func testArgs(pattern string) []string {
+	return []string{"-test.run=" + pattern, "-test.v=test2json", "-test.failfast", "-test.paniconexit0"}
 }
 
 // oneBuildFell switches the plan's mutants into the package and builds it

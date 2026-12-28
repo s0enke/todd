@@ -23,19 +23,21 @@ func (passOne) CutFile() string {
 
 // CutReport is the helper's verdicts file b as a report of those verdicts
 // (#1732): the killed, escaped and type-check removed mutants by their
-// listing entries, read as the helper's report is. A last line the cut tore
-// off ends the read.
+// listing entries, with the tests that caught them (#2134), read as the
+// helper's report is. A last line the cut tore off ends the read.
 func (passOne) CutReport(b []byte) []byte {
-	var r struct {
-		Killed  []json.RawMessage `json:"killed"`
-		Escaped []json.RawMessage `json:"escaped"`
-		Removed []json.RawMessage `json:"typeCheckRemovedMutants"`
-	}
+	r := struct {
+		Killed   []json.RawMessage `json:"killed"`
+		Escaped  []json.RawMessage `json:"escaped"`
+		Removed  []json.RawMessage `json:"typeCheckRemovedMutants"`
+		CaughtBy map[string]string `json:"caughtBy"`
+	}{CaughtBy: map[string]string{}}
 	lists := map[string]*[]json.RawMessage{"killed": &r.Killed, "escaped": &r.Escaped, "removed": &r.Removed}
 	for d := json.NewDecoder(bytes.NewReader(b)); ; {
 		var line struct {
 			Verdict string
 			Entry   json.RawMessage
+			Test    string
 		}
 		if d.Decode(&line) != nil {
 			break
@@ -43,9 +45,24 @@ func (passOne) CutReport(b []byte) []byte {
 		if l, ok := lists[line.Verdict]; ok {
 			*l = append(*l, line.Entry)
 		}
+		if line.Test != "" {
+			var e entry
+			_ = json.Unmarshal(line.Entry, &e) // it read with the line
+			r.CaughtBy[e.ID] = line.Test
+		}
 	}
 	out, _ := json.Marshal(r)
 	return out
+}
+
+// CaughtBy reads the helper report's names (#2134): the test that caught each
+// mutant, by the mutant's ID. mutago's own report has none.
+func (Go) CaughtBy(report []byte) map[string]string {
+	var r struct {
+		CaughtBy map[string]string `json:"caughtBy"`
+	}
+	_ = json.Unmarshal(report, &r) // unreadable: no names
+	return r.CaughtBy
 }
 
 // passOneHelper is the embedded source of todd's pass-one helper (#1090),

@@ -64,6 +64,8 @@ package. named: each caught mutant has a name, and that test alone catches
 the mutant too. unnamed: none has one, as when a test panics before any
 failed. Each adapter's contract suite checks it with
 the adapter's own report (lang.CatchNamer; one without it skips the field).
+The rows are for toy only today. The names of Go have their own tests, in
+internal/lang/golang/passone and internal/lang/golang/contract/passone.
 The detection map keeps an answer as long as the named test is unchanged
 (Q94), so a wrong name is a false allow.
 
