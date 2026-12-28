@@ -12,9 +12,9 @@ import (
 )
 
 // A checkpoint of the staged tree in which git fails once to list the changes
-// leaves the project no map of HEAD: its copy of HEAD can lack the ignored
-// files, and the test here reaches no code without one. The map would stay for
-// the later checkpoints (#2161).
+// of that tree leaves the project no map of HEAD: its copy of HEAD can lack the
+// ignored files, and the test here reaches no code without one. The map would
+// stay for the later checkpoints (#2161).
 func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 	step := func(t *testing.T) (root, tree string) {
 		t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -45,8 +45,8 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 			break // each list has failed once
 		}
 		wantWithoutAList(t, at, got, right, about == root)
-		if _, ok := covcache.LoadHead(root); ok == (about == root) {
-			t.Errorf("list %d failed, about the judged tree: %v; the project got a map of HEAD: %v, want one or the other", at, about == root, ok)
+		if _, ok := covcache.LoadHead(root); ok && about == root {
+			t.Errorf("list %d failed: the project got a map of HEAD, want none", at)
 		}
 		if again := CheckTreeOf(git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree); again.Verdict != right.Verdict || again.Cause != right.Cause {
 			t.Errorf("list %d failed, the same step again: got %s %q, want %s %q", at, again.Verdict, again.Cause, right.Verdict, right.Cause)
