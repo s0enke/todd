@@ -60,47 +60,52 @@ func TestCheckpointWithoutAListOfTheChangesNeverAllows(t *testing.T) {
 	} {
 		for _, staged := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/staged=%v", name, staged), func(t *testing.T) {
-				// step judges the change in a new project, with a new cache.
-				step := func() func(vcs.VCS) judge.Verdict {
-					t.Setenv("XDG_CACHE_HOME", t.TempDir())
-					root := treeOfProject(t, nil)
-					for f, src := range changes {
-						fixture.WriteFile(t, filepath.Join(root, f), src)
-					}
-					tree := ""
-					if staged {
-						fixture.Git(t, root, "add", ".")
-						tree = fixture.Git(t, root, "write-tree")
-					}
-					return func(v vcs.VCS) judge.Verdict {
-						c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
-						if staged {
-							return CheckTreeOf(v, toy.Toy{}, c, root, "HEAD", tree)
-						}
-						return CheckTree(v, toy.Toy{}, c, root, "HEAD")
-					}
-				}
-				right := step()(git.Adapter{})
+				right := stepOf(t, changes, staged)(git.Adapter{})
 				if right.Verdict != "deny" || right.Cause == "todd-error" {
 					t.Fatalf("with a git that works: got %+v, want a deny of the change", right)
 				}
 				for at := 1; ; at++ {
-					judged, asked := step(), 0
-					got := judged(failsAt{git.Adapter{}, at, &asked})
+					step, asked := stepOf(t, changes, staged), 0
+					got := step(failsAt{git.Adapter{}, at, &asked})
 					if asked < at {
 						break // each list has failed once
 					}
-					if got.Verdict != "deny" {
-						t.Errorf("list %d failed: got %s %q, want a deny", at, got.Verdict, got.Cause)
-					}
-					if got.Cause == "todd-error" && (!strings.Contains(got.Reason, "fatal: a lock") || !strings.Contains(got.Reason, "run the same step again")) {
-						t.Errorf("list %d failed: got the reason %q, want git's message and the way out", at, got.Reason)
-					}
-					if again := judged(git.Adapter{}); again.Verdict != right.Verdict || again.Cause != right.Cause {
+					wantDenyWithoutAList(t, at, got)
+					if again := step(git.Adapter{}); again.Verdict != right.Verdict || again.Cause != right.Cause {
 						t.Errorf("list %d failed, the same step again: got %s %q, want %s %q", at, again.Verdict, again.Cause, right.Verdict, right.Cause)
 					}
 				}
 			})
 		}
+	}
+}
+
+// stepOf is a checkpoint of changes in a new project with a new cache: of the
+// working tree, or of the staged tree.
+func stepOf(t *testing.T, changes map[string]string, staged bool) func(vcs.VCS) judge.Verdict {
+	t.Helper()
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	root := treeOfProject(t, nil)
+	for f, src := range changes {
+		fixture.WriteFile(t, filepath.Join(root, f), src)
+	}
+	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
+	if !staged {
+		return func(v vcs.VCS) judge.Verdict { return CheckTree(v, toy.Toy{}, c, root, "HEAD") }
+	}
+	fixture.Git(t, root, "add", ".")
+	tree := fixture.Git(t, root, "write-tree")
+	return func(v vcs.VCS) judge.Verdict { return CheckTreeOf(v, toy.Toy{}, c, root, "HEAD", tree) }
+}
+
+// wantDenyWithoutAList wants a deny of got, the verdict when list at failed;
+// a todd-error names git's message and the way out.
+func wantDenyWithoutAList(t *testing.T, at int, got judge.Verdict) {
+	t.Helper()
+	if got.Verdict != "deny" {
+		t.Errorf("list %d failed: got %s %q, want a deny", at, got.Verdict, got.Cause)
+	}
+	if got.Cause == "todd-error" && (!strings.Contains(got.Reason, "fatal: a lock") || !strings.Contains(got.Reason, "run the same step again")) {
+		t.Errorf("list %d failed: got the reason %q, want git's message and the way out", at, got.Reason)
 	}
 }
