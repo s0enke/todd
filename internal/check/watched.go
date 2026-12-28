@@ -11,9 +11,10 @@ import (
 
 // watched is the port of a checkpoint. It keeps the todd-error of the first
 // failure of a question about root, the judged tree: a list of the changes
-// (#2161), or a file at a revision (#2162). So no reader that drops the error
-// makes an allow of it. A question about another dir, such as the copy of the
-// base, does not count.
+// (#2161), a file at a revision (#2162), a list of the ignored files, or a
+// compare of the lock file (#2163). So no reader that drops the error makes an
+// allow of it. A question about another dir, such as the copy of the base,
+// does not count.
 type watched struct {
 	vcs.VCS
 	root  string
@@ -59,6 +60,28 @@ func (w watched) File(root, rev, name string) ([]byte, error) {
 		w.note(root, judge.Denied("todd-error", "git could not read "+name+" at the base ("+err.Error()+"): run the same step again; if it ends here again, fix what git names"))
 	}
 	return b, err
+}
+
+func (w watched) Ignored(root string) ([]string, error) {
+	paths, err := w.VCS.Ignored(root)
+	if err != nil {
+		w.note(root, judge.Denied("todd-error", "git could not list the ignored files ("+err.Error()+"): run the same step again; if it ends here again, fix what git names"))
+	}
+	return paths, err
+}
+
+func (w watched) Differs(root, rev, name string) (bool, error) {
+	differs, err := w.VCS.Differs(root, rev, name)
+	if err != nil {
+		w.note(root, uncompared(name, err))
+	}
+	return differs, err
+}
+
+// uncompared is the verdict when git failed with err to compare name with its
+// version at the base (#2163).
+func uncompared(name string, err error) judge.Verdict {
+	return judge.Denied("todd-error", "git could not compare "+name+" with its version at the base ("+err.Error()+"): run the same step again; if it ends here again, fix what git names")
 }
 
 func (w watched) note(root string, v judge.Verdict) {

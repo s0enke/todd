@@ -21,7 +21,8 @@ func TestTreeViewIgnoredBehindNoLink(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(v.dir, "own", "sub", "env"), "e\n")
 	linkTo(t, filepath.Join(v.dir, "d"), "real")
 
-	if got, want := v.Ignored(v.dir), []string{"own/sub/env"}; !slices.Equal(got, want) {
-		t.Errorf("Ignored = %q, want %q", got, want)
+	got, err := v.Ignored(v.dir)
+	if want := []string{"own/sub/env"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Ignored = %q, %v; want %q", got, err, want)
 	}
 }

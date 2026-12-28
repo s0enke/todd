@@ -21,9 +21,9 @@ func (listsNothing) ChangedIn(_, _, _, _ string) ([]string, error) {
 	return nil, errors.New("fatal: a lock")
 }
 
-func (l listsNothing) Ignored(root string) []string {
+func (l listsNothing) Ignored(root string) ([]string, error) {
 	l.t.Errorf("Ignored(%s), want no call", root)
-	return nil
+	return nil, nil
 }
 
 // A checkpoint of a tree whose changes git cannot list ends there: it copies

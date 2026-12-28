@@ -16,10 +16,10 @@ func TestAdapterIgnoredNamesAWholeDirOnce(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "limit.txt"), "5")
 	fixture.WriteFile(t, filepath.Join(root, "b.txt"), "b")
 
-	got := Adapter{}.Ignored(root)
+	got, err := Adapter{}.Ignored(root)
 
 	slices.Sort(got)
-	if want := []string{"gen/", "limit.txt"}; !slices.Equal(got, want) {
-		t.Errorf("got %q, want %q", got, want)
+	if want := []string{"gen/", "limit.txt"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %q, %v; want %q", got, err, want)
 	}
 }

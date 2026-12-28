@@ -33,7 +33,8 @@ var languages = []struct {
 	{"go.mod", func(string) lang.Language { return golang.Go{} }},
 	{"toy.mod", func(string) lang.Language { return toy.Toy{} }},
 	{"composer.json", func(root string) lang.Language {
-		p := php.Ignoring(vcsPort().Ignored(root))
+		ignored, _ := vcsPort().Ignored(root) // #2166: a failure of git counts as no ignored file
+		p := php.Ignoring(ignored)
 		p.Suites = os.Getenv("TODD_PHP_SUITES")
 		return p
 	}},

@@ -24,7 +24,7 @@ func TestTreeViewIgnoredWithoutTheChanges(t *testing.T) {
 	v := treeView{VCS: noChangedIn{project}, dir: t.TempDir(), root: "/repo"}
 	fixture.WriteFile(t, filepath.Join(v.dir, "env"), "e\n")
 
-	if got := v.Ignored(v.dir); len(got) != 0 {
-		t.Errorf("Ignored = %q, want none", got)
+	if got, err := v.Ignored(v.dir); len(got) != 0 || err == nil {
+		t.Errorf("Ignored = %q, %v; want none and an error", got, err)
 	}
 }

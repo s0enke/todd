@@ -60,8 +60,8 @@ func TestTreeViewAnswersForTheJudgedDir(t *testing.T) {
 		t.Error("Knows no revision of the judged dir")
 	}
 	for name, want := range map[string]bool{"a.toy": true, "same.toy": false} {
-		if got := v.Differs(dir, "HEAD", name); got != want {
-			t.Errorf("Differs(%s) = %v, want %v", name, got, want)
+		if got, err := v.Differs(dir, "HEAD", name); got != want || err != nil {
+			t.Errorf("Differs(%s) = %v, %v; want %v", name, got, err, want)
 		}
 	}
 }
@@ -77,8 +77,8 @@ func TestTreeViewDiffersOnlyInFilesOfTheBaseOrTheTree(t *testing.T) {
 		t.Fatalf("Changed = %q, want copied.lock in it", got)
 	}
 	for name, want := range map[string]bool{"copied.lock": false, "b.toy": true, "c.toy": true} {
-		if got := v.Differs(dir, "HEAD", name); got != want {
-			t.Errorf("Differs(%s) = %v, want %v", name, got, want)
+		if got, err := v.Differs(dir, "HEAD", name); got != want || err != nil {
+			t.Errorf("Differs(%s) = %v, %v; want %v", name, got, err, want)
 		}
 	}
 }
@@ -104,8 +104,8 @@ func TestTreeViewDiffersByContent(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(dir, "b.toy"), "b.toy\n")
 
 	for name, want := range map[string]bool{"same.toy": false, "a.toy": false, "b.toy": true, "empty.toy": true} {
-		if got := v.Differs(dir, "HEAD", name); got != want {
-			t.Errorf("Differs(%s) = %v, want %v", name, got, want)
+		if got, err := v.Differs(dir, "HEAD", name); got != want || err != nil {
+			t.Errorf("Differs(%s) = %v, %v; want %v", name, got, err, want)
 		}
 	}
 }
@@ -127,8 +127,10 @@ func TestTreeViewPassesAnotherRootOn(t *testing.T) {
 	if v.Knows("/repo", "main") || !v.Knows("/repo", revs.Earlier) {
 		t.Error("Knows is not the project's answer: the earlier commit, and no main")
 	}
-	if v.Differs("/repo", revs.Head, "a.toy") || !v.Differs("/repo", revs.Head, "same.toy") {
-		t.Error("Differs is not the project's answer")
+	for name, want := range map[string]bool{"a.toy": false, "same.toy": true} {
+		if got, err := v.Differs("/repo", revs.Head, name); got != want || err != nil {
+			t.Errorf("Differs(%s) = %v, %v; want the project's %v", name, got, err, want)
+		}
 	}
 	if got := v.IgnoredBy("/repo", "c.toy"); len(got) != 0 {
 		t.Errorf("IgnoredBy = %v, want none: the project has no c.toy", got)
