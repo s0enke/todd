@@ -3,4 +3,4 @@ refactor/panicking-test-beside-catching-test:
   languages: [toy]
   steps:
     - {kind: edit, does: change the panicking test that stands after the failing one, expect: allow, cause: refactor, after: green, caught: named}
-    - {kind: edit, does: put the test that panics first, expect: allow, cause: code-unchanged, after: green, caught: unnamed}
+    - {kind: edit, does: put the test that panics first, expect: allow, cause: code-unchanged, after: green, says: none, caught: unnamed}
