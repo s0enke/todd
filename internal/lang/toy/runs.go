@@ -58,7 +58,7 @@ for toy_d in ${toy_dir:-$toy_dirs}; do
 			if [ $# -gt 0 ]; then case " $* " in *" $toy_t "*) ;; *) continue ;; esac; fi
 			toy_s=$EPOCHREALTIME
 			rm -f "$toy_tmp/returned"
-			if (set --; . "./$toy_f" && ${toy_trace:+tracing} && "$toy_t"; toy_st=$?; : > "$toy_tmp/returned"; exit $toy_st) >/dev/null; then toy_r=pass; else toy_r=fail; fi
+			if (set --; ${toy_trace:+tracing .top}; . "./$toy_f" && ${toy_trace:+tracing} && "$toy_t"; toy_st=$?; : > "$toy_tmp/returned"; exit $toy_st) >/dev/null; then toy_r=pass; else toy_r=fail; fi
 			[ -e "$toy_tmp/returned" ] || toy_r=panic
 			${toy_trace:+traced}
 			echo "$toy_r $toy_t"
@@ -131,9 +131,28 @@ func (Toy) UnitResults(stdout []byte) map[lang.UnitID]bool {
 // whose file sets the trace up at the child's start, as bash takes no PS4
 // from the environment when run as root. Only the test's subshell gets it:
 // only bash children, not sh, and none that closes fd 3.
+//
+// What a test read is what its trace names, with that of its test file's top
+// level (a file of its own, .top): a "read <file>" record per word that is a
+// file, a "listed <dir>" record per word that is a dir (#1391). The trace
+// names neither the file of an input redirect nor the dir after a cd, so a
+// file with one gives an "untold <file>" record. Not seen: a file that was
+// not there, and one a glob would match later.
 const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
 toy_trace=.todd-toy-trace
 mkdir -p "$toy_trace"
 printf '%s\n' "PS4='$PS4'" BASH_XTRACEFD=3 'set -x' > "$toy_trace/env"
-tracing() { exec 3>"$toy_trace/$toy_t"; BASH_XTRACEFD=3; export BASH_ENV="$PWD/$toy_trace/env"; set -x; }
-traced() { sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$toy_t" | sort -u; echo "took $((${EPOCHREALTIME/./} - ${toy_s/./}))"; }`
+tracing() { set +x; exec 3>"$toy_trace/$toy_t$1"; BASH_XTRACEFD=3; export BASH_ENV="$PWD/$toy_trace/env"; set -x; }
+traced() {
+	echo "took $((${EPOCHREALTIME/./} - ${toy_s/./}))"
+	sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$toy_t" | sort -u
+	sed 's/^++*[^ ]* \(\. \)\{0,1\}//' "$toy_trace/$toy_t.top" "$toy_trace/$toy_t" | tr " \t\"'=" '\n' | sort -u | while read -r toy_w; do
+		toy_w=${toy_w%/}; [ "$toy_w" = "$PWD" ] && toy_w=.
+		toy_w=${toy_w#"$PWD"/}; toy_w=${toy_w#./}
+		case $toy_w in ''|/*|..*|"$toy_trace"*) continue ;; esac
+		if [ -d "$toy_w" ]; then echo "listed $toy_w"; elif [ -f "$toy_w" ]; then
+			echo "read $toy_w"
+			grep -qE '<|(^|[^A-Za-z0-9_])(cd|pushd) ' "$toy_w" && echo "untold $toy_w"
+		fi
+	done | sort -u
+}`
