@@ -1,49 +1,77 @@
 package check
 
 import (
+	"errors"
+	"io/fs"
 	"sync/atomic"
 
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// watched is the port of a checkpoint. It keeps the first error of a list of
-// the changes in root, the judged tree, so that no reader that drops the
-// error makes an allow of it (#2161). A question about another dir, such as
-// the copy of the base, does not count.
+// watched is the port of a checkpoint. It keeps the todd-error of the first
+// failure of a question about root, the judged tree: a list of the changes
+// (#2161), or a file at a revision (#2162). So no reader that drops the error
+// makes an allow of it. A question about another dir, such as the copy of the
+// base, does not count.
 type watched struct {
 	vcs.VCS
 	root  string
-	first *atomic.Pointer[error]
+	first *atomic.Pointer[judge.Verdict]
+	base  string // the base of the checkpoint, as root's repo names it
 }
 
+// watch is v with a wrapper for root, with HEAD as the base. The view of a
+// tree that a checkpoint already watches shares its first failure: each of the
+// two checkpoints then ends in, and logs, the same verdict.
 func watch(v vcs.VCS, root string) watched {
-	return watched{v, root, &atomic.Pointer[error]{}}
+	if view, ok := v.(treeView); ok {
+		if project, ok := view.VCS.(watched); ok {
+			return watched{v, root, project.first, "HEAD"}
+		}
+	}
+	return watched{v, root, &atomic.Pointer[judge.Verdict]{}, "HEAD"}
 }
 
 func (w watched) Changed(root, rev string) ([]string, error) {
 	names, err := w.VCS.Changed(root, rev)
-	w.note(root, err)
+	if err != nil {
+		w.note(root, unlisted(err))
+	}
 	return names, err
 }
 
 func (w watched) ChangedIn(root, base, tree, dir string) ([]string, error) {
 	names, err := w.VCS.ChangedIn(root, base, tree, dir)
-	w.note(root, err)
+	if err != nil {
+		w.note(root, unlisted(err))
+	}
 	return names, err
 }
 
-func (w watched) note(root string, err error) {
-	if err != nil && root == w.root {
-		w.first.CompareAndSwap(nil, &err)
+// File has three errors that are answers: rev has no such path, the path is no
+// file there, or rev is a commit that the repo lost (one of the record of the
+// last green). The base is no such commit: the checkpoint asked Knows for it.
+func (w watched) File(root, rev, name string) ([]byte, error) {
+	b, err := w.VCS.File(root, rev, name)
+	lost := errors.Is(err, vcs.ErrNoCommit) && rev != w.base
+	if err != nil && !errors.Is(err, fs.ErrNotExist) && !errors.Is(err, vcs.ErrNoFile) && !lost {
+		w.note(root, judge.Denied("todd-error", "git could not read "+name+" at the base ("+err.Error()+"): run the same step again; if it ends here again, fix what git names"))
+	}
+	return b, err
+}
+
+func (w watched) note(root string, v judge.Verdict) {
+	if root == w.root {
+		w.first.CompareAndSwap(nil, &v)
 	}
 }
 
-// or is v, or the todd-error of the first error. It replaces another
-// todd-error too: the failed list can be what led to that one.
+// or is v, or the todd-error of the first failure. It replaces another
+// todd-error too: the failure can be what led to that one.
 func (w watched) or(v judge.Verdict) judge.Verdict {
-	if err := w.first.Load(); err != nil {
-		return unlisted(*err)
+	if first := w.first.Load(); first != nil {
+		return *first
 	}
 	return v
 }

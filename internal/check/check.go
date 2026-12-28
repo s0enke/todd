@@ -109,6 +109,7 @@ func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, cont
 // changed.
 func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
 	port := watch(vcs, root)
+	port.base = base
 	vcs = port
 	defer func() { verdict = port.or(verdict) }()
 	if !vcs.Knows(root, base) {
@@ -138,7 +139,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		_ = covcache.SaveHead(dir, head)
 	}
 	v := CheckTree(view, l, runner.WithRoot(c, root), dir, "HEAD")
-	// After a failed list the map can be of a copy without the ignored files.
+	// After a failure of git the map can be of a copy without the ignored files.
 	if head, ok := covcache.LoadHead(dir); ok && port.first.Load() == nil {
 		_ = covcache.SaveHead(root, head)
 	}
