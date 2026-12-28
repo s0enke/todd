@@ -26,7 +26,9 @@ import (
 // in p_test hashes p's test code whole: its uses of p (export_test.go) do
 // not resolve, as no package is imported. A //go:linkname directive names
 // a function by its name: then every test's id hashes all test code
-// (TestIDs). Not ok if a file does not parse.
+// (TestIDs). An Example is a test here, and its id hashes its expected
+// output too (#2132). Tests of one name in two package clauses share an
+// id, which hashes both. Not ok if a file does not parse.
 func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[string]string, bool) {
 	fset := token.NewFileSet()
 	files, shapes := map[string][]*ast.File{}, map[string][]lang.Shape{}
@@ -53,8 +55,8 @@ func (g Go) ReachTestIDs(srcs map[string]string, testOnly []lang.Shape) (map[str
 		return g.TestIDs(all, testOnly), true
 	}
 	ids := map[string]string{}
-	for name, fs := range files {
-		clauseIDs(fset, name, fs, shapes, testOnly, ids)
+	for _, name := range slices.Sorted(maps.Keys(files)) { // sorted: two clauses can share an id
+		clauseIDs(fset, name, files[name], shapes, testOnly, ids)
 	}
 	return ids, true
 }
@@ -142,7 +144,15 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 		for _, d := range r.decls[obj] {
 			r.add(d, pieces)
 		}
-		ids[test] = hash([]byte(strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
+		if strings.HasPrefix(test, "Example") {
+			for _, s := range shapes[name] { // declCode leaves out the expected output, a comment
+				if fn, ok := s.Funcs[test]; ok {
+					pieces[fn.Body] = true
+				}
+			}
+		}
+		// ids[test] is the id from an earlier clause's test of that name, "" if there is none.
+		ids[test] = hash([]byte(ids[test] + strings.Join(slices.Sorted(maps.Keys(pieces)), "\n") + "\n" + extra))
 	}
 }
 

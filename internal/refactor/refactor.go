@@ -370,9 +370,16 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	// that did not run its code before (#2127).
 	edited := map[string]string{file: content}
 	sel := mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content})
-	missed, problem := mutation.SetBy(vcs, l, sel, c, l.ParseSurvivors, root, pkg, edited, funcs)
+	// Pass one through the detection map (#2132, Q94), under the key of the
+	// whole tree: the mutated package's tests are the edited ones.
+	targets := map[string]cycle.Target{pkg: {Funcs: funcs, Whole: funcs == nil}}
+	survived, problem := mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, edited, func(lang.Mutant) bool { return true })
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
+	}
+	missed := map[lang.Mutant]bool{}
+	for _, m := range survived {
+		missed[m] = true
 	}
 	// Only the code under inspection (#499, as #493): a mutant missed on a
 	// statement line the changed tests never ran, per the map of the tree
