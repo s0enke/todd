@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
 	"regexp"
@@ -42,9 +43,13 @@ func (Go) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	var out struct {
 		lang.CoverageMap
-		Times *lang.MapTimes // the map's own is not in JSON
+		Times   *lang.MapTimes // the map's own is not in JSON
+		NoBuild string         // a package that does not build; "": none known (#2059)
 	}
 	err := json.Unmarshal(stdout, &out)
+	if out.NoBuild != "" {
+		err = fmt.Errorf("go %w: %s", lang.ErrNoBuild, out.NoBuild)
+	}
 	out.CoverageMap.Times = out.Times
 	return out.CoverageMap, err
 }

@@ -38,8 +38,13 @@ func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
 func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covcache.Tree) {
 	check := cacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // cached.Maps logs the hits
+	plain := plainMaps{l, c, shadow}
+	var inner cached.Runs = plain
+	if b, ok := l.(lang.UnseenBuilder); ok && q.Unseen {
+		inner = unseenMaps{plain, b}
+	}
 	a = cached.Maps{
-		Inner: passesStored{plainMaps{l, c, shadow}, vcs, c},
+		Inner: passesStored{inner, vcs, c},
 		Kept:  mapFiles{},
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
@@ -71,6 +76,11 @@ type plainMaps struct {
 
 func (p plainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testrun.MapA {
 	werr, timedOut, err, cov, perr := CoverageUnits(p.l, p.c, only, p.dir)
+	return answerOf(werr, err, perr, timedOut, only, cov)
+}
+
+// answerOf is the port's answer of a coverage run that was asked for only.
+func answerOf(werr error, err error, perr error, timedOut bool, only []lang.Unit, cov lang.CoverageMap) testrun.MapA {
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		cause := ""
 		switch {
