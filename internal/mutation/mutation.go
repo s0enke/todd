@@ -786,9 +786,15 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 		// (#1903), and no run goes without a CPU limit (#1791).
 		por.Tests, por.Limit, por.CPULimit = pl.tests, max(pl.limit, por.Limit), max(pl.cpu, por.CPULimit)
 	}
-	// Core applies the listed mutants' diffs (#1137); Parts read the listing
-	// already, so it parses.
-	listed, _ := l.ParseMutation(listingBytes)
+	// Core applies the listed mutants' diffs (#1137). Parts can read a listing
+	// that does not parse, as one with an errored mutant (Q101).
+	var listed []lang.Mutant
+	if listingBytes != nil { // nil: an adapter without a listing
+		var err error
+		if listed, err = l.ParseMutation(listingBytes); err != nil {
+			return lang.PassOneRun{}, "todd could not read the mutation listing (" + err.Error() + ")"
+		}
+	}
 	por.Mutated = map[string]string{}
 	for _, m := range listed {
 		src, problem := applied(root, files, m)

@@ -49,10 +49,21 @@ type Selection struct {
 }
 
 // chosen are a selection's choices by package and functions: each is
-// chosen, and a whole package logged, once (#1362).
+// chosen, and a whole package logged, once (#1362). Beside them is what each
+// unit ran, by its package, its test and the package dir asked for (#2135). A
+// caller asks for each function of a package in turn, and each time todd would
+// parse every file that the unit ran.
 type chosen struct {
-	mu sync.Mutex
-	by map[string]Choice
+	mu  sync.Mutex
+	by  map[string]Choice
+	ran map[[3]string]funcsRan
+}
+
+// funcsRan are the functions of a package's production files that a unit
+// ran, or that it ran a line outside every function there.
+type funcsRan struct {
+	names   []string
+	outside bool
 }
 
 // Choice is a selection's answer for a package's functions: the tests to
@@ -72,7 +83,7 @@ type Choice struct {
 // map that the caller holds: of root's tree with the edit, or of an older one,
 // as the last green's. Only f's file is read as f's content.
 func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFacts) Selection {
-	return Selection{l, c, root, f, map[string]string{filepath.Clean(f.File): f.Content}, &chosen{by: map[string]Choice{}}}
+	return Selection{l, c, root, f, map[string]string{filepath.Clean(f.File): f.Content}, newChosen()}
 }
 
 // BoundSelection is the selection of l's mutation runs on root with files
@@ -86,7 +97,11 @@ func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root strin
 		clean[filepath.Clean(file)] = content
 	}
 	f.Map, f.MapProblem = testrun.UnitsMap(m, root, clean)
-	return Selection{l, c, root, f, clean, &chosen{by: map[string]Choice{}}}
+	return Selection{l, c, root, f, clean, newChosen()}
+}
+
+func newChosen() *chosen {
+	return &chosen{by: map[string]Choice{}, ran: map[[3]string]funcsRan{}}
 }
 
 // PassesNone says whether no unit passes: Passing is given and empty, so
@@ -309,6 +324,17 @@ func (s Selection) passing(u lang.Unit) (string, bool) {
 // production files, or a line outside every function there, which funcs
 // may read.
 func (s Selection) ranFuncs(u lang.Unit, pkg string, funcs []string) bool {
+	key := [3]string{u.Package, u.Test, pkg}
+	ran, ok := s.chosen.ran[key]
+	if !ok {
+		ran = s.funcsRan(u, pkg)
+		s.chosen.ran[key] = ran
+	}
+	return ran.outside || slices.ContainsFunc(ran.names, func(n string) bool { return slices.Contains(funcs, n) })
+}
+
+// funcsRan is what unit u ran of pkg's production files, read anew.
+func (s Selection) funcsRan(u lang.Unit, pkg string) (ran funcsRan) {
 	for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
 		if filepath.Dir(f) != pkg || s.l.Classify(f) != lang.Production {
 			continue
@@ -319,11 +345,12 @@ func (s Selection) ranFuncs(u lang.Unit, pkg string, funcs []string) bool {
 			src = []byte(content)
 		}
 		names, _ := s.l.ChangedFuncs(src, lines)
-		if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: lines outside every function
-			return true
+		if names == nil { // lines outside every function
+			return funcsRan{outside: true}
 		}
+		ran.names = append(ran.names, names...)
 	}
-	return false
+	return ran
 }
 
 // unknownPassing are the passing units the map does not know, which may

@@ -57,34 +57,40 @@ type answer struct {
 // same tests, one not caught needs that no test is new or changed, and one
 // that does not compile needs nothing.
 func (a answer) holds(now map[string]string) bool {
-	same := func(name string) bool {
-		was, ran := a.Tests[name]
-		id, runs := now[name]
-		return ran && runs && was == id
-	}
+	return !slices.ContainsFunc(a.Mutants, func(d detection) bool { return !a.keeps(d, now) })
+}
+
+// keeps says whether a still answers its mutant d if the tests now would run
+// on it, by the rule of holds.
+func (a answer) keeps(d detection, now map[string]string) bool {
 	of := func(tests map[string]string, top string) map[string]string {
 		out := maps.Clone(tests)
 		maps.DeleteFunc(out, func(name, _ string) bool { return lang.TopTest(name) != top })
 		return out
 	}
-	for _, d := range a.Mutants {
-		var ok bool
-		switch {
-		case d.Unbuilt:
-			ok = true
-		case d.Test != "":
-			was := of(a.Tests, d.Test)
-			ok = len(was) > 0 && maps.Equal(was, of(now, d.Test))
-		case d.Detected:
-			ok = maps.Equal(a.Tests, now)
-		default:
-			ok = !slices.ContainsFunc(slices.Collect(maps.Keys(now)), func(name string) bool { return !same(name) })
-		}
-		if !ok {
-			return false
+	switch {
+	case d.Unbuilt:
+		return true
+	case d.Test != "":
+		was := of(a.Tests, d.Test)
+		return len(was) > 0 && maps.Equal(was, of(now, d.Test))
+	case d.Detected:
+		return maps.Equal(a.Tests, now)
+	default:
+		return len(a.fresh(now)) == 0
+	}
+}
+
+// fresh are the names of the tests now that did not run for a or changed
+// since.
+func (a answer) fresh(now map[string]string) []string {
+	var names []string
+	for _, name := range slices.Sorted(maps.Keys(now)) {
+		if id, ran := a.Tests[name]; !ran || id != now[name] {
+			names = append(names, name)
 		}
 	}
-	return true
+	return names
 }
 
 // PassOneMappedBy is PassOneBy through the detection map (#657, Q94), with
