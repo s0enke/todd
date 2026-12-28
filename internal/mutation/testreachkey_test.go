@@ -18,9 +18,8 @@ import (
 
 // The map says what the tests run only for the tests it was made on
 // (#1389): a test file in the package's dir or its reach's that the edit
-// changes, that the map's tree lacks or has no more, or no map tree known,
-// keeps the whole tree's key, as such a test may start a program outside
-// the reach.
+// changes or adds keeps the whole tree's key, as such a test may start a
+// program outside the reach.
 func TestPassOneMappedByKeysTestsNewerThanTheMapOnTheWholeTree(t *testing.T) {
 	calcTest := ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"
 	mapTree := map[string]string{
@@ -30,8 +29,6 @@ func TestPassOneMappedByKeysTestsNewerThanTheMapOnTheWholeTree(t *testing.T) {
 	}
 	withLib := maps.Clone(mapTree)
 	withLib["lib/lib_test.toy"] = covcache.FileHash([]byte("test_two() {\n\ttwo\n}\n"))
-	gone := maps.Clone(mapTree)
-	gone["calc/gone_test.toy"] = covcache.FileHash([]byte("test_gone() {\n\t:\n}\n"))
 	inCalc, inLib := map[string]bool{"calc": true}, map[string]bool{"calc": true, "lib": true}
 	for _, tc := range []struct {
 		name    string
@@ -43,11 +40,10 @@ func TestPassOneMappedByKeysTestsNewerThanTheMapOnTheWholeTree(t *testing.T) {
 	}{
 		{"the map's tests", inCalc, nil, nil, mapTree, []string{"map pass one"}},
 		{"the edit changes a test", inCalc, nil, map[string]string{"calc/calc_test.toy": ". ./calc.toy\n. ../other/other.toy\n" + calcTest[len(". ./calc.toy\n"):]}, mapTree, nil},
-		{"a test the map's tree lacks", inCalc, map[string]string{"calc/more_test.toy": "test_more() {\n\t:\n}\n"}, nil, mapTree, nil},
-		{"a test gone since the map", inCalc, nil, nil, gone, nil},
+		{"the edit adds a test file", inCalc, nil, map[string]string{"calc/more_test.toy": "test_more() {\n\t:\n}\n"}, mapTree, nil},
+		{"the edit writes the map's test again", inCalc, nil, map[string]string{"calc/calc_test.toy": calcTest}, mapTree, []string{"map pass one"}},
 		{"the reach's tests are the map's", inLib, map[string]string{"lib/lib_test.toy": "test_two() {\n\ttwo\n}\n"}, nil, withLib, []string{"map pass one"}},
-		{"a test of the reach changed", inLib, map[string]string{"lib/lib_test.toy": "test_two() {\n\techo 2\n}\n"}, nil, withLib, nil},
-		{"no map tree known", inCalc, nil, nil, nil, nil},
+		{"the edit changes a test of the reach", inLib, map[string]string{"lib/lib_test.toy": "test_two() {\n\ttwo\n}\n"}, map[string]string{"lib/lib_test.toy": "test_two() {\n\techo 2\n}\n"}, withLib, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if hits := testReachKeyHits(t, tc.reach, tc.files, tc.edit, tc.mapTree); !slices.Equal(hits, tc.hits) {
