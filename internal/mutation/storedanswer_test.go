@@ -2,6 +2,7 @@ package mutation
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -62,9 +63,16 @@ func answerRuns(t *testing.T, passes ...answerPass) (runs [][]string, lines []ma
 		var ran []string
 		r := mappedRun{
 			argv: func(f string) []string { return []string{"run", f} },
-			tests: func(f string) (map[string]string, bool) {
-				ids, ok := p.tests[f]
-				return ids, ok
+			tests: func(funcs []string) (map[string]string, bool) { // of several functions: the tests of each
+				all := map[string]string{}
+				for _, f := range funcs {
+					ids, ok := p.tests[f]
+					if !ok {
+						return nil, false
+					}
+					maps.Copy(all, ids)
+				}
+				return all, true
 			},
 			survivors: l.ParseSurvivors,
 			set: func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string) {
@@ -163,6 +171,40 @@ func TestAnswerNamedByATestThatWasNotChosenDoesNotHold(t *testing.T) {
 	runs, _ := answerRuns(t, answerPass{tests: ids, report: addNamed + subCaught}, answerPass{tests: everyFunc(map[string]string{"test_a": "1", "test_b": "1"}), report: addNamed})
 	if want := []string{"add"}; !slices.Equal(runs[1], want) {
 		t.Errorf("second run of %v, want %v", runs[1], want)
+	}
+}
+
+// One run answers all missed functions, with the tests chosen for all of
+// them. A mutant of add that no named test caught may be caught by a test
+// that only sub chose, so add stores no answer then (#2133): test_b changed,
+// or without an id, runs it again. Any other answer of add holds.
+func TestUnnamedCatchOfAWiderRunIsNotStored(t *testing.T) {
+	a := map[string]string{"test_a": "1"}
+	chosen := func(sub map[string]string) map[string]map[string]string {
+		p := map[string]map[string]string{"add": a, "mul": a}
+		if sub != nil {
+			p["sub"] = sub
+		}
+		return p
+	}
+	was, is := chosen(map[string]string{"test_a": "1", "test_b": "1"}), chosen(map[string]string{"test_a": "1", "test_b": "2"})
+	for _, tc := range []struct {
+		name, add     string
+		first, second map[string]map[string]string
+		want          []string
+	}{
+		{"no name", addUnnamed, was, is, []string{"add", "sub"}},
+		{"no name, a test without an id", addUnnamed, chosen(nil), chosen(nil), []string{"add", "sub"}},
+		{"a name", addNamed, was, is, []string{"sub"}},
+		{"not caught", "survived calc.toy 2 \techo $(($1 + $2))\n", was, is, []string{"sub"}},
+		{"does not compile", addUnbuilt, was, is, []string{"sub"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			runs, _ := answerRuns(t, answerPass{tests: tc.first, report: tc.add + subCaught}, answerPass{tests: tc.second, report: tc.add + subCaught})
+			if !slices.Equal(runs[1], tc.want) {
+				t.Errorf("second run of %v, want %v", runs[1], tc.want)
+			}
+		})
 	}
 }
 

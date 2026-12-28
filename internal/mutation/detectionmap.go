@@ -36,6 +36,9 @@ type detection struct {
 	Test     string `json:",omitempty"`
 }
 
+// unnamed says that a test caught d, and no name says which (#2133).
+func (d detection) unnamed() bool { return d.Detected && !d.Unbuilt && d.Test == "" }
+
 // answer is what the detection map stores for a function (#2133): its
 // mutants, and by name the ids of the tests its run chose. The ids are held
 // once for the function. That is sound too for a mutant that ran against
@@ -124,7 +127,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 					argv, _ := s.l.Mutation(pkg, []string{f})
 					return argv
 				}
-				r.tests = func(f string) (map[string]string, bool) { return s.chosenIDs(pkg, f, ids) }
+				r.tests = func(funcs []string) (map[string]string, bool) { return s.chosenIDs(pkg, funcs, ids) }
 			}
 			return mappedPackageOf(l, c, oc, root, pkg, names, inKey, mutated, production, keep, r)
 		},
@@ -134,12 +137,12 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 	})
 }
 
-// chosenIDs are the ids, by name, of the tests that s's run of function f
-// of package pkg runs, ids being those of all its tests (#2133); not ok if
-// one has none, as a test of another package: nobody can say later whether
+// chosenIDs are the ids, by name, of the tests that s's run of functions
+// funcs of package pkg runs, ids being those of all its tests (#2133); not ok
+// if one has none, as a test of another package: nobody can say later whether
 // it changed.
-func (s Selection) chosenIDs(pkg, f string, ids map[string]string) (map[string]string, bool) {
-	r, ok := s.run(pkg, []string{f}).(running)
+func (s Selection) chosenIDs(pkg string, funcs []string, ids map[string]string) (map[string]string, bool) {
+	r, ok := s.run(pkg, funcs).(running)
 	if !ok {
 		return ids, true // every test of the package
 	}
@@ -299,13 +302,14 @@ func vendored(l lang.Language, path string) bool {
 // report; set runs the functions funcs, its report read by parse, and gives
 // known the pass-one helper's report before the reruns alone (#2141); key
 // says in the hit and miss lines what the answers are keyed on (#1391):
-// "reach" or "tree". tests are the ids of the tests that function f's run
-// chooses, which its answer holds (#2133), not ok if one has no id; nil for
-// an adapter that names no test: argv and the ids in the key say them.
+// "reach" or "tree". tests are the ids of the tests that a run of funcs
+// chooses, which the answer of a function holds (#2133), not ok if one has no
+// id; nil for an adapter that names no test: argv and the ids in the key say
+// them.
 type mappedRun struct {
 	key       string
 	argv      func(f string) []string
-	tests     func(f string) (map[string]string, bool)
+	tests     func(funcs []string) (map[string]string, bool)
 	survivors func([]byte) ([]lang.Mutant, error)
 	set       func(known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
 }
@@ -318,9 +322,10 @@ type mappedRun struct {
 // (#1743): a run of other tests is another answer. With r.tests, the ids and
 // the selection are in the answer and not in the key (#2133): it counts while
 // it holds, and a function whose answer does not runs whole. A function with
-// a chosen test without an id is neither read nor stored. The key is per
-// function, not per run, so a run of another set of functions takes each
-// one's answer (#657).
+// a chosen test without an id is neither read nor stored; one with a mutant
+// caught by no named test is not stored if the run of all missed functions
+// chose other tests than its own. The key is per function, not per run, so a
+// run of another set of functions takes each one's answer (#657).
 func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
 	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
 	for _, f := range funcs {
@@ -337,7 +342,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 	for _, f := range funcs {
 		now, known := map[string]string(nil), true
 		if r.tests != nil {
-			now, known = r.tests(f)
+			now, known = r.tests([]string{f})
 		}
 		var a answer
 		hit := false
@@ -365,9 +370,19 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			detected = append(detected, detections(l, b)...) // the report ParseSurvivors reads
 			return r.survivors(b)
 		}
+		// The run has the tests chosen for all of miss: one that f did not choose
+		// may have caught a mutant of f, and without its name f's answer can't
+		// say so (#2133).
+		sound := func(f string, ds []detection) bool {
+			if r.tests == nil || !slices.ContainsFunc(ds, detection.unnamed) {
+				return true
+			}
+			ran, _ := r.tests(miss) // one without an id: nil, which no function with a catch chose
+			return maps.Equal(ran, tests[f])
+		}
 		store := func(by map[string][]detection) {
 			for f, ds := range by {
-				if now, ok := tests[f]; ok {
+				if now, ok := tests[f]; ok && sound(f, ds) {
 					b, _ := json.Marshal(answer{now, ds}) // strings, ints and bools: no error
 					oc.PutReport(production, command(f), b)
 				}
@@ -391,7 +406,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 	if r.tests != nil {
 		unnamed := 0
 		for _, d := range slices.Concat(kept, detected) {
-			if d.Detected && !d.Unbuilt && d.Test == "" {
+			if d.unnamed() {
 				unnamed++
 			}
 		}
