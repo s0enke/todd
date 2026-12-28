@@ -1,0 +1,7 @@
+reach/linked-package-changes:
+  intent: a package's tests detect a mutant only since a package they link gives another value; a test added later elsewhere that detects no more is redundant (#1391)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: change the linked package's test to the new value, expect: allow, cause: red, after: red}
+    - {kind: edit, does: the linked package gives the new value, expect: allow, cause: red, after: green, reach: {p: [p, q], q: [q]}, built: true}
+    - {kind: edit, does: add a test of the first package in a new dir that passes at once, expect: allow, cause: test-redundant, after: green}
