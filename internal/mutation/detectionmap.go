@@ -122,10 +122,8 @@ func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		}
 		if mapped {
 			pc, pp := oc, production
-			if dirs := r.reach(pkg); dirs != nil { // a built file outside the reach is no input (#1389), the edit's too, unless a test read it (#1528)
-				out := func(path string) bool {
-					return r.built[path] && !dirs[filepath.Dir(path)] && !vendored(l, path) && !r.reads(pkg, path)
-				}
+			if dirs := r.reach(pkg); dirs != nil { // a file that leaves is no input (#1389), the edit's too, unless a test read it (#1528)
+				out := func(path string) bool { return leaves(l, r.built, dirs, path) && !r.reads(pkg, path) }
 				pc, pp = oc.Production(out), maps.Clone(production)
 				maps.DeleteFunc(pp, func(path, _ string) bool { return out(path) })
 			}
