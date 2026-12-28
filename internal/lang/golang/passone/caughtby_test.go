@@ -260,11 +260,7 @@ func TestFailedIn(t *testing.T) {
 		file = out
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			t.Errorf("the file is still there: %v", err)
-		}
-		if info, err := out.Stat(); err != nil || info.Mode().Perm() != 0o600 {
-			t.Errorf("the file has %v, %v; want that only its owner reads and writes it", info, err)
-		}
-		_, _ = out.WriteString(runA + failA)
+		}		_, _ = out.WriteString(runA + failA)
 		return outcome{exited: true, code: 1}
 	})
 	if o.code != 1 || test != "TestA" {
@@ -284,6 +280,20 @@ func TestFailedIn(t *testing.T) {
 	if o.code != 1 || test != "" {
 		t.Errorf("without a file: code %d, test %q; want 1 and none", o.code, test)
 	}
+}
+
+// Only the owner of the output file can read and write it (#2134).
+func TestFailedInMode(t *testing.T) {
+	failedIn(filepath.Join(t.TempDir(), "out"), 1000, func(out *os.File) outcome {
+		info, err := out.Stat()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != 0o600 {
+			t.Errorf("mode %v, want 0600", got)
+		}
+		return outcome{exited: true}
+	})
 }
 
 // A failed test after the output was cut gives no name (#2134): what is left is
