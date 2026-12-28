@@ -7,8 +7,8 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 )
 
-// Differs says a tracked file differs on disk from rev; false for a file
-// git does not track, and when git cannot tell (#1670).
+// Differs says a tracked file differs on disk from rev, a commit or a tree;
+// false for a file git does not track (#1670).
 func TestAdapterDiffersFromARev(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"same.lock": "a\n", "changed.lock": "a\n"})
 	fixture.WriteFile(t, filepath.Join(root, "changed.lock"), "b\n")
@@ -20,10 +20,10 @@ func TestAdapterDiffersFromARev(t *testing.T) {
 		{"HEAD", "changed.lock", true},
 		{"HEAD", "same.lock", false},
 		{"HEAD", "new.lock", false},
-		{"no-such-rev", "changed.lock", false},
+		{"HEAD^{tree}", "changed.lock", true},
 	} {
-		if got := (Adapter{}).Differs(root, c.rev, c.name); got != c.want {
-			t.Errorf("Differs(%q, %q) = %v, want %v", c.rev, c.name, got, c.want)
+		if got, err := (Adapter{}).Differs(root, c.rev, c.name); got != c.want || err != nil {
+			t.Errorf("Differs(%q, %q) = %v, %v; want %v", c.rev, c.name, got, err, c.want)
 		}
 	}
 }

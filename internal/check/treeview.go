@@ -64,19 +64,19 @@ func (v treeView) Changed(root, rev string) ([]string, error) {
 // Differs is false for a file that neither the base nor the tree has: a
 // change, but one git's diff does not name. It is false too for one that the
 // dir has with the base's bytes: git can name that for its line endings.
-func (v treeView) Differs(root, rev, name string) bool {
+func (v treeView) Differs(root, rev, name string) (bool, error) {
 	if root != v.dir {
 		return v.VCS.Differs(root, rev, name)
 	}
 	if changed, _ := v.Changed(root, rev); !slices.Contains(changed, name) {
-		return false
+		return false, nil
 	}
 	was, err := v.File(root, rev, name)
 	if !slices.Contains(v.files, name) {
-		return err == nil
+		return err == nil, nil
 	}
 	now, _ := os.ReadFile(filepath.Join(v.dir, name))
-	return err != nil || string(now) != string(was)
+	return err != nil || string(now) != string(was), nil
 }
 
 func (v treeView) File(root, rev, name string) ([]byte, error) {

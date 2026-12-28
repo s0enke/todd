@@ -48,10 +48,10 @@ func TestTreeViewIgnoredLeavesOutTheChanges(t *testing.T) {
 		dir:         {"cache/", "env", "gen/x", "sub/e"},
 		"/repo/sub": {"e"},
 	} {
-		got := v.Ignored(root)
+		got, err := v.Ignored(root)
 		slices.Sort(got)
-		if !slices.Equal(got, want) {
-			t.Errorf("Ignored(%s) = %q, want %q", root, got, want)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("Ignored(%s) = %q, %v; want %q", root, got, err, want)
 		}
 	}
 }

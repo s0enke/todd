@@ -24,7 +24,8 @@ func TestTreeViewIgnoredWithoutWhatTheDirLacks(t *testing.T) {
 	v := treeView{VCS: nothingChangedIn{project}, dir: t.TempDir(), root: "/repo"}
 	fixture.WriteFile(t, filepath.Join(v.dir, "env"), "e\n")
 
-	if got, want := v.Ignored(v.dir), []string{"env"}; !slices.Equal(got, want) {
-		t.Errorf("Ignored = %q, want %q", got, want)
+	got, err := v.Ignored(v.dir)
+	if want := []string{"env"}; err != nil || !slices.Equal(got, want) {
+		t.Errorf("Ignored = %q, %v; want %q", got, err, want)
 	}
 }

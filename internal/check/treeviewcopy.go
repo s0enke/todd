@@ -21,16 +21,17 @@ func (v treeView) ReadTree(root, tree, dir string) (string, error) {
 // A path the dir lacks, or has only behind a link, was not copied there: it is
 // left out. A dir that holds a change is given as its other files. None when
 // git cannot tell the changes: one of them would get into the base.
-func (v treeView) Ignored(root string) []string {
+func (v treeView) Ignored(root string) ([]string, error) {
 	if root != v.dir {
 		return v.VCS.Ignored(root)
 	}
 	changed, err := v.Changed(root, v.base)
 	if err != nil {
-		return nil
+		return nil, nil
 	}
+	paths, _ := v.VCS.Ignored(v.root)
 	var ignored []string
-	for _, p := range v.VCS.Ignored(v.root) {
+	for _, p := range paths {
 		if !holds(v.dir, p) {
 			continue // a vendor folder, or one todd could not copy
 		}
@@ -50,7 +51,7 @@ func (v treeView) Ignored(root string) []string {
 			return nil
 		})
 	}
-	return ignored
+	return ignored, nil
 }
 
 // holds says whether dir has path, a link too, with no link above it.

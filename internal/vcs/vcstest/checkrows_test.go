@@ -74,7 +74,7 @@ type pathsAt struct {
 
 func (p pathsAt) OffHead(root string) []string { return p.offHead[root] }
 
-func (p pathsAt) Ignored(root string) []string { return p.ignored[root] }
+func (p pathsAt) Ignored(root string) ([]string, error) { return p.ignored[root], nil }
 
 // A Paths row's checks ask their own question at the row's root, take the
 // paths in any order and tell an answer that is not the row's (#1670).
@@ -113,7 +113,9 @@ type saysAt struct {
 
 func (s saysAt) Knows(root, rev string) bool { return s.yes[root+"@"+rev] }
 
-func (s saysAt) Differs(root, rev, name string) bool { return s.yes[root+"@"+rev+":"+name] }
+func (s saysAt) Differs(root, rev, name string) (bool, error) {
+	return s.yes[root+"@"+rev+":"+name], nil
+}
 
 func (s saysAt) Excludes(patterns, name string) bool { return s.yes[patterns+":"+name] }
 

@@ -287,7 +287,8 @@ func copyIgnoredBut(vcs vcs.VCS, l lang.Language, root, dst string, listed map[s
 		return first
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	for _, p := range vcs.Ignored(root) {
+	paths, _ := vcs.Ignored(root)
+	for _, p := range paths {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			to := filepath.Join(tmp, p)
 			_ = os.MkdirAll(filepath.Dir(to), os.ModePerm) // a failure fails the copy

@@ -18,6 +18,7 @@ type PathsRow struct {
 	State State
 	Root  string   // the project root, a slash path from the repo top; "" = the top
 	Want  []string // the answer, relative to Root, in path order; nil = none
+	Fails bool     // Ignored answers an error; OffHead has none
 }
 
 // OffHeadRows are the contract rows of OffHead.
@@ -33,7 +34,7 @@ var OffHeadRows = []PathsRow{
 // top, the dir of the row's state, and tells an answer that is not Want, in
 // any order.
 func (r PathsRow) CheckOffHead(v vcs.VCS, top string) error {
-	return r.check("OffHead", v.OffHead(filepath.Join(top, filepath.FromSlash(r.Root))))
+	return r.check("OffHead", v.OffHead(filepath.Join(top, filepath.FromSlash(r.Root))), nil)
 }
 
 // IgnoredRows are the contract rows of Ignored. An ignored file has a file
@@ -44,20 +45,22 @@ var IgnoredRows = []PathsRow{
 	{Name: "a dir ignored as a whole", State: State{Tracked: []string{"a.go"}, Ignored: []string{"v/x.go", "v/y.go"}, IgnoredDirs: []string{"v/"}}, Want: []string{"v/"}},
 	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/a.go"}, Ignored: []string{"c.go", "sub/c.go", "sub/v/x.go"}, IgnoredDirs: []string{"sub/v/"}}, Root: "sub", Want: []string{"c.go", "v/"}},
 	{Name: "no commit", State: State{Tracked: []string{"a.go"}, Ignored: []string{"c.go"}, NoCommit: true}, Want: []string{"c.go"}},
-	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, Fails: true},
 }
 
 // CheckIgnored asks v for the ignored paths of the project at Root below
-// top, the dir of the row's state, and tells an answer that is not Want, in
-// any order.
+// top, the dir of the row's state, and tells an answer that is not the row's,
+// in any order.
 func (r PathsRow) CheckIgnored(v vcs.VCS, top string) error {
-	return r.check("Ignored", v.Ignored(filepath.Join(top, filepath.FromSlash(r.Root))))
+	got, err := v.Ignored(filepath.Join(top, filepath.FromSlash(r.Root)))
+	return r.check("Ignored", got, err)
 }
 
-// check tells got, question's answer, that is not Want, in any order.
-func (r PathsRow) check(question string, got []string) error {
-	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) {
-		return fmt.Errorf("%s(%q) = %q, want %q", question, r.Root, got, r.Want)
+// check tells got and err, question's answer, that are not the row's, in any
+// order.
+func (r PathsRow) check(question string, got []string, err error) error {
+	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) || (err != nil) != r.Fails {
+		return fmt.Errorf("%s(%q) = %q, %v; want %q, an error: %v", question, r.Root, got, err, r.Want, r.Fails)
 	}
 	return nil
 }
@@ -107,6 +110,7 @@ type DiffersRow struct {
 	RevName string // the rev asked for by this name, in place of Rev's id; "" = by the id
 	File    string // the path asked about, relative to Root
 	Want    bool   // Differs' answer
+	Fails   bool   // it answers an error
 }
 
 // DiffersRows are the contract rows of Differs.
@@ -119,20 +123,20 @@ var DiffersRows = []DiffersRow{
 	{Name: "on disk as at the rev", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Disk: map[string]string{"a.go": "a\n"}}, Rev: EarlierRev, File: "a.go"},
 	{Name: "an untracked file", State: State{Tracked: []string{"a.go"}, Untracked: []string{"b.go"}}, Rev: HeadRev, File: "b.go"},
 	{Name: "a root below the repo top", State: State{Tracked: []string{"a.go", "sub/a.go"}, Disk: map[string]string{"sub/a.go": "new\n"}}, Root: "sub", Rev: HeadRev, File: "a.go", Want: true},
-	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: NoRev, File: "a.go"},
-	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, RevName: "HEAD", File: "a.go"},
+	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}, Disk: map[string]string{"a.go": "new\n"}}, Rev: NoRev, File: "a.go", Fails: true},
+	{Name: "outside a repo", State: State{Untracked: []string{"a.go"}, NoRepo: true}, RevName: "HEAD", File: "a.go", Fails: true},
 }
 
 // Check asks v the row's question about the project at Root below top,
-// the dir of the row's state, and tells an answer that is not Want, and
+// the dir of the row's state, and tells an answer that is not the row's, and
 // revs without an id of Rev.
 func (r DiffersRow) Check(v vcs.VCS, top string, revs Revs) error {
 	rev, err := revs.asked(r.Rev, r.RevName)
 	if err != nil {
 		return err
 	}
-	if got := v.Differs(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.File); got != r.Want {
-		return fmt.Errorf("Differs(%q, %q, %q) = %v, want %v", r.Root, rev, r.File, got, r.Want)
+	if got, err := v.Differs(filepath.Join(top, filepath.FromSlash(r.Root)), rev, r.File); got != r.Want || (err != nil) != r.Fails {
+		return fmt.Errorf("Differs(%q, %q, %q) = %v, %v; want %v, an error: %v", r.Root, rev, r.File, got, err, r.Want, r.Fails)
 	}
 	return nil
 }

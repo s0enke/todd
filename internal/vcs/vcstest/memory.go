@@ -21,8 +21,14 @@ func (m Memory) OffHead(root string) []string {
 	return m.below(root, names)
 }
 
-// Ignored are the Excluded paths under root, relative to root.
-func (m Memory) Ignored(root string) []string { return m.below(root, m.Excluded) }
+// Ignored are the Excluded paths under root, relative to root; an error with
+// NoRepo.
+func (m Memory) Ignored(root string) ([]string, error) {
+	if m.NoRepo {
+		return nil, fmt.Errorf("vcstest: no repo holds %s", root)
+	}
+	return m.below(root, m.Excluded), nil
+}
 
 // Knows says rev is HeadID, also by the name HEAD, or EarlierID, or in a
 // repo any full object id: 40 hex digits.
@@ -32,10 +38,13 @@ func (m Memory) Knows(root, rev string) bool {
 }
 
 // Differs says the content of name, relative to root, at rev is not that
-// of the tracked file on disk; false at an unknown rev.
-func (m Memory) Differs(root, rev, name string) bool {
-	names, _ := m.changed(rev)
-	return slices.Contains(m.below(root, names), name)
+// of the tracked file on disk; an error at an unknown rev.
+func (m Memory) Differs(root, rev, name string) (bool, error) {
+	names, ok := m.changed(rev)
+	if !ok {
+		return false, fmt.Errorf("vcstest: no commit %q", rev)
+	}
+	return slices.Contains(m.below(root, names), name), nil
 }
 
 // Excludes says a line of patterns is a name or a path of name, or of a

@@ -78,16 +78,17 @@ type VCS interface {
 	OffHead(root string) []string
 	// Ignored are the untracked paths under root that the VCS ignores, by
 	// slash path relative to root, in no set order: a dir ignored as a
-	// whole is one entry that ends in "/". None without a repo.
-	Ignored(root string) []string
+	// whole is one entry that ends in "/". An error, which holds the VCS's
+	// message, when it could not list them, as without a repo.
+	Ignored(root string) ([]string, error)
 	// Knows says the repo that holds root knows rev, a revision or another
 	// tree-ish; false without a repo. A full object id counts as known,
 	// also when the repo has no such object.
 	Knows(root, rev string) bool
 	// Differs says name, relative to root, differs on disk from its version
-	// at rev; false for a file the VCS does not track, and when it cannot
-	// tell: an unknown rev, no repo.
-	Differs(root, rev, name string) bool
+	// at rev; false for a file the VCS does not track. An error, which holds
+	// the VCS's message, when it cannot tell: an unknown rev, no repo.
+	Differs(root, rev, name string) (bool, error)
 	// Excludes says patterns, in .gitignore syntax, exclude name, a path
 	// that need not exist. Only patterns count: no ignore file of a
 	// project, and no tracked file. False when the VCS cannot tell.
