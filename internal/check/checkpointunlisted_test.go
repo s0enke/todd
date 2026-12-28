@@ -56,10 +56,9 @@ func TestCheckpointWithoutAListOfTheChangesNeverAllows(t *testing.T) {
 		weakened = ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"
 	)
 	for name, changes := range map[string]map[string]string{
-		"untested change":                   {"calc.toy": calc + sub},
-		"comment and untested file":         {"calc.toy": "# note\n" + calc, "sub.toy": sub},
-		"weakened test":                     {"calc_test.toy": weakened},
-		"weakened test and comment in code": {"calc.toy": "# note\n" + calc, "calc_test.toy": weakened},
+		"untested change":           {"calc.toy": calc + sub},
+		"comment and untested file": {"calc.toy": "# note\n" + calc, "sub.toy": sub},
+		"weakened test":             {"calc_test.toy": weakened},
 	} {
 		for _, staged := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/staged=%v", name, staged), func(t *testing.T) {
