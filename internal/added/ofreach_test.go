@@ -1,0 +1,95 @@
+package added
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+)
+
+// readsKnown is toy with test ids and a fingerprint, so its answers are
+// kept, whose units read no file.
+type readsKnown struct{ toy.Toy }
+
+func (readsKnown) Fingerprint() []string { return []string{"echo", "reads known"} }
+
+func (readsKnown) TestIDs(pkg, _ []lang.Shape) map[string]string {
+	ids := map[string]string{}
+	for _, s := range pkg {
+		for name, f := range s.Funcs {
+			if strings.HasPrefix(name, "test_") {
+				ids[name] = f.Body
+			}
+		}
+	}
+	return ids
+}
+
+func (r readsKnown) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
+	m, err := r.Toy.ParseUnits(stdout)
+	for i := range m.Units {
+		m.Units[i].Read = &lang.Reads{}
+	}
+	return m, err
+}
+
+// Of keys the answers of a package on what its tests reach (#1391): a
+// production change outside it keeps them.
+func TestOfKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
+	t.Setenv("TODD_TEST_TIMEOUT", "60s")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	old := ". ./calc/calc.toy\ntest_e2e() {\n\tadd 2 3\n}\n"
+	root := fixture.Committed(t, map[string]string{
+		"calc/calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc/calc_test.toy": ". ./calc/calc.toy\ntest_add() {\n\tadd 2 3\n}\n",
+		"e2e/e2e_test.toy":   old,
+		"other/other.toy":    "one() {\n\techo 1\n}\n",
+	})
+	c := runner.LoadConfig()
+	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	add := func() {
+		c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
+		if _, problem := Of(git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", old+"test_more() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"); problem != "" {
+			t.Fatal(problem)
+		}
+	}
+	add()
+	if err := os.WriteFile(filepath.Join(root, "other/other.toy"), []byte("one() {\n\techo 2\n}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	add()
+
+	if lines := passOneLines(t, c.Metrics); !slices.Equal(lines, []string{"store miss reach", "store hit reach"}) {
+		t.Errorf("lines %v, want a miss, then a hit, both of the reach's key", lines)
+	}
+}
+
+// passOneLines are the message and key of each store line of map pass one
+// in the metrics file at path, in order.
+func passOneLines(t *testing.T, path string) []string {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	var lines []string
+	for d := json.NewDecoder(f); d.More(); {
+		var rec struct{ Msg, Store, Key string }
+		if err := d.Decode(&rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Store == "map pass one" {
+			lines = append(lines, rec.Msg+" "+rec.Key)
+		}
+	}
+	return lines
+}
