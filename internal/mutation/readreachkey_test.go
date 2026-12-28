@@ -31,7 +31,7 @@ func TestPassOneMappedByKeepsAFileATestReadInTheKey(t *testing.T) {
 		{"another package's unit may have read every file", other, &lang.Reads{All: true}, 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			cov := lang.CoverageMap{Units: []lang.Unit{{Package: tc.pkg, Test: "test_add", Read: tc.read}}}
+			cov := lang.CoverageMap{Units: []lang.Unit{{Package: calc, Test: "test_add", Read: &lang.Reads{}}, {Package: tc.pkg, Test: "test_more", Read: tc.read}}}
 			if hits := childReachKeyHits(t, cov); len(hits) != tc.hits {
 				t.Errorf("store hits %v, want %d", hits, tc.hits)
 			}

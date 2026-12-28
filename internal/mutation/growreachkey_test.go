@@ -31,7 +31,7 @@ func TestPassOneMappedByKeysAGrownReachOnItsNewFiles(t *testing.T) {
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	check := func(reach map[string]bool) {
 		facts := SelectionFacts{
-			Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}},
+			Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}},
 			Reach:   map[string]map[string]bool{"calc": reach},
 			Built:   map[string]bool{"calc/calc.toy": true, "other/other.toy": true},
 			MapTree: map[string]string{"calc/calc_test.toy": covcache.FileHash([]byte(". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"))},

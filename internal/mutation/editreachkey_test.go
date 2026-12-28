@@ -50,7 +50,7 @@ func editReachKeyHits(t *testing.T, file string) []string {
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	facts := SelectionFacts{
-		Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}},
+		Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}},
 		Reach:   map[string]map[string]bool{"calc": {"calc": true}},
 		Built:   map[string]bool{"calc/calc.toy": true, "calc/util.toy": true, "other/other.toy": true},
 		MapTree: map[string]string{"calc/calc_test.toy": covcache.FileHash([]byte(". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"))},

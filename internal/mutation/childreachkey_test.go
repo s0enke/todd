@@ -24,11 +24,11 @@ func TestPassOneMappedByKeysTestsThatRunCodeOutsideTheReachOnTheWholeTree(t *tes
 		cov  lang.CoverageMap
 		hits int
 	}{
-		{"a unit ran a file outside the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 0},
-		{"a unit ran a file in the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Ran: []lang.Block{{File: "calc/calc.toy", From: 2, To: 2}}}}}, 1},
-		{"another package's unit ran it", lang.CoverageMap{Units: []lang.Unit{{Package: "example/other", Test: "test_one", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 1},
-		{"an embedded file, as the reach holds what a copy of it runs (#1913)", lang.CoverageMap{Unseen: []string{"other/other.toy"}}, 1},
-		{"a unit failed while mapped, so what it ran is unknown (#1913)", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Failed: true}}}, 0},
+		{"a unit ran a file outside the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}, Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 0},
+		{"a unit ran a file in the reach", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}, Ran: []lang.Block{{File: "calc/calc.toy", From: 2, To: 2}}}}}, 1},
+		{"another package's unit ran it", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}, {Package: "example/other", Test: "test_one", Ran: []lang.Block{{File: "other/other.toy", From: 2, To: 2}}}}}, 1},
+		{"an embedded file, as the reach holds what a copy of it runs (#1913)", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}, Unseen: []string{"other/other.toy"}}, 1},
+		{"a unit failed while mapped, so what it ran is unknown (#1913)", lang.CoverageMap{Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}, Failed: true}}}, 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if hits := childReachKeyHits(t, tc.cov); len(hits) != tc.hits {

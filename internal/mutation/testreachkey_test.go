@@ -75,7 +75,7 @@ func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit, mapTree 
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	facts := SelectionFacts{
-		Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/lib": "lib", "example/other": "other"}},
+		Map:     lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/lib": "lib", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}},
 		Reach:   map[string]map[string]bool{"calc": reach},
 		Built:   map[string]bool{"calc/calc.toy": true, "lib/lib.toy": true, "other/other.toy": true},
 		MapTree: mapTree,
