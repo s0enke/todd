@@ -40,6 +40,11 @@ func TestLost(t *testing.T) {}
 // a read, is a failed unit (#2054). Left out, as a data set that is gone, its
 // test would be missing without a word.
 func TestRunKeepsAUnitWhoseLogIsLost(t *testing.T) {
+	// In todd's own map it is a unit too: lostLog would remove that unit's log.
+	t.Setenv("TODD_READS", "") // puts it back after the test
+	if err := os.Unsetenv("TODD_READS"); err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	writeFiles(t, dir, lostLog)
 	t.Chdir(dir)
