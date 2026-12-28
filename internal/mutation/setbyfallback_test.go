@@ -59,7 +59,7 @@ func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 			set := func(port *testruntest.Maps, f SelectionFacts, want string) {
 				t.Helper()
-				got, _, problem := setByAsking(port, git.Adapter{}, l, NewSelection(l, c, root, f), c, parseStatus("e"), root, ".", nil, nil)
+				got, problem := setByAsking(nil, port, git.Adapter{}, l, NewSelection(l, c, root, f), c, parseStatus("e"), root, ".", nil, nil)
 				if problem != "" || !reflect.DeepEqual(setIDs(got), []string{want}) {
 					t.Errorf("set %v, problem %q; want %s and none", setIDs(got), problem, want)
 				}

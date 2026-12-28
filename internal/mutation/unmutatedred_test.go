@@ -30,7 +30,7 @@ func TestSetByAskingStopsOnATestThatFailsPlainly(t *testing.T) {
 	port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units}, Ran: units}}
 	files := map[string]string{"calc.toy": "add() {\n\techo 6\n}\n"}
 
-	set, _, problem := setByAsking(port, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", files, nil)
+	set, problem := setByAsking(nil, port, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", files, nil)
 
 	if want := "todd: the tests of . fail unmutated"; problem != want || len(set) != 0 || len(runs) != 0 {
 		t.Errorf("set %v, %d helper runs, problem %q; want none, none, %q", setIDs(set), len(runs), problem, want)

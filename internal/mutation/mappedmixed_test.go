@@ -18,10 +18,11 @@ func mixedRun(l partialReported, full map[string]string, runs *[][]string, repor
 	return mappedRun{
 		argv:      func(f string) []string { return []string{"run", f} },
 		survivors: l.ParseSurvivors,
-		setReport: func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, []byte, string) {
+		set: func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string) {
 			*runs = append(*runs, funcs)
 			if problem != "" {
-				return nil, report, problem
+				known(report)
+				return nil, problem
 			}
 			b := ""
 			for _, f := range funcs {
@@ -32,7 +33,7 @@ func mixedRun(l partialReported, full map[string]string, runs *[][]string, repor
 			for _, m := range ms {
 				set[m] = true
 			}
-			return set, nil, ""
+			return set, ""
 		},
 	}
 }

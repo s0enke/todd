@@ -68,7 +68,7 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
 			port := &testruntest.Maps{A: tc.answer}
 
-			set, _, problem := setByAsking(port, git.Adapter{}, l, NewSelection(l, c, root, tc.facts), c, parseStatus("e"), root, ".", tree, nil)
+			set, problem := setByAsking(nil, port, git.Adapter{}, l, NewSelection(l, c, root, tc.facts), c, parseStatus("e"), root, ".", tree, nil)
 
 			wantE1AndT1(t, problem, set)
 			if !reflect.DeepEqual(port.Asked, tc.asked) {

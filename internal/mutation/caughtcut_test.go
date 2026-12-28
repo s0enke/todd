@@ -77,7 +77,7 @@ func TestCaughtInPassOneCut(t *testing.T) {
 
 // Report gives no report of a run cut off at TODD_MUTATION_TIMEOUT, also
 // when its helper wrote verdicts (#1732): only Caught's pass one takes them,
-// and a helper run's own report beside a problem stays nil (#1605).
+// and the detection map gets no answer from them (#1605).
 func TestReportOfACutRunIsNone(t *testing.T) {
 	root := caughtInRoot(t)
 	c := runner.LoadConfig()

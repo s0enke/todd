@@ -59,10 +59,11 @@ func partialRun(l partialReported, full map[string]string, runs *[][]string, rep
 			}
 			return l.ParseSurvivors(b)
 		},
-		setReport: func(parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, []byte, string) {
+		set: func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string) {
 			*runs = append(*runs, funcs)
 			if problem != "" {
-				return nil, report, problem
+				known(report)
+				return nil, problem
 			}
 			b := ""
 			for _, f := range funcs {
@@ -73,7 +74,7 @@ func partialRun(l partialReported, full map[string]string, runs *[][]string, rep
 			for _, m := range ms {
 				set[m] = true
 			}
-			return set, nil, ""
+			return set, ""
 		},
 	}
 }
@@ -84,8 +85,8 @@ func partialRun(l partialReported, full map[string]string, runs *[][]string, rep
 // a verdict in that report. A second run with the same keys takes them and
 // runs only the rest; its verdicts are those of a full run. A function
 // with a timed-out or unconfirmed mutant, a report with a mutant in none of
-// the functions, a report whose survivors or unconfirmed mutants do not
-// read, and no report store nothing.
+// the functions, and a report whose survivors or unconfirmed mutants do not
+// read store nothing.
 func TestMappedPackageOfStoresTheOtherFunctionsBesideAProblem(t *testing.T) {
 	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\nx=1\n"
 	full := map[string]string{
@@ -95,7 +96,7 @@ func TestMappedPackageOfStoresTheOtherFunctionsBesideAProblem(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name   string
-		report string // the helper's report beside the problem; "": none
+		report string // the helper's report beside the problem
 		second []string
 	}{
 		{"timed out", full["add"] + full["sub"] + "timedout calc.toy 8 \techo $(($1 * $2))\n", []string{"mul"}},
@@ -104,7 +105,6 @@ func TestMappedPackageOfStoresTheOtherFunctionsBesideAProblem(t *testing.T) {
 		{"timed out in no function", full["add"] + full["sub"] + full["mul"] + "timedout calc.toy 10 x=1\n", []string{"add", "mul", "sub"}},
 		{"unconfirmed unreadable", full["add"] + full["sub"] + full["mul"] + "garbled unconfirmed\n", []string{"add", "mul", "sub"}},
 		{"survivors unreadable", full["add"] + full["sub"] + full["mul"] + "garbled survivors\n", []string{"add", "mul", "sub"}},
-		{"no report", "", []string{"add", "mul", "sub"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": ". ./calc.toy\ntest_calc() {\n\t:\n}\n"})
@@ -114,13 +114,9 @@ func TestMappedPackageOfStoresTheOtherFunctionsBesideAProblem(t *testing.T) {
 			all := func(lang.Mutant) bool { return true }
 			var runs [][]string
 			run := func(report []byte, problem string) mappedRun { return partialRun(l, full, &runs, report, problem) }
-			var first []byte
-			if tc.report != "" {
-				first = []byte(tc.report)
-			}
 			funcs := []string{"add", "mul", "sub"}
 
-			_, problem := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, run(first, "cut off"))
+			_, problem := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, run([]byte(tc.report), "cut off"))
 			left, again := mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", funcs, "ids", map[string]string{}, map[string]string{}, all, run(nil, ""))
 
 			var lines []int

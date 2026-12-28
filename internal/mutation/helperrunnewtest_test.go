@@ -56,7 +56,7 @@ func TestSetByAskingLimitsOfATestNewToTheMap(t *testing.T) {
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 			s := NewSelection(l, c, root, SelectionFacts{Map: tc.known, Passing: tc.passing})
 
-			set, _, problem := setByAsking(tc.port, git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, nil)
+			set, problem := setByAsking(nil, tc.port, git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, nil)
 
 			wantE1AndT1(t, problem, set)
 			if len(runs) != 2 {
