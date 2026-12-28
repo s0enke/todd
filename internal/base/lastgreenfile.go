@@ -21,14 +21,14 @@ func LastGreenFile(vcs vcs.VCS, root string, since cycle.Base, file string) ([]b
 	if !errors.As(err, &nc) {
 		return b, err
 	}
-	revs := []string{nc.Head, nc.Base}
+	revs := []string{nc.Head}
+	if nc.Base != "" { // at the empty rev the port would read git's index (#1999)
+		revs = append(revs, nc.Base)
+	}
 	if nc.Head == "" {
 		revs = []string{"HEAD"}
 	}
 	for _, rev := range revs {
-		if rev == "" { // no commit: the port would read git's index (#1999)
-			continue
-		}
 		// The error is dropped for the check of an edit, which works without a
 		// repo (Q86). The port of a checkpoint notes a failure (#2162).
 		at, _ := cycle.Rev(rev).File(vcs, root, file)

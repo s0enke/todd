@@ -21,20 +21,23 @@ func (u unreadable) File(_, _, _ string) ([]byte, error) { return []byte("conten
 // A failed read of a file in the judged tree is the verdict: it names the
 // file and git's message (#2162).
 func TestWatchedNotesAFailedRead(t *testing.T) {
-	w := watch(unreadable{err: errors.New("fatal: a lock")}, "/judged")
+	lock := errors.New("fatal: a lock")
+	for _, rev := range []string{"HEAD", "1111111111111111111111111111111111111111"} { // the base, and a commit of the last green's record
+		w := watch(unreadable{err: lock}, "/judged")
 
-	b, err := w.File("/judged", "HEAD", "calc.toy")
+		b, err := w.File("/judged", rev, "calc.toy")
 
-	if string(b) != "content" || err == nil {
-		t.Errorf("the caller got %q, %v; want the answer of the port", b, err)
-	}
-	got := sure(w, judge.Allow("green"))
-	if got.Verdict != "deny" || got.Cause != "todd-error" {
-		t.Errorf("got %+v, want a todd-error", got)
-	}
-	for _, want := range []string{"calc.toy", "(fatal: a lock)", "run the same step again"} {
-		if !strings.Contains(got.Reason, want) {
-			t.Errorf("got the reason %q, want %q in it", got.Reason, want)
+		if string(b) != "content" || !errors.Is(err, lock) {
+			t.Errorf("at %s: the caller got %q, %v; want the answer of the port", rev, b, err)
+		}
+		got := sure(w, judge.Allow("green"))
+		if got.Verdict != "deny" || got.Cause != "todd-error" {
+			t.Errorf("at %s: got %+v, want a todd-error", rev, got)
+		}
+		for _, want := range []string{"calc.toy", "(fatal: a lock)", "run the same step again"} {
+			if !strings.Contains(got.Reason, want) {
+				t.Errorf("at %s: got the reason %q, want %q in it", rev, got.Reason, want)
+			}
 		}
 	}
 }

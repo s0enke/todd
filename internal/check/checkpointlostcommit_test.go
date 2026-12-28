@@ -12,9 +12,24 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
+// askedAt is git, and counts the reads of name at the revision rev.
+type askedAt struct {
+	git.Adapter
+	rev, name string
+	asked     *int
+}
+
+func (a askedAt) File(root, rev, name string) ([]byte, error) {
+	if rev == a.rev && name == a.name {
+		*a.asked++
+	}
+	return a.Adapter.File(root, rev, name)
+}
+
 // The record of the last green names a commit that git has deleted, and holds
 // no content of a.txt, which changed since. That is no failure of git: the
-// checkpoint gives the verdict of the change (#2162).
+// checkpoint gives the verdict of the change (#2162). The changed production
+// file makes it read the last green.
 func TestCheckpointWithALostCommitInTheRecord(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
@@ -36,9 +51,14 @@ func TestCheckpointWithALostCommitInTheRecord(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	weakened := strings.Replace(files["calc_test.toy"], "[ \"$(add 2 3)\" = 5 ]", "add 2 3 >/dev/null", 1)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), weakened)
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# note\n"+files["calc.toy"])
+	asked := 0
 
-	got := CheckTree(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	got := CheckTree(askedAt{rev: record.Head, name: "a.txt", asked: &asked}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
+	if asked == 0 {
+		t.Error("the checkpoint did not ask for a.txt at the lost commit")
+	}
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want test-weakened", got)
 	}

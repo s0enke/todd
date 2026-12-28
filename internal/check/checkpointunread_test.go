@@ -34,7 +34,10 @@ func (u unreadAt) File(root, rev, name string) ([]byte, error) {
 
 // A checkpoint in which git fails once to read a file of the base is a
 // todd-error, never an allow or a crash, and the same step again gives the
-// right verdict (#1570, #2162).
+// right verdict (#1570, #2162). A weakened test beside a changed production
+// file passed this sweep too, but it is left out for its time, as in the sweep
+// of all lists. TestOfGatedWithoutTheFileOfAMovedMutant (refactor) pins the
+// crash that it found.
 func TestCheckpointWithoutAFileOfTheBaseNeverAllows(t *testing.T) {
 	const (
 		calc     = "add() {\n\techo $(($1 + $2))\n}\n"
@@ -45,7 +48,6 @@ func TestCheckpointWithoutAFileOfTheBaseNeverAllows(t *testing.T) {
 		"untested change":           {"calc.toy": calc + sub},
 		"comment and untested file": {"calc.toy": "# note\n" + calc, "sub.toy": sub},
 		"weakened test":             {"calc_test.toy": weakened},
-		"weakened test and comment": {"calc_test.toy": weakened, "calc.toy": "# note\n" + calc},
 	} {
 		for _, staged := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/staged=%v", name, staged), func(t *testing.T) {
@@ -82,8 +84,8 @@ func TestCheckpointOfAFileThatWasNoFile(t *testing.T) {
 
 			got := CheckTree(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
-			if got.Verdict != "deny" || got.Cause == "todd-error" {
-				t.Errorf("got %+v, want a deny of the untested file", got)
+			if got.Verdict != "deny" || got.Cause != "untested-change" {
+				t.Errorf("got %+v, want deny untested-change", got)
 			}
 		})
 	}

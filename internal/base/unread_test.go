@@ -89,10 +89,8 @@ func TestLastGreenMappedWithoutAFile(t *testing.T) {
 
 	problem := LastGreenMapped(port, toy.Toy{}, c, root)
 
-	for _, want := range []string{"other.toy", "fatal: a lock", "run the same step again"} {
-		if !strings.Contains(problem, want) {
-			t.Errorf("problem %q, want %q in it", problem, want)
-		}
+	if want := "git could not read other.toy at the last green (fatal: a lock): run the same step again. If it ends here again, todd has no map of the last green"; problem != want {
+		t.Errorf("problem %q, want %q", problem, want)
 	}
 	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok {
 		t.Errorf("got the map %+v, want none", m)
