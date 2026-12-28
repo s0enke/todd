@@ -280,14 +280,18 @@ func copyIgnored(vcs vcs.VCS, l lang.Language, root, dst string) error {
 // vendor folder and those listed, which it does not read. What dst has stays,
 // and nothing is written through a link of it (#1963): the copy is made in a
 // dir of its own, then moved. The error is the first one: it ends the copy of
-// that ignored path, the others are copied all the same.
+// that ignored path, the others are copied all the same. Nothing is copied when
+// git cannot list the files.
 func copyIgnoredBut(vcs vcs.VCS, l lang.Language, root, dst string, listed map[string]bool) error {
 	tmp, first := os.MkdirTemp("", "todd-ignored-")
 	if first != nil {
 		return first
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	paths, _ := vcs.Ignored(root)
+	paths, err := vcs.Ignored(root)
+	if err != nil {
+		return err
+	}
 	for _, p := range paths {
 		if p = strings.TrimSuffix(p, "/"); !slices.Contains(runner.VendorOf(l), p) {
 			to := filepath.Join(tmp, p)

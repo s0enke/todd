@@ -46,7 +46,11 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	// A changed lock file: the mounted vendor folder may not match it (#287).
 	if v, ok := l.(lang.Vendored); ok {
 		dir, lock := v.Vendor()
-		if differs, _ := vcs.Differs(root, base, lock); differs {
+		differs, err := vcs.Differs(root, base, lock)
+		if err != nil { // no run can change this verdict
+			return uncompared(lock, err)
+		}
+		if differs {
 			return judge.Verdict{Verdict: "allow", Cause: "skipped", Reason: lock + " differs from " + base + ": the mounted " + dir + "/ may not match it, so todd skips this checkpoint"}
 		}
 	}
