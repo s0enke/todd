@@ -34,19 +34,28 @@ func (s survivorsRead) ParseSurvivors(report []byte) ([]lang.Mutant, error) {
 type unreadAfter struct {
 	vcs.VCS
 	after *bool
+	err   error
 }
 
 func (u unreadAfter) File(root, rev, name string) ([]byte, error) {
 	if *u.after && name == "round.toy" {
-		return nil, errors.New("fatal: a lock")
+		return nil, u.err
 	}
 	return u.VCS.File(root, rev, name)
 }
 
 // A mutant of a kept line moves back to the file at the last green. When git
 // fails to read that file, the edit is a todd-error with git's message, and
-// no crash (#2162).
+// no crash. A commit that git calls missing is such a failure here: the last
+// green had the file a moment ago (#2162).
 func TestOfGatedWithoutTheFileOfAMovedMutant(t *testing.T) {
+	for _, err := range []error{errors.New("fatal: a lock"), vcs.ErrNoCommit} {
+		t.Run(err.Error(), func(t *testing.T) { movedMutantUnread(t, err) })
+	}
+}
+
+func movedMutantUnread(t *testing.T, failure error) {
+	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
@@ -77,9 +86,9 @@ func TestOfGatedWithoutTheFileOfAMovedMutant(t *testing.T) {
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 	ran := new(bool)
 
-	got := OfGated(unreadAfter{git.Adapter{}, ran}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(unreadAfter{git.Adapter{}, ran, failure}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if want := "git could not read round.toy at the last green (fatal: a lock): run the same step again"; got.Cause != "todd-error" || got.Reason != want {
+	if want := "git could not read round.toy at the last green (" + failure.Error() + "): run the same step again"; got.Cause != "todd-error" || got.Reason != want {
 		t.Errorf("got %+v, want a todd-error: %s", got, want)
 	}
 }

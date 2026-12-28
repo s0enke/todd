@@ -235,6 +235,8 @@ var FileRows = []FileRow{
 	{Name: "a file above the root only", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Root: "sub", Rev: HeadRev, File: "a.go", Missing: true},
 	{Name: "a dir at the rev", State: State{Tracked: []string{"a.go", "sub/b.go"}}, Rev: HeadRev, File: "sub", NoFile: true},
 	{Name: "a submodule at the rev", State: State{Tracked: []string{"a.go"}, Submodules: []string{"lib"}}, Rev: HeadRev, File: "lib", NoFile: true},
+	{Name: "a dir with only a submodule", State: State{Tracked: []string{"a.go"}, Submodules: []string{"vendor/lib"}}, Rev: HeadRev, File: "vendor", NoFile: true},
+	{Name: "a submodule new since the rev", State: State{Tracked: []string{"a.go"}, Earlier: map[string]string{"a.go": "a\n"}, Submodules: []string{"lib"}}, Rev: EarlierRev, File: "lib", Missing: true},
 	{Name: "an unknown rev", State: State{Tracked: []string{"a.go"}}, Rev: NoRev, File: "a.go", Lost: true},
 	{Name: "the id of a lost commit", State: State{Tracked: []string{"a.go"}}, RevName: lostID, File: "a.go", Lost: true},
 	{Name: "no commit", State: State{Tracked: []string{"a.go"}, NoCommit: true}, Rev: NoRev, File: "a.go", Lost: true},

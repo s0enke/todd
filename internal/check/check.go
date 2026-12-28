@@ -139,7 +139,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		_ = covcache.SaveHead(dir, head)
 	}
 	v := CheckTree(view, l, runner.WithRoot(c, root), dir, "HEAD")
-	// After a failed list the map can be of a copy without the ignored files.
+	// After a failure of git the map can be of a copy without the ignored files.
 	if head, ok := covcache.LoadHead(dir); ok && port.first.Load() == nil {
 		_ = covcache.SaveHead(root, head)
 	}

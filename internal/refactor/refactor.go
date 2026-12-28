@@ -210,8 +210,8 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 				continue
 			default:
 				old, err := since.File(vcs, root, f)
-				if problem := base.Unread(f, err); problem != "" {
-					return nil, problem
+				if err != nil { // it has kept lines, so the last green had it
+					return nil, base.CouldNotRead(f, err)
 				}
 				var ok bool
 				if back[mu], ok = mutation.MovedBack(mu, string(old), k); !ok {

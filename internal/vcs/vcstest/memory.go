@@ -108,7 +108,7 @@ type Memory struct {
 	AtEarlier map[string]string // EarlierID's content of each file, by slash path from Top
 	OnDisk    map[string]string // the content on disk of each file, by slash path from Top
 
-	Submodules []string // the submodules of each commit, by slash path from Top; only File knows them
+	Submodules []string // the submodules of HeadID, by slash path from Top; only File knows them
 }
 
 // Files are the Paths under root, relative to root; false with NoRepo.
@@ -215,8 +215,12 @@ func (m Memory) File(root, rev, name string) ([]byte, error) {
 	if c, ok := files[p]; ok {
 		return []byte(c), nil
 	}
-	if slices.Contains(m.Submodules, p) {
-		return nil, vcs.ErrNoFile
+	if rev != m.EarlierID {
+		for _, s := range m.Submodules {
+			if s == p || strings.HasPrefix(s, p+"/") {
+				return nil, vcs.ErrNoFile
+			}
+		}
 	}
 	for f := range files {
 		if strings.HasPrefix(f, p+"/") {

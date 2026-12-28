@@ -29,6 +29,8 @@ func LastGreenFile(vcs vcs.VCS, root string, since cycle.Base, file string) ([]b
 		if rev == "" { // no commit: the port would read git's index (#1999)
 			continue
 		}
+		// The error is dropped for the check of an edit, which works without a
+		// repo (Q86). The port of a checkpoint notes a failure (#2162).
 		at, _ := cycle.Rev(rev).File(vcs, root, file)
 		sum := sha256.Sum256(at)
 		if hex.EncodeToString(sum[:]) == nc.Hash {

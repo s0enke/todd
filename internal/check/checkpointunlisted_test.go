@@ -114,9 +114,10 @@ func stepOf(t *testing.T, changes map[string]string, staged bool) (root string, 
 	return root, func(v vcs.VCS) judge.Verdict { return CheckTreeOf(v, toy.Toy{}, c, root, "HEAD", tree) }
 }
 
-// wantWithoutAList wants of got, the verdict when list at failed: a todd-error
-// with git's message and the way out for a list about the judged tree, and the
-// right verdict for one about the copy of the base.
+// wantWithoutAList wants of got, the verdict when question at of git failed, a
+// list of the changes or a read of a file: a todd-error with git's message and
+// the way out for a question about the judged tree, and the right verdict for
+// one about the copy of the base.
 func wantWithoutAList(t *testing.T, at int, got, right judge.Verdict, judged bool) {
 	t.Helper()
 	cause := right.Cause
@@ -124,9 +125,9 @@ func wantWithoutAList(t *testing.T, at int, got, right judge.Verdict, judged boo
 		cause = "todd-error"
 	}
 	if got.Verdict != "deny" || got.Cause != cause {
-		t.Errorf("list %d failed: got %s %q, want deny %q", at, got.Verdict, got.Cause, cause)
+		t.Errorf("question %d failed: got %s %q, want deny %q", at, got.Verdict, got.Cause, cause)
 	}
 	if judged && (!strings.Contains(got.Reason, "fatal: a lock") || !strings.Contains(got.Reason, "run the same step again")) {
-		t.Errorf("list %d failed: got the reason %q, want git's message and the way out", at, got.Reason)
+		t.Errorf("question %d failed: got the reason %q, want git's message and the way out", at, got.Reason)
 	}
 }
