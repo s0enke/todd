@@ -16,7 +16,7 @@ The findings are research: they were read, not run against todd. The spikes that
 - **Spec linked to code.** etcd-io/raft, a Go library, validates traces its code logs behind a build tag against one TLA+ spec: a few minutes per 3,000 events. [github.com/etcd-io/raft/tree/main/tla](https://github.com/etcd-io/raft/tree/main/tla). Quint names model-based testing and trace validation as the two practical links and says neither is a proof. Quint Connect (December 2025) is Rust only; Go has `itf-go` v0.0.1 (2023) and new community ports. [quint.sh/docs/model-based-testing](https://quint.sh/docs/model-based-testing)
 - **Alloy 6** has mutable state and temporal logic, bounded by default (10 steps). [alloytools.org/alloy6.html](https://alloytools.org/alloy6.html)
 - **Goose** moved into mit-pdos/perennial; the standalone repo was archived in April 2026. Gobra still calls itself a prototype.
-- **rapid** is at v1.3.0, no dependencies outside the standard library. Q129 (draft PR #1418) decided against it: hand-rolled seeds, no new dependency.
+- **rapid** is at v1.3.0, no dependencies outside the standard library. Q129 (PR #1418, closed since) decided against it: hand-rolled seeds, no new dependency.
 
 No claim survived verification on AI agents writing specs, on test-selection safety or on mutation-testing soundness. The earlier report covers the first.
 
