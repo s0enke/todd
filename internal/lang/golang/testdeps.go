@@ -1,6 +1,10 @@
 package golang
 
-import "path/filepath"
+import (
+	"maps"
+	"path/filepath"
+	"slices"
+)
 
 // TestDeps reads go list's JSON stream: the packages the tests of the
 // package in dir link, as ParseDeps lists them (#985). The package is the
@@ -24,7 +28,10 @@ func (g Go) TestDeps(stdout []byte, dir string) (map[string]bool, error) {
 
 // TestDepDirs are the dirs of TestDeps' packages in the module's tree,
 // relative to the module's dir (#1389): nested modules and vendored
-// packages there too, the standard library and the module cache not.
+// packages there too, the standard library and the module cache not. A test
+// may run a copy of a .go file one of them embeds, so the package compiling
+// that file and all it links count too (#1913); nil if no listed package's
+// own build compiles it.
 func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	deps, err := g.TestDeps(stdout, dir)
 	if err != nil {
@@ -35,11 +42,58 @@ func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	for _, p := range modulePackages(all) {
 		root = p.Module.Dir
 	}
+	compiling := compilingPackages(all)
 	out := map[string]bool{}
-	for name := range deps {
-		if rel, _ := filepath.Rel(root, all[name].Dir); filepath.IsLocal(rel) {
+	for grew := true; grew; { // an embedded file's packages may embed further ones
+		n := len(deps)
+		for _, name := range slices.Collect(maps.Keys(deps)) {
+			rel, _ := filepath.Rel(root, all[name].Dir)
+			if !filepath.IsLocal(rel) {
+				continue
+			}
 			out[rel] = true
+			for _, f := range embeddedGoFiles(all[name], rel == dir) {
+				by, ok := compiling[f]
+				if !ok {
+					return nil, nil
+				}
+				for _, d := range append([]string{by}, all[by].Deps...) {
+					deps[d] = true
+				}
+			}
 		}
+		grew = len(deps) > n
 	}
 	return out, nil
+}
+
+// compilingPackages are the paths of the files the listed packages' own
+// builds compile, each with its package.
+func compilingPackages(all map[string]listedPackage) map[string]string {
+	out := map[string]string{}
+	for name, p := range all {
+		if p.ForTest != "" { // a test build
+			continue
+		}
+		for _, f := range slices.Concat(p.GoFiles, p.CgoFiles) {
+			out[filepath.Join(p.Dir, f)] = name
+		}
+	}
+	return out
+}
+
+// embeddedGoFiles are the paths of the .go files p embeds, with tests its
+// tests' too.
+func embeddedGoFiles(p listedPackage, tests bool) []string {
+	files := p.EmbedFiles
+	if tests {
+		files = slices.Concat(files, p.TestEmbedFiles, p.XTestEmbedFiles)
+	}
+	var out []string
+	for _, f := range files {
+		if filepath.Ext(f) == ".go" {
+			out = append(out, filepath.Join(p.Dir, f))
+		}
+	}
+	return out
 }
