@@ -18,7 +18,9 @@ const report = ".todd-toy-mutation"
 // files in turn becomes ":", the package's tests run (toy_dir, #769), and
 // a "killed <file> <line> <text>" record goes to the report when a test
 // fails or panics (#815), else "survived <file> <line> <text>"; text is
-// the line it removed, as it was. A mutant bash -n rejects (a removed fi,
+// the line it removed, as it was. If the first test that did not pass
+// failed, a "caught <file> <line> <test>" record names it (#2133); after a
+// panic there is none. A mutant bash -n rejects (a removed fi,
 // a case pattern) is no mutant and leaves no record, as Go's tools drop
 // one that does not compile (Q101, #840); nor is a ;; line, which is no
 // statement (#877), nor a comment line (#1648).
@@ -36,8 +38,10 @@ for f in "$p"*.toy; do
 		body && $0 !~ /^[ \t]*;;[ \t]*$/ && $0 !~ /^[ \t]*#/ && (want == "  " || index(want, " " name " ")) { print NR }' "$f.orig"); do
 		awk -v l="$l" 'NR == l { print ":"; next } { print }' "$f.orig" > "$f"
 		bash -n "$f" 2>/dev/null || continue
-		if toy_dir=$d bash -c "$r" bash $tests | grep -qE '^(fail|panic) '; then k=killed; else k=survived; fi
+		t=$(toy_dir=$d bash -c "$r" bash $tests | grep -m 1 -E '^(fail|panic) ')
+		if [ -n "$t" ]; then k=killed; else k=survived; fi
 		printf '%s %s %s %s\n' "$k" "$f" "$l" "$(sed -n "${l}p" "$f.orig")" >> "$out"
+		case "$t" in "fail "*) echo "caught $f $l ${t#fail }" >> "$out" ;; esac
 	done
 	mv "$f.orig" "$f"
 done`
@@ -54,10 +58,22 @@ func (Toy) TestsMutation(dir string, funcs, tests []string, limit time.Duration)
 	return append([]string{"bash", "-c", mutate, "bash", run, strings.Join(tests, " "), report, dir}, funcs...), report
 }
 
-// MutantList lists the mutants Mutation would run: its runner fails every
-// mutant without running a test, so each lands as killed.
+// MutantList lists the mutants Mutation would run: its runner panics on
+// every mutant without running a test, so each lands as killed, by no test.
 func (Toy) MutantList(dir string, funcs []string) ([]string, string) {
-	return append([]string{"bash", "-c", mutate, "bash", "echo 'fail list'", "", report, dir}, funcs...), report
+	return append([]string{"bash", "-c", mutate, "bash", "echo 'panic list'", "", report, dir}, funcs...), report
+}
+
+// CaughtBy reads the mutation report's caught records: the test that caught
+// each mutant, by the mutant's ID.
+func (Toy) CaughtBy(report []byte) map[string]string {
+	by := map[string]string{}
+	for line := range strings.Lines(string(report)) {
+		if f := strings.Fields(line); f[0] == "caught" {
+			by[f[1]+":"+f[2]] = f[3]
+		}
+	}
+	return by
 }
 
 // ParseMutation reads the mutation report: the mutants a test killed.

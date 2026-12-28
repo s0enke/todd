@@ -31,7 +31,7 @@ func TestTestsMutation(t *testing.T) {
 
 	got, rerr := os.ReadFile(filepath.Join(dir, report))
 	_, ran := os.Stat(filepath.Join(dir, "other-ran"))
-	if want := "killed calc.toy 2 \techo $(($1 + $2))\n"; err != nil || rerr != nil || string(got) != want || ran == nil {
+	if want := "killed calc.toy 2 \techo $(($1 + $2))\ncaught calc.toy 2 test_add\n"; err != nil || rerr != nil || string(got) != want || ran == nil {
 		t.Errorf("run %q (%v), report %q (%v), test_other ran: %v; want report %q, test_other not run", out, err, got, rerr, ran == nil, want)
 	}
 }
