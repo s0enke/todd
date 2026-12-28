@@ -103,8 +103,8 @@ type report struct {
 	// analyzer (#1276); todd logs it. mutago omits it.
 	VetFindings map[string]int `json:"vetFindings,omitempty"`
 	// CaughtBy is the top-level test that caught each mutant, by the mutant's
-	// ID (#2134): the last that failed. A mutant that a panic, an exit or a
-	// limit ended has none. mutago omits it.
+	// ID (#2134): the last that failed. A mutant has none if a panic or
+	// a limit ended its run, or an exit before any test failed. mutago omits it.
 	CaughtBy map[string]string `json:"caughtBy,omitempty"`
 }
 

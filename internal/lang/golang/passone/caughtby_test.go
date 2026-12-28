@@ -48,8 +48,8 @@ const (
 
 // The name of the test that caught a mutant is the last test with a fail event
 // of Go's test2json tool, as its top-level test (#2134): a test that forwards
-// the marked output of another run fails after that output. A run that a panic,
-// an exit in a test or a limit ended has none.
+// the marked output of another run fails after that output. A run that a panic
+// or a limit ended has none, nor one that an exit ended before any fail event.
 func TestCaughtBy(t *testing.T) {
 	for _, tc := range []struct {
 		name, out, end, verdict, want string
