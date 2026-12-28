@@ -1,0 +1,6 @@
+refactor/panicking-test-beside-catching-test:
+  intent: a second test panics where the first one fails; the mutation report names the first that failed, and none if the panic comes first (#2133)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: change the panicking test that stands after the failing one, expect: allow, cause: refactor, after: green, caught: named}
+    - {kind: edit, does: put the test that panics first, expect: allow, cause: code-unchanged, after: green, says: none, caught: unnamed}

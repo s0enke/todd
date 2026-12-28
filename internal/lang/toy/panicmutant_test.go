@@ -23,7 +23,7 @@ func TestMutationKillsAMutantThatPanics(t *testing.T) {
 	out, err := cmd.CombinedOutput()
 
 	got, rerr := os.ReadFile(filepath.Join(dir, report))
-	if want := "killed calc.toy 2 \tden=$2\nkilled calc.toy 3 \tr=$(($1 / den))\n"; err != nil || rerr != nil || string(got) != want {
+	if want := "killed calc.toy 2 \tden=$2\nkilled calc.toy 3 \tr=$(($1 / den))\ncaught calc.toy 3 test_div\n"; err != nil || rerr != nil || string(got) != want {
 		t.Errorf("run %q (%v), report %q (%v), want %q", out, err, got, rerr, want)
 	}
 }

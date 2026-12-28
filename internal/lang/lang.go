@@ -229,6 +229,16 @@ type Unconfirmer interface {
 	ParseUnconfirmed(report []byte) ([]Mutant, error)
 }
 
+// CatchNamer is an adapter whose mutation report names the test that caught
+// a mutant (#2133), so an edit of another test keeps the stored answer.
+type CatchNamer interface {
+	// CaughtBy is the top-level test that caught each mutant of the report,
+	// by mutant ID: the first that failed. A caught mutant whose test the
+	// report does not name is absent, never guessed: after a panic or a
+	// limit, say.
+	CaughtBy(report []byte) map[string]string
+}
+
 // Resolver is an Unconfirmer that reruns each unconfirmed mutant alone and
 // writes the reruns' verdicts into the report (#754).
 type Resolver interface {

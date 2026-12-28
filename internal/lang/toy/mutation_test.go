@@ -18,9 +18,9 @@ func TestMutation(t *testing.T) {
 		funcs  []string
 		report string
 	}{
-		{"all", nil, "killed calc.toy 2 \techo $(($1 + $2))\nsurvived calc.toy 5 \tx=$1\nkilled calc.toy 6 \techo \"$1\"\n"},
-		{"only pad", []string{"pad"}, "survived calc.toy 5 \tx=$1\nkilled calc.toy 6 \techo \"$1\"\n"},
-		{"only add", []string{"add"}, "killed calc.toy 2 \techo $(($1 + $2))\n"},
+		{"all", nil, "killed calc.toy 2 \techo $(($1 + $2))\ncaught calc.toy 2 test_add\nsurvived calc.toy 5 \tx=$1\nkilled calc.toy 6 \techo \"$1\"\ncaught calc.toy 6 test_pad\n"},
+		{"only pad", []string{"pad"}, "survived calc.toy 5 \tx=$1\nkilled calc.toy 6 \techo \"$1\"\ncaught calc.toy 6 test_pad\n"},
+		{"only add", []string{"add"}, "killed calc.toy 2 \techo $(($1 + $2))\ncaught calc.toy 2 test_add\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := t.TempDir()

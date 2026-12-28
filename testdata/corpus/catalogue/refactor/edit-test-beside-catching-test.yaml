@@ -1,0 +1,6 @@
+refactor/edit-test-beside-catching-test:
+  intent: a test that catches no mutant is edited, an unchanged test catches them all; then the catching test loses its check, and no other test takes its place (#2133)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: change the test that catches nothing, expect: allow, cause: refactor, after: green, caught: named}
+    - {kind: edit, does: delete the check of the catching test and keep the call, expect: deny, cause: test-weakened, after: green}

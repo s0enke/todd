@@ -22,10 +22,10 @@ func TestMutationOfASubdirPackage(t *testing.T) {
 		report  string
 	}{
 		{"mutation", func() ([]string, string) { return Toy{}.Mutation("geo", nil) },
-			"survived geo/geo.toy 2 \tx=$1\nkilled geo/geo.toy 3 \techo $(($1 * $2))\n"},
+			"survived geo/geo.toy 2 \tx=$1\nkilled geo/geo.toy 3 \techo $(($1 * $2))\ncaught geo/geo.toy 3 test_area\n"},
 		{"named tests", func() ([]string, string) {
 			return Toy{}.TestsMutation("geo", nil, []string{"test_area", "test_x", "test_broken"}, time.Minute)
-		}, "survived geo/geo.toy 2 \tx=$1\nkilled geo/geo.toy 3 \techo $(($1 * $2))\n"},
+		}, "survived geo/geo.toy 2 \tx=$1\nkilled geo/geo.toy 3 \techo $(($1 * $2))\ncaught geo/geo.toy 3 test_area\n"},
 		{"mutant list", func() ([]string, string) { return Toy{}.MutantList("geo", nil) },
 			"killed geo/geo.toy 2 \tx=$1\nkilled geo/geo.toy 3 \techo $(($1 * $2))\n"},
 	} {
