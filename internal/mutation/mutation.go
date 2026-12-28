@@ -545,13 +545,15 @@ type unmutated struct {
 // not, and the run is the wrapper's (#1791).
 func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, pl helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (set map[lang.Mutant]bool, why, problem string) {
 	oc := c.Outcomes.Start(vcs, c)
-	command := func(func([]lang.Unit) time.Duration) []string {
-		return append(helperArgv(mutator, po, pl.cov, pkg, funcs), pl.spared.key()...)
-	}
+	whole := func(func([]lang.Unit) time.Duration) []string { return helperArgv(mutator, po, pl.cov, pkg, funcs) }
+	command := func(func([]lang.Unit) time.Duration) []string { return append(whole(nil), pl.spared.key()...) }
 	logRun := func(stored int, path string) {
 		c.LogLine("pass 1 run", "package", pkg, "shards", 1, "stored", stored, "whole", funcs == nil, "path", path)
 	}
-	set, stored, problem := storedReport(oc, c, parse, files, command)
+	set, stored, problem := storedReport(oc, c, parse, files, whole) // it has each mutant of a partial run too (#2135)
+	if !stored {
+		set, stored, problem = storedReport(oc, c, parse, files, command)
+	}
 	if problem != "" {
 		return nil, "", problem
 	}

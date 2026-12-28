@@ -100,7 +100,8 @@ func (a answer) fresh(now map[string]string) []string {
 // same tests in its package, take that answer without a run. With an l that
 // names the test that caught a mutant (lang.CatchNamer), the answer holds the
 // tests, and is taken as long as each of its mutants allows it (answer.holds,
-// #2133); one that is not taken is replaced. The other
+// #2133). Of an answer that is not taken whole, the mutants that it keeps are
+// taken, and only the others run (#2135); a new answer replaces it. The other
 // functions of a package run in one call, and their answers are kept: those
 // of the functions whose mutants all have a verdict in the helper's report
 // (#1605) before the reruns alone, which may be cut off (#2141). A package's
@@ -413,10 +414,6 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			detected = append(detected, detections(l, b)...) // the report ParseSurvivors reads
 			return r.survivors(b)
 		}
-		// The wrapper runs a function whole, its kept mutants too: their answer stays (#2135).
-		withoutKept := func(ds []detection) []detection {
-			return slices.DeleteFunc(ds, func(d detection) bool { return sp.kept[d.Mutant.ID] })
-		}
 		// The run has the tests chosen for all of miss: one that f did not choose
 		// may have caught a mutant of f, and without its name f's answer can't
 		// say so (#2133).
@@ -429,7 +426,6 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		}
 		store := func(by map[string][]detection) {
 			for f, ds := range by {
-				ds = withoutKept(ds)
 				if now, ok := tests[f]; ok && sound(f, ds) {
 					b, _ := json.Marshal(answer{now, append(ds, held[f]...)}) // strings, ints and bools: no error
 					oc.PutReport(production, command(f), b)
@@ -451,7 +447,8 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		if problem != "" {
 			return nil, problem
 		}
-		detected = withoutKept(detected)
+		// A whole report, of the wrapper or of the store, has the kept mutants too: their answer stays (#2135).
+		detected = slices.DeleteFunc(detected, func(d detection) bool { return sp.kept[d.Mutant.ID] })
 		survived := slices.DeleteFunc(slices.Collect(maps.Keys(set)), func(m lang.Mutant) bool { return sp.kept[m.ID] })
 		if by, ok := byFunction(l, root, mutated, miss, slices.Concat(detected, undetected(survived))); ok {
 			store(by)
