@@ -35,6 +35,17 @@ func sharedRun(mutator lastGreenRun, l lang.Language, c runner.Config, root stri
 	if len(edits) < 2 {
 		return mutator
 	}
+	targets, after := ranByEdits(edited, edits, l, root, cov)
+	missed, problem := mutator.passOne(targets, l, c, root, after, func(lang.Mutant) bool { return true })
+	if problem != "" { // each file runs its own: a later file's problem must not hide an earlier file's verdict
+		return mutator
+	}
+	return answeredRun{lastGreenRun: mutator, missed: missed}
+}
+
+// ranByEdits is what the tests of edits ran by cov, one target for each
+// package, and edited with the sources of that code.
+func ranByEdits(edited map[string]string, edits []editedTests, l lang.Language, root string, cov lang.CoverageMap) (map[string]cycle.Target, map[string]string) {
 	targets, after := map[string]cycle.Target{}, maps.Clone(edited)
 	for _, e := range edits {
 		ran, sources := testedit.RanTargetsIn(l, root, cov, e.pkg, e.tests, edited)
@@ -46,11 +57,7 @@ func sharedRun(mutator lastGreenRun, l lang.Language, c runner.Config, root stri
 			targets[dir] = t
 		}
 	}
-	missed, problem := mutator.passOne(targets, l, c, root, after, func(lang.Mutant) bool { return true })
-	if problem != "" { // each file runs its own: a later file's problem must not hide an earlier file's verdict
-		return mutator
-	}
-	return answeredRun{lastGreenRun: mutator, missed: missed}
+	return targets, after
 }
 
 // joined is the target of both t and u, targets of one package: one that
