@@ -20,7 +20,7 @@ type ChangedInRow struct {
 	Base, Tree Rev               // the commit asked about, and the one whose files the dir holds; NoRev: a rev the repo does not know
 	Beside     map[string]string // the files written into the dir after the tree's, by slash path from its top, with their content
 	Want       []string          // ChangedIn's answer, relative to Root, in path order
-	Fails      bool              // it answers false
+	Fails      bool              // it answers an error
 }
 
 // ChangedInRows are the contract rows of ChangedIn.
@@ -68,26 +68,20 @@ func (r ChangedInRow) Check(v vcs.VCS, top string, revs Revs) error {
 	if err := write(dir, r.Beside); err != nil {
 		return err
 	}
-	got, ok := v.ChangedIn(root, base, tree, filepath.Join(dir, filepath.FromSlash(r.Root)))
-	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) || ok == r.Fails {
-		return fmt.Errorf("ChangedIn(%q, %q, %q) = %q, %v; want %q, %v", r.Root, base, tree, got, ok, r.Want, !r.Fails)
+	got, err := v.ChangedIn(root, base, tree, filepath.Join(dir, filepath.FromSlash(r.Root)))
+	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) || (err != nil) != r.Fails {
+		return fmt.Errorf("ChangedIn(%q, %q, %q) = %q, %v; want %q, an error: %v", r.Root, base, tree, got, err, r.Want, r.Fails)
 	}
 	return nil
 }
 
-// ChangedIn is ListChangedIn with false for an error.
-func (m Memory) ChangedIn(root, base, tree, dir string) ([]string, bool) {
-	names, err := m.ListChangedIn(root, base, tree, dir)
-	return names, err == nil
-}
-
-// ListChangedIn are the files that differ between the commit base and dir, the
+// ChangedIn are the files that differ between the commit base and dir, the
 // dir of root in the files of the commit tree, relative to root: those of
 // either commit whose content in dir is not base's, and the files of neither
 // that neither the .gitignore at the top of dir's files nor Excluded names.
 // It reads dir. An error when dir is not there, or base or tree is not HeadID
 // (also by the name HEAD) or EarlierID.
-func (m Memory) ListChangedIn(root, base, tree, dir string) ([]string, error) {
+func (m Memory) ChangedIn(root, base, tree, dir string) ([]string, error) {
 	was, okBase := m.at(base)
 	staged, okTree := m.at(tree)
 	if _, err := os.Stat(dir); err != nil || !okBase || !okTree {

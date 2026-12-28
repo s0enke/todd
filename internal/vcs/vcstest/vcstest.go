@@ -264,7 +264,7 @@ type ChangedRow struct {
 	Rev    Rev      // the commit asked about
 	Want   []string // Changed's answer, relative to Root, in path order
 	InRepo []string // ChangedInRepo's answer, in path order
-	Fails  bool     // both answer false
+	Fails  bool     // Changed answers an error, and ChangedInRepo false
 
 	RevName string // the rev asked for by this name, in place of Rev's id; "" = by the id
 }
@@ -299,11 +299,11 @@ func (r ChangedRow) Check(v vcs.VCS, top string, revs Revs) error {
 		rev = r.RevName
 	}
 	root := filepath.Join(top, filepath.FromSlash(r.Root))
-	got, ok := v.Changed(root, rev)
-	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) || ok == r.Fails {
-		return fmt.Errorf("Changed(%q, %q) = %q, %v; want %q, %v", r.Root, rev, got, ok, r.Want, !r.Fails)
+	got, err := v.Changed(root, rev)
+	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.Want) || (err != nil) != r.Fails {
+		return fmt.Errorf("Changed(%q, %q) = %q, %v; want %q, an error: %v", r.Root, rev, got, err, r.Want, r.Fails)
 	}
-	got, ok = v.ChangedInRepo(root, rev)
+	got, ok := v.ChangedInRepo(root, rev)
 	if got = slices.Sorted(slices.Values(got)); !slices.Equal(got, r.InRepo) || ok == r.Fails {
 		return fmt.Errorf("ChangedInRepo(%q, %q) = %q, %v; want %q, %v", r.Root, rev, got, ok, r.InRepo, !r.Fails)
 	}

@@ -20,7 +20,7 @@ type oneChanged struct {
 	err     error
 }
 
-func (oneChanged) Changed(string, string) ([]string, bool) { return []string{"notes.toy"}, true }
+func (oneChanged) Changed(string, string) ([]string, error) { return []string{"notes.toy"}, nil }
 
 func (o oneChanged) File(string, string, string) ([]byte, error) { return []byte(o.content), o.err }
 

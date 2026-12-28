@@ -11,10 +11,10 @@ import (
 func TestRevListed(t *testing.T) {
 	dir, git := inMemory(t, map[string]string{"calc.toy": "a\n"}, map[string]string{"calc.toy": "b\n"})
 
-	if names, ok := Rev(git.HeadID).Listed(git, dir); !ok || !slices.Equal(names, []string{"calc.toy"}) {
-		t.Errorf("got %v, %v; want [calc.toy], true", names, ok)
+	if names, err := Rev(git.HeadID).Listed(git, dir); err != nil || !slices.Equal(names, []string{"calc.toy"}) {
+		t.Errorf("got %v, %v; want [calc.toy]", names, err)
 	}
-	if _, ok := Rev("nope").Listed(git, dir); ok {
-		t.Error("a diff that fails: want not ok")
+	if _, err := Rev("nope").Listed(git, dir); err == nil {
+		t.Error("a diff that fails: want an error")
 	}
 }

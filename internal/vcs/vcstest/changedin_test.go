@@ -29,10 +29,10 @@ func TestMemoryChangedInTellsGoneFromEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, ok := m.ChangedIn("/repo", revs.Head, revs.Head, dir); !ok || !slices.Equal(got, []string{"gone.go"}) {
-		t.Errorf("ChangedIn = %q, %v; want gone.go", got, ok)
+	if got, err := m.ChangedIn("/repo", revs.Head, revs.Head, dir); err != nil || !slices.Equal(got, []string{"gone.go"}) {
+		t.Errorf("ChangedIn = %q, %v; want gone.go", got, err)
 	}
-	if got, ok := m.ChangedIn("/repo", revs.Head, revs.Head, filepath.Join(dir, "none")); ok {
+	if got, err := m.ChangedIn("/repo", revs.Head, revs.Head, filepath.Join(dir, "none")); err == nil {
 		t.Errorf("a dir that is not there: %q, and it says it can tell", got)
 	}
 }
@@ -44,10 +44,10 @@ type listsIn struct {
 	knows map[string]bool
 }
 
-func (l listsIn) ChangedIn(root, base, tree, dir string) ([]string, bool) {
+func (l listsIn) ChangedIn(root, base, tree, dir string) ([]string, error) {
 	files := slices.Sorted(maps.Keys(filesIn(dir)))
 	slices.Reverse(files)
-	return files, l.knows[root+"@"+base+".."+tree]
+	return files, unless(l.knows[root+"@"+base+".."+tree])
 }
 
 // A ChangedIn row's Check asks the row's root, base and tree in a dir with

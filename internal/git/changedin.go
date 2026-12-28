@@ -7,20 +7,14 @@ import (
 	"strings"
 )
 
-// ChangedIn is ListChangedIn with false for an error.
-func (a Adapter) ChangedIn(root, base, tree, dir string) ([]string, bool) {
-	names, err := a.ListChangedIn(root, base, tree, dir)
-	return names, err == nil
-}
-
-// ListChangedIn are the files that differ between base and dir, as git sees
-// them in a checkout of the repo at root that has tree staged: those its diff
+// ChangedIn are the files that differ between base and dir, as git sees them
+// in a checkout of the repo at root that has tree staged: those its diff
 // against base names (a rename is both names), and the untracked ones it does
 // not ignore, relative to root, each once. dir is the dir of root in the
 // files that ReadTree wrote. The index is one of its own outside the repo; it
 // has no stat data, so the diff refreshes it whatever the user's config says.
 // The error is of the git command that failed, with git's message.
-func (Adapter) ListChangedIn(root, base, tree, dir string) ([]string, error) {
+func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, error) {
 	tmp, err := os.MkdirTemp("", "todd-index-")
 	if err != nil {
 		return nil, err

@@ -1,6 +1,7 @@
 package vcstest
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/s0enke/todd/internal/vcs"
@@ -19,8 +20,8 @@ func TestChangedContract(t *testing.T) {
 }
 
 // changedAt answers Changed and ChangedInRepo at /repo/sub and c1, with
-// the names and ok it holds; elsewhere none, and true. It is asked no
-// other question.
+// the names and ok it holds, Changed's as an error unless ok; elsewhere
+// none, and no failure. It is asked no other question.
 type changedAt struct {
 	vcs.VCS
 	names, inRepo     []string
@@ -28,11 +29,19 @@ type changedAt struct {
 	askedOf, askedRev string
 }
 
-func (c changedAt) Changed(root, rev string) ([]string, bool) {
+func (c changedAt) Changed(root, rev string) ([]string, error) {
 	if root != c.askedOf || rev != c.askedRev {
-		return nil, true
+		return nil, nil
 	}
-	return c.names, c.ok
+	return c.names, unless(c.ok)
+}
+
+// unless is an error, unless ok.
+func unless(ok bool) error {
+	if ok {
+		return nil
+	}
+	return errors.New("failed")
 }
 
 func (c changedAt) ChangedInRepo(root, rev string) ([]string, bool) {

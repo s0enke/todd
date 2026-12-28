@@ -215,17 +215,11 @@ func (m Memory) File(root, rev, name string) ([]byte, error) {
 	return nil, fs.ErrNotExist
 }
 
-// Changed is ListChanged with false for an error.
-func (m Memory) Changed(root, rev string) ([]string, bool) {
-	names, err := m.ListChanged(root, rev)
-	return names, err == nil
-}
-
-// ListChanged are the files under root whose content at rev, HeadID (also by
+// Changed are the files under root whose content at rev, HeadID (also by
 // the name HEAD) or EarlierID, is not that of the tracked file on disk, and the untracked
 // Paths under root, relative to root; at any other rev only the untracked
 // ones, and an error.
-func (m Memory) ListChanged(root, rev string) ([]string, error) {
+func (m Memory) Changed(root, rev string) ([]string, error) {
 	names, ok := m.changed(rev)
 	all := append(m.below(root, names), m.untracked(root)...)
 	if !ok {

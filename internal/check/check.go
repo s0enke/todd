@@ -123,9 +123,9 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	// A tree with no file of the project: its dir is there and empty, as in
 	// a checkout. One that todd cannot make, viewOf cannot tell about.
 	_ = os.MkdirAll(dir, os.ModePerm)
-	view, ok := viewOf(vcs, root, base, tree, dir)
-	if !ok {
-		return judge.Denied("todd-error", "git could not list the changes between "+base+" and "+tree)
+	view, err := viewOf(vcs, root, base, tree, dir)
+	if err != nil {
+		return unlisted("between "+base+" and "+tree, err)
 	}
 	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
 	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
@@ -141,15 +141,21 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	return v
 }
 
+// unlisted is the verdict when git failed with err to list the changes that
+// which names (#2161).
+func unlisted(which string, err error) judge.Verdict {
+	return judge.Denied("todd-error", "git could not list the changes "+which+" ("+err.Error()+"): run the same step again")
+}
+
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
 func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
-	names, ok := cycle.Rev(c.Base).Listed(vcs, root)
-	if !ok {
-		return judge.Denied("todd-error", "git could not list the changes since "+c.Base)
+	names, err := cycle.Rev(c.Base).Listed(vcs, root)
+	if err != nil {
+		return unlisted("since "+c.Base, err)
 	}
 	for _, f := range names {
 		if _, err := os.Stat(filepath.Join(root, f)); err != nil && l.Classify(f) == lang.Test {

@@ -14,11 +14,11 @@ func TestChangedNamesRootsFilesAndBothNamesOfARename(t *testing.T) {
 	root := changedNamesRepo(t)
 	fixture.Git(t, root, "mv", "sub/b.txt", "sub/moved.txt")
 
-	names, ok := Adapter{}.Changed(filepath.Join(root, "sub"), "HEAD")
+	names, err := Adapter{}.Changed(filepath.Join(root, "sub"), "HEAD")
 
 	slices.Sort(names)
-	if want := []string{"b.txt", "moved.txt"}; !ok || !slices.Equal(names, want) {
-		t.Errorf("got %q, %v; want %q, true", names, ok, want)
+	if want := []string{"b.txt", "moved.txt"}; err != nil || !slices.Equal(names, want) {
+		t.Errorf("got %q, %v; want %q", names, err, want)
 	}
 }
 
