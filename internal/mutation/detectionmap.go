@@ -54,7 +54,12 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		built: s.f.Built,
 		reads: s.reads,
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids string, production map[string]string) ([]lang.Mutant, string) {
+			key := "tree"
+			if s.reachDirs(pkg) != nil {
+				key = "reach"
+			}
 			return mappedPackageOf(l, c, oc, root, pkg, names, ids, mutated, production, keep, mappedRun{
+				key: key,
 				argv: func(f string) []string {
 					argv, _ := keyed(s.run(pkg, []string{f})).Mutation(pkg, []string{f})
 					return argv
@@ -83,8 +88,8 @@ func keyed(m lang.Language) lang.Language {
 
 // mappedRuns are a mapped pass one's runs of a package: none says whether
 // its run of names runs no test, reach gives the dirs its tests link (nil:
-// unknown), built are the files a build compiles, the only ones that can
-// leave the reach's key (nil: unknown, none), reads says whether its tests
+// unknown), built are the files a build compiles (nil: unknown, so no file
+// leaves the reach's key, see leaves), reads says whether its tests
 // read a file, which keeps it in the key (#1528), mapped runs names through
 // the detection map, and plain runs the package as PassOneBy.
 type mappedRuns struct {
@@ -211,8 +216,11 @@ func vendored(l lang.Language, path string) bool {
 // mappedRun is how mappedPackageOf runs a package: argv is the mutation
 // run of function f alone, its answer's key; survivors reads a run's
 // report; set runs the functions funcs, its report read by parse, and gives
-// known the pass-one helper's report before the reruns alone (#2141).
+// known the pass-one helper's report before the reruns alone (#2141); key
+// says in the hit and miss lines what the answers are keyed on (#1391):
+// "reach" or "tree".
 type mappedRun struct {
+	key       string
 	argv      func(f string) []string
 	survivors func([]byte) ([]lang.Mutant, error)
 	set       func(known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
@@ -239,11 +247,11 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		var ds []detection
 		b, _ := oc.Report(production, command(f))
 		if json.Unmarshal(b, &ds) != nil { // a miss has no bytes
-			c.LogLine("store miss", "store", "map pass one", "argv", command(f)(nil)) // the hit rate's other half
+			c.LogLine("store miss", "store", "map pass one", "key", r.key, "argv", command(f)(nil)) // the hit rate's other half
 			miss = append(miss, f)
 			continue
 		}
-		c.LogLine("store hit", "store", "map pass one", "argv", command(f)(nil))
+		c.LogLine("store hit", "store", "map pass one", "key", r.key, "argv", command(f)(nil))
 		for _, d := range ds {
 			if !d.Detected {
 				all = append(all, d.Mutant)

@@ -28,8 +28,8 @@ type SelectionFacts struct {
 	// (#1389); nil: unknown, as is one package's nil (#1913).
 	Reach map[string]map[string]bool
 	// Built are the files a build of the listed packages compiles, from
-	// the same listing (ListReachBuiltBy); only these can leave a key. nil:
-	// unknown, so none does.
+	// the same listing (ListReachBuiltBy). nil: unknown, so no file leaves
+	// a key (leaves).
 	Built map[string]bool
 }
 
