@@ -1,6 +1,7 @@
 package git
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -49,15 +50,18 @@ func (Adapter) Blobs(root, rev string, names []string) map[string]string {
 // git ls-tree says what rev has at name. It lists nothing: the error is
 // fs.ErrNotExist. It lists an object that is no blob, a dir (tree) or a
 // submodule (commit): the error is vcs.ErrNoFile. When git ls-tree fails too
-// and rev is a commit that the repo lacks (lost): vcs.ErrNoCommit. Else the
-// error is show's.
+// and rev is a commit that the repo lacks (lost): vcs.ErrNoCommit with show's
+// error. Else the error is show's. A "/" at the end of name, as Files gives
+// it for a repo in the repo, is left out: with it, git ls-tree lists what is
+// in the dir.
 func (Adapter) File(root, rev, name string) ([]byte, error) {
+	name = strings.TrimSuffix(filepath.ToSlash(name), "/")
 	content, err := show(rev, name, root)
 	if err != nil {
-		listed, lsErr := command(root, "ls-tree", "-z", rev, "--", "./"+filepath.ToSlash(name)).Output()
+		listed, lsErr := command(root, "ls-tree", "-z", rev, "--", "./"+name).Output()
 		if lsErr != nil {
 			if rev != "" && lost(root, rev) {
-				return nil, vcs.ErrNoCommit
+				return nil, fmt.Errorf("%w: %w", vcs.ErrNoCommit, err)
 			}
 			return nil, err
 		}

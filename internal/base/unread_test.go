@@ -51,7 +51,7 @@ func TestUnread(t *testing.T) {
 		{fs.ErrNotExist, ""},
 		{NoContentError{}, ""},
 		{vcs.ErrNoFile, ""},
-		{vcs.ErrNoCommit, ""},
+		{vcs.ErrNoCommit, "git could not read a.txt at the last green (no such commit in the repository): run the same step again"},
 		{errors.New("fatal: a lock"), "git could not read a.txt at the last green (fatal: a lock): run the same step again"},
 	} {
 		if got := Unread("a.txt", tc.err); got != tc.want {

@@ -11,8 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// A commit whose object git finds and cannot read is a failure with git's
-// message, and no lost commit (#2162).
+// A commit whose object git finds and cannot read is a failure, and no lost
+// commit. Both errors hold git's message (#2162).
 func TestFileTellsALostCommitFromABrokenOne(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"a.go": "a\n"})
 	id := strings.TrimSpace(fixture.Git(t, root, "rev-parse", "HEAD"))
@@ -21,8 +21,8 @@ func TestFileTellsALostCommitFromABrokenOne(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if got, err := (Adapter{}).File(root, id, "a.go"); got != nil || !errors.Is(err, vcs.ErrNoCommit) {
-		t.Errorf("File at a commit with no object: got %q, %v; want vcs.ErrNoCommit", got, err)
+	if got, err := (Adapter{}).File(root, id, "a.go"); got != nil || !errors.Is(err, vcs.ErrNoCommit) || !strings.Contains(err.Error(), "fatal: ") {
+		t.Errorf("File at a commit with no object: got %q, %v; want vcs.ErrNoCommit with git's message", got, err)
 	}
 
 	fixture.WriteFile(t, object, "no object")
