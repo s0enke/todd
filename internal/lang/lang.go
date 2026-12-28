@@ -335,10 +335,12 @@ type TestDepDirser interface {
 
 // BuiltFileser is an adapter whose package list says which of the
 // project's files a build of its listed packages compiles (#1389): only
-// those can leave a detection map answer's key.
+// those, and embedded ones the coverage map answers for (#1913), can leave
+// a detection map answer's key.
 type BuiltFileser interface {
 	// BuiltFiles reads DepsCommand's stdout: the files, relative to the
-	// project root, that its listed packages in the project compile.
+	// project root, that its listed packages in the project compile and
+	// none of them embeds.
 	BuiltFiles(stdout []byte) (map[string]bool, error)
 }
 

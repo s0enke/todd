@@ -1,6 +1,7 @@
 package golang
 
 import (
+	"maps"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -9,9 +10,15 @@ import (
 // BuiltFiles are the files the listed packages in the module's tree
 // compile, relative to the module's dir (#1389): their GoFiles and
 // CgoFiles. Files no build compiles (testdata, build-ignored ones, other
-// GOOS ones) are not.
+// GOOS ones) are not, nor are files a listed package or its tests embed: a
+// test may run a copy of one without linking it (#1913).
 func (Go) BuiltFiles(stdout []byte) (map[string]bool, error) {
-	return listedFiles(stdout, func(p listedPackage) []string { return slices.Concat(p.GoFiles, p.CgoFiles) })
+	embedded, _ := listedFiles(stdout, func(p listedPackage) []string { // the same list: its error is built's
+		return slices.Concat(p.EmbedFiles, p.TestEmbedFiles, p.XTestEmbedFiles)
+	})
+	built, err := listedFiles(stdout, func(p listedPackage) []string { return slices.Concat(p.GoFiles, p.CgoFiles) })
+	maps.DeleteFunc(built, func(f string, _ bool) bool { return embedded[f] })
+	return built, err
 }
 
 // BuiltTestFiles are the test files the listed packages in the module's
