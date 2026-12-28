@@ -149,6 +149,49 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 	}
 }
 
+// Two askers at once whose units differ only in what a kept map recorded of
+// them, such as their blocks, their times and the files they read, share one
+// run: a run reads only a unit's package and test (#2101).
+func TestMapsRunsUnitsInFlightOnceWhateverTheirRecord(t *testing.T) {
+	recorded := func() lang.Unit { // equal, with a read record of its own
+		return lang.Unit{Package: "p", Test: "TestAdd", Ran: []lang.Block{{File: "f", From: 1, To: 2}}, Elapsed: 1, CPU: 1, Read: &lang.Reads{Files: []string{"f"}}}
+	}
+	with := func(change func(u *lang.Unit)) lang.Unit {
+		u := recorded()
+		change(&u)
+		return u
+	}
+	for _, c := range []struct {
+		name   string
+		second lang.Unit
+	}{
+		{"an equal read record", recorded()},
+		{"another read record", with(func(u *lang.Unit) { u.Read.Files[0] = "g" })},
+		{"other blocks", with(func(u *lang.Unit) { u.Ran[0].To = 3 })},
+		{"other times", with(func(u *lang.Unit) { u.Elapsed, u.CPU = 2, 2 })},
+		{"a failure", with(func(u *lang.Unit) { u.Failed = true })},
+		{"no record", lang.Unit{Package: "p", Test: "TestAdd"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				run, store, check := &heldRun{open: make(chan struct{})}, &sharedMaps{}, &singleflight.Group{}
+				var askers sync.WaitGroup
+				for _, u := range []lang.Unit{recorded(), c.second} {
+					q := testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Also: []lang.Unit{u}}
+					askers.Go(func() { inFlight(run, store, check).Map(q) })
+				}
+				synctest.Wait() // each asker is in its run or waits for the other's
+				close(run.open)
+				askers.Wait()
+
+				if run.runs != 1 {
+					t.Errorf("%d runs, want 1", run.runs)
+				}
+			})
+		})
+	}
+}
+
 // Nothing of a question is remembered once its run has ended (#2067): asked
 // again, the answer is from the stored map, and every unit runs again if
 // all are asked for.
