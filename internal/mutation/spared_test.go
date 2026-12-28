@@ -58,6 +58,24 @@ func TestNarrowedTellsDataSetsApart(t *testing.T) {
 	}
 }
 
+// A test and one of its data sets are the same test, two data sets are not
+// (#2135).
+func TestSameTest(t *testing.T) {
+	for _, tc := range []struct {
+		a, b string
+		want bool
+	}{
+		{"TestTable/a", "TestTable/a", true},
+		{"TestTable", "TestTable/a", true},
+		{"TestTable/a", "TestTable", true},
+		{"TestTable/a", "TestTable/b", false},
+	} {
+		if got := sameTest(tc.a, tc.b); got != tc.want {
+			t.Errorf("%s and %s: %v, want %v", tc.a, tc.b, got, tc.want)
+		}
+	}
+}
+
 // A mutant is spared tests only if the run has each test that it needs
 // (#2135): the run checked no other test without a mutant, and its limits
 // are not for one. A run without a list has every test.
@@ -90,6 +108,7 @@ func TestInRun(t *testing.T) {
 	}{
 		{"one outside", run, planned("TestOld", "TestSlow"), planned("TestOld")},
 		{"a data set of a test of the run", run, planned("TestTable/a"), planned("TestTable/a")},
+		{"a data set that the run names", []string{"TestTable/a"}, planned("TestTable/a"), planned("TestTable/a")},
 		{"all outside", run, planned("TestSlow"), lang.PassOneMutant{Tests: run}},
 		{"a run of every test", nil, planned("TestSlow"), planned("TestSlow")},
 	} {

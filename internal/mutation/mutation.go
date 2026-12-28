@@ -806,9 +806,12 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 	}
 	// Core applies the listed mutants' diffs (#1137). Parts can read a listing
 	// that does not parse, as one with an errored mutant (Q101).
-	listed, err := l.ParseMutation(listingBytes)
-	if err != nil && listingBytes != nil { // nil: an adapter without a listing
-		return lang.PassOneRun{}, "todd could not read the mutation listing (" + err.Error() + ")"
+	var listed []lang.Mutant
+	if listingBytes != nil { // nil: an adapter without a listing
+		var err error
+		if listed, err = l.ParseMutation(listingBytes); err != nil {
+			return lang.PassOneRun{}, "todd could not read the mutation listing (" + err.Error() + ")"
+		}
 	}
 	listed = slices.DeleteFunc(listed, func(m lang.Mutant) bool { return pl.spared.kept[m.ID] }) // before the plan (#2135)
 	por.Mutated = map[string]string{}
