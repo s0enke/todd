@@ -63,6 +63,19 @@ func TestBoundSelectionCountsTheEditOnlyInItsOwnTree(t *testing.T) {
 	}
 }
 
+// An edit that empties a test file names the tests it removes, but not in a
+// run on the tree before it.
+func TestBoundSelectionLeavesOutTestsAnEditRemovesLater(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{"calc.toy": boundAdd, "calc_test.toy": boundTests})
+	port := &testruntest.Maps{A: testrun.MapA{Map: boundMap(boundUnit("test_add", 1, 3))}}
+
+	got := BoundSelection(port, toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{File: "calc_test.toy"}).For(".", []string{"add"})
+
+	if !slices.Equal(got.Tests, []string{"test_add"}) {
+		t.Errorf("choice %+v, want only test_add", got)
+	}
+}
+
 // If the port gives no map, the whole package runs, with the port's reason
 // (#1326).
 func TestBoundSelectionWithoutAMapRunsTheWholePackage(t *testing.T) {

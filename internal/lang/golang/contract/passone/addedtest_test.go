@@ -13,8 +13,8 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// addTest is the source of a test of Add named name that fails unless cond
-// is false.
+// addTest is the source of a test of Add named name that fails if cond is
+// true.
 func addTest(name, cond string) string {
 	return "\nfunc " + name + "(t *testing.T) {\n\tif " + cond + " {\n\t\tt.Fatal(\"add\")\n\t}\n}\n"
 }
