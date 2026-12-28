@@ -1,6 +1,8 @@
 package langtest
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -132,6 +134,21 @@ func TestCheckCaughtAlone(t *testing.T) {
 				t.Errorf("test_both ran alone %d times, want once", runs)
 			}
 		})
+	}
+}
+
+// The caught check of a denied step leaves the row's own tree as it is,
+// without the step's change: the package check after it reads that tree.
+func TestCheckCaughtLeavesTheTree(t *testing.T) {
+	t.Setenv("TODD_EXEC", "")
+	dir := t.TempDir()
+	step := corpus.Change{File: "calc_test.toy", Append: "test_more() {\n\t:\n}\n"}
+	r := Row{Name: "s/step1", Want: "green", Files: map[string]string{"calc.toy": calc, "calc_test.toy": calcTest}, Step: step, Caught: "named"}
+	if err := r.Check(toy.Toy{}, dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(filepath.Join(dir, "calc_test.toy")); err != nil || string(b) != calcTest {
+		t.Errorf("the row's test file is %q (%v), want it as before the step", b, err)
 	}
 }
 

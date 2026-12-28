@@ -195,6 +195,20 @@ func TestStoredCatchHolds(t *testing.T) {
 	}
 }
 
+// An answer that does not hold is replaced (#2133): the next pass one with
+// the naming test as edited takes the new answer, and one with it as before
+// runs again. Another test changes in each of the two, so the report stored
+// for a whole tree (Q74) does not answer.
+func TestStoredCatchIsReplaced(t *testing.T) {
+	named := func(k catching) lang.Language { return k }
+	edited := strings.Replace(catchTests, "add 2 3", "add 3 2", 1)
+	also := catchPass{tests: strings.Replace(edited, "add 1 1", "add 1 2", 1)}
+	undone := catchPass{tests: strings.Replace(catchTests, "add 1 1", "add 1 2", 1)}
+	if got, want := catchRuns(t, named, caughtByAdd, nil, catchPass{}, catchPass{tests: edited}, also, undone), []int{1, 1, 0, 1}; !slices.Equal(got, want) {
+		t.Errorf("mutation runs per pass %v, want %v", got, want)
+	}
+}
+
 // An adapter that names no test keeps the ids and the choice of its tests in
 // the key (#2133): any edit of a test runs the function, and the edit undone
 // takes the first answer again.

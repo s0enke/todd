@@ -81,7 +81,10 @@ func (a answer) holds(now map[string]string) bool {
 // s's choice of tests for each run (#1362). A function's mutants that a
 // finished mutation run answered, under the same production code (that in
 // the reach of its package's tests, where s knows it: #1389) and with the
-// same tests in its package, take that answer without a run. The other
+// same tests in its package, take that answer without a run. With an l that
+// names the test that caught a mutant (lang.CatchNamer), the answer holds the
+// tests, and is taken as long as each of its mutants allows it (answer.holds,
+// #2133); one that is not taken is replaced. The other
 // functions of a package run in one call, and their answers are kept: those
 // of the functions whose mutants all have a verdict in the helper's report
 // (#1605) before the reruns alone, which may be cut off (#2141). A package's

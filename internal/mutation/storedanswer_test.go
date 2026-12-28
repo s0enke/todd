@@ -198,6 +198,15 @@ func TestDetectionMapLine(t *testing.T) {
 	}
 }
 
+// Of the mutants with a kept answer only the caught one without a name counts
+// as unnamed (#2133): not one that does not compile, nor one no test caught.
+func TestDetectionMapLineOfKeptAnswers(t *testing.T) {
+	p := answerPass{tests: everyFunc(map[string]string{"test_a": "1", "test_b": "1"}), report: addUnbuilt + mulBoth + subCaught}
+	if _, got := answerRuns(t, p, p); !slices.Equal(got, []mapLine{{".", 0, 0, 1}, {".", 4, 0, 1}}) {
+		t.Errorf("detection map lines %v, want 4 kept and 1 unnamed in the second", got)
+	}
+}
+
 // An adapter that names no test logs no such line (#2133).
 func TestNoDetectionMapLineWithoutNames(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": answerCalc})
