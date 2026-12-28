@@ -16,10 +16,13 @@ run() { $COMPOSE -e GOFLAGS='-tags=php -buildvcs=false' -e CGO_ENABLED=0 php "$@
 changed=$(git diff --name-only --diff-filter=d "$BASE"...HEAD -- '*.go' ':(exclude)*_test.go')
 [ -n "$changed" ] || { echo "No production Go file changed."; exit 0; }
 
-# Production is what the commands build: no test helpers, no poc/.
-built=$(run go list -deps -f '{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}' ./cmd/...)
-pkgs=$(comm -12 <(xargs -n1 dirname <<< "$changed" | sort -u) <(sed 's|^/w/||' <<< "$built" | sort -u))
-[ -n "$pkgs" ] || { echo "No package that the commands build changed."; exit 0; }
+# Production as the guard has it (Q104): every package whose non-test files
+# don't import testing, every main package, and all they build against.
+built=$(run sh -c 'roots=$(go list -f "$1" ./...) && go list -deps -f "$2" $roots' sh \
+	'{{$helper := false}}{{range .Imports}}{{if eq . "testing"}}{{$helper = true}}{{end}}{{end}}{{if or (eq .Name "main") (not $helper)}}{{.ImportPath}}{{end}}' \
+	'{{if .Module}}{{if .Module.Main}}{{.Dir}}{{end}}{{end}}')
+pkgs=$(comm -12 <(xargs -n1 dirname <<< "$changed" | sort -u) <(sed 's|^/w$|.|; s|^/w/||' <<< "$built" | sort -u))
+[ -n "$pkgs" ] || { echo "No production package changed."; exit 0; }
 
 # go run would turn each of mutago's exit codes into 1.
 run go install "$(cat $guard/mutago.version)"
