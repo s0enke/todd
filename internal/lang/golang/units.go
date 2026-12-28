@@ -212,7 +212,6 @@ type listedPackage struct {
 	Match, Deps, Imports, TestImports, XTestImports []string
 	GoFiles, CgoFiles, TestGoFiles, XTestGoFiles    []string
 	InvalidGoFiles                                  []string
-	EmbedFiles, TestEmbedFiles, XTestEmbedFiles     []string
 }
 
 // listPackages reads go list's JSON stream: each listed package by its
