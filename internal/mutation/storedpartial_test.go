@@ -146,32 +146,7 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 		if p.tests != "" {
 			files["calc_test.toy"], facts.File, facts.Content = p.tests, "calc_test.toy", p.tests
 		}
-		ran := map[string][]int{"test_add": {2, 3}, "test_more": {2, 3}, "test_sub": {6}}
-		if strings.Contains(p.tests, "test_new") {
-			ran["test_new"] = []int{2, 3}
-		}
-		for name, on := range p.ran {
-			ran[name] = on
-		}
-		for _, name := range []string{"test_add", "test_more", "test_new", "test_sub"} {
-			on, ok := ran[name]
-			if !ok {
-				continue
-			}
-			if p.oldMap {
-				facts.Passing = append(facts.Passing, lang.UnitID{".", name})
-				if name == "test_new" {
-					continue
-				}
-			}
-			u := lang.Unit{Package: ".", Test: name, Elapsed: time.Second, CPU: time.Second}
-			for _, line := range on {
-				if !p.noMap {
-					u.Ran = append(u.Ran, lang.Block{File: "calc.toy", From: line, To: line})
-				}
-			}
-			facts.Map.Units = append(facts.Map.Units, u)
-		}
+		facts = p.mapped(facts)
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}
 		left, problem := PassOneMappedBy(git.Adapter{}, targets, l, NewSelection(l, c, root, facts), c, root, files, func(lang.Mutant) bool { return true })
@@ -186,6 +161,37 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 		runs, survivors = append(runs, made), append(survivors, on)
 	}
 	return runs, survivors, sparedLines(t, c.Metrics)
+}
+
+// mapped is facts with the units of p's tests in the map.
+func (p sparePass) mapped(facts SelectionFacts) SelectionFacts {
+	ran := map[string][]int{"test_add": {2, 3}, "test_more": {2, 3}, "test_sub": {6}}
+	if strings.Contains(p.tests, "test_new") {
+		ran["test_new"] = []int{2, 3}
+	}
+	for name, on := range p.ran {
+		ran[name] = on
+	}
+	for _, name := range []string{"test_add", "test_more", "test_new", "test_sub"} {
+		on, ok := ran[name]
+		if !ok {
+			continue
+		}
+		if p.oldMap {
+			facts.Passing = append(facts.Passing, lang.UnitID{".", name})
+			if name == "test_new" {
+				continue
+			}
+		}
+		u := lang.Unit{Package: ".", Test: name, Elapsed: time.Second, CPU: time.Second}
+		for _, line := range on {
+			if !p.noMap {
+				u.Ran = append(u.Ran, lang.Block{File: "calc.toy", From: line, To: line})
+			}
+		}
+		facts.Map.Units = append(facts.Map.Units, u)
+	}
+	return facts
 }
 
 // After a test edit only the mutants that need it run (#2135): one that a
