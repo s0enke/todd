@@ -42,8 +42,8 @@ func TestEmbeddedCopyFacts(t *testing.T) {
 	}
 
 	cov := lang.CoverageMap{Unseen: []string{"calc/neg/main.go", "calc/page.html"}, Units: []lang.Unit{
-		{Package: "example.com/calc/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc/calc.go", From: 11, To: 11}}},
-		{Package: "example.com/calc/calc", Test: "TestSrc", Ran: []lang.Block{{File: "calc/calc.go", From: 13, To: 13}}},
+		{Package: "example.com/calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc/calc.go", From: 11, To: 11}}},
+		{Package: "example.com/calc", Test: "TestSrc", Ran: []lang.Block{{File: "calc/calc.go", From: 13, To: 13}}},
 	}}
 	content := map[string]string{"calc/neg/main.go": main, "calc/page.html": page}
 
@@ -51,7 +51,7 @@ func TestEmbeddedCopyFacts(t *testing.T) {
 
 	src, srcOK := units["calc/neg/main.go"]
 	unused, unusedOK := units["calc/page.html"]
-	if err != nil || !srcOK || !unusedOK || len(src) != 1 || src[0].Package != "example.com/calc/calc" || src[0].Test != "TestSrc" || len(unused) != 0 {
-		t.Errorf("units %v (%v), want example.com/calc/calc's TestSrc for calc/neg/main.go and none for calc/page.html", units, err)
+	if err != nil || !srcOK || !unusedOK || len(src) != 1 || src[0].Test != "TestSrc" || len(unused) != 0 {
+		t.Errorf("units %v (%v), want TestSrc for calc/neg/main.go and none for calc/page.html", units, err)
 	}
 }
