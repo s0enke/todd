@@ -69,7 +69,7 @@ func TestEmbeddedFileChangeEndsTheAnswersOfItsPackage(t *testing.T) {
 	if got, lines := step("e2e/e2e_test.go", e2e("p.Double(3) != 6 {\n\t\tt.Fatal(\"Double(3) should be 6\")")); got.Verdict != "allow" || !slices.Contains(lines, "store miss reach") {
 		t.Fatalf("another message: got %+v, store lines %v; want allow and a miss of the reach's key", got, lines)
 	}
-	if got, _ := step("rules/tool/tool.go","// Package tool is lenient.\n"+tool); got.Verdict != "allow" {
+	if got, _ := step("rules/tool/tool.go", "// Package tool is lenient.\n"+tool); got.Verdict != "allow" {
 		t.Fatalf("the embedded file's change: got %+v, want allow", got)
 	}
 
