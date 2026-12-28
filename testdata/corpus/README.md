@@ -17,8 +17,8 @@ they have one and each is detected; no mutant fails both), optional reach
 and built (the dependency listing's facts about the tree after the step,
 checked by each adapter's contract suite that gives them, #1409; one
 without them skips the field). reach maps a package dir to the dirs its
-tests link, the package's own dir included, each relative to the root,
-as an exact set: #1389's narrowed detection-map key covers those dirs,
+tests link, the package's own dir included, and those of the embedded
+code files' packages (#1913), each relative to the root, as an exact set: #1389's narrowed detection-map key covers those dirs,
 so a missed one leaves a stale key. built says whether the adapter's
 production-file listing names the step's file: only such a file outside
 a package's reach may be left out of that key, and an unlisted file (a

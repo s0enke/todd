@@ -9,9 +9,9 @@ import (
 )
 
 // ListReachBy is the reach of each package dir of dirs: the dirs of the
-// project's packages its tests link, from one dependency listing of root's
-// tree with file set to content (#1390, #1389); nil if l has no such
-// listing. vcs is the port that lists the ignored files.
+// project's packages its tests reach (lang.TestDepDirser; nil: unknown),
+// from one dependency listing of root's tree with file set to content
+// (#1390, #1389); nil if l has no such listing. vcs is the port that lists the ignored files.
 func ListReachBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, dirs []string) map[string]map[string]bool {
 	reach, _ := ListReachBuiltBy(vcs, l, c, root, file, content, dirs)
 	return reach

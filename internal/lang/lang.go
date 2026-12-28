@@ -329,7 +329,13 @@ type TestDepser interface {
 type TestDepDirser interface {
 	// TestDepDirs reads DepsCommand's stdout: the dirs, relative to the
 	// project root, of the project's packages the tests of the package in
-	// dir link, its own included; none for a dir without one.
+	// dir link, its own included; empty for a dir without one. An adapter
+	// whose coverage map lists embedded files (CoverageMap.Unseen) adds, for
+	// each code file one of those packages or the tests embed, the dir of
+	// the package that compiles it and of all that one links, and so on for
+	// what these embed: a test may run a copy of it (#1913). nil: unknown,
+	// as no listed package compiles such a file, or the list lacks one of
+	// those packages or has an error for it.
 	TestDepDirs(stdout []byte, dir string) (map[string]bool, error)
 }
 
