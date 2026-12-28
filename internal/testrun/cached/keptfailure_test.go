@@ -108,6 +108,22 @@ func TestMapsLogsTheKeptFailures(t *testing.T) {
 	}
 }
 
+// The coverage map line names a single kept failure too, also as the only cause
+// of the run (#2095).
+func TestMapsLogsOneKeptFailure(t *testing.T) {
+	div := ran("TestDiv", 9)
+	div.Failed = true
+	before := lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 1), div}, Packages: packages}
+	run := &rerun{units: []lang.Unit{ran("TestDiv", 9)}}
+	m, lines := asking(was, run, &mapList{kept: []covcache.Cache{{Tree: was, Map: before}}})
+
+	m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: true})
+
+	if want := []string{"coverage map [cached stale units 1 total 2 timed_out false by_failed 1]"}; !slices.Equal(*lines, want) {
+		t.Errorf("logged %q, want %q", *lines, want)
+	}
+}
+
 // rerun gives the results of units, whatever it is asked for, and keeps the
 // names of the units each run was asked for.
 type rerun struct {
