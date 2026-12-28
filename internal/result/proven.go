@@ -45,9 +45,10 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 }
 
 // unreported are the data sets that the chosen map knows or notes as
-// missing, that the run was asked for, whose test is still in now, and that
-// ran has no result for (#2060): renamed, dropped, skipped or behind one that
-// panicked, as nothing tells which. A proven map without a note of them would
+// missing, that the run was asked for or brought its table's own result in
+// place of, whose test is still in now, and that ran has no result for
+// (#2060): renamed, dropped, skipped or behind one that panicked, as nothing
+// tells which. A proven map without a note of them would
 // hide them from the next check (Q140). lost says whether a top-level test
 // asked for whole has no result at all, its own or one of a data set. A new
 // top-level test cannot be missed: the adapters that list packages run each
@@ -64,8 +65,11 @@ func unreported(ch choice, now covcache.Tree, ran []lang.Unit) (missing []lang.U
 	for _, id := range ch.from.Missing {
 		known.Units = append(known.Units, lang.Unit{Package: id[0], Test: id[1]})
 	}
+	replaced := func(u lang.Unit) bool { // saveProven forgets it for its table's own result, asked for or not
+		return slices.ContainsFunc(ran, func(r lang.Unit) bool { return covcache.Covers(r, u) })
+	}
 	for _, u := range covcache.Forget(known, covcache.Gone(ch.from, now)).Units {
-		if has[lang.UnitID{u.Package, u.Test}] || !asked(u) {
+		if has[lang.UnitID{u.Package, u.Test}] || !asked(u) && !replaced(u) {
 			continue
 		}
 		top := lang.Unit{Package: u.Package, Test: lang.TopTest(u.Test)}
