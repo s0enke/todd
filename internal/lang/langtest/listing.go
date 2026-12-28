@@ -47,7 +47,7 @@ func (r Row) checkListing(l lang.Language, dir string, env []string) error {
 			if got == nil { // unknown, not empty (lang.TestDepDirser)
 				return fail("reach of %q: unknown, want %v", pkg, want)
 			}
-			if dirs, want :=slices.Sorted(maps.Keys(got)), slices.Sorted(slices.Values(want)); !slices.Equal(dirs, want) {
+			if dirs, want := slices.Sorted(maps.Keys(got)), slices.Sorted(slices.Values(want)); !slices.Equal(dirs, want) {
 				return fail("reach of %q: %v, want %v", pkg, dirs, want)
 			}
 		}
