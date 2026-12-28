@@ -146,7 +146,9 @@ func clauseIDs(fset *token.FileSet, name string, fs []*ast.File, shapes map[stri
 		}
 		if strings.HasPrefix(test, "Example") {
 			for _, s := range shapes[name] { // declCode leaves out the expected output, a comment
-				pieces[s.Funcs[test].Body] = true
+				if fn, ok := s.Funcs[test]; ok {
+					pieces[fn.Body] = true
+				}
 			}
 		}
 		// ids[test] is the id from an earlier clause's test of that name, "" if there is none.

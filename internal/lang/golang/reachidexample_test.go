@@ -87,6 +87,16 @@ func TestReachTestIDsExample(t *testing.T) {
 	}
 }
 
+// A new test file with only a helper keeps the id of an Example of its clause
+// (#2132). ExampleX of p_test hashes the test code of p whole, so it changes.
+func TestReachTestIDsExampleKeepsItsIDBesideANewFile(t *testing.T) {
+	after := maps.Clone(exampleSrcs)
+	after["p/b_test.go"] = "package p\n\nfunc unused() int { return 1 }\n"
+
+	reachChanged(t, reachIDs(t, exampleSrcs, testIDFixture), reachIDs(t, after, testIDFixture),
+		[]string{"TestA", "TestB", "ExampleA", "ExampleX"}, []string{"ExampleX"})
+}
+
 // A package with only Examples has ids too (#2132).
 func TestReachTestIDsOnlyExamples(t *testing.T) {
 	src := "package p\n\nfunc sum() int { return 5 }\n\nfunc ExampleA() {\n\tprintln(sum())\n\t// Output: 5\n}\n"
