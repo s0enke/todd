@@ -662,8 +662,11 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 			names[e.Test] = true
 		}
 	}
-	u.sets = direct(u.Test, names)
-	u.gone = !names[u.Test] && strconv.Itoa(test.ProcessState.ExitCode()) != lostExit // else it ended before its test (#2054)
+	lost := strconv.Itoa(test.ProcessState.ExitCode()) == lostExit // it ended before its test or in it (#2054)
+	if !lost {
+		u.sets = direct(u.Test, names)
+	}
+	u.gone = !names[u.Test] && !lost
 	byTest, testErr := blocks(u, dir, dirs)
 	byChild, childErr := blocks(u, child, dirs)
 	u.Ran = merged(byTest, byChild)
