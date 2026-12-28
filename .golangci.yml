@@ -78,14 +78,6 @@ linters:
   # imports nothing of todd's but the Language port and packages under it, and only
   # cmd/todd wires an adapter in. Tests are exempt.
   settings:
-    gocritic:
-      disable-all: true
-      enabled-checks:
-        - ruleguard
-      settings:
-        ruleguard:
-          rules: ${base-path}/internal/lint/vcs.go
-          failOn: all # a rule that does not load fails the lint
     depguard:
       rules:
         adapters:
@@ -133,6 +125,14 @@ linters:
           deny:
             - pkg: os/exec
               desc: only an adapter, the runner or test support starts a process
+    gocritic:
+      disable-all: true
+      enabled-checks:
+        - ruleguard
+      settings:
+        ruleguard:
+          rules: ${base-path}/internal/lint/vcs.go
+          failOn: all # a rule that does not load fails the lint
 issues:
   new-from-merge-base: origin/main
 formatters:

@@ -30,6 +30,6 @@ func vcsAnswer(m dsl.Matcher) {
 			(m["f"].Type.Is(`func($*_) error`) ||
 				m["f"].Type.Is(`func($*_) ($_, error)`) ||
 				m["f"].Type.Is(`func($*_) ($_, $_, error)`)) &&
-			!m.File().Name.Matches(`_test\.go$`)).
+			!m.File().Name.Matches(`_test\.go$`) && !m.File().PkgPath.Matches(`/vcs/vcstest$`)).
 		Report("the error of $f, which asks the VCS port, is dropped with _: pass it up (Q156)")
 }
