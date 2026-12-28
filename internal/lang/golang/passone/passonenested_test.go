@@ -58,6 +58,7 @@ func TestPassOneNested(t *testing.T) {
 		Escaped: []entry{raw(`{"ID":"m3","Diff":"d3"}`)},
 		// The outer's view, then the inner sites' view (#1276).
 		VetViews: 2,
+		CaughtBy: map[string]string{"m1": "TestInRange", "m2": "TestInRange"},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	got.VetMs = 0

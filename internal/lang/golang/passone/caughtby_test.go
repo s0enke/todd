@@ -36,9 +36,11 @@ func failing(t *testing.T, out, end string) string {
 	return root
 }
 
+// failA has the last line of a test binary too: Go's test2json tool gives the
+// event of a failed test only when the next marked line has come.
 const (
 	runA  = "\x16=== RUN   TestA\n"
-	failA = "\x16--- FAIL: TestA (0.00s)\n"
+	failA = "\x16--- FAIL: TestA (0.00s)\n\x16FAIL\n"
 )
 
 // The name of the test that caught a mutant is the first test with a fail
@@ -48,11 +50,11 @@ func TestCaughtBy(t *testing.T) {
 	for _, tc := range []struct {
 		name, out, end, verdict, want string
 	}{
-		{"a failed test", runA + "    a_test.go:9: want 5\n" + failA + "FAIL\n", "exit 1", "killed", "TestA"},
-		{"a failed subtest", runA + "\x16=== RUN   TestA/x\n\x16--- FAIL: TestA/x (0.00s)\n" + failA + "FAIL\n", "exit 1", "killed", "TestA"},
-		{"a failed test after one that passed", "\x16=== RUN   TestB\n\x16--- PASS: TestB (0.00s)\n" + runA + failA + "FAIL\n", "exit 1", "killed", "TestA"},
-		{"two parallel tests that fail", runA + "\x16=== PAUSE TestA\n\x16=== RUN   TestB\n\x16=== PAUSE TestB\n\x16=== CONT  TestA\n\x16=== CONT  TestB\n\x16--- FAIL: TestB (0.00s)\n" + failA + "FAIL\n", "exit 1", "killed", "TestB"},
-		{"a printed line that looks like a failure", runA + "--- FAIL: TestNone (0.00s)\n" + failA + "FAIL\n", "exit 1", "killed", "TestA"},
+		{"a failed test", runA + "    a_test.go:9: want 5\n" + failA, "exit 1", "killed", "TestA"},
+		{"a failed subtest", runA + "\x16=== RUN   TestA/x\n\x16--- FAIL: TestA/x (0.00s)\n" + failA, "exit 1", "killed", "TestA"},
+		{"a failed test after one that passed", "\x16=== RUN   TestB\n\x16--- PASS: TestB (0.00s)\n" + runA + failA, "exit 1", "killed", "TestA"},
+		{"two parallel tests that fail", runA + "\x16=== PAUSE TestA\n\x16=== RUN   TestB\n\x16=== PAUSE TestB\n\x16=== CONT  TestA\n\x16=== CONT  TestB\n\x16--- FAIL: TestB (0.00s)\n" + failA, "exit 1", "killed", "TestB"},
+		{"a printed line that looks like a failure", runA + "--- FAIL: TestNone (0.00s)\n" + failA, "exit 1", "killed", "TestA"},
 		{"a panic", runA + failA, "exit 2", "killed", ""},
 		{"an exit in a test", runA, "exit 1", "killed", ""},
 		{"an exit before the first test", "", "exit 1", "killed", ""},
@@ -137,7 +139,7 @@ func TestCaughtByWithAChildAlive(t *testing.T) {
 // A run that prints more than the cap has its usual verdict and no name, also
 // when a failed test comes after it (#2134).
 func TestCaughtByWithTooMuchOutput(t *testing.T) {
-	rr := realRunner(failing(t, runA, "head -c 17000000 /dev/zero\nsleep 1\necho\nprintf '\\026--- FAIL: TestA (0.00s)\\n'\nexit 1"))
+	rr := realRunner(failing(t, runA, "head -c 17000000 /dev/zero\nsleep 1\necho\nprintf '\\026--- FAIL: TestA (0.00s)\\n\\026FAIL\\n'\nexit 1"))
 	v := rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: []string{"^(TestA)$"}}, "calc")
 	if got := rr.caughtBy(); v != "killed" || len(got) != 0 {
 		t.Errorf("%s by %v, want killed by none", v, got)
@@ -187,6 +189,38 @@ func TestBounded(t *testing.T) {
 	stop = bounded(out, 2)
 	if over := stop(); !over || size() != 0 {
 		t.Errorf("over the limit at the end: over %v, size %d; want true, 0", over, size())
+	}
+}
+
+// An output whose size cannot be read counts as over the limit (#2134): it gives
+// no name, and the helper goes on.
+func TestBoundedWithoutASize(t *testing.T) {
+	out, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if over := bounded(out, 10)(); !over {
+		t.Error("a file that is closed is not over the limit")
+	}
+}
+
+// A run that a limit ended has no name, also when the binary exited with 1 just
+// at the limit (#2134).
+func TestFailedInAtALimit(t *testing.T) {
+	for name, want := range map[string]outcome{
+		"the time limit": {exited: true, code: 1, timedOut: true},
+		"the idle cut":   {exited: true, code: 1, idleCut: true},
+	} {
+		o, test := failedIn(filepath.Join(t.TempDir(), "out"), 1000, func(out *os.File) outcome {
+			_, _ = out.WriteString(runA + failA)
+			return want
+		})
+		if o != want || test != "" {
+			t.Errorf("%s: %+v, test %q; want %+v and none", name, o, test, want)
+		}
 	}
 }
 

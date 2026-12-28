@@ -489,6 +489,7 @@ func TestPassOne(t *testing.T) {
 			{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "non-boolean expression"},
 			{Entry: raw(`{"ID":"m3","Diff":"d3"}`), Kind: "overlay does not parse"},
 		},
+		CaughtBy: map[string]string{"m1": "TestAdd"},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	if !reflect.DeepEqual(got, want) {
@@ -547,6 +548,7 @@ func TestPassOneSwitched(t *testing.T) {
 		OwnBuilds:       1,
 		OwnBuildMutants: []ownBuild{{Entry: raw(`{"ID":"m2","Diff":"d2"}`), Kind: "constant context"}},
 		VetViews:        1, // the comparison's; the const has no view (#1276)
+		CaughtBy:        map[string]string{"m1": "TestPositive", "m2": "TestMax"},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	got.VetMs = 0
@@ -608,6 +610,7 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 			{Entry: raw(`{"ID":"m3","Diff":"d3"}`), Kind: "overlay does not parse"},
 		},
 		VetViews: 1, // m1 and m2 in place together (#1276)
+		CaughtBy: map[string]string{"m1": "TestAdd"},
 	}
 	got.TypeCheckMs = 0 // wall time is not deterministic; these tests pin the rest
 	got.VetMs = 0

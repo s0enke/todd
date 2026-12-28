@@ -556,7 +556,7 @@ func failedIn(path string, limit int64, run func(out *os.File) outcome) (o outco
 	_ = os.Remove(path)
 	stop := bounded(out, limit)
 	o = run(out)
-	if over := stop(); !over && o.code == 1 {
+	if over := stop(); !over && o.code == 1 && verdict(o) == "killed" { // a binary can exit with 1 just at a limit
 		test = failedTest(io.NewSectionReader(out, 0, limit)) // reads from the start, whatever the binary's children still add
 	}
 	_ = out.Close()
@@ -567,11 +567,11 @@ func failedIn(path string, limit int64, run func(out *os.File) outcome) (o outco
 // says whether it ever was (#2134): a test that prints without end must not
 // fill the disk, where it would make the tests of other mutants fail. The
 // binary runs on, so its verdict stays its own; out is open for appending, so
-// it writes on from the start.
+// it writes on from the start. A size that cannot be read counts as larger.
 func bounded(out *os.File, limit int64) (stop func() bool) {
 	over := false
 	check := func() {
-		if info, _ := out.Stat(); info.Size() > limit {
+		if info, err := out.Stat(); err != nil || info.Size() > limit {
 			over = true
 			_ = out.Truncate(0)
 		}
