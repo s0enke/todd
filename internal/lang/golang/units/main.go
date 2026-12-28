@@ -631,8 +631,7 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	_ = os.Mkdir(logs, os.ModePerm) // no folder: no log, it reads everything
 	var out bytes.Buffer
 	test := exec.Command(u.binary, "-test.v=test2json", "-test.count=1", "-test.run="+runPattern(u.Test),
-		"-test.timeout="+timeout, "-test.gocoverdir="+dir,
-		"-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
+		"-test.timeout="+timeout, "-test.gocoverdir="+dir, "-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
 	test.Dir = u.dir
 	test.Env = append(coverEnv(child), "TODD_READS="+filepath.Join(logs, "r"))
 	test.Stdout = &out
