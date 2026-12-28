@@ -1,6 +1,8 @@
 package mutation
 
 import (
+	"errors"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -185,10 +187,13 @@ func (s Selection) reads(pkg string) map[string]bool {
 // (#1391). A name that is gone may have been a dir.
 func (s Selection) dataOnly(names map[string]bool) bool {
 	for name := range names {
-		if name == "." || filepath.Base(name) == s.l.Manifest() {
+		if name == "." {
 			continue
 		}
 		info, err := os.Stat(filepath.Join(s.root, name))
+		if filepath.Base(name) == s.l.Manifest() && (errors.Is(err, fs.ErrNotExist) || err == nil && !info.IsDir()) {
+			continue
+		}
 		if err != nil || info.IsDir() || s.l.Classify(name) != lang.Other {
 			return false
 		}

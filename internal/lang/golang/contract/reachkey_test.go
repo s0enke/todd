@@ -49,8 +49,9 @@ func TestTestAddAfterAnUnrelatedProductionChangeHits(t *testing.T) {
 
 // A file that a package linked by p's test embeds changes so that the test
 // stops checking: p's kept answers no longer hold, and an edit that weakens
-// the only other check of p is denied (#1391, #1913). The file is outside
-// p's folder: one below it stays in the key as the test runs there (#1528).
+// the only other check of p is denied (#1391, #1913). A linked package embeds
+// the file, so only the reach keeps it in the key: one that p's own test
+// files embed is in the read record of each unit of p (#1528).
 func TestEmbeddedFileChangeEndsTheAnswersOfItsPackage(t *testing.T) {
 	t.Parallel()
 	e2e := func(check string) string {

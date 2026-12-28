@@ -89,9 +89,10 @@ func keyed(m lang.Language) lang.Language {
 // mappedRuns are a mapped pass one's runs of a package: none says whether
 // its run of names runs no test, reach gives the dirs its tests link (nil:
 // unknown), built are the files a build compiles (nil: unknown, so no file
-// leaves the reach's key, see leaves), reads says whether its tests
-// read a file, which keeps it in the key (#1528), mapped runs names through
-// the detection map, and plain runs the package as PassOneBy.
+// leaves the reach's key, see leaves), reads gives the names its tests
+// opened or asked for, which stay in the key (#1528), asked only where the
+// reach is known, mapped runs names through the detection map, and plain
+// runs the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
 	reach  func(pkg string) map[string]bool
