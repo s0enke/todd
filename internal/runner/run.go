@@ -33,6 +33,9 @@ type Config struct {
 	// Bad names each TODD_* time setting that is no duration, and a
 	// TODD_MUTANTS that is not on or off; a check denies at its start (#523).
 	Bad error
+	// Project is the VCS port's name of the project the root is a copy of
+	// (#2079); "" when it has none: the root's path counts then.
+	Project string
 	// Outcomes is the check's outcome cache; nil outside one.
 	Outcomes *OutcomeCache
 	// Checkpoint keeps a checkpoint's toolchain fingerprint for

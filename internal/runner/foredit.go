@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // ForEdit is c as a check judges an edit of the project at root with: its
@@ -24,6 +25,27 @@ func ForEdit(c Config, l lang.Language, root string) Config {
 	c.T0 = true // without a record (#560)
 	c = WithRoot(c, root)
 	return c
+}
+
+// ForEditOf is ForEdit with the project of root as v names it.
+func ForEditOf(v vcs.VCS, c Config, l lang.Language, root string) Config {
+	return ForEdit(WithProject(v, c, root), l, root)
+}
+
+// WithProject is WithRoot with the project of root as v names it. A config
+// that has a TODD_ROOT keeps its project too, and v is not asked.
+func WithProject(v vcs.VCS, c Config, root string) Config {
+	if hasRoot(c) {
+		return c
+	}
+	c = WithRoot(c, root)
+	c.Project = v.Project(root)
+	return c
+}
+
+// hasRoot says c gives the exec prefix a TODD_ROOT.
+func hasRoot(c Config) bool {
+	return slices.ContainsFunc(c.Env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") })
 }
 
 // WithRoot is c that gives the exec prefix the project root as TODD_ROOT,
