@@ -21,6 +21,11 @@ a test fails on an assertion. Docs, config and test files are not gated.
 
 - Toolchain: `make test`, `make lint`, `make vuln`, `make check` (what CI runs).
   Everything runs through `compose.yaml`; no Go on the host needed.
+- `make mutants` is CI's second net behind the guard (#1556, Q154), a job on
+  every PR: mutago on the production lines the PR changes, each package
+  against its own tests. It fails on a surviving mutant, on a package over 20
+  minutes ("capped", not judged) and on an error of mutago. The job took 92 s
+  to 429 s on six merged PRs, 60 s to 90 s of it setup.
 - The guard is the todd from `main`. After each merge run `make install` again;
   `make install-if-stale` does so only when `~/.local/bin/todd.rev` isn't
   main's commit (the builder runs it at session start). It builds under the
