@@ -56,6 +56,7 @@ func TestCaughtBy(t *testing.T) {
 	}{
 		{"a failed test", runA + "    a_test.go:9: want 5\n" + failA, "exit 1", "killed", "TestA"},
 		{"a failed subtest", runA + "\x16=== RUN   TestA/x\n\x16--- FAIL: TestA/x (0.00s)\n" + failA, "exit 1", "killed", "TestA"},
+		{"an exit after a failed subtest", runA + "\x16=== RUN   TestA/x\n\x16--- FAIL: TestA/x (0.00s)\n\x16=== RUN   TestA/y\n", "exit 1", "killed", "TestA"},
 		{"a failed test after one that passed", "\x16=== RUN   TestB\n\x16--- PASS: TestB (0.00s)\n" + runA + failA, "exit 1", "killed", "TestA"},
 		{"two parallel tests that fail", runA + "\x16=== PAUSE TestA\n\x16=== RUN   TestB\n\x16=== PAUSE TestB\n\x16=== CONT  TestA\n\x16=== CONT  TestB\n\x16--- FAIL: TestB (0.00s)\n" + failA, "exit 1", "killed", "TestA"},
 		{"a failed test that forwards a run in which another fails", runA + "\x16=== RUN   TestB\n\x16--- FAIL: TestB (0.00s)\n\x16FAIL\n" + failA, "exit 1", "killed", "TestA"},
@@ -273,8 +274,8 @@ func TestFailedIn(t *testing.T) {
 	}
 }
 
-// A failed test after the output was cut gives no name (#2134): the test that
-// failed first may be in the part that is gone.
+// A failed test after the output was cut gives no name (#2134): what is left is
+// only a part of the output, and the helper does not guess.
 func TestFailedInAfterTheCut(t *testing.T) {
 	o, test := failedIn(filepath.Join(t.TempDir(), "out"), 100, func(out *os.File) outcome {
 		_, _ = out.Write(make([]byte, 101))
