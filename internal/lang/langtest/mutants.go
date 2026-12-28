@@ -40,22 +40,13 @@ func (r Row) checkMutants(l lang.Language, dir string, env []string) error {
 	}
 	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: env}
 	argv, report := d.DiffMutation(filepath.Dir(r.Step.File))
-	b, exit, timedOut, err := e.Run(dir, runner.LoadConfig().MutationTimeout, runner.BaseRepo(argv)) // as todd's (TODD_MUTATION_TIMEOUT)
+	b, err := mutationReport(e, dir, runner.BaseRepo(argv), report)
 	if err != nil {
-		return fail("the mutation run failed: %v", err)
-	}
-	if timedOut {
-		return fail("the mutation run timed out")
-	}
-	if exit != 0 {
-		return fail("the mutation run failed: exit %d", exit)
-	}
-	if report != "" { // "": the run answered on stdout (Q149)
-		b, err = os.ReadFile(filepath.Join(dir, report))
+		return fail("%v", err)
 	}
 	survivors, err1 := l.ParseSurvivors(b)
 	detected, err2 := l.ParseMutation(b)
-	if err := errors.Join(err, err1, err2); err != nil {
+	if err := errors.Join(err1, err2); err != nil {
 		return fail("the report: %v", err)
 	}
 	var found []string
@@ -79,6 +70,29 @@ func (r Row) checkMutants(l lang.Language, dir string, env []string) error {
 		return fail("got %s", cmp.Or(strings.Join(found, ", "), "no mutant"))
 	}
 	return nil
+}
+
+// mutationReport runs the mutation argv in dir and gives its report: the
+// file report, or stdout without one (Q149).
+func mutationReport(e runner.Exec, dir string, argv []string, report string) ([]byte, error) {
+	b, exit, timedOut, err := e.Run(dir, runner.LoadConfig().MutationTimeout, argv) // as todd's (TODD_MUTATION_TIMEOUT)
+	if err != nil {
+		return nil, fmt.Errorf("the mutation run failed: %w", err)
+	}
+	if timedOut {
+		return nil, errors.New("the mutation run timed out")
+	}
+	if exit != 0 {
+		return nil, fmt.Errorf("the mutation run failed: exit %d", exit)
+	}
+	if report == "" {
+		return b, nil
+	}
+	b, err = os.ReadFile(filepath.Join(dir, report))
+	if err != nil {
+		return nil, fmt.Errorf("the report: %w", err)
+	}
+	return b, nil
 }
 
 // meets runs l's test command in dir with mutant m in place, then puts the

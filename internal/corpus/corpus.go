@@ -49,6 +49,10 @@ type Step struct {
 	// Beside is what the step's test-file edit changes beside the tests
 	// (#1957). Empty: none to check.
 	Beside Beside
+	// Caught says whether the mutation report names the test that caught
+	// each caught mutant of the package of the step's file (#2133). Empty:
+	// none to check.
+	Caught Caught
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
 	// CheckpointCauses. Empty: the checkpoint gives Cause.
@@ -120,6 +124,24 @@ func (b *Beside) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: beside: %q, want nothing or other", n.Line, n.Value)
 	}
 	*b = Beside(n.Value)
+	return nil
+}
+
+// Caught is a step's fact about the mutation report of the package of its
+// file, in the tree after it, against all the package's tests (#2133):
+// named, the report names the test that caught each caught mutant; unnamed,
+// it names none, as after a panic. The core keeps a stored answer on the
+// name, so each adapter's contract suite checks it (Q128). Empty: none to
+// check.
+type Caught string
+
+// UnmarshalYAML takes named or unnamed only: a typo is an error, never a
+// check that checks nothing.
+func (c *Caught) UnmarshalYAML(n *yaml.Node) error {
+	if n.Value != "named" && n.Value != "unnamed" {
+		return fmt.Errorf("line %d: caught: %q, want named or unnamed", n.Line, n.Value)
+	}
+	*c = Caught(n.Value)
 	return nil
 }
 

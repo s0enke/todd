@@ -35,6 +35,7 @@ type Row struct {
 	Package string                      // the step's package fact (#1917); "": none to check
 	Changed corpus.Changed              // the step's changed fact (#1582); "": none to check
 	Beside  corpus.Beside               // the step's beside fact (#1957); "": none to check
+	Caught  corpus.Caught               // the step's caught fact (#2133); "": none to check
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
@@ -65,7 +66,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 			if step.Kind == "outside" { // no check judged it (#1425)
 				continue
 			}
-			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Package: step.Package, Changed: step.Changed, Beside: step.Beside, Before: before, Step: fx.Steps[i]})
+			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Package: step.Package, Changed: step.Changed, Beside: step.Beside, Caught: step.Caught, Before: before, Step: fx.Steps[i]})
 		}
 	}
 	return rows, nil
@@ -76,7 +77,8 @@ func Rows(language string, ids []string) ([]Row, error) {
 // with Want: equal, or alike by Same when it is set. Then it checks the
 // row's Mutants, if any (checkMutants), its reach and built facts
 // (checkListing), its layout fact (checkLayout), its changed fact
-// (checkChanged) and its beside fact (checkBeside). Those facts are about
+// (checkChanged), its beside fact (checkBeside) and its caught fact
+// (checkCaught). Those facts are about
 // the tree after the step, a denied step's too (layout, changed and beside:
 // against the tree before it); after keeps its meaning, the tree as the catalogue leaves
 // it, which a denied step does not change. Last, its package fact
@@ -111,6 +113,9 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 		return err
 	}
 	if err := r.checkBeside(l, dir); err != nil {
+		return err
+	}
+	if err := r.checkCaught(l, dir, env); err != nil {
 		return err
 	}
 	return r.checkPackage(l, dir, env, l.UnitResults(out))
