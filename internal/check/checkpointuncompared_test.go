@@ -60,6 +60,8 @@ func (e endsAtTheLock) Changed(root, _ string) ([]string, error) {
 // No run can change the verdict of a lock file that git could not compare: the
 // checkpoint ends there (#2163).
 func TestCheckpointWithoutTheCompareEndsThere(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root := t.TempDir()
 	project, _ := vcstest.State{Tracked: []string{"deps.lock"}}.Memory(t, root)
 
