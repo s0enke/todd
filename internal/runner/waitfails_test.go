@@ -12,7 +12,7 @@ import (
 // grace. The child dies with the run's group.
 func TestRunWithinWaitFails(t *testing.T) {
 	t.Parallel()
-	e := Exec{KillGrace: time.Millisecond} // a short wait (#996)
+	e := Exec{PipeGrace: 100 * time.Millisecond} // a short wait (#1714)
 
 	out, exit, timedOut, err := e.RunWithin(t.TempDir(), time.Minute, []string{"sh", "-c", "sleep 60 &"})
 
