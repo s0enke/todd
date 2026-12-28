@@ -1,6 +1,7 @@
 package start
 
 import (
+	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -71,10 +72,30 @@ func onDisk(t *testing.T, root string, fs files) vcstest.Memory {
 	return vcstest.Memory{T: t, Top: root, NoRepo: true, Paths: slices.Sorted(maps.Keys(fs))}
 }
 
-// mapRuns is how many coverage runs c's metrics file has a line of.
-func mapRuns(c runner.Config) int {
-	b, _ := os.ReadFile(c.Metrics) // no file: no line
-	return strings.Count(string(b), `"msg":"coverage map"`)
+// logged are the coverage map lines and the tool runs of c's metrics file, a
+// tool run by its program, without telling's DepsCommand.
+func logged(t *testing.T, c runner.Config) (lines []string) {
+	t.Helper()
+	b, err := os.ReadFile(c.Metrics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for l := range strings.Lines(string(b)) {
+		var line struct {
+			Msg  string
+			Argv []string
+		}
+		if err := json.Unmarshal([]byte(l), &line); err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case line.Msg == "coverage map":
+			lines = append(lines, line.Msg)
+		case line.Msg == "tool run" && line.Argv[0] != "true":
+			lines = append(lines, line.Argv[0])
+		}
+	}
+	return lines
 }
 
 // A test that failed in the kept map runs again at each start, also when the
@@ -152,8 +173,8 @@ func TestBeforeOfAnOldFailure(t *testing.T) {
 				if k := keptOf(root); !maps.Equal(k.units(), want) {
 					t.Errorf("step %d: the map's units %v, want %v", i, k.units(), want)
 				}
-				if runs != i+1 || mapRuns(c) != i+1 {
-					t.Errorf("step %d: %d runs and %d lines of one, want one of each for each start", i, runs, mapRuns(c))
+				if log := logged(t, c); runs != i+1 || !slices.Equal(log, slices.Repeat([]string{"printf", "coverage map"}, i+1)) {
+					t.Errorf("step %d: %d coverage runs, log %q; want one run for each start and no other", i, runs, log)
 				}
 			}
 		})
