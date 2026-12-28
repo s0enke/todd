@@ -19,6 +19,7 @@ import (
 type Scenario struct {
 	Intent    string
 	Languages []string // empty: every language with an adapter
+	Record    string   // todd's record at the start (#1699): real, none or stale; empty: real
 	Steps     []Step
 }
 
@@ -227,9 +228,12 @@ func Read(dir, id string) (Scenario, error) {
 	return sc, sc.validate(id)
 }
 
-// validate is the first step of scenario id with a field the kind or the
-// verdict of the step has no place for.
+// validate is the first error of scenario id: an unknown record, or a step
+// with a field the kind or the verdict of the step has no place for.
 func (sc Scenario) validate(id string) error {
+	if !slices.Contains([]string{"", "real", "none", "stale"}, sc.Record) {
+		return fmt.Errorf("%s: record %q, want real, none or stale", id, sc.Record)
+	}
 	for i, s := range sc.Steps {
 		if (s.Kind == "commit" || s.Kind == "outside") && s.Expect+s.Cause+s.After != "" {
 			return fmt.Errorf("%s: step %d: %s: want no expect, cause or after, it gets no verdict", id, i+1, s.Kind)

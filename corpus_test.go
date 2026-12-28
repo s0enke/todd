@@ -247,7 +247,7 @@ func scenarioRepo(t *testing.T, language, id string, sc corpus.Scenario) (string
 
 func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.Scenario) {
 	dir, fx := scenarioRepo(t, language, id, sc)
-	recordGreenBase(t, l, language, dir, fx)
+	recordStart(t, l, language, dir, fx, sc.Record)
 
 	for i, step := range sc.Steps {
 		if step.Kind == "bash" {
