@@ -74,26 +74,42 @@ func (r recordsRun) Mutation(_ string, funcs []string) ([]string, string) {
 	return []string{"sh", "-c", "printf %s \"$1\" > report", "sh", b}, "report"
 }
 
+// waitingCalc is a package with one mutant in each function, and
+// waitingRecords are the records of a full run of it.
+const waitingCalc = "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\n"
+
+var waitingRecords = map[string]string{
+	"add": "survived calc.toy 2 \techo $(($1 + $2))\n",
+	"sub": "killed calc.toy 5 \techo $(($1 - $2))\n",
+	"mul": "survived calc.toy 8 \techo $(($1 * $2))\n",
+}
+
 // While a package waits for the slot of another to rerun its timed-out
 // mutant alone, the answers of its finished functions are in the store
 // (#2141, #2138). A second run with the same keys takes them, runs only the
 // function with the timed-out mutant, and gives the survivors of a full run.
-// The first run then ends as before and stores the function that was left.
+// Without a second run, the first one ends as before and stores the function
+// that was left.
 func TestMappedPackageOfStoresFinishedFunctionsWhileTheRerunAloneWaits(t *testing.T) {
-	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\n"
-	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": ". ./calc.toy\ntest_calc() {\n\t:\n}\n"})
-	l := waitingPassOne{full: map[string]string{
-		"add": "survived calc.toy 2 \techo $(($1 + $2))\n",
-		"sub": "killed calc.toy 5 \techo $(($1 - $2))\n",
-		"mul": "survived calc.toy 8 \techo $(($1 * $2))\n",
-	}}
+	for _, tc := range []struct {
+		name   string
+		second bool // a second run while the first one waits
+	}{{"a second run meanwhile", true}, {"no second run", false}} {
+		t.Run(tc.name, func(t *testing.T) { storesWhileWaiting(t, tc.second) })
+	}
+}
+
+func storesWhileWaiting(t *testing.T, second bool) {
+	root := fixture.Committed(t, map[string]string{"calc.toy": waitingCalc, "calc_test.toy": ". ./calc.toy\ntest_calc() {\n\t:\n}\n"})
+	l := waitingPassOne{full: waitingRecords}
 	plain := runner.LoadConfig()
 	plain.TestTimeout, plain.MutationTimeout, plain.PassOne, plain.Cache = time.Minute, time.Minute, true, t.TempDir()
 	parallel, slots := slotsOf(l, plain)
 
 	// pass is pass one of the package under c: the functions it had to run,
-	// the lines of its survivors and its problem. A probe runs nothing.
-	pass := func(c runner.Config, probe bool) (missed []string, lines []int, problem string) {
+	// the lines of its survivors and its problem. A probe runs nothing. stored
+	// is called when the helper's report was taken.
+	pass := func(c runner.Config, probe bool, stored func()) (missed []string, lines []int, problem string) {
 		units := []lang.Unit{{Package: ".", Test: "test_calc", Elapsed: time.Second, CPU: time.Second}}
 		port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units}}}
 		r := mappedRun{
@@ -104,7 +120,11 @@ func TestMappedPackageOfStoresFinishedFunctionsWhileTheRerunAloneWaits(t *testin
 				if probe {
 					return nil, "a probe"
 				}
-				return setByAsking(known, port, git.Adapter{}, l, plainSelection(l, c, root), c, parse, root, ".", nil, funcs)
+				taken := func(b []byte) {
+					known(b)
+					stored()
+				}
+				return setByAsking(taken, port, git.Adapter{}, l, plainSelection(l, c, root), c, parse, root, ".", nil, funcs)
 			},
 		}
 		oc := (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c)
@@ -122,10 +142,10 @@ func TestMappedPackageOfStoresFinishedFunctionsWhileTheRerunAloneWaits(t *testin
 	}
 	var firstLines []int
 	var firstProblem string
-	ended := make(chan struct{})
+	stored, ended := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(ended)
-		_, firstLines, firstProblem = pass(parallel, false)
+		_, firstLines, firstProblem = pass(parallel, false, func() { close(stored) })
 	}()
 	free := sync.OnceFunc(func() {
 		slots.Release(passOnePackages - 1)
@@ -133,18 +153,20 @@ func TestMappedPackageOfStoresFinishedFunctionsWhileTheRerunAloneWaits(t *testin
 	})
 	defer free()
 
-	var missed []string
-	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(20 * time.Millisecond) {
-		if missed, _, _ = pass(plain, true); len(missed) < 3 {
-			break
+	select {
+	case <-stored:
+	case <-ended:
+	case <-time.After(time.Minute): // only a run that stores nothing before it waits gets here
+		t.Fatal("the helper's report was not taken before the rerun alone")
+	}
+	if missed, _, _ := pass(plain, true, nil); !slices.Equal(missed, []string{"mul"}) {
+		t.Errorf("not in the store while the rerun alone waits: %v; want only mul", missed)
+	}
+	if second {
+		missed, lines, problem := pass(plain, false, func() {})
+		if !slices.Equal(missed, []string{"mul"}) || !slices.Equal(lines, []int{2, 8}) || problem != "" {
+			t.Errorf("second run of %v, survivors on lines %v, problem %q; want a run of [mul], lines [2 8], none", missed, lines, problem)
 		}
-	}
-	if !slices.Equal(missed, []string{"mul"}) {
-		t.Fatalf("not in the store while the rerun alone waits: %v; want only mul", missed)
-	}
-	missed, lines, problem := pass(plain, false)
-	if !slices.Equal(missed, []string{"mul"}) || !slices.Equal(lines, []int{2, 8}) || problem != "" {
-		t.Errorf("second run of %v, survivors on lines %v, problem %q; want a run of [mul], lines [2 8], none", missed, lines, problem)
 	}
 	select {
 	case <-ended:
@@ -156,5 +178,8 @@ func TestMappedPackageOfStoresFinishedFunctionsWhileTheRerunAloneWaits(t *testin
 
 	if !slices.Equal(firstLines, []int{2, 8}) || firstProblem != "" {
 		t.Errorf("first run: survivors on lines %v, problem %q; want lines [2 8], none", firstLines, firstProblem)
+	}
+	if missed, lines, _ := pass(plain, true, nil); len(missed) != 0 || !slices.Equal(lines, []int{2, 8}) {
+		t.Errorf("after the first run: not in the store %v, stored survivors on lines %v; want none, lines [2 8]", missed, lines)
 	}
 }
