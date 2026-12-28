@@ -10,10 +10,13 @@ import (
 )
 
 // Units is the coverage map's run: the test runner, traced, for every
-// test, or only for the tests of only (all of them for a unit of the
-// whole package).
+// test if only is nil, or only for the tests of only (all of them for a unit
+// of the whole package); none if it is empty, but the packages still build.
 func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 	tests, _ := testsOf(only)
+	if only != nil && len(only) == 0 {
+		tests = []string{""} // a name no test has
+	}
 	return &lang.Analysis{Argv: append([]string{"bash", "-c", trace + "\n" + run, "bash"}, tests...)}
 }
 

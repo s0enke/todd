@@ -13,6 +13,10 @@ type MapQ struct {
 	Files map[string]string // files set over the root's
 	Also  []lang.Unit
 	All   bool
+	// Unseen says that todd has not run this tree: the project's tools are
+	// then asked about it also when no unit has to run, or when todd cannot
+	// read the tree for the map (#2065).
+	Unseen bool
 }
 
 // MapA is the answer to MapQ. Ran are the units a run gave results for, now
