@@ -334,7 +334,8 @@ type TestDepDirser interface {
 	// each code file one of those packages or the tests embed, the dir of
 	// the package that compiles it and of all that one links, and so on for
 	// what these embed: a test may run a copy of it (#1913). nil: unknown,
-	// as no listed package compiles such a file.
+	// as no listed package compiles such a file, or the list lacks one of
+	// those packages or has an error for it.
 	TestDepDirs(stdout []byte, dir string) (map[string]bool, error)
 }
 

@@ -30,8 +30,10 @@ func (g Go) TestDeps(stdout []byte, dir string) (map[string]bool, error) {
 // relative to the module's dir (#1389): nested modules and vendored
 // packages there too, the standard library and the module cache not. A test
 // may run a copy of a .go file one of them embeds, so the package compiling
-// that file and all it links count too (#1913); nil if no listed package's
-// own build compiles it.
+// that file and all it links count too (#1913). Nil, unknown, if no listed
+// package's own build compiles it, if go list reports an error of the
+// package, its tests or another of these packages in the tree, or if it
+// lists one of them only as its build for a test.
 func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	deps, err := g.TestDeps(stdout, dir)
 	if err != nil {
@@ -42,21 +44,30 @@ func (g Go) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	for _, p := range modulePackages(all) {
 		root = p.Module.Dir
 	}
+	for _, p := range all { // an error of its tests is on an entry of their build
+		if rel, _ := filepath.Rel(root, p.Dir); rel == dir && p.Error != nil {
+			return nil, nil
+		}
+	}
 	compiling := compilingPackages(all)
 	out := map[string]bool{}
 	for grew := true; grew; { // an embedded file's packages may embed further ones
 		n := len(deps)
 		for _, name := range slices.Collect(maps.Keys(deps)) {
-			rel, _ := filepath.Rel(root, all[name].Dir)
+			p, listed := all[name]
+			if !listed { // only its build for a test is, or no package compiles the file
+				return nil, nil
+			}
+			rel, _ := filepath.Rel(root, p.Dir)
 			if !filepath.IsLocal(rel) {
 				continue
 			}
+			if p.Error != nil { // the listing may lack what it embeds
+				return nil, nil
+			}
 			out[rel] = true
-			for _, f := range embeddedGoFiles(all[name], rel == dir) {
-				by, ok := compiling[f]
-				if !ok {
-					return nil, nil
-				}
+			for _, f := range embeddedGoFiles(p, rel == dir) {
+				by := compiling[f] // "" if none does: no package's name
 				for _, d := range append([]string{by}, all[by].Deps...) {
 					deps[d] = true
 				}

@@ -23,8 +23,9 @@ type SelectionFacts struct {
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 	MapProblem    string        // why Map failed to load, if it did (#1326)
-	// Reach is the package dirs each package dir's tests link, from
-	// ListReachBy on the tree with the edit (#1389); nil: unknown.
+	// Reach is the package dirs each package dir's tests reach
+	// (lang.TestDepDirser), from ListReachBy on the tree with the edit
+	// (#1389); nil: unknown, as is one package's nil (#1913).
 	Reach map[string]map[string]bool
 	// Built are the files a build of the listed packages compiles, from
 	// the same listing (ListReachBuiltBy); only these can leave a key. nil:
@@ -147,7 +148,7 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 		if !runs(u.Package) {
 			continue
 		}
-		if u.Failed || u.Read != nil && u.Read.All { // it may have read any file (#1528)
+		if u.Failed || u.Read != nil && u.Read.All { // it may have run (#1913) or read (#1528) any file
 			return nil
 		}
 		for _, b := range u.Ran {
