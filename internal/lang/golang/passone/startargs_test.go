@@ -53,8 +53,10 @@ func TestRealRunnerStartArgs(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := strings.Split(strings.TrimSpace(string(b)), "\n")
-	child := "-test.run=^(TestChild)$ -test.failfast -test.paniconexit0"
-	in := "-test.run=^(TestIn)$ -test.failfast -test.paniconexit0"
+	// The run with no mutant and a mutant's run have the same flags (#2134): a
+	// test that fails only under testing.Verbose() must not look like a detection.
+	child := "-test.run=^(TestChild)$ -test.v=test2json -test.failfast -test.paniconexit0"
+	in := "-test.run=^(TestIn)$ -test.v=test2json -test.failfast -test.paniconexit0"
 	if want := []string{child, child, in, in}; !slices.Equal(got, want) {
 		t.Errorf("starts with %q, want %q", got, want)
 	}
