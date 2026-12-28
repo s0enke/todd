@@ -537,7 +537,10 @@ type Language interface {
 	ParseSurvivors(report []byte) ([]Mutant, error)
 	// Units runs each test unit of the project alone with coverage, tests
 	// in other packages and binaries the tests run included (#118); only
-	// these units unless only is nil (#145).
+	// these units unless only is nil (#145). If only is empty, no test runs,
+	// but the packages still build, and ParseUnits wraps ErrNoBuild if they
+	// do not (#2065); Go (#2059) and PHP (#2098) build nothing then yet. The
+	// command exits 0 also if a test fails: else the run did not take place.
 	Units(limit time.Duration, only []Unit) *Analysis
 	// Shape is a production file's source without positions and formatting.
 	Shape(src []byte) (Shape, error)

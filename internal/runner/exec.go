@@ -308,7 +308,8 @@ func (c Exec) LogLine(msg string, args ...any) {
 var ErrCancelled = errors.New("the check was cancelled: its client is gone")
 
 // ErrTestCommand: the test command exited non-zero and printed nothing on
-// stdout, so no tests ran (e.g. Docker unreachable).
+// stdout, so no tests ran (e.g. Docker unreachable). For a coverage run, whose
+// command exits 0 also if a test fails, whatever it printed (#2065).
 type ErrTestCommand struct {
 	Exit   int
 	Stderr string

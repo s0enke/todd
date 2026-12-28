@@ -15,8 +15,9 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// Runs runs units of root with files set, every unit if only is nil, with
-// coverage. Its answer's map holds the units it ran, no others.
+// Runs runs units of root with files set, every unit if only is nil and none
+// if it is empty (lang.Language.Units), with coverage. Its answer's map holds
+// the units it ran, no others.
 type Runs interface {
 	Units(root string, files map[string]string, only []lang.Unit) testrun.MapA
 }
@@ -89,7 +90,12 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	s, problem := m.Scan(q)
 	if problem != "" {
 		if q.Unseen { // the run may tell why, as a fact about the tree
-			if a := m.Inner.Units(q.Root, q.Files, []lang.Unit{}); a.Cause != "" {
+			a := m.Inner.Units(q.Root, q.Files, []lang.Unit{})
+			if a.Problem == "" {
+				a.Problem = problem
+			}
+			m.Log("coverage map", "ms", time.Since(start).Milliseconds(), "cached", "unread", "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem)
+			if a.Cause != "" {
 				return a
 			}
 		}

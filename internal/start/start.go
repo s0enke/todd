@@ -24,9 +24,10 @@ const seenFile = "seen-tree.json"
 // tree nor the tree of the record, or no record loads, it starts. A start is
 // one coverage run, of the units the nearest kept map leaves stale, also if
 // that is none: the run tells whether the tree builds (#2065). The
-// record, the map beside it and the seen tree are then of the tree on disk,
-// whatever the result, which is s. Without a start s is the zero State. A run
-// that did not take place is a problem and no start: nothing is written.
+// record and the seen tree are then of the tree on disk, whatever the result,
+// which is s, and so is the map beside the record, if the run gave one.
+// Without a start s is the zero State. A run that did not take place is a
+// problem and no start: nothing is written.
 func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge.State, started bool, problem string) {
 	begin := time.Now()
 	files := base.DiskFiles(vcs, l, root)

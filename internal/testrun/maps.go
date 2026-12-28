@@ -14,7 +14,8 @@ type MapQ struct {
 	Also  []lang.Unit
 	All   bool
 	// Unseen says that todd has not run this tree: the project's tools are
-	// then asked about it also when no unit has to run (#2065).
+	// then asked about it also when no unit has to run, or when todd cannot
+	// read the tree for the map (#2065).
 	Unseen bool
 }
 

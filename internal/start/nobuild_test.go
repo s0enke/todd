@@ -37,8 +37,12 @@ func (b building) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
 	asked := "every unit"
 	if only != nil {
 		asked = "none"
-		for _, u := range only {
-			asked = u.Test
+		for i, u := range only {
+			if i == 0 {
+				asked = u.Test
+			} else {
+				asked += " " + u.Test
+			}
 		}
 	}
 	*b.asked = append(*b.asked, asked)
@@ -124,10 +128,11 @@ func TestBeforeOfChangesInARow(t *testing.T) {
 
 // A run that did not take place tells nothing about the tree, also if no
 // unit is stale or todd cannot read the tree: no start, and nothing is
-// written (#2065).
+// written (#2065). The exec prefix is the same script in both starts, as
+// another prefix would leave every unit stale.
 func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
-	for name, stop := range map[string]func(c *runner.Config){
-		"out of time": func(c *runner.Config) {
+	for name, stop := range map[string]func(t *testing.T, c *runner.Config, prefix string){
+		"out of time": func(_ *testing.T, c *runner.Config, _ string) {
 			c.Until = time.Now().Add(-time.Second)
 			c.After = func(time.Duration) <-chan time.Time {
 				at := make(chan time.Time, 1)
@@ -135,28 +140,39 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				return at
 			}
 		},
-		"cancelled": func(c *runner.Config) {
+		"cancelled": func(_ *testing.T, c *runner.Config, _ string) {
 			gone := make(chan struct{})
 			close(gone)
 			c.Done = gone
 		},
-		"the exec prefix fails": func(c *runner.Config) { c.ExecPrefix = "false" },
+		"the exec prefix fails": func(t *testing.T, _ *runner.Config, prefix string) {
+			fixture.WriteFile(t, prefix, "exit 1\n")
+		},
+		"the exec prefix prints its error": func(t *testing.T, _ *runner.Config, prefix string) {
+			fixture.WriteFile(t, prefix, "echo no container\nexit 1\n")
+		},
 	} {
 		for kind, broken := range map[string]string{"it does not build": doesNotBuild, "todd cannot read it": doesNotParse} {
 			t.Run(name+", "+kind, func(t *testing.T) {
 				c := ownCache(t)
+				prefix := filepath.Join(t.TempDir(), "prefix.sh")
+				fixture.WriteFile(t, prefix, "\"$@\"\n")
+				c.ExecPrefix = "sh " + prefix
 				root, repo := vcstest.Committed(t, with(add, unused))
 				l := building{asked: new([]string)}
 				Before(repo, l, c, root)
 				before, lines := keptOf(root), startLines(t, c)
 				older, _ := covcache.Load(root)
 				fixture.WriteFile(t, filepath.Join(root, "more.toy"), broken)
-				stop(&c)
+				stop(t, &c, prefix)
 
 				got, started, problem := Before(repo, l, c, root)
 
 				if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 					t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
+				}
+				if want := []string{"every unit", "none"}; !reflect.DeepEqual(*l.asked, want) {
+					t.Errorf("asked for %q, want %q", *l.asked, want)
 				}
 				if after := keptOf(root); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(startLines(t, c), lines) {
 					t.Errorf("kept %+v, lines %v; want all as before: %+v, %v", after, startLines(t, c), before, lines)
