@@ -39,14 +39,14 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 	}
 	for at := 1; ; at++ {
 		root, tree := step(t)
-		asked := 0
-		got := CheckTreeOf(failsAt{git.Adapter{}, at, &asked}, toy.Toy{}, c, root, "HEAD", tree)
+		asked, about := 0, ""
+		got := CheckTreeOf(failsAt{git.Adapter{}, at, &asked, &about}, toy.Toy{}, c, root, "HEAD", tree)
 		if asked < at {
 			break // each list has failed once
 		}
-		wantDenyWithoutAList(t, at, got)
-		if _, ok := covcache.LoadHead(root); ok {
-			t.Errorf("list %d failed: the project got a map of HEAD, want none", at)
+		wantWithoutAList(t, at, got, right, about == root)
+		if _, ok := covcache.LoadHead(root); ok == (about == root) {
+			t.Errorf("list %d failed, about the judged tree: %v; the project got a map of HEAD: %v, want one or the other", at, about == root, ok)
 		}
 		if again := CheckTreeOf(git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree); again.Verdict != right.Verdict || again.Cause != right.Cause {
 			t.Errorf("list %d failed, the same step again: got %s %q, want %s %q", at, again.Verdict, again.Cause, right.Verdict, right.Cause)
