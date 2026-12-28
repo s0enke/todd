@@ -233,7 +233,7 @@ type Unconfirmer interface {
 // a mutant (#2133), so an edit of another test keeps the stored answer.
 type CatchNamer interface {
 	// CaughtBy is the top-level test that caught each mutant of the report,
-	// by mutant ID: the first that failed. A caught mutant whose test the
+	// by mutant ID: the last that failed. A caught mutant whose test the
 	// report does not name is absent, never guessed: after a panic or a
 	// limit, say.
 	CaughtBy(report []byte) map[string]string

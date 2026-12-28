@@ -103,7 +103,7 @@ type report struct {
 	// analyzer (#1276); todd logs it. mutago omits it.
 	VetFindings map[string]int `json:"vetFindings,omitempty"`
 	// CaughtBy is the top-level test that caught each mutant, by the mutant's
-	// ID (#2134): the first that failed. A mutant that a panic, an exit or a
+	// ID (#2134): the last that failed. A mutant that a panic, an exit or a
 	// limit ended has none. mutago omits it.
 	CaughtBy map[string]string `json:"caughtBy,omitempty"`
 }
@@ -543,11 +543,11 @@ func runBinTo(out *os.File, dir string, limit, idleAt, cpu time.Duration, readin
 const outputCap = 16 << 20
 
 // failedIn is run with a file at path for the output of a test binary in the
-// test2json mode, and the test that failed first in it (#2134). The test is
-// empty unless the binary exited with 1, its code when tests failed: a panic,
-// a limit and a signal have others. It is also empty when the file does not
-// open (run then gets nil) or when the output was larger than limit. The file
-// leaves its folder at once, so none stays.
+// test2json mode, and the test that failed last in it (#2134). The test is
+// empty unless the binary exited with 1, its code when tests failed: a panic
+// and a signal have others. It is also empty when a limit ended the run, when
+// the file does not open (run then gets nil) or when the output was larger
+// than limit. The file leaves its folder at once, so none stays.
 func failedIn(path string, limit int64, run func(out *os.File) outcome) (o outcome, test string) {
 	out, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC|os.O_APPEND, 0o600)
 	if err != nil {
@@ -596,10 +596,12 @@ func bounded(out *os.File, limit int64) (stop func() bool) {
 	}
 }
 
-// failedTest is the top-level test of the first fail event that Go's test2json
+// failedTest is the top-level test of the last fail event that Go's test2json
 // tool makes of out (#2134), empty when there is none or when the tool fails.
-// The event of the whole binary comes last and has no test.
-func failedTest(out io.Reader) string {
+// The last one, because a test can forward the marked output of another run:
+// its own fail event comes after that. The event of the whole binary has no
+// test.
+func failedTest(out io.Reader) (test string) {
 	cmd := exec.Command("go", "tool", "test2json")
 	cmd.Stdin = out
 	b, err := cmd.Output()
@@ -609,11 +611,10 @@ func failedTest(out io.Reader) string {
 	for events := json.NewDecoder(bytes.NewReader(b)); ; {
 		var e struct{ Action, Test string }
 		if events.Decode(&e) != nil {
-			return "" // no more events
+			return test // no more events
 		}
-		if e.Action == "fail" {
-			top, _, _ := strings.Cut(e.Test, "/")
-			return top
+		if e.Action == "fail" && e.Test != "" {
+			test, _, _ = strings.Cut(e.Test, "/")
 		}
 	}
 }
@@ -779,7 +780,7 @@ func realRunner(root string) runner {
 	}
 	// The wall and CPU time of each mutant's test runs since used was last
 	// asked for it (#1499), and whether the idle cut ended the last of them
-	// (#1918), and the test that failed first in it (#2134); metered is
+	// (#1918), and the test that failed last in it (#2134); metered is
 	// runBinTo, cut when idle at m's cut point, that adds a run of m to them.
 	type times struct{ wall, cpu time.Duration }
 	runs := map[int]times{}
