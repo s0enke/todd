@@ -12,9 +12,11 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // SelectionFacts are what a caller holds for choosing a mutation run's
@@ -41,6 +43,7 @@ type Selection struct {
 	c      runner.Config
 	root   string
 	f      SelectionFacts
+	files  map[string]string // the files whose lines in the map are not the disk's
 	chosen *chosen
 }
 
@@ -64,9 +67,20 @@ type Choice struct {
 	Whole    string
 }
 
-// NewSelection is the selection of l's mutation runs in root by f.
+// NewSelection is the selection of l's mutation runs in root by f, whose map
+// is of root's tree with the edit.
 func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFacts) Selection {
-	return Selection{l, c, root, f, &chosen{by: map[string]Choice{}}}
+	return Selection{l, c, root, f, map[string]string{filepath.Clean(f.File): f.Content}, &chosen{by: map[string]Choice{}}}
+}
+
+// BoundSelection is the selection of l's mutation runs on root with files
+// set over it, by m's map of that very tree (#2126): f's own map and its
+// problem do not count, and f's edit names tests only if files hold it. In a
+// run on the tree before the edit, a test that the edit adds has no result.
+func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root string, files map[string]string, f SelectionFacts) Selection {
+	files = cycle.Undiffed(files)
+	f.Map, f.MapProblem = testrun.UnitsMap(m, root, files)
+	return Selection{l, c, root, f, files, &chosen{by: map[string]Choice{}}}
 }
 
 // PassesNone says whether no unit passes: Passing is given and empty, so
@@ -99,12 +113,14 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 	if funcs == nil {
 		return s.whole(pkg, runs, "every function")
 	}
-	of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
 	tests := map[string]bool{}
-	if runs(of) {
-		for _, name := range edited {
-			if s.passes(lang.Unit{Package: of, Test: name}) {
-				tests[name] = true
+	if content, ok := s.files[filepath.Clean(s.f.File)]; ok && content == s.f.Content { // else the run's tree lacks the edit (#2126)
+		of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
+		if runs(of) {
+			for _, name := range edited {
+				if s.passes(lang.Unit{Package: of, Test: name}) {
+					tests[name] = true
+				}
 			}
 		}
 	}
@@ -274,9 +290,9 @@ func (s Selection) ranFuncs(u lang.Unit, pkg string, funcs []string) bool {
 			continue
 		}
 		src, _ := os.ReadFile(filepath.Join(s.root, f)) // unreadable: it names no function, so the unit is chosen
-		// The map is of root's tree with file's edit (#620): file's lines are content's, not the disk's.
-		if f == filepath.Clean(s.f.File) {
-			src = []byte(s.f.Content)
+		// The map is of root's tree with files set (#620): their lines are not the disk's.
+		if content, ok := s.files[f]; ok {
+			src = []byte(content)
 		}
 		names, _ := s.l.ChangedFuncs(src, lines)
 		if names == nil || slices.ContainsFunc(names, func(n string) bool { return slices.Contains(funcs, n) }) { // nil: lines outside every function

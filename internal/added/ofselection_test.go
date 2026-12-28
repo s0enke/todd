@@ -27,9 +27,10 @@ func (s selectionSeen) TestsMutation(dir string, funcs, tests []string, limit ti
 	return s.Toy.TestsMutation(dir, funcs, tests, limit)
 }
 
-// Of's mutation runs are the selection's choice (#1330): the added test
-// ran add, and test_add ran add and a line outside every function, so it
-// ran add; only they run add's mutants, not test_sub.
+// Of's mutation runs are the selection's choice (#1330): test_add ran add
+// and a line outside every function, so it ran add; only it runs add's
+// mutants, not test_sub, and not the added test, which the tree before the
+// edit does not have (#2126).
 func TestOfRunsTheSelectionsTests(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -43,7 +44,7 @@ func TestOfRunsTheSelectionsTests(t *testing.T) {
 
 	_, problem := Of(git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	if problem != "" || !slices.ContainsFunc(runs, func(ts []string) bool { return slices.Equal(ts, []string{"test_add", "test_add_again"}) }) {
-		t.Errorf("runs %v, problem %q; want a mutation run of only test_add and test_add_again", runs, problem)
+	if problem != "" || len(runs) == 0 || slices.ContainsFunc(runs, func(ts []string) bool { return !slices.Equal(ts, []string{"test_add"}) }) {
+		t.Errorf("runs %v, problem %q; want mutation runs of only test_add", runs, problem)
 	}
 }

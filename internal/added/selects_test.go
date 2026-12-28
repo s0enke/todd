@@ -28,8 +28,8 @@ func (s selected) TestsMutation(dir string, funcs, tests []string, limit time.Du
 }
 
 // An edit that only adds a test looks for mutants no test detected before
-// with only the tests that ran their code (#497): test_add and the added
-// test_add_again, not test_sub.
+// with only the tests that ran their code (#497): test_add, not test_sub,
+// and not the added test_add_again, which was not there before (#2126).
 func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -47,8 +47,8 @@ func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 		t.Fatalf("runs %v, problem %q; want mutation runs of only some tests", runs, problem)
 	}
 	for _, tests := range runs {
-		if !slices.Equal(tests, []string{"test_add", "test_add_again"}) {
-			t.Errorf("a mutation run of %v, want only test_add and test_add_again", tests)
+		if !slices.Equal(tests, []string{"test_add"}) {
+			t.Errorf("a mutation run of %v, want only test_add", tests)
 		}
 	}
 }
