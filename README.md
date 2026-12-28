@@ -109,8 +109,9 @@ A test edit can be judged by the mutants of every package its tests ran. The `to
 - `weakened`: the tests are red after the edit.
 
 For a language that gives each test an id and whose mutation report names the test that caught a mutant, a `detection map` line for each package counts mutants. Of the shipped languages, only Go logs this line: PHP does not name the test, and the toy language has no test ids. The counts are:
-- `kept`: the function's stored answer still holds;
-- `again`: there is a stored answer but it no longer holds, so the function runs again;
+- `kept`: the stored answer for the mutant still holds, so the mutant does not run;
+- `again`: the stored answer for the mutant no longer holds, so the mutant runs again, against all its tests;
+- `newOnly`: no test caught the mutant before, so it runs only against the tests that are new or changed;
 - `unnamed`: of those kept or run now, the ones caught by a test the report does not name, so the answer holds only while all the tests stay the same.
 
 The `selection` lines of `against-last-green` carry no route. The `bash bracket` lines have a `route` field of their own, with other values (`write`, `tree`).
