@@ -57,6 +57,9 @@ func (c Exec) Graces() (kill, pipe time.Duration) {
 	if pipe == 0 {
 		pipe = kill + time.Second
 	}
+	if kill > time.Hour {
+		kill = time.Hour
+	}
 	return kill, pipe
 }
 
