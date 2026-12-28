@@ -1,0 +1,24 @@
+base: calc
+files:
+  # A test that exits its shell gives no result of its own: a panic.
+  calc_test.toy: |
+    . ./calc.toy
+    test_add() {
+    	[ "$(add 2 3)" = 5 ]
+    }
+    test_add_or_exit() {
+    	[ "$(add 1 1)" = 2 ] || exit 1
+    }
+steps:
+  - file: calc_test.toy
+    old: "$(add 1 1)\" = 2"
+    new: "$(add 2 2)\" = 4"
+  - file: calc_test.toy
+    write: |
+      . ./calc.toy
+      test_add_or_exit() {
+      	[ "$(add 2 2)" = 4 ] || exit 1
+      }
+      test_add() {
+      	[ "$(add 2 3)" = 5 ]
+      }

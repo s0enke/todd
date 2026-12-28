@@ -57,6 +57,14 @@ added helper is other. Each adapter's contract suite checks it with the
 adapter's own answer (lang.Additive; one without it skips the field). The
 take-back of a red test reads it (Q117), so a wrong nothing is a false
 allow and a wrong other a false block.
+Optional caught (#2133): whether the mutation report of the package of the
+step's file, in the tree after it and against all the package's tests,
+names the test that caught each caught mutant: named, each has one, and
+that test alone catches the mutant too; unnamed, none has one, as when a
+test panics before any failed. Each adapter's contract suite checks it with
+the adapter's own report (lang.CatchNamer; one without it skips the field).
+The detection map keeps an answer as long as the named test is unchanged
+(Q94), so a wrong name is a false allow.
 
 Optional record, a field of the scenario beside its steps (#1699): todd's
 record of the last green when the scenario starts. real, the default: the

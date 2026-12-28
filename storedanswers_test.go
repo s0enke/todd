@@ -70,7 +70,8 @@ func (b blindToQ) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // tests reach stay right (#1391, Q94): after each step of these scenarios,
 // pass one with the answers of the steps before gives the mutants it gives
 // with an empty store. They are the toy scenarios with a tested package
-// below the root, as the root package keeps the whole tree's key.
+// below the root, as the root package keeps the whole tree's key, and those
+// that change the tests beside an answer that names one (#2133).
 func TestStoredAnswersEqualRecomputed(t *testing.T) {
 	for _, id := range []string{
 		"amber/failing-test-beside-a-passing-one",
@@ -79,6 +80,12 @@ func TestStoredAnswersEqualRecomputed(t *testing.T) {
 		"reach/linked-package-changes",
 		"red/breaks-passing-build-elsewhere",
 		"red/outside-in",
+		"refactor/edit-test-beside-catching-test",
+		"refactor/merge-tests-into-table",
+		"refactor/move-test",
+		"refactor/panicking-test-beside-catching-test",
+		"refactor/remove-redundant-check",
+		"refactor/split-test",
 	} {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()

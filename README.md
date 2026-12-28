@@ -108,6 +108,11 @@ A test edit can be judged by the mutants of every package its tests ran. The `to
 - `changed-tests-since`: the tests changed since the last green are judged, also when a production edit is about to move the last green;
 - `weakened`: the tests are red after the edit.
 
+For a language whose mutation report names the test that caught a mutant (the toy language only, so far), a `detection map` line for each package counts mutants:
+- `kept`: the function's stored answer still holds;
+- `again`: there is a stored answer but it no longer holds, so the function runs again;
+- `unnamed`: of those kept or run now, the ones caught by a test the report does not name, so the answer holds only while all the tests stay the same.
+
 The `selection` lines of `against-last-green` carry no route. The `bash bracket` lines have a `route` field of their own, with other values (`write`, `tree`).
 
 To see where todd's own process spends its time between the tool runs, set `TODD_PROFILE` to the absolute path of an existing directory outside the project (inside it, the files count as changes of the tree). Each `todd hook pre` that judges an edit and each `todd check <dir> <file>` then writes a new directory there, named by its start time. The check of a Bash write in `todd hook post` and the tree checks write none. The directory holds two files, and reading them needs a Go toolchain:
