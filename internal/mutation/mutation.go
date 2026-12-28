@@ -802,9 +802,12 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 		// (#1903), and no run goes without a CPU limit (#1791).
 		por.Tests, por.Limit, por.CPULimit = pl.tests, max(pl.limit, por.Limit), max(pl.cpu, por.CPULimit)
 	}
-	// Core applies the listed mutants' diffs (#1137); Parts read the listing
-	// already, so it parses.
-	listed, _ := l.ParseMutation(listingBytes)
+	// Core applies the listed mutants' diffs (#1137). Parts can read a listing
+	// that does not parse, as one with an errored mutant (Q101).
+	listed, err := l.ParseMutation(listingBytes)
+	if err != nil && listingBytes != nil { // nil: an adapter without a listing
+		return lang.PassOneRun{}, "todd could not read the mutation listing (" + err.Error() + ")"
+	}
 	listed = slices.DeleteFunc(listed, func(m lang.Mutant) bool { return pl.spared.kept[m.ID] }) // before the plan (#2135)
 	por.Mutated = map[string]string{}
 	for _, m := range listed {
@@ -835,8 +838,9 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 			mapped[u.Test], mapped[lang.TopTest(u.Test)] = true, true
 		}
 	}
+	sp := pl.spared.within(por.Tests)
 	for i, pm := range por.Mutants {
-		por.Mutants[i] = pl.spared.narrowed(pm, mapped)
+		por.Mutants[i] = sp.narrowed(pm, mapped)
 	}
 	return por, ""
 }

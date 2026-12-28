@@ -31,13 +31,47 @@ func TestNarrowed(t *testing.T) {
 		{"own data set of a changed test", all, planned("open", "TestTable/a", "TestOld"), planned("open", "TestTable/a")},
 		{"no own one", all, planned("open", "TestOld"), atRunLimits("TestNew", "TestTable")},
 		{"a new test that the map does not know", noNew, planned("open", "TestTable", "TestOld"), atRunLimits("TestTable", "TestNew")},
-		{"only a new test that the map does not know", noNew, planned("open", "TestOld"), atRunLimits("TestNew")},
+		{"no own one, and a new test that the map does not know", noNew, planned("open", "TestOld"), atRunLimits("TestNew", "TestTable")},
 		{"no map", nil, planned("open", "TestOld", "TestNew", "TestTable"), planned("open", "TestNew", "TestTable")},
 		{"another mutant", noNew, planned("other", "TestOld", "TestNew"), planned("other", "TestOld", "TestNew")},
 	} {
 		if got := sp.narrowed(tc.pm, tc.mapped); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: got %+v, want %+v", tc.name, got, tc.want)
 		}
+	}
+}
+
+// Two data sets of one test are two tests (#2135): a mutant runs against the
+// new one only, also where its plan has only the old one.
+func TestNarrowedTellsDataSetsApart(t *testing.T) {
+	mapped := map[string]bool{"TestTable": true, "TestTable/a": true, "TestTable/b": true}
+	sp := spared{only: map[string][]string{"open": {"TestTable/b"}}}
+	for _, planned := range [][]string{{"TestTable/a", "TestTable/b"}, {"TestTable/a"}} {
+		pm := lang.PassOneMutant{Mutant: lang.Mutant{ID: "open"}, Tests: planned}
+		if got := sp.narrowed(pm, mapped).Tests; !slices.Equal(got, []string{"TestTable/b"}) {
+			t.Errorf("planned %q: runs %q, want TestTable/b", planned, got)
+		}
+	}
+	whole := lang.PassOneMutant{Mutant: lang.Mutant{ID: "open"}, Tests: []string{"TestTable"}}
+	if got := sp.narrowed(whole, mapped).Tests; !slices.Equal(got, []string{"TestTable"}) {
+		t.Errorf("planned TestTable: runs %q, want TestTable, which has the new data set", got)
+	}
+}
+
+// A mutant is spared tests only if the run has each test that it needs
+// (#2135): the run checked no other test without a mutant, and its limits
+// are not for one. A run without a list has every test.
+func TestSparedWithin(t *testing.T) {
+	sp := spared{
+		kept: map[string]bool{"kept": true},
+		only: map[string][]string{"in": {"TestNew"}, "out": {"TestNew", "TestSlow"}},
+	}
+	want := spared{kept: sp.kept, only: map[string][]string{"in": {"TestNew"}}}
+	if got := sp.within([]string{"TestOld", "TestNew"}); !reflect.DeepEqual(got, want) {
+		t.Errorf("a run of TestOld and TestNew: %v, want %v", got, want)
+	}
+	if got := sp.within(nil); !reflect.DeepEqual(got, sp) {
+		t.Errorf("a run of every test: %v, want %v", got, sp)
 	}
 }
 

@@ -3,6 +3,7 @@ package mutation
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -117,6 +118,7 @@ type sparePass struct {
 	tests   string // the edited test file; "": no edit
 	ran     map[string][]int
 	noMap   bool // no test of the map ran a line, so each run has every test
+	landed  bool // tests is of an earlier edit, so the run chooses no test for it
 	oldMap  bool // the map does not know test_new, which passes
 	caught  map[int]string
 	omitted int
@@ -144,7 +146,10 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 		facts := SelectionFacts{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}
 		files := map[string]string{}
 		if p.tests != "" {
-			files["calc_test.toy"], facts.File, facts.Content = p.tests, "calc_test.toy", p.tests
+			files["calc_test.toy"] = p.tests
+			if !p.landed {
+				facts.File, facts.Content = "calc_test.toy", p.tests
+			}
 		}
 		facts = p.mapped(facts)
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
@@ -224,6 +229,8 @@ func TestOnlyTheMutantsThatNeedItRun(t *testing.T) {
 			[]string{"2:test_new"}, []int{2}},
 		{"not caught, a changed test and a new one that the map does not know", sparePass{caught: open}, sparePass{caught: caughtNow, tests: strings.Replace(added, "add 1 1", "add 1 2", 1), oldMap: true},
 			[]string{"2:test_more+test_new"}, []int{}},
+		{"not caught, a changed test and a new one that does not run its line", sparePass{caught: open}, sparePass{caught: open, tests: strings.Replace(added, "add 1 1", "add 1 2", 1), ran: map[string][]int{"test_new": {3}}},
+			[]string{"2:test_more"}, []int{2}},
 		{"no answer", sparePass{caught: named, omitted: 2}, sparePass{caught: named, tests: addEdited},
 			[]string{"2:test_add+test_more 3:test_add+test_more"}, []int{}},
 		{"every test, not caught", sparePass{caught: open, noMap: true}, sparePass{caught: open, noMap: true, tests: added},
@@ -237,6 +244,76 @@ func TestOnlyTheMutantsThatNeedItRun(t *testing.T) {
 				t.Errorf("second pass: runs %q, survivors on lines %v; want %q, %v", runs[1], survivors[1], tc.runs, tc.survivors)
 			}
 		})
+	}
+}
+
+// No test ran add, so add alone chooses every test, the new one too, while the
+// run of add and sub has only the test of sub (#2135). The mutants of add run
+// against the tests of the run: only those passed without a mutant, and the
+// limits of the run are only for them.
+func TestAMutantRunsAgainstNoTestOutsideTheRun(t *testing.T) {
+	first := sparePass{caught: map[int]string{6: "test_more"}, ran: map[string][]int{"test_add": {}, "test_more": {6}}}
+	second := sparePass{
+		tests:  strings.Replace(spareTests, spareMore, "", 1) + spareNew,
+		landed: true,
+		ran:    map[string][]int{"test_add": {}, "test_more": {}, "test_new": {}},
+	}
+
+	runs, survivors, _ := spareRuns(t, first, second)
+
+	if want := []string{"2:test_sub 3:test_sub 6:test_sub"}; !slices.Equal(runs[1], want) || !slices.Equal(survivors[1], []int{2, 3, 6}) {
+		t.Errorf("runs %q, survivors on lines %v; want %q, [2 3 6]", runs[1], survivors[1], want)
+	}
+}
+
+// A new test counts as known to the map only by a unit of its own package
+// (#2135): a test of that name elsewhere is another test. A unit of a data set
+// makes its test known.
+func TestTheMapKnowsATestByItsOwnPackage(t *testing.T) {
+	root := t.TempDir()
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), spareCalc)
+	at := func(line int) []lang.Block { return []lang.Block{{File: "calc.toy", From: line, To: line}} }
+	for _, tc := range []struct {
+		name string
+		unit lang.Unit
+		want []string
+	}{
+		{"of another package", lang.Unit{Package: "q", Test: "test_new"}, []string{"test_old", "test_new"}},
+		{"of its own", lang.Unit{Package: ".", Test: "test_new", Ran: at(3)}, []string{"test_old"}},
+		{"of its data set", lang.Unit{Package: ".", Test: "test_new/a", Ran: at(3)}, []string{"test_old"}},
+	} {
+		tests := []string{"test_new", "test_old"}
+		pl := helperRun{
+			tests: tests, selected: true,
+			cov: lang.CoverageMap{
+				Packages: map[string]string{".": ".", "q": "q"},
+				Units:    []lang.Unit{{Package: ".", Test: "test_old", Ran: at(2)}, tc.unit},
+			},
+			spared: spared{only: map[string][]string{"calc.toy:2": tests}},
+		}
+
+		por, problem := helperRunOf(git.Adapter{}, sparing{}, runner.Config{}, root, ".", nil, []byte("killed calc.toy 2 \tx=$1\n"), pl)
+
+		if problem != "" || len(por.Mutants) != 1 || !slices.Equal(por.Mutants[0].Tests, tc.want) {
+			t.Errorf("%s: problem %q, mutants %+v; want one against %q", tc.name, problem, por.Mutants, tc.want)
+		}
+	}
+}
+
+// illegible is an adapter that cannot read a listing.
+type illegible struct{ lang.Language }
+
+func (illegible) ParseMutation([]byte) ([]lang.Mutant, error) {
+	return nil, errors.New("a mutant without a diff")
+}
+
+// A listing that does not read is a problem, and no run without a mutant
+// (#2135, Q101).
+func TestAListingThatDoesNotReadIsAProblem(t *testing.T) {
+	_, problem := helperRunOf(git.Adapter{}, illegible{}, runner.Config{}, t.TempDir(), ".", nil, []byte("listing"), helperRun{})
+
+	if want := "todd could not read the mutation listing (a mutant without a diff)"; problem != want {
+		t.Errorf("problem %q, want %q", problem, want)
 	}
 }
 
@@ -351,6 +428,7 @@ func (k filed) Mutation(string, []string) ([]string, string) {
 // judges a mutant with a kept answer too, and its verdict counts.
 func TestAnAdapterWithoutAHelperRunsTheFunctionWhole(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 	root := fixture.Committed(t, map[string]string{"calc.toy": spareCalc, "calc_test.toy": spareTests})
 	dir := t.TempDir()
 	k := filed{log: filepath.Join(dir, "log"), report: filepath.Join(dir, "report")}
@@ -383,6 +461,7 @@ func TestAnAdapterWithoutAHelperRunsTheFunctionWhole(t *testing.T) {
 // With no mutant left to run, the helper does not start (#2135).
 func TestARunWithoutAMutantStartsNoHelper(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 	root := fixture.Committed(t, map[string]string{"calc.toy": spareCalc, "calc_test.toy": spareTests})
 	made := []string{}
 	l := sparing{cut: "never", runs: &made}

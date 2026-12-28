@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -31,12 +32,32 @@ func (sp spared) key() []string {
 	return []string{fmt.Sprintf("spared %x", sha256.Sum256(b))}
 }
 
+// within is sp for a run of tests (nil: every test). A mutant of only that
+// needs a test outside the run is spared no test: the run did not check that
+// test without a mutant, and its limits are not for it.
+func (sp spared) within(tests []string) spared {
+	if tests == nil {
+		return sp
+	}
+	only := maps.Clone(sp.only)
+	maps.DeleteFunc(only, func(_ string, needs []string) bool {
+		return slices.ContainsFunc(needs, func(t string) bool { return !slices.Contains(tests, t) })
+	})
+	return spared{kept: sp.kept, only: only}
+}
+
+// sameTest says whether test names a and b mean the same test: one name, or a
+// test and one of its data sets. Two data sets are two tests.
+func sameTest(a, b string) bool {
+	return a == b || a == lang.TopTest(b) || b == lang.TopTest(a)
+}
+
 // narrowed is pm with only the tests that sp leaves it. These are the changed
 // and new tests among its own, at its limits. A changed or new test that is
 // not in mapped, the names that the plan's map knows, joins them, because the
-// plan could not choose it. If pm has none of these, it runs against all the
-// changed and new tests. A run with a test that is not its own has the run's
-// limits. A test's data sets count as the test.
+// plan could not choose it. If the plan gives pm no changed or new test, it
+// runs against all of them. A run with a test that is not its own has the
+// run's limits.
 func (sp spared) narrowed(pm lang.PassOneMutant, mapped map[string]bool) lang.PassOneMutant {
 	only, ok := sp.only[pm.Mutant.ID]
 	if !ok {
@@ -44,18 +65,15 @@ func (sp spared) narrowed(pm lang.PassOneMutant, mapped map[string]bool) lang.Pa
 	}
 	var own []string
 	for _, t := range pm.Tests {
-		if slices.ContainsFunc(only, func(o string) bool { return lang.TopTest(o) == lang.TopTest(t) }) {
+		if slices.ContainsFunc(only, func(o string) bool { return sameTest(o, t) }) {
 			own = append(own, t)
 		}
 	}
 	planned := len(own)
 	for _, o := range only {
-		if !mapped[o] && !slices.Contains(own, o) {
+		if (planned == 0 || !mapped[o]) && !slices.Contains(own, o) {
 			own = append(own, o)
 		}
-	}
-	if own == nil {
-		own = only
 	}
 	if len(own) > planned {
 		pm.Limit, pm.CPULimit = 0, 0
