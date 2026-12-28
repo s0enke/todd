@@ -127,7 +127,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 			m.Log("store hit", "store", "tests", "hits", len(taken), "runs", len(only)) // the hit rate, as the plain run's (#698)
 		}
 		only = append(only, stale.units...)
-		for _, k := range []string{"by_func", "by_dir", "by_test", "by_read", "by_missing", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
+		for _, k := range []string{"by_func", "by_dir", "by_test", "by_read", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
 			if stale.by[k] > 0 {
 				causes = append(causes, k, stale.by[k])
 			}
