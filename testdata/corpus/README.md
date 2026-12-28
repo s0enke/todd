@@ -58,6 +58,13 @@ adapter's own answer (lang.Additive; one without it skips the field). The
 take-back of a red test reads it (Q117), so a wrong nothing is a false
 allow and a wrong other a false block.
 
+Optional record, a field of the scenario beside its steps (#1699): todd's
+record of the last green when the scenario starts. real, the default: the
+record of the fixture's own tree, if its tests are green. none: todd has no
+record of the project. stale: todd has a record of a tree that differs from
+the fixture's in one production file. The root corpus run (runScenario)
+makes it; the checkpoint replay and the contract suites read no record.
+
 An outside step (#1425) is a change that lands with no check: a Bash
 write, a git restore, a branch switch. It has no expect, cause or after;
 its change is the fixture step at its index, as an edit's. The checkpoint
@@ -250,3 +257,11 @@ proven map yet (#1838): its fixtures pin the test results after each step.
 Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
 the last green. The step is no edit that todd judges, so it has no
 expect, cause or after, and its fixture step names no file.
+
+## The record at the start
+
+`start/`.
+
+The record at the start (#1694): on a green tree of which todd has no
+record, or a record of another tree, the agent's own wrong test can be
+fixed in the test file. Until #1700 that fix is denied test-passes.

@@ -1,0 +1,7 @@
+base: calc
+steps:
+  - file: calc_test.toy
+    append: "test_add_more() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n"
+  - file: calc_test.toy
+    old: "[ \"$(add 1 1)\" = 3 ]"
+    new: "[ \"$(add 1 1)\" = 2 ]"
