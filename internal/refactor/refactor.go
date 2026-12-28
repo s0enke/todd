@@ -233,11 +233,15 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// #1604); pass two reads the same map. With none, every test of its
 	// package, and the selection line says why.
 	edited := map[string]string{file: content}
-	chosen := selectionRun{s: mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content}), vcs: vcs}
 	// A production edit (#1579): only the test files changed since. Which tests
 	// a changed helper reaches is asked by its lines at the last green, so of
 	// the map as recorded there: cov lacks its changed lines (#1864).
 	judged := editsSince(vcs, l, root, file, old, content, since, m.Map)
+	// Pass one's answers for a package are keyed on what its tests reach
+	// (#1800); the runs at the last green keep the key of the whole tree.
+	targets, _ := ranByEdits(edited, judged, l, root, cov)
+	reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
+	chosen := selectionRun{s: mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}), vcs: vcs}
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
 	for _, e := range judged {

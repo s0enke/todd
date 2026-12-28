@@ -43,6 +43,7 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			calcTests := in("calc", sinceTests)
 			if name == "inside" { // calc's tests link near too
