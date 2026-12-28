@@ -20,7 +20,10 @@ func (Adapter) ChangedIn(root, base, tree, dir string) ([]string, error) {
 		return nil, err
 	}
 	defer func() { _ = os.RemoveAll(tmp) }()
-	at, _ := command(root, "rev-parse", "--absolute-git-dir", "--show-cdup").Output()
+	at, err := run(command(root, "rev-parse", "--absolute-git-dir", "--show-cdup"))
+	if err != nil {
+		return nil, err
+	}
 	gitDir, up, _ := strings.Cut(strings.TrimSuffix(string(at), "\n"), "\n")
 	var names []byte
 	for _, args := range [][]string{

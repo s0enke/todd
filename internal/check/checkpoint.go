@@ -52,6 +52,9 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	if cycle.CodeUnchangedSince(vcs, l, root, c.Base) {
 		return judge.Allow("code-unchanged")
 	}
+	if failed := port.first.Load(); failed != nil { // no run can change this verdict
+		return *failed
+	}
 	headMap(vcs, l, c, root) // HEAD's map of HEAD's own kinds
 	// A testing helper's code is test code where the candidate tree's
 	// listing and the base's tree's both mark its dir (#1684).
