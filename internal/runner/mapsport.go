@@ -75,6 +75,7 @@ func (p plainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testru
 		cause := ""
 		switch {
 		case errors.Is(err, errAtDeadline): // no fact about the tree
+		case timedOut && only != nil && len(only) == 0: // nor this: no test ran (#2065)
 		case timedOut:
 			cause = "timeout"
 		case errors.Is(perr, lang.ErrNoBuild):
