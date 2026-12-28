@@ -83,7 +83,7 @@ func TestWatchedReplacesALaterToddError(t *testing.T) {
 	}
 }
 
-// The check of an edit has no wrapper:its verdict stays (#2161).
+// The check of an edit has no wrapper: its verdict stays (#2161).
 func TestSureKeepsTheVerdictOfAnEdit(t *testing.T) {
 	if got, want := sure(unlistable{}, judge.Allow("green")), judge.Allow("green"); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
