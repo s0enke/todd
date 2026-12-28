@@ -78,12 +78,12 @@ func TestWatchedReplacesALaterToddError(t *testing.T) {
 
 	got := sure(w, judge.Denied("todd-error", "todd could not apply the mutant"))
 
-	if want := unlisted("since the base", errors.New("Changed /judged")); got != want {
+	if want := unlisted(errors.New("Changed /judged")); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
 
-// The check of an edit has no net: its verdict stays (#2161).
+// The check of an edit has no wrapper:its verdict stays (#2161).
 func TestSureKeepsTheVerdictOfAnEdit(t *testing.T) {
 	if got, want := sure(unlistable{}, judge.Allow("green")), judge.Allow("green"); got != want {
 		t.Errorf("got %+v, want %+v", got, want)

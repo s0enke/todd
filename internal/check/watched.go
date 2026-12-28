@@ -43,7 +43,7 @@ func (w watched) note(root string, err error) {
 // todd-error too: the failed list can be what led to that one.
 func (w watched) or(v judge.Verdict) judge.Verdict {
 	if err := w.first.Load(); err != nil {
-		return unlisted("since the base", *err)
+		return unlisted(*err)
 	}
 	return v
 }

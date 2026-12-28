@@ -27,7 +27,7 @@ func TestTestsSinceBaseWithoutTheList(t *testing.T) {
 
 	got := testsSinceBase(noChanged{project}, toy.Toy{}, runner.Config{Base: "HEAD"}, root)
 
-	if want := judge.Denied("todd-error", "git could not list the changes since HEAD (fatal: a lock): run the same step again; if it ends here again, fix what git names"); got.Verdict != want.Verdict || got.Cause != want.Cause || got.Reason != want.Reason {
+	if want := judge.Denied("todd-error", "git could not list the changes since the base (fatal: a lock): run the same step again; if it ends here again, fix what git names"); got.Verdict != want.Verdict || got.Cause != want.Cause || got.Reason != want.Reason {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

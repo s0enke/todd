@@ -128,7 +128,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	_ = os.MkdirAll(dir, os.ModePerm)
 	view, err := viewOf(vcs, root, base, tree, dir)
 	if err != nil {
-		return unlisted("between "+base+" and "+tree, err)
+		return unlisted(err)
 	}
 	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
 	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
@@ -144,10 +144,10 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	return v
 }
 
-// unlisted is the verdict when git failed with err to list the changes that
-// which names (#2161).
-func unlisted(which string, err error) judge.Verdict {
-	return judge.Denied("todd-error", "git could not list the changes "+which+" ("+err.Error()+"): run the same step again; if it ends here again, fix what git names")
+// unlisted is the verdict when git failed with err to list the changes
+// (#2161).
+func unlisted(err error) judge.Verdict {
+	return judge.Denied("todd-error", "git could not list the changes since the base ("+err.Error()+"): run the same step again; if it ends here again, fix what git names")
 }
 
 // testsSinceBase judges a change to tests only as a test refactor (Q75): each
@@ -158,7 +158,7 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, err := cycle.Rev(c.Base).Listed(vcs, root)
 	if err != nil {
-		return unlisted("since "+c.Base, err)
+		return unlisted(err)
 	}
 	for _, f := range names {
 		if _, err := os.Stat(filepath.Join(root, f)); err != nil && l.Classify(f) == lang.Test {
