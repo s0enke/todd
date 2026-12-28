@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -60,25 +61,25 @@ func TestUnseenTreeThatDoesNotBuild(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
 		files map[string]string
-		names string // the package the error names, as go does: for a missing module the import
+		names []string // what the error may name, as go names a failed build: for a missing module the import
 	}{
-		"a type error in a package without tests": {map[string]string{"tool/tool.go": "package tool\n\nvar X int = \"x\"\n"}, "example.com/m/tool"},
-		"a new file of a tested package":          {map[string]string{"calc/more.go": "package calc\n\nfunc Add() {}\n"}, "example.com/m/calc"},
-		"a syntax error in a production file":     {map[string]string{"tool/tool.go": "package tool\n\nfunc {\n"}, "example.com/m/tool"},
-		"a syntax error in a test file":           {map[string]string{"tool/tool_test.go": "package tool\n\nfunc {\n"}, "example.com/m/tool"},
+		"a type error in a package without tests": {map[string]string{"tool/tool.go": "package tool\n\nvar X int = \"x\"\n"}, []string{"example.com/m/tool"}},
+		"a new file of a tested package":          {map[string]string{"calc/more.go": "package calc\n\nfunc Add() {}\n"}, []string{"example.com/m/calc", "example.com/m/calc [example.com/m/calc.test]"}},
+		"a syntax error in a production file":     {map[string]string{"tool/tool.go": "package tool\n\nfunc {\n"}, []string{"example.com/m/tool"}},
+		"a syntax error in a test file":           {map[string]string{"tool/tool_test.go": "package tool\n\nfunc {\n"}, []string{"example.com/m/tool.test"}},
 		"an import cycle": {map[string]string{
 			"a/a.go": "package a\n\nimport _ \"example.com/m/b\"\n",
 			"b/b.go": "package b\n\nimport _ \"example.com/m/a\"\n",
-		}, "example.com/m/"},
-		"a missing module": {map[string]string{"tool/tool.go": "package tool\n\nimport _ \"example.org/none\"\n"}, "example.org/none"},
+		}, []string{"example.com/m/a", "example.com/m/b"}},
+		"a missing module": {map[string]string{"tool/tool.go": "package tool\n\nimport _ \"example.org/none\"\n"}, []string{"example.org/none"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
 			_, err := unseenIn(t, c.files)
 
-			if !errors.Is(err, lang.ErrNoBuild) || !strings.Contains(err.Error(), c.names) {
-				t.Errorf("got %v, want that %s does not build", err, c.names)
+			if !errors.Is(err, lang.ErrNoBuild) || !slices.Contains(c.names, strings.TrimPrefix(err.Error(), "go file does not build: ")) {
+				t.Errorf("got %v, want that one of %q does not build", err, c.names)
 			}
 		})
 	}
