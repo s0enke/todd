@@ -70,6 +70,17 @@
 - Commits: the human is the sole author. No `Co-Authored-By`, `Claude-Session`
   or "Generated with Claude Code" lines.
 
+## Prose (docs, tickets, commits, PRs, replies)
+
+- Write simple technical English. One idea in each sentence.
+- At most one possessive in a sentence. Write "the map from the last green",
+  not "the last green's map".
+- Never use more than three nouns in a row. Use "of", "for" or "from".
+- Give a thing only a verb that it can do. Write "the job uses the same rule as
+  the guard", not "the job takes the guard's rule".
+- Use full sentences with articles and "that". Clear is better than short.
+- Use the terms from GLOSSARY.md. Do not make up new labels.
+
 ## Agent skills
 
 ### Issue tracker
