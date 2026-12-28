@@ -22,8 +22,9 @@ const seenFile = "seen-tree.json"
 
 // Before is asked before a judgement: if the code on disk is neither the seen
 // tree nor the tree of the record, or no record loads, it starts. A start is
-// one coverage run, of the units the nearest kept map leaves stale, also if
-// that is none: the run tells whether the tree builds (#2065). The
+// one coverage run, of the units the nearest kept map leaves stale and those
+// that failed in it (#2095), also if that is none: the run tells whether the
+// tree builds (#2065). The
 // record and the seen tree are then of the tree on disk, whatever the result,
 // which is s, and so is the map beside the record, if the run gave one.
 // Without a start s is the zero State. A run that did not take place, or that

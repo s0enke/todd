@@ -1,5 +1,6 @@
 // Package cached is the test run port's caching adapter (#1597): it keeps the
-// coverage maps it answered and runs only the units a kept map leaves stale.
+// coverage maps it answered and runs only the units a kept map leaves stale,
+// for a tree that todd has not run also those that failed in it (#2095).
 package cached
 
 import (
@@ -33,7 +34,8 @@ type Scanned struct {
 }
 
 // Maps answers for the coverage map of a tree from the map in Kept it is
-// nearest to (#145): Inner runs only the units that map leaves stale. Scan
+// nearest to (#145): Inner runs only the units that map leaves stale, for a
+// tree that todd has not run also those that failed in it (#2095). Scan
 // reads the tree asked for, or says why it cannot, and Log takes the metrics
 // lines. Stored gives those of units that have a stored result for the tree
 // asked for, with whether each passed; nil: none has.
@@ -144,10 +146,23 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 			m.Log("store hit", "store", "tests", "hits", len(taken), "runs", len(only)) // the hit rate, as the plain run's (#698)
 		}
 		only = append(only, stale.units...)
+		failed := 0
+		if q.Unseen && !all {
+			for _, u := range covcache.Forget(kept.Map, covcache.Gone(kept, s.Now)).Units {
+				if u.Failed { // in another tree: this one's result is not known (#2095)
+					u.Test = lang.TopTest(u.Test) // it may now fail before it comes to the data set
+					only = append(only, u)
+					failed++
+				}
+			}
+		}
 		for _, k := range []string{"by_func", "by_dir", "by_test", "by_read", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
 			if stale.by[k] > 0 {
 				causes = append(causes, k, stale.by[k])
 			}
+		}
+		if failed > 0 {
+			causes = append(causes, "by_failed", failed)
 		}
 	}
 	if len(only) == 0 {
