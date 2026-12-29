@@ -42,6 +42,20 @@ func TestReadsOfPrograms(t *testing.T) {
 	}
 }
 
+// Linux names the binary of the reading process /proc/self/exe (#2068). In a
+// log it means the test binary, but the helper that follows it comes to its
+// own: neither is a program of the record.
+func TestLoggedLeavesOutTheHelper(t *testing.T) {
+	root, logs := t.TempDir(), t.TempDir()
+	writeFiles(t, logs, map[string]string{"r.1": "open /proc/self/exe\n"})
+
+	got := logged(&unit{logs: true, dir: root, root: root}, logs)
+
+	if got == nil || got.All || len(got.Programs) > 0 {
+		t.Errorf("read %+v, want a record without a program", got)
+	}
+}
+
 // A test may start its own binary again (#2068). That is no program of the
 // record: its path is new in each run, and its process has a log of its own.
 // Another program beside it counts.
