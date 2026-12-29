@@ -4,8 +4,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The map is of the root's tree without the edit, so its tests are those
@@ -27,7 +29,7 @@ func TestTestsMappedUnlessTheEditChangesATestOfTheReach(t *testing.T) {
 		{"production code in the reach", "calc/calc.toy", "one() {\n\techo 1\n}\n", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{File: tc.file, Content: tc.content})
+			s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, runner.Config{}, root, map[string]string{tc.file: tc.content}, SelectionFacts{File: tc.file, Content: tc.content})
 			if got := s.testsMapped(map[string]bool{"calc": true}); got != tc.want {
 				t.Errorf("testsMapped is %v, want %v", got, tc.want)
 			}

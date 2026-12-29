@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A test the edit changes is chosen only if it passes, with the units that
@@ -24,7 +25,7 @@ func TestSelectionForChoosesOnlyPassingEditedTests(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: ran},
 		{Package: ".", Test: "test_other", Elapsed: time.Second, Ran: ran},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, File: "calc_test.toy", Content: test(`[ "$(add 2 3)" = 6 ]`), Passing: []lang.UnitID{{".", "test_other"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, map[string]string{"calc_test.toy": test(`[ "$(add 2 3)" = 6 ]`)}, SelectionFacts{File: "calc_test.toy", Content: test(`[ "$(add 2 3)" = 6 ]`), Passing: []lang.UnitID{{".", "test_other"}}})
 
 	if got := s.For(".", []string{"add"}).Tests; !slices.Equal(got, []string{"test_other"}) {
 		t.Errorf("tests %q, want only test_other", got)
