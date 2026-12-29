@@ -11,12 +11,12 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// checkRuns checks the row's runs fact (#2201) in the tree after its step,
-// all changes of a bash step and a denied one's too, in a dir of its own under
-// dir: the package that l names for the step's file has the fact's dir, as
-// l's own map run places its packages, or l does not have the file, for none.
-// The name "" satisfies each dir: l has the file and does not know its
-// package.
+// checkRuns checks the fact runs of the row (#2201) in a dir of its own under
+// dir. The tree there is the one after the step, with all changes of a bash
+// step, also if the step is denied. For none, l does not have the file of the
+// step. Else l names a package for the file, and the map run of l gives the
+// dir of that package: it is the dir of the fact. The name "" satisfies each
+// dir: l has the file and does not know its package.
 func (r Row) checkRuns(l lang.Language, dir string, env []string) error {
 	if r.Runs == "" {
 		return nil

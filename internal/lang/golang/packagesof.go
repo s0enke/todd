@@ -34,7 +34,7 @@ func (Go) PackagesOf(stdout []byte, files []string) (map[string]string, error) {
 	}
 	root := "" // of one module: ./... skips each dir below with a go.mod, also in a workspace
 	for _, p := range modulePackages(all) {
-		root = p.Module.Dir
+		root = max(root, p.Module.Dir) // a package with a bad import path has no module
 	}
 	out := map[string]string{}
 	for _, f := range files {

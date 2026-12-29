@@ -1,6 +1,7 @@
 package golang
 
 import (
+	"fmt"
 	"maps"
 	"testing"
 )
@@ -78,6 +79,24 @@ func TestPackagesOfAnUnmatchedPackage(t *testing.T) {
 
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("PackagesOf = %v, %v; want %v", got, err, want)
+	}
+}
+
+// A matched package without a module, as one in a folder with a space in its
+// name, does not hide the files of the others. The test has many of them, as
+// the order of a map is random.
+func TestPackagesOfBesidePackagesWithoutAModule(t *testing.T) {
+	stdout := []byte(`{"ImportPath": "m", "Dir": "/m", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["m.go"]}
+`)
+	for i := range 100 {
+		stdout = fmt.Appendf(stdout, `{"ImportPath": "m/a b%d", "Match": ["./..."], "Error": {}}
+`, i)
+	}
+
+	got, err := Go{}.PackagesOf(stdout, []string{"m.go"})
+
+	if err != nil || !maps.Equal(got, map[string]string{"m.go": "m"}) {
+		t.Errorf("PackagesOf = %v, %v; want m.go of m", got, err)
 	}
 }
 
