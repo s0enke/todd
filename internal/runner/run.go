@@ -399,12 +399,15 @@ func coverageOf(shadow string, a *lang.Analysis, c Config, l lang.Language) (err
 	}
 	ran, err := c.RunTests(shadow, c.TestTimeout, a.Argv)
 	if ran.TimedOut && ran.AtDeadline {
-		err = errAtDeadline
+		return nil, true, errAtDeadline, lang.CoverageMap{}, nil
+	}
+	if ran.TimedOut {
+		return nil, true, fmt.Errorf("the run took longer than TODD_TEST_TIMEOUT (%s)", c.TestTimeout), lang.CoverageMap{}, nil
 	}
 	LogFailures(l, c.Exec, ran.Stdout)
 	cov, perr := l.ParseUnits(ran.Stdout)
 	if ran.Exit != 0 && !errors.Is(perr, lang.ErrNoBuild) { // e.g. an exec prefix that printed its error (#2065)
-		err = ErrTestCommand{ran.Exit, ran.Stderr}
+		err = ErrTestCommand{ran.Exit, cmp.Or(ran.Stderr, tail(string(ran.Stdout), 3))}
 	}
 	return nil, ran.TimedOut, err, cov, perr
 }

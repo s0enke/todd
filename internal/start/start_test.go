@@ -357,16 +357,17 @@ func TestBeforeOfNoRun(t *testing.T) {
 	gone := make(chan struct{})
 	close(gone)
 	for _, tc := range []struct {
-		name string
-		argv []string
-		done chan struct{}
+		name   string
+		argv   []string
+		prefix string
+		done   chan struct{}
 	}{
-		{"the command failed", []string{"false"}, nil},
-		{"cancelled", []string{"echo", noBuild}, gone},
+		{"the command failed", []string{"true"}, "false", nil},
+		{"cancelled", []string{"echo", noBuild}, "", gone},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := ownCache(t)
-			c.Done = tc.done
+			c.ExecPrefix, c.Done = tc.prefix, tc.done
 			root, repo := vcstest.Committed(t, calc(add))
 			was{calc(sub), calc(sub)}.save(t, root)
 			before := keptOf(root)

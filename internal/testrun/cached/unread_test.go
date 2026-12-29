@@ -29,7 +29,8 @@ func TestMapsOfATreeItCannotRead(t *testing.T) {
 	}{
 		{"it does not build", true, testrun.MapA{Problem: "no map", Cause: "compile-error"}, none, testrun.MapA{Problem: "no map", Cause: "compile-error"}, line(false, "no map")},
 		{"killed at its limit", true, testrun.MapA{Problem: "no map", Cause: "timeout", TimedOut: true}, none, testrun.MapA{Problem: "no map", Cause: "timeout", TimedOut: true}, line(true, "no map")},
-		{"no run took place", true, testrun.MapA{Problem: "no docker"}, none, unread, line(false, "no docker")},
+		{"no run took place", true, testrun.MapA{Problem: "no docker"}, none, testrun.MapA{Problem: "cannot read; no docker"}, line(false, "no docker")},
+		{"killed with no test run", true, testrun.MapA{Problem: "too long", TimedOut: true}, none, testrun.MapA{Problem: "cannot read; too long", TimedOut: true}, line(true, "too long")},
 		{"it builds", true, testrun.MapA{}, none, unread, line(false, "cannot read")},
 		{"not a start", false, testrun.MapA{Problem: "no map", Cause: "compile-error"}, nil, unread, nil},
 	} {

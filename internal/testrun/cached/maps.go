@@ -100,6 +100,9 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 			if a.Cause != "" {
 				return a
 			}
+			if a.Problem != problem { // the run did not take place or was killed: the user needs both
+				return testrun.MapA{Problem: problem + "; " + a.Problem, TimedOut: a.TimedOut}
+			}
 		}
 		return testrun.MapA{Problem: problem}
 	}
