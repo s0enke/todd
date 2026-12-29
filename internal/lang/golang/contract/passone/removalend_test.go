@@ -31,27 +31,27 @@ func TestTheEndOfARemovalRunsTheTestsOfItsTree(t *testing.T) {
 		name, more     string // more is production code beside Fee
 		tests, left    string // the test file, and what the last step leaves of it
 		verdict, cause string
-		runs           bool // a mutant run starts: the package has a test left
+		path           string // of pass one: without a test left, it only lists the mutants
 	}{
 		{
 			"another test runs the function", "",
 			opsTests([2]string{"TestFee", fee}, [2]string{"TestFeeFree", free}), opsTests([2]string{"TestFee", fee}),
-			"allow", "refactor", true,
+			"allow", "refactor", "helper",
 		},
 		{
 			"the only test of the function, which detected nothing of the rest", negCode,
 			opsTests([2]string{"TestNeg", neg}, [2]string{"TestFeeFree", free}), opsTests([2]string{"TestNeg", neg}),
-			"allow", "refactor", true,
+			"allow", "refactor", "helper",
 		},
 		{
 			"the only test of the function, which checked the rest too", negCode,
 			opsTests([2]string{"TestNeg", neg}, [2]string{"TestFeeFree", fee + free}), opsTests([2]string{"TestNeg", neg}),
-			"deny", "test-weakened", true,
+			"deny", "test-weakened", "helper",
 		},
 		{
 			"the only test of the package, which checked the rest too", "",
 			opsTests([2]string{"TestFeeFree", fee + free}), "package calc\n",
-			"deny", "test-weakened", false,
+			"deny", "test-weakened", "listing",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -76,12 +76,12 @@ func TestTheEndOfARemovalRunsTheTestsOfItsTree(t *testing.T) {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
 			}
 			runs := metricsNamed(t, metrics, "pass 1 run")
-			if tc.runs && len(runs) == 0 {
+			if len(runs) == 0 {
 				t.Error("no pass 1 run")
 			}
 			for _, r := range runs {
-				if r["path"] != "helper" || r["preamble why"] != nil {
-					t.Errorf("pass 1 run %v; want the helper's, with no reason", r)
+				if r["path"] != tc.path || r["preamble why"] != nil {
+					t.Errorf("pass 1 run %v; want the path %s, with no reason", r, tc.path)
 				}
 			}
 		})
