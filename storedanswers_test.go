@@ -93,6 +93,9 @@ func (b blindToQ) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // with an empty store. They are the toy scenarios with a tested package
 // below the root, as the root package keeps the whole tree's key, and those
 // that change the tests beside an answer that names one (#2133).
+// reach/mutant-reads-another-file is left out: the claim of storedToy that a
+// mutant reads nothing is wrong there (#2068), see
+// TestStoredAnswersOfAMutantRecordThatLiesDiffer.
 func TestStoredAnswersEqualRecomputed(t *testing.T) {
 	for _, id := range []string{
 		"amber/failing-test-beside-a-passing-one",
