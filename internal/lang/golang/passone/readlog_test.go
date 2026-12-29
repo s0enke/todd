@@ -87,7 +87,7 @@ func TestReadLogTaken(t *testing.T) {
 		{"beside todd's folder", left(t, "open "+root+"/.todd-passone.txt"), calc, &reads{Files: []string{".todd-passone.txt"}}},
 		{"no log in the copy", t.TempDir(), filepath.Join(tree, "calc"), nil},
 	} {
-		if got := l.taken(tc.logs, tc.dir, root); !reflect.DeepEqual(got, tc.want) {
+		if got := l.taken(passed, "", tc.logs, tc.dir, root); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: read %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
@@ -104,11 +104,44 @@ func TestReadLogTakenOutsideTheCopy(t *testing.T) {
 		}
 		return &reads{Files: []string{"calc/a.txt"}}
 	}}
-	if got := l.taken("logs", filepath.Join(root, "calc"), root); got == nil || !reflect.DeepEqual(got.Files, []string{"calc/a.txt"}) {
+	if got := l.taken(passed, "", "logs", filepath.Join(root, "calc"), root); got == nil || !reflect.DeepEqual(got.Files, []string{"calc/a.txt"}) {
 		t.Errorf("outside the copy: read %+v, want calc/a.txt", got)
 	}
-	if got := l.taken("logs", filepath.Join(treeOf(root), "calc"), root); got != nil {
+	if got := l.taken(passed, "", "logs", filepath.Join(treeOf(root), "calc"), root); got != nil {
 		t.Errorf("in the copy: read %+v, want no record", got)
+	}
+}
+
+// passed is how a run ends whose tests pass.
+var passed = outcome{exited: true}
+
+// Only a run that its tests ended has a record (#2068): they passed, or one of
+// them failed. The log of any other can be cut, so it does not say what the
+// run read.
+func TestReadLogTakenByTheEnd(t *testing.T) {
+	l := readLog{ask: func(_, _, _ string) *reads { return &reads{} }}
+	for _, tc := range []struct {
+		name   string
+		o      outcome
+		failed string
+		want   bool
+	}{
+		{"the tests pass", passed, "", true},
+		{"a test fails", outcome{exited: true, code: 1}, "TestA", true},
+		{"an exit before a test failed", outcome{exited: true, code: 1}, "", false},
+		{"a panic", outcome{exited: true, code: 2}, "", false},
+		{"a lost line", outcome{exited: true, code: 87}, "", false},
+		{"a signal", outcome{signaled: true}, "", false},
+		{"no start", outcome{}, "", false},
+		{"the time limit", outcome{signaled: true, timedOut: true}, "", false},
+		{"the time limit at its end", outcome{exited: true, timedOut: true}, "", false},
+		{"the CPU limit", outcome{signaled: true, cpuLimited: true}, "", false},
+		{"the idle cut", outcome{signaled: true, idleCut: true}, "", false},
+		{"the idle cut at its end", outcome{exited: true, idleCut: true}, "", false},
+	} {
+		if got := l.taken(tc.o, tc.failed, "logs", "/p/calc", "/p"); (got != nil) != tc.want {
+			t.Errorf("%s: read %+v, want a record: %v", tc.name, got, tc.want)
+		}
 	}
 }
 
@@ -138,6 +171,15 @@ func TestReadLogOfNoHelper(t *testing.T) {
 		if l := readLogOf(helped(t, src)); !reflect.DeepEqual(l, readLog{}) {
 			t.Errorf("%s: %+v, want the zero readLog", name, l)
 		}
+	}
+}
+
+// The helper is asked for the swap in the root (#2068), as it is built there:
+// the project's module says which Go it is for.
+func TestReadLogOfAsksInTheRoot(t *testing.T) {
+	root := helped(t, "package main\n\nimport (\n\t\"encoding/json\"\n\t\"os\"\n)\n\nfunc main() {\n\tdir, _ := os.Getwd()\n\t_ = json.NewEncoder(os.Stdout).Encode(map[string]any{\"Command\": dir, \"Overlay\": map[string]string{\"a\": \"b\"}})\n}\n")
+	if l := readLogOf(root); l.Command != root {
+		t.Errorf("asked in %q, want %q", l.Command, root)
 	}
 }
 
@@ -188,7 +230,7 @@ func TestReadLogCannotTell(t *testing.T) {
 			t.Fatalf("%s: the swap is %+v", name, l)
 		}
 		for range 2 {
-			if got := l.taken(left(t), filepath.Join(root, "calc"), root); got != nil {
+			if got := l.taken(passed, "", left(t), filepath.Join(root, "calc"), root); got != nil {
 				t.Errorf("%s: read %+v, want no record", name, got)
 			}
 		}
@@ -228,8 +270,7 @@ func TestReadLogAsksOneHelper(t *testing.T) {
 
 // With Go's real tools, a test binary has both changes in it (#2068): the
 // overlay of its mutant and the swapped log, which shows what it reads before
-// the tests start. The zero readLog builds it without a log. An overlay that
-// does not read is a build that fails, and is no build without the mutant.
+// the tests start. The zero readLog builds it without a log.
 func TestReadLogBuild(t *testing.T) {
 	const src = "package calc\n\nimport \"os\"\n\nvar name = \"a.txt\"\n\nfunc init() { _, _ = os.ReadFile(name) }\n"
 	root := helped(t, "")
@@ -239,7 +280,6 @@ func TestReadLogBuild(t *testing.T) {
 		"calc/calc_test.go":                    "package calc\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n",
 		".todd-passone/overlays/1.go":          strings.Replace(src, "a.txt", "b.txt", 1),
 		".todd-passone/overlays/1.json":        `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
-		".todd-passone/overlays/2.json":        "no overlay",
 		".todd-passone/tree/go.mod":            "module example.com/calc\n\ngo 1.24\n",
 		".todd-passone/tree/calc/calc.go":      strings.Replace(src, "a.txt", "c.txt", 1),
 		".todd-passone/tree/calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n",
@@ -259,8 +299,8 @@ func TestReadLogBuild(t *testing.T) {
 		{"no swap", "", overlay, readLog{}, nil},
 	} {
 		bin, logs := filepath.Join(t.TempDir(), "calc.test"), t.TempDir()
-		if problem := tc.log.build(tc.dir, "calc", tc.overlay, bin); problem != "" {
-			t.Fatalf("%s: %s", tc.name, problem)
+		if problem, own := tc.log.build(tc.dir, "calc", tc.overlay, bin); problem != "" || own {
+			t.Fatalf("%s: %q, todd's own: %v", tc.name, problem, own)
 		}
 		cmd := exec.Command(bin)
 		cmd.Dir = filepath.Join(root, "calc")
@@ -268,14 +308,46 @@ func TestReadLogBuild(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v: %s", tc.name, err, out)
 		}
-		if got := tc.log.taken(logs, cmd.Dir, root); !reflect.DeepEqual(got, tc.want) {
+		if got := tc.log.taken(passed, "", logs, cmd.Dir, root); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: read %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
-	if problem := l.build("", "calc", filepath.Join(root, ".todd-passone", "overlays", "2.json"), filepath.Join(t.TempDir(), "calc.test")); !strings.Contains(problem, "2.json") {
-		t.Errorf("the build with a broken overlay says %q, want its name", problem)
+	if problem, own := l.build("", "none", "", filepath.Join(t.TempDir(), "none.test")); !strings.Contains(problem, "none") || own {
+		t.Errorf("the build of a package that is not there says %q, todd's own: %v; want its name, and false", problem, own)
 	}
-	if problem := l.build("", "none", "", filepath.Join(t.TempDir(), "none.test")); !strings.Contains(problem, "none") {
-		t.Errorf("the build of a package that is not there says %q, want its name", problem)
+}
+
+// A build that todd itself could not do is no build of a mutant that does not
+// compile (#2068), and never one that compiled: without a binary there is
+// nothing to run.
+func TestReadLogBuildFailsOnItsOwn(t *testing.T) {
+	at := t.TempDir()
+	broken := filepath.Join(at, "2.json")
+	fixture.WriteFile(t, broken, "no overlay")
+	command := func(name, body string) string {
+		path := filepath.Join(at, name)
+		fixture.WriteFile(t, path, "#!/bin/sh\n"+body+"\n")
+		if err := os.Chmod(path, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		return path
+	}
+	swap := map[string]string{"a": "b"}
+	builds := command("builds", "exit 0")
+	t.Setenv("PATH", at) // no go
+	for _, tc := range []struct {
+		name, overlay, says string
+		log                 readLog
+	}{
+		{"the go command is gone", "", "go", readLog{}},
+		{"the command of the swap is gone", "", "gone", readLog{dir: at, Command: filepath.Join(at, "gone"), Overlay: swap}},
+		{"it fails without a word", "", "mute", readLog{dir: at, Command: command("mute", "exit 1"), Overlay: swap}},
+		{"a signal ends it", "", "half", readLog{dir: at, Command: command("killed", "echo half; kill -KILL $$"), Overlay: swap}},
+		{"the overlay does not read", broken, "2.json", readLog{dir: at, Command: builds, Overlay: swap}},
+		{"the overlay cannot be written", "", "calc.test.json", readLog{dir: filepath.Join(at, "none"), Command: builds, Overlay: swap}},
+	} {
+		if problem, own := tc.log.build("", "calc", tc.overlay, filepath.Join(at, "calc.test")); !strings.Contains(problem, tc.says) || !own {
+			t.Errorf("%s: %q, todd's own: %v; want one with %q, and true", tc.name, problem, own, tc.says)
+		}
 	}
 }
