@@ -87,16 +87,16 @@ func TestReadsOfAMutantRun(t *testing.T) {
 // file in the folder of its package, and its mutant has no record.
 func TestReadsWithoutALogFolder(t *testing.T) {
 	t.Setenv("TODD_READS", "")
-	root := recorded(t, "", `[ -z "$TODD_READS" ] || : >"$TODD_READS.1"
-rm -rf ../.todd-passone/log`)
+	root := recorded(t, "", `[ -z "$TODD_READS" ] || : >"$TODD_READS.1"`)
 	rr := realRunner(root)
 
 	rr.switched(mutant{N: 1, ID: "before", LimitMs: 60000}, "calc")
+	t.Setenv("TMPDIR", filepath.Join(root, "none"))
 	rr.switched(mutant{N: 2, ID: "after", LimitMs: 60000}, "calc")
 
 	got := rr.reads()
-	if got["before"] != nil || got["after"] != nil {
-		t.Errorf("read %+v and %+v, want no record", got["before"], got["after"])
+	if got["before"] == nil || got["after"] != nil {
+		t.Errorf("read %+v and %+v, want a record and none", got["before"], got["after"])
 	}
 	if left, _ := filepath.Glob(filepath.Join(root, "calc", "r.*")); left != nil {
 		t.Errorf("logs in the package: %q", left)
@@ -137,6 +137,23 @@ esac`
 				t.Errorf("read %+v, want %+v", got, tc.want)
 			}
 		})
+	}
+}
+
+// The log folder of a run lies outside the tree (#2068): the tests of other
+// mutants run there at the same time, and one that walks the tree fails when a
+// folder goes away meanwhile.
+func TestReadsLogOutsideTheTree(t *testing.T) {
+	root := recorded(t, "", `dirname "$TODD_READS" >folder`)
+
+	realRunner(root).switched(mutant{N: 1, ID: "a", LimitMs: 60000}, "calc")
+
+	b, err := os.ReadFile(filepath.Join(root, "calc", "folder"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dir := strings.TrimSpace(string(b)); !filepath.IsAbs(dir) || within(root, dir) {
+		t.Errorf("logs in %q, want a folder outside %s", dir, root)
 	}
 }
 
