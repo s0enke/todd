@@ -151,13 +151,11 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		}
 	}
 	if s.Cause == "zero-tests" && len(ch.units) == 0 {
-		tests := cycle.ChangedSince(vcs, l, root, since, lang.Test)
+		changed := !base.TestsSame(vcs, l, since, root) // a deleted one too
 		for f := range files {
-			if l.Classify(f) == lang.Test {
-				tests[f] = ""
-			}
+			changed = changed || l.Classify(f) == lang.Test
 		}
-		if len(tests) > 0 {
+		if changed {
 			ch.units = nil // no build has the changed tests now (#2201): all tests say whether the project has any (#277)
 		}
 	}

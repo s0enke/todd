@@ -51,8 +51,9 @@ func TestRedTestEditWhoseListingFails(t *testing.T) {
 	}
 }
 
-// A base whose listing fails is not green, though its changed tests pass.
-func TestBaseWhoseListingFailsIsNotGreen(t *testing.T) {
+// The caller gets the problem of the base's listing, though the changed tests
+// pass there.
+func TestBaseGreenReturnsTheProblemOfTheListing(t *testing.T) {
 	root, c := mappedBesideNewPackage(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), namelessTest+"test_zero() {\n\t[ \"$(add 0 0)\" = 0 ]\n}\n")
 
