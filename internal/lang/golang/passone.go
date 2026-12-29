@@ -6,6 +6,7 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json"
+	"maps"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -136,26 +137,35 @@ var passOneReadLog []byte
 // MutantReads is what the helper report says that each mutant's runs read
 // (#2068). mutago's own report says nothing, and neither does one that an
 // older helper wrote: their mutants have no record.
-func (Go) MutantReads([]byte) map[string]*lang.Reads {
-	return nil
+func (Go) MutantReads(report []byte) map[string]*lang.Reads {
+	var r struct {
+		Reads map[string]*lang.Reads `json:"reads"`
+	}
+	if json.Unmarshal(report, &r) != nil {
+		return nil
+	}
+	maps.DeleteFunc(r.Reads, func(_ string, read *lang.Reads) bool { return read == nil || read.All })
+	return r.Reads
 }
 
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118, #1119, #1128, #1105, #1272, #1294, #1740): main.go and the plan.go, onebuild.go,
-// typecheck.go, astdiff.go, types.go, vetarm.go, emptyif.go and tree.go that ship beside it. The outcome store folds it into the helper report's key, so a
+// #1118, #1119, #1128, #1105, #1272, #1294, #1740, #2068): main.go and the plan.go, onebuild.go,
+// typecheck.go, astdiff.go, types.go, vetarm.go, emptyif.go, tree.go, readlog.go and units/main.go that ship beside it. The outcome store folds it into the helper report's key, so a
 // report an older helper wrote — which the Go toolchain fingerprint does not
 // tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
 	return fingerprint(map[string][]byte{
-		"main.go":      passOneHelper,
-		"plan.go":      passOnePlan,
-		"onebuild.go":  passOneOneBuild,
-		"typecheck.go": passOneTypeCheck,
-		"astdiff.go":   passOneAstDiff,
-		"types.go":     passOneTypes,
-		"vetarm.go":    passOneVetArm,
-		"emptyif.go":   passOneEmptyIf,
-		"tree.go":      passOneTree,
+		"main.go":       passOneHelper,
+		"plan.go":       passOnePlan,
+		"onebuild.go":   passOneOneBuild,
+		"typecheck.go":  passOneTypeCheck,
+		"astdiff.go":    passOneAstDiff,
+		"types.go":      passOneTypes,
+		"vetarm.go":     passOneVetArm,
+		"emptyif.go":    passOneEmptyIf,
+		"tree.go":       passOneTree,
+		"readlog.go":    passOneReadLog,
+		"units/main.go": unitsSrc,
 	})
 }
 
@@ -214,7 +224,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/tree.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/tree.go", "./.todd-passone/readlog.go"}, ".todd-passone/report.json"
 }
 
 // ProgressFile is where the helper writes its progress lines as it runs
@@ -324,18 +334,20 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	plan, _ := json.Marshal(planned)
 	listing, _ := json.Marshal(p.entries)
 	out := map[string][]byte{
-		".todd-passone/main.go":      passOneHelper,
-		".todd-passone/plan.go":      passOnePlan,
-		".todd-passone/onebuild.go":  passOneOneBuild,
-		".todd-passone/typecheck.go": passOneTypeCheck,
-		".todd-passone/astdiff.go":   passOneAstDiff,
-		".todd-passone/types.go":     passOneTypes,
-		".todd-passone/vetarm.go":    passOneVetArm,
-		".todd-passone/emptyif.go":   passOneEmptyIf,
-		".todd-passone/tree.go":      passOneTree,
-		".todd-passone/config.json":  cfg,
-		".todd-passone/plan.json":    plan,
-		".todd-passone/listing.json": listing,
+		".todd-passone/main.go":       passOneHelper,
+		".todd-passone/plan.go":       passOnePlan,
+		".todd-passone/onebuild.go":   passOneOneBuild,
+		".todd-passone/typecheck.go":  passOneTypeCheck,
+		".todd-passone/astdiff.go":    passOneAstDiff,
+		".todd-passone/types.go":      passOneTypes,
+		".todd-passone/vetarm.go":     passOneVetArm,
+		".todd-passone/emptyif.go":    passOneEmptyIf,
+		".todd-passone/tree.go":       passOneTree,
+		".todd-passone/readlog.go":    passOneReadLog,
+		".todd-passone/units/main.go": unitsSrc,
+		".todd-passone/config.json":   cfg,
+		".todd-passone/plan.json":     plan,
+		".todd-passone/listing.json":  listing,
 	}
 	for i, m := range p.mutants {
 		mutated, ok := p.mutated[m.ID]
