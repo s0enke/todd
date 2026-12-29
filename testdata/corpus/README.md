@@ -87,12 +87,20 @@ package: it satisfies each dir, but not none. The check of a dir needs a map
 run for each row, so only a few steps have the field. todd is to ignore a file
 that the tests cannot run, so a wrong none is a false allow.
 
+Optional start (#1700): whether todd makes a start before it judges the step.
+yes: it makes one. no: it makes none. Without the field nothing is checked.
+TestCorpusStart checks it at the root, on toy, with the start that the verdict
+names. It replays a scenario that states a start on one of its steps, and such
+a scenario may have only edit steps: a step of another kind fails the test. The
+contract suites do not read the field. No edit check makes a start before part 2 of #1700,
+so no scenario states one yet.
+
 Optional record, a field of the scenario beside its steps (#1699): todd's
 record of the last green when the scenario starts. real, the default: the
 record of the fixture's own tree, if its tests are green. none: todd has no
 record of the project. stale: todd has a record of a tree that differs from
-the fixture's in one production file. The root corpus run (runScenario)
-makes it; the checkpoint replay and the contract suites read no record.
+the fixture's in one production file. The root corpus runs (runScenario and
+TestCorpusStart) make it; the checkpoint replay and the contract suites read no record.
 
 An outside step (#1425) is a change that lands with no check: a Bash
 write, a git restore, a branch switch. It has no expect, cause or after;
