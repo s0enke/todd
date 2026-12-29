@@ -49,5 +49,9 @@ func TestATestOnlyEditListsTheMutantsOfAPackageWithoutTests(t *testing.T) {
 	if len(removed) == 0 {
 		t.Error("the type check removed no mutant, want the one that leaves ok unused")
 	}
-	t.Logf("pass 1 run %v, stats %v, removed %v", lines, metricsNamed(t, metrics, "pass 1 stats"), removed)
+	for _, m := range removed {
+		if m["line"] != 8.0 {
+			t.Errorf("the type check removed %v, want only mutants of the condition with ok, line 8", m)
+		}
+	}
 }
