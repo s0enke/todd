@@ -54,10 +54,10 @@ type recordless struct {
 	noReads
 }
 
-// keyLines are the lines of the metrics file at path on the keys of the
+// answerLines are the lines of the metrics file at path on the keys of the
 // answers of pass one, each with its function: "hit reach add", "miss tree
 // add" or "not used add calc/calc.toy:2 file x".
-func keyLines(t *testing.T, path string) []string {
+func answerLines(t *testing.T, path string) []string {
 	t.Helper()
 	f, err := os.Open(path)
 	if err != nil {
@@ -149,7 +149,7 @@ func (r *readsChecks) check(t *testing.T, l lang.Language) []string {
 	if _, problem := PassOneMappedBy(git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, r.c, r.root, nil, facts), r.c, r.root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
 		t.Fatal(problem)
 	}
-	lines := keyLines(t, r.c.Metrics)
+	lines := answerLines(t, r.c.Metrics)
 	defer func() { r.seen = len(lines) }()
 	return lines[r.seen:]
 }
@@ -375,7 +375,7 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 		if _, problem := PassOneMappedBy(git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
-		all := keyLines(t, c.Metrics)
+		all := answerLines(t, c.Metrics)
 		lines, seen = append(lines, all[seen:]), len(all)
 		if i > 0 {
 			runs = append(runs, made...)

@@ -81,10 +81,41 @@ func TestEmbeddedFileChangeEndsTheAnswersOfItsPackage(t *testing.T) {
 	}
 }
 
+// Only a mutant of p opens a data file of a package that p does not link
+// (#2068). The file changes so that p's test no longer detects the mutant: the
+// kept answer does not hold, the mutant runs again, and an edit that weakens
+// the only other check of p is denied.
+func TestAFileThatOnlyAMutantOpensEndsItsAnswer(t *testing.T) {
+	t.Parallel()
+	e2e := func(check string) string {
+		return "package e2e\n\nimport (\n\t\"testing\"\n\n\t\"example.com/m/p\"\n)\n\nfunc TestE2E(t *testing.T) {\n\tif " + check + "\n\t}\n}\n"
+	}
+	step := reachSteps(t, map[string]string{
+		"go.mod":          "module example.com/m\n\ngo 1.24\n",
+		"p/p.go":          "package p\n\nimport \"os\"\n\nfunc Load(n int) string {\n\tif n == 3 {\n\t\tb, _ := os.ReadFile(\"../rules/rules.txt\")\n\t\treturn string(b)\n\t}\n\treturn \"own\"\n}\n",
+		"p/p_test.go":     "package p\n\nimport (\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestLoad(t *testing.T) {\n\tif got := Load(1); strings.Contains(got, \"strict\") {\n\t\tt.Fatal(\"want no strict\")\n\t}\n}\n",
+		"rules/rules.go":  "package rules\n\nconst File = \"rules.txt\"\n",
+		"rules/rules.txt": "strict\n",
+		"e2e/e2e_test.go": e2e("p.Load(1) != \"own\" {\n\t\tt.Fatal(\"want own\")"),
+	})
+	if got, lines := step("e2e/e2e_test.go", e2e("p.Load(1) != \"own\" {\n\t\tt.Fatal(\"Load(1) should be own\")")); got.Verdict != "allow" || !slices.Contains(lines, "reach key not used: file rules/rules.txt") {
+		t.Fatalf("another message: got %+v, store lines %v; want allow and an answer without the reach's key for rules/rules.txt", got, lines)
+	}
+	if got, _ := step("rules/rules.txt", "lenient\n"); got.Verdict != "allow" {
+		t.Fatalf("the data file's change: got %+v, want allow", got)
+	}
+
+	got, lines := step("e2e/e2e_test.go", e2e("p.Load(1) == \"\" {\n\t\tt.Fatal(\"Load(1) should be own\")"))
+
+	if got.Verdict != "deny" || got.Cause != "test-weakened" || slices.ContainsFunc(lines, func(l string) bool { return l == "store hit reach" || l == "store hit tree" }) {
+		t.Errorf("the weaker check: got %+v, store lines %v; want deny test-weakened and no hit", got, lines)
+	}
+}
+
 // reachSteps commits files in a new repo and gives the check of one edit
 // there, which lands if it is allowed: its verdict, and the message and key
-// of each store line of map pass one it logged. GOFLAGS is cleared, as for
-// the contract rows (#166).
+// of each store line of map pass one it logged, and why an answer does not have
+// the reach's key (#2068). GOFLAGS is cleared, as for the contract rows (#166).
 func reachSteps(t *testing.T, files map[string]string) func(file, content string) (judge.Verdict, []string) {
 	t.Helper()
 	dir, cache := fixture.Committed(t, files), t.TempDir()
@@ -103,12 +134,15 @@ func reachSteps(t *testing.T, files map[string]string) func(file, content string
 		defer func() { _ = b.Close() }()
 		var lines []string
 		for d := json.NewDecoder(b); d.More(); {
-			var rec struct{ Msg, Store, Key string }
+			var rec struct{ Msg, Store, Key, Why string }
 			if err := d.Decode(&rec); err != nil {
 				t.Fatal(err)
 			}
-			if rec.Store == "map pass one" {
+			switch {
+			case rec.Store == "map pass one":
 				lines = append(lines, rec.Msg+" "+rec.Key)
+			case rec.Msg == "reach key not used":
+				lines = append(lines, rec.Msg+": "+rec.Why)
 			}
 		}
 		return got, lines
