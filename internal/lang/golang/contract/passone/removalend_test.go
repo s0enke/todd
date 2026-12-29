@@ -89,9 +89,9 @@ func TestTheEndOfARemovalRunsTheTestsOfItsTree(t *testing.T) {
 }
 
 // A test deleted outside the guard is judged at the next production edit
-// (#1579), with the tests of the tree as it is then (#2128). A green check
-// before the deletion records the last green, which has the test: without a
-// record, the tree of the first check is the base.
+// (#1579): its verdict does not change with the source of the map (#2128). A
+// green check before the deletion records the last green, which has the test:
+// without a record, the tree of the first check is the base.
 func TestARefactorAfterATestDeletedOutsideTheGuard(t *testing.T) {
 	t.Parallel()
 	const (

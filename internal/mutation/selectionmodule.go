@@ -31,10 +31,11 @@ type SelectionFacts struct {
 	// the edit left out (#1270). BoundSelection counts each as passing if the
 	// run's tree still has it (#2128). Passing is given beside them, not nil.
 	LeftOut []lang.UnitID
-	// LeftOutIn is where the last green had each package of LeftOut, as its
-	// map names the place: the package's dir, or its test file with PHP.
-	LeftOutIn  map[string]string
-	MapProblem string // why Map failed to load, if it did (#1326)
+	// LastGreen is the last green's map, with its lines moved to the run's
+	// tree. BoundSelection chooses by it if that tree has no map of its own, and
+	// takes from it the place of a package that the own map lacks (#2128).
+	LastGreen  lang.CoverageMap
+	MapProblem string // why the map of the run's tree failed to load, if it did (#1326)
 	// Reach is the package dirs each package dir's tests reach
 	// (lang.TestDepDirser), from ListReachBy on the tree with the edit
 	// (#1389); nil: unknown, as is one package's nil (#1913).
@@ -99,27 +100,33 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 // problem do not count, and f's edit names tests only if files hold it. In a
 // run on the tree before the edit, a test that the edit adds has no result.
 // The files count by their clean paths, as the map names files.
+//
+// A tree without a map, as one that does not build, is the one exception: the
+// choice is by f.LastGreen, and MapProblem stays set (#2128). A package that
+// the tree's map lacks has its place at the last green, so that its passing
+// units are named only for the packages that may run them.
 func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root string, files map[string]string, f SelectionFacts) Selection {
 	clean := map[string]string{}
 	for file, content := range cycle.Undiffed(files) {
 		clean[filepath.Clean(file)] = content
 	}
 	f.Map, f.MapProblem = testrun.UnitsMap(m, root, clean)
-	f.Passing = append(slices.Clip(f.Passing), standing(l, root, f)...)
+	if f.MapProblem != "" {
+		f.Map = f.LastGreen
+	}
+	f.Passing = append(slices.Clip(f.Passing), standing(f)...)
+	packages := map[string]string{}
+	maps.Copy(packages, f.LastGreen.Packages)
+	maps.Copy(packages, f.Map.Packages) // the tree's own place counts
+	f.Map.Packages = packages
 	return Selection{l, c, root, f, clean, newChosen()}
 }
 
-// standing are the units of f.LeftOut that root's tree still has, by its map
-// f.Map (#2128). A data set and its table are the same test: a table whose
+// standing are the units of f.LeftOut that the run's tree still has, by its
+// map f.Map (#2128). A data set and its table are the same test: a table whose
 // process ended early is one unit. A package that the map does not list keeps
-// its units if its tests are still there: a run that broke off gives a map
-// without them, and a map that failed to load has no package.
-func standing(l lang.Language, root string, f SelectionFacts) []lang.UnitID {
-	deleted := map[string]bool{}
-	for pkg, place := range f.LeftOutIn {
-		_, listed := f.Map.Packages[pkg]
-		deleted[pkg] = !listed && !hasTests(l, root, place)
-	}
+// its units: a run that broke off gives a map without them.
+func standing(f SelectionFacts) []lang.UnitID {
 	has, tables := map[lang.UnitID]bool{}, map[lang.UnitID]bool{}
 	for _, u := range f.Map.Units {
 		has[lang.UnitID{u.Package, u.Test}] = true
@@ -128,24 +135,11 @@ func standing(l lang.Language, root string, f SelectionFacts) []lang.UnitID {
 	var out []lang.UnitID
 	for _, id := range f.LeftOut {
 		_, listed := f.Map.Packages[id[0]]
-		if !listed && !deleted[id[0]] || has[id] || tables[id] || has[lang.UnitID{id[0], lang.TopTest(id[1])}] {
+		if !listed || has[id] || tables[id] || has[lang.UnitID{id[0], lang.TopTest(id[1])}] {
 			out = append(out, id)
 		}
 	}
 	return out
-}
-
-// hasTests says whether place, a package's dir or its test file, still holds
-// tests in root.
-func hasTests(l lang.Language, root, place string) bool {
-	entries, err := os.ReadDir(filepath.Join(root, place))
-	if err != nil { // a file, or nothing
-		_, err = os.Stat(filepath.Join(root, place))
-		return !errors.Is(err, fs.ErrNotExist)
-	}
-	return slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
-		return !e.IsDir() && l.Classify(filepath.Join(place, e.Name())) == lang.Test
-	})
 }
 
 func newChosen() *chosen {

@@ -132,7 +132,7 @@ func passingSelectionOf(m testrun.Maps, l lang.Language, c runner.Config, root s
 				}
 			}
 		}
-		return mutation.BoundSelection(m, l, c, root, files, mutation.SelectionFacts{Passing: passed, LeftOut: leftOut, LeftOutIn: cov.Packages})
+		return mutation.BoundSelection(m, l, c, root, files, mutation.SelectionFacts{Passing: passed, LeftOut: leftOut, LastGreen: cov})
 	}
 }
 
