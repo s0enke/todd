@@ -71,7 +71,7 @@ func TestTimingOfTheParts(t *testing.T) {
 		roots[records] = fixture.Committed(t, files)
 		measure(roots[records], 10, records) // fills the cache
 	}
-	for _, count := range []int{10, 80} {
+	for _, count := range []int{40, 200} {
 		took := map[bool][]time.Duration{}
 		for range rounds {
 			for _, records := range []bool{false, true} {
@@ -108,5 +108,16 @@ func TestTimingOfTheParts(t *testing.T) {
 	timed("the helper's answer for the swap", nothing, bin, "log", filepath.Join(at, "log"))
 	logs := t.TempDir()
 	fixture.WriteFile(t, filepath.Join(logs, "r.1"), strings.Repeat("open "+root+"/calc/calc.go\n", 80))
-	timed("the reads of one run", nothing, bin, "reads", logs, filepath.Join(root, "calc"), root)
+	var took []time.Duration
+	for range rounds {
+		start := time.Now()
+		ask := asking(bin)
+		for range 1000 {
+			if ask(logs, filepath.Join(root, "calc"), root) == nil {
+				t.Fatal("no answer")
+			}
+		}
+		took = append(took, time.Since(start))
+	}
+	report("the reads of 1000 runs", took)
 }
