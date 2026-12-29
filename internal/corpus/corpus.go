@@ -56,6 +56,12 @@ type Step struct {
 	// Calls are the functions that the tests could call in the tree after
 	// the step (#2069). Nil: none to check.
 	Calls Calls
+	// Runs is the dir of the package whose tests can run the step's file,
+	// relative to the root, in the tree after the step, or none: the
+	// project's tests cannot run the file (#2201). An adapter that has the
+	// file with the name "" says only that it does not know the name. Empty:
+	// none to check.
+	Runs string
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
 	// CheckpointCauses. Empty: the checkpoint gives Cause.

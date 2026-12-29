@@ -64,6 +64,7 @@ func (r Row) checkPackage(l lang.Language, dir string, env []string, results map
 	return nil
 }
 
+// mapRun is l's own coverage map of the tree in dir, with an error of fail.
 func mapRun(l lang.Language, dir string, e runner.Exec, fail func(format string, a ...any) error) (lang.CoverageMap, error) {
 	units := l.Units(time.Minute, nil)
 	var werr error
