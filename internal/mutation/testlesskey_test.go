@@ -10,35 +10,41 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
-// The check of a package without tests (#2130) reads only production code. An
-// edit of a test file of another package keeps the stored report: neither the
+// The check of a package without tests (#2130) reads no test file. An edit of a test file of another package keeps the stored report: neither the
 // listing nor the helper runs again. An edit of a production file does not
-// keep it.
+// keep it, nor does one of a plain file of a testing helper (Q104): that file
+// is test code, but the type check can read it.
 func TestPassOneCheckOfAPackageWithoutTestsIsStoredByItsProductionCode(t *testing.T) {
 	const (
 		testEdit       = ". ./calc/calc.toy\ntest_e2e() {\n\t[ \"$(add 2 2)\" = 4 ]\n}\n"
 		productionEdit = "add() {\n\tx=$1\n\techo $((x + $2))\n}\n# more\n"
+		utilEdit       = "twice() {\n\techo $(($1 * 2))\n}\n"
 	)
 	for name, c := range map[string]struct {
-		disk  map[string]string // the edit, if it is in the tree
-		files map[string]string // the edit, if it is in the run's files
-		runs  int               // of the listing and of the helper, in two checks
+		helpers []string          // the dirs of the testing helpers
+		disk    map[string]string // the edit, if it is in the tree
+		files   map[string]string // the edit, if it is in the run's files
+		runs    int               // of the listing and of the helper, in two checks
 	}{
 		"a test file in the tree":              {disk: map[string]string{"e2e/e2e_test.toy": testEdit}, runs: 1},
 		"a test file in the run's files":       {files: map[string]string{"e2e/e2e_test.toy": testEdit}, runs: 1},
 		"a production file in the tree":        {disk: map[string]string{"calc/calc.toy": productionEdit}, runs: 2},
 		"a production file in the run's files": {files: map[string]string{"calc/calc.toy": productionEdit}, runs: 2},
-		"a production file of another package": {disk: map[string]string{"util/util.toy": "twice() {\n\techo $(($1 * 2))\n}\n"}, runs: 2},
+		"a production file of another package": {disk: map[string]string{"util/util.toy": utilEdit}, runs: 2},
+		"a helper's file in the tree":         {helpers: []string{"util"}, disk: map[string]string{"util/util.toy": utilEdit}, runs: 2},
+		"a helper's file in the run's files":  {helpers: []string{"util"}, files: map[string]string{"util/util.toy": utilEdit}, runs: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := checkingRoot(t)
 			listed := filepath.Join(t.TempDir(), "listed")
 			var runs []lang.PassOneRun
-			l := checking{runs: &runs, list: "echo listed >> '" + listed + `'; printf 'killed calc/calc.toy 2 \tx=$1\n' > report`}
+			judged, _ := toy.Toy{}.WithTestPackages(c.helpers).(toy.Toy)
+			l := checking{ided: ided{fingerprinted{judged}}, runs: &runs, list:"echo listed >> '" + listed + `'; printf 'killed calc/calc.toy 2 \tx=$1\n' > report`}
 			cfg := checkingConfig(t, l, root)
 			check := func(files map[string]string) {
 				t.Helper()
