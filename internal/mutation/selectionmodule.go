@@ -20,11 +20,9 @@ import (
 )
 
 // SelectionFacts are what a caller holds for choosing a mutation run's
-// tests (#1330): the edited file with its content, and for NewSelection the
-// coverage map (its lines of file are content's, #620). BoundSelection asks
-// for the map of the run's tree itself, and sets Map and MapProblem (#2126).
+// tests (#1330), such as the edited file with its content. The map of the
+// run's tree is none of them: BoundSelection asks for it itself (#2126, #2129).
 type SelectionFacts struct {
-	Map           lang.CoverageMap
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
 	// LeftOut are units that passed at the last green and that the run after
@@ -34,8 +32,7 @@ type SelectionFacts struct {
 	// LastGreen is the last green's map, with its lines moved to the run's
 	// tree. BoundSelection chooses by it if that tree has no map of its own, and
 	// takes from it the place of a package that the own map lacks (#2128).
-	LastGreen  lang.CoverageMap
-	MapProblem string // why the map of the run's tree failed to load, if it did (#1326)
+	LastGreen lang.CoverageMap
 	// Reach is the package dirs each package dir's tests reach
 	// (lang.TestDepDirser), from ListReachBy on the tree with the edit
 	// (#1389); nil: unknown, as is one package's nil (#1913).
@@ -52,6 +49,8 @@ type Selection struct {
 	c      runner.Config
 	root   string
 	f      SelectionFacts
+	cov    lang.CoverageMap  // the map of the run's tree, or f.LastGreen (BoundSelection)
+	noMap  string            // why the map of the run's tree failed to load, if it did (#1326)
 	files  map[string]string // the files whose lines in the map are not the disk's
 	chosen *chosen
 }
@@ -87,22 +86,14 @@ type Choice struct {
 	Whole    string
 }
 
-// NewSelection is the selection of l's mutation runs in root by f, with the
-// map that the caller holds. Only f's file is read as f's content. Only tests
-// call it: production code asks for the map of its tree (BoundSelection,
-// #2128).
-func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFacts) Selection {
-	return Selection{l, c, root, f, map[string]string{filepath.Clean(f.File): f.Content}, newChosen()}
-}
-
 // BoundSelection is the selection of l's mutation runs on root with files
-// set over it, by m's map of that very tree (#2126): f's own map and its
-// problem do not count, and f's edit names tests only if files hold it. In a
+// set over it, by m's map of that very tree (#2126). A caller cannot give
+// that map (#2129). The edit of f names tests only if files hold it: in a
 // run on the tree before the edit, a test that the edit adds has no result.
 // The files count by their clean paths, as the map names files.
 //
 // A tree without a map, as one that does not build, is the one exception: the
-// choice is by f.LastGreen, and MapProblem stays set (#2128). A package that
+// choice is by f.LastGreen, and says why (#2128). A package that
 // the tree's map lacks has its place at the last green, so that its passing
 // units are named only for the packages that may run them.
 func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root string, files map[string]string, f SelectionFacts) Selection {
@@ -110,31 +101,31 @@ func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root strin
 	for file, content := range cycle.Undiffed(files) {
 		clean[filepath.Clean(file)] = content
 	}
-	f.Map, f.MapProblem = testrun.UnitsMap(m, root, clean)
-	if f.MapProblem != "" {
-		f.Map = f.LastGreen
+	cov, problem := testrun.UnitsMap(m, root, clean)
+	if problem != "" {
+		cov = f.LastGreen
 	}
-	f.Passing = append(slices.Clip(f.Passing), standing(f)...)
+	f.Passing = append(slices.Clip(f.Passing), standing(cov, f.LeftOut)...)
 	packages := map[string]string{}
 	maps.Copy(packages, f.LastGreen.Packages)
-	maps.Copy(packages, f.Map.Packages) // the tree's own place counts
-	f.Map.Packages = packages
-	return Selection{l, c, root, f, clean, newChosen()}
+	maps.Copy(packages, cov.Packages) // the tree's own place counts
+	cov.Packages = packages
+	return Selection{l, c, root, f, cov, problem, clean, newChosen()}
 }
 
-// standing are the units of f.LeftOut that the run's tree still has, by its
-// map f.Map (#2128). A data set and its table are the same test: a table whose
+// standing are the units of leftOut that the run's tree still has, by its
+// map cov (#2128). A data set and its table are the same test: a table whose
 // process ended early is one unit. A package that the map does not list keeps
 // its units: a run that broke off gives a map without them.
-func standing(f SelectionFacts) []lang.UnitID {
+func standing(cov lang.CoverageMap, leftOut []lang.UnitID) []lang.UnitID {
 	has, tables := map[lang.UnitID]bool{}, map[lang.UnitID]bool{}
-	for _, u := range f.Map.Units {
+	for _, u := range cov.Units {
 		has[lang.UnitID{u.Package, u.Test}] = true
 		tables[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
 	var out []lang.UnitID
-	for _, id := range f.LeftOut {
-		_, listed := f.Map.Packages[id[0]]
+	for _, id := range leftOut {
+		_, listed := cov.Packages[id[0]]
 		if !listed || has[id] || tables[id] || has[lang.UnitID{id[0], lang.TopTest(id[1])}] {
 			out = append(out, id)
 		}
@@ -178,13 +169,13 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 // (#2127). So it can name a test that does not reach the helper, or leave out
 // one that does. No wrong verdict of this is known.
 func (s Selection) choose(pkg string, funcs []string) Choice {
-	runs := runsIn(s.f.Map, pkg, s.l)
+	runs := runsIn(s.cov, pkg, s.l)
 	if funcs == nil {
 		return s.whole(pkg, runs, "every function")
 	}
 	tests := map[string]bool{}
 	if content, ok := s.files[filepath.Clean(s.f.File)]; ok && content == s.f.Content { // else the run's tree lacks the edit (#2126)
-		of, edited := testedit.EditedTests(s.f.Map, s.f.File, s.root, s.l, s.f.Content)
+		of, edited := testedit.EditedTests(s.cov, s.f.File, s.root, s.l, s.f.Content)
 		if runs(of) {
 			gone := s.gone()
 			for _, name := range edited {
@@ -195,7 +186,7 @@ func (s Selection) choose(pkg string, funcs []string) Choice {
 		}
 	}
 	ran := false
-	for _, u := range s.f.Map.Units {
+	for _, u := range s.cov.Units {
 		if name, ok := s.passing(u); runs(u.Package) && ok && s.ranFuncs(u, pkg, funcs) {
 			tests[name], ran = true, true
 		}
@@ -232,8 +223,8 @@ func (s Selection) gone() map[string]bool {
 // the project's programs, which they don't link. It is nil too if the
 // tests run code they don't link, as a program they start: a unit of pkg
 // ran a file outside the reach, or failed while mapped, so what it ran is
-// unknown (#1913), if the map's units ran other tests than those in the
-// reach now, and if what pkg's tests read is unknown (#1391): a unit of pkg
+// unknown (#1913), if the edit changes or adds a test file in the reach
+// (testsMapped), and if what pkg's tests read is unknown (#1391): a unit of pkg
 // can't tell or may have read every file (#1528), it listed a dir or its
 // record may be out of date (dataOnly), or the map has none. What a copy of
 // an embedded file runs is in the reach (lang.TestDepDirser).
@@ -242,12 +233,12 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 	if !ok || pkg == "." {
 		return nil
 	}
-	if !s.testsMapped(dirs) { // the map's units ran other tests
+	if !s.testsMapped(dirs) {
 		return nil
 	}
-	runs := runsIn(s.f.Map, pkg, s.l)
+	runs := runsIn(s.cov, pkg, s.l)
 	var known map[string]bool // dirs once a unit of pkg is seen
-	for _, u := range s.f.Map.Units {
+	for _, u := range s.cov.Units {
 		if !runs(u.Package) {
 			continue
 		}
@@ -270,9 +261,9 @@ func (s Selection) reachDirs(pkg string) map[string]bool {
 // reads are the names the units of package dir pkg opened or asked for
 // (#1528). Each of its units can tell.
 func (s Selection) reads(pkg string) map[string]bool {
-	runs := runsIn(s.f.Map, pkg, s.l)
+	runs := runsIn(s.cov, pkg, s.l)
 	out := map[string]bool{}
-	for _, u := range s.f.Map.Units {
+	for _, u := range s.cov.Units {
 		if runs(u.Package) {
 			for _, name := range slices.Concat(u.Read.Files, u.Read.Stats) {
 				out[name] = true
@@ -319,10 +310,10 @@ func (s Selection) passes(u lang.Unit) bool {
 // 2983): the name runs them all, so their lines are its lines and their
 // times sum, untimed if one is.
 func (s Selection) plannedMap() lang.CoverageMap {
-	m := s.f.Map
+	m := s.cov
 	m.Units = m.Units[:0:0] // nil stays nil: a run without a map
 	at := map[lang.UnitID]int{}
-	for _, u := range s.f.Map.Units {
+	for _, u := range s.cov.Units {
 		name, ok := s.passing(u)
 		if !ok {
 			continue
@@ -405,12 +396,12 @@ func (s Selection) funcsRan(u lang.Unit, pkg string) (ran funcsRan) {
 // package the map does not know, which run by name in every dir (#1207).
 func (s Selection) unknownPassing(runs func(string) bool) []string {
 	known := map[lang.UnitID]bool{}
-	for _, u := range s.f.Map.Units {
+	for _, u := range s.cov.Units {
 		known[lang.UnitID{u.Package, lang.TopTest(u.Test)}], known[lang.UnitID{u.Package, u.Test}] = true, true
 	}
 	var names []string
 	for _, id := range s.f.Passing {
-		if _, mapped := s.f.Map.Packages[id[0]]; !known[id] && (!mapped || runs(id[0])) {
+		if _, mapped := s.cov.Packages[id[0]]; !known[id] && (!mapped || runs(id[0])) {
 			names = append(names, id[1])
 		}
 	}
@@ -427,13 +418,13 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 		tests = []string{} // none passes: no test, not every test
 	}
 	for _, id := range s.f.Passing {
-		if _, mapped := s.f.Map.Packages[id[0]]; !mapped || runs(id[0]) {
+		if _, mapped := s.cov.Packages[id[0]]; !mapped || runs(id[0]) {
 			tests = append(tests, id[1])
 		}
 	}
 	var passing, units []lang.Unit
 	timed := map[string]bool{}
-	for _, u := range s.f.Map.Units {
+	for _, u := range s.cov.Units {
 		if runs(u.Package) {
 			units = append(units, u)
 			timed[lang.TopTest(u.Test)], timed[u.Test] = true, true
@@ -455,8 +446,8 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 		limit, cpu = s.c.TestTimeout, 0
 	}
 	c := Choice{Tests: tests, Limit: limit, CPULimit: cpu, Whole: why}
-	if s.f.MapProblem != "" { // an empty map, not one where no unit ran funcs
-		c.Whole = "no map: " + s.f.MapProblem
+	if s.noMap != "" { // an empty map, not one where no unit ran funcs
+		c.Whole = "no map: " + s.noMap
 	}
 	s.c.LogLine("selection", "package", pkg, "whole", c.Whole)
 	return c
@@ -471,7 +462,7 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 func (s Selection) limit(tests map[string]bool, runs func(string) bool) (time.Duration, time.Duration) {
 	var chosen, units []lang.Unit
 	timed := map[string]bool{}
-	for _, u := range s.f.Map.Units {
+	for _, u := range s.cov.Units {
 		if runs(u.Package) {
 			units = append(units, u)
 			timed[lang.TopTest(u.Test)], timed[u.Test] = true, true

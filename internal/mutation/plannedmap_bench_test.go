@@ -31,7 +31,7 @@ func BenchmarkPlannedMap(b *testing.B) {
 		passing []lang.UnitID
 	}{{"passing", passing}, {"every", nil}} {
 		b.Run(bm.name, func(b *testing.B) {
-			s := Selection{f: SelectionFacts{Map: lang.CoverageMap{Units: units}, Passing: bm.passing}}
+			s := Selection{cov: lang.CoverageMap{Units: units}, f: SelectionFacts{Passing: bm.passing}}
 			for b.Loop() {
 				s.plannedMap()
 			}

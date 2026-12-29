@@ -460,8 +460,8 @@ func setBySparing(sp spared, known func(report []byte), maps testrun.Maps, vcs v
 			h.tests, h.limit, h.cpu, h.selected, h.cov = ch.Tests, ch.Limit, ch.CPULimit, true, s.plannedMap()
 		}
 		h.answer = func() (unmutated, string, string) {
-			if s.f.MapProblem != "" { // a question repeats the coverage run that failed
-				return unmutated{}, "no map: " + s.f.MapProblem, ""
+			if s.noMap != "" { // a question repeats the coverage run that failed
+				return unmutated{}, "no map: " + s.noMap, ""
 			}
 			tree := cycle.Undiffed(files)
 			plain := func(units []lang.Unit) (lang.Result, string) {

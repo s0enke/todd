@@ -16,7 +16,7 @@ import (
 // pass-one helper path (#1791): the units of s's map, or one unit without a
 // map.
 func setByAnswering(l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	units := slices.Clone(s.f.Map.Units)
+	units := slices.Clone(s.cov.Units)
 	if units == nil {
 		units = []lang.Unit{{Package: pkg, Test: "test_add", Elapsed: time.Second}}
 	}

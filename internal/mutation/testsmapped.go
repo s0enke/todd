@@ -7,12 +7,11 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// testsMapped says whether the map's units ran the tests in dirs as they
-// are with the edit (#1389, #1391): else they may not be what the tests run
-// now, as a test that now starts a program. The map is of the root's tree,
-// so only an edit that writes another content to a test file there, or adds
-// one, tells them apart. A map of a tree that has the edit differs from the
-// root's too: not, though it may be.
+// testsMapped is false if the edit changes the content of a test file in
+// dirs, or adds one (#1389, #1391): the package then keeps the key of the
+// whole tree. It compares the file on disk with the edit, and does not ask of
+// which tree the map is. So it is false too where the map is of the tree with
+// the edit (#2127) and shows what the changed test ran.
 func (s Selection) testsMapped(dirs map[string]bool) bool {
 	if !dirs[filepath.Dir(s.f.File)] || s.l.Classify(s.f.File) != lang.Test {
 		return true
