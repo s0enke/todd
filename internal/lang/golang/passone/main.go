@@ -794,6 +794,8 @@ func realRunner(root string) runner {
 			var logs string // this run's own folder; none: no record
 			if l.Overlay != nil {
 				logs, _ = os.MkdirTemp(l.dir, "run-")
+			}
+			if logs != "" {
 				defer func() { _ = os.RemoveAll(logs) }() // a package can have more than a thousand runs
 				env = append(slices.Clip(env), "TODD_READS="+filepath.Join(logs, "r"))
 			}

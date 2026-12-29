@@ -124,6 +124,26 @@ func TestReadsInTheCopyOfTheTree(t *testing.T) {
 	}
 }
 
+// A run whose log folder cannot be made logs nothing (#2068): it leaves no
+// file in the folder of its package, and its mutant has no record.
+func TestReadsWithoutALogFolder(t *testing.T) {
+	t.Setenv("TODD_READS", "")
+	root := recorded(t, `[ -z "$TODD_READS" ] || : >"$TODD_READS.1"
+rm -rf ../.todd-passone/log`)
+	rr := realRunner(root)
+
+	rr.switched(mutant{N: 1, ID: "before", LimitMs: 60000}, "calc")
+	rr.switched(mutant{N: 2, ID: "after", LimitMs: 60000}, "calc")
+
+	got := rr.reads()
+	if got["before"] != nil || got["after"] != nil {
+		t.Errorf("read %+v and %+v, want no record", got["before"], got["after"])
+	}
+	if left, _ := filepath.Glob(filepath.Join(root, "calc", "r.*")); left != nil {
+		t.Errorf("logs in the package: %q", left)
+	}
+}
+
 // The record of a mutant joins its runs (#2068): one per -run pattern, and
 // those in the copy of the tree. One run without a record leaves the mutant
 // without one, whether it came first or last.
