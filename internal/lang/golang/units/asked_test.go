@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -67,26 +68,79 @@ func TestAskedForTheLogWithoutTheSwap(t *testing.T) {
 	}
 }
 
-// Pass one asks the helper what the logs of one run say (#2068): the files
-// relative to the root, by the rules of the coverage map.
+// stdin makes text the standard input of the test.
+func stdin(t *testing.T, text string) {
+	t.Helper()
+	name := filepath.Join(t.TempDir(), "in")
+	if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	was := os.Stdin
+	os.Stdin = file
+	t.Cleanup(func() {
+		os.Stdin = was
+		_ = file.Close()
+	})
+}
+
+// question is one line of the helper's input for the reads of a run.
+func question(t *testing.T, logs, dir, root string) string {
+	t.Helper()
+	b, err := json.Marshal(map[string]string{"Logs": logs, "Dir": dir, "Root": root})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b) + "\n"
+}
+
+// Pass one asks the helper what the logs of its runs say (#2068), one run
+// after the other: the files relative to the root, by the rules of the
+// coverage map.
 func TestAskedForTheReads(t *testing.T) {
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	logs := t.TempDir()
+	logs, second := t.TempDir(), t.TempDir()
 	writeFiles(t, root, map[string]string{"a/a.txt": "x\n", "b/b.txt": "x\n"})
 	writeFiles(t, logs, map[string]string{"r.1": "open a.txt\nopen ../b\n", "r.2": "stat " + root + "/b/b.txt\n"})
+	writeFiles(t, second, map[string]string{"r.1": "open b.txt\n"})
+	stdin(t, question(t, logs, filepath.Join(root, "a"), root)+question(t, second, filepath.Join(root, "b"), root))
 	var out bytes.Buffer
 
-	err = asked([]string{"reads", logs, filepath.Join(root, "a"), root}, &out)
+	err = asked([]string{"reads"}, &out)
 
-	var got *reads
-	if err != nil || json.Unmarshal(out.Bytes(), &got) != nil {
-		t.Fatalf("asked: %v, output %q", err, out.Bytes())
+	var got [2]reads
+	answers := json.NewDecoder(&out)
+	if err != nil || answers.Decode(&got[0]) != nil || answers.Decode(&got[1]) != nil || answers.More() {
+		t.Fatalf("asked: %v, answers %+v, want two", err, got)
 	}
-	if want := (&reads{Files: []string{"a/a.txt"}, Dirs: []string{"b"}, Stats: []string{"b/b.txt"}}); !reflect.DeepEqual(got, want) {
+	want := [2]reads{{Files: []string{"a/a.txt"}, Dirs: []string{"b"}, Stats: []string{"b/b.txt"}}, {Files: []string{"b/b.txt"}}}
+	if !reflect.DeepEqual(got, want) {
 		t.Errorf("read %+v, want %+v", got, want)
+	}
+}
+
+// closed is an output that nobody reads any more.
+type closed struct{}
+
+func (closed) Write([]byte) (int, error) { return 0, os.ErrClosed }
+
+// A question that does not read, or an answer that nobody takes, ends the
+// helper with an error (#2068).
+func TestAskedForTheReadsFails(t *testing.T) {
+	stdin(t, "{\n")
+	var out bytes.Buffer
+	if err := asked([]string{"reads"}, &out); err == nil || out.Len() > 0 {
+		t.Errorf("a broken question: error %v, output %q; want an error alone", err, out.Bytes())
+	}
+	stdin(t, question(t, t.TempDir(), t.TempDir(), t.TempDir()))
+	if err := asked([]string{"reads"}, closed{}); !errors.Is(err, os.ErrClosed) {
+		t.Errorf("an output that is closed: error %v, want it", err)
 	}
 }
 

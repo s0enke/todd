@@ -19,8 +19,9 @@ func TestMainAnswersItsArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	stdin(t, question(t, logs, root, root))
 	args, stdout := os.Args, os.Stdout
-	os.Args, os.Stdout = []string{"units", "reads", logs, root, root}, file
+	os.Args, os.Stdout = []string{"units", "reads"}, file
 
 	main()
 

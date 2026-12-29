@@ -257,6 +257,47 @@ func TestReadsTheHelperCannotTell(t *testing.T) {
 	}
 }
 
+// One process of the helper answers for every run (#2068): a package can have
+// more than a thousand, and a start for each would cost some milliseconds.
+func TestReadsAskOneHelper(t *testing.T) {
+	root := recorded(t, `: >"$TODD_READS.1"`)
+	fixture.WriteFile(t, filepath.Join(root, ".todd-passone", "units", "main.go"), `package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+)
+
+func main() {
+	if os.Args[1] == "log" {
+		fmt.Print("{\"Command\":\"go\",\"Overlay\":{\"a\":\"b\"},\"LostExit\":\"87\"}")
+		return
+	}
+	in := json.NewDecoder(os.Stdin)
+	var asked struct{ Logs, Dir, Root string }
+	for n := 1; in.Decode(&asked) == nil; n++ {
+		logs, _ := os.ReadDir(asked.Logs)
+		dir, _ := filepath.Rel(asked.Root, asked.Dir)
+		fmt.Printf("{\"Files\":[\"%d logs in %s, answer %d\"]}\n", len(logs), dir, n)
+	}
+}
+`)
+	rr := realRunner(root)
+
+	for i, id := range []string{"a", "b", "c"} {
+		rr.switched(mutant{N: i + 1, ID: id, LimitMs: 60000}, "calc")
+	}
+
+	got := rr.reads()
+	for id, want := range map[string]string{"a": "1 logs in calc, answer 1", "b": "1 logs in calc, answer 2", "c": "1 logs in calc, answer 3"} {
+		if !reflect.DeepEqual(got[id], &reads{Files: []string{want}}) {
+			t.Errorf("%s read %+v, want %q", id, got[id], want)
+		}
+	}
+}
+
 // ownBuilds is a root with two mutants that have an overlay of their own, and
 // the working folder. The first makes the package read a data file in init
 // and fails a test, the second survives and lists a folder.
