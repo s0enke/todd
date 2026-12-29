@@ -42,6 +42,17 @@ func (r readsKnown) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	return m, err
 }
 
+// MutantReads says that the runs of each mutant read no file (#2068).
+func (r readsKnown) MutantReads(report []byte) map[string]*lang.Reads {
+	killed, _ := r.ParseMutation(report)
+	survived, _ := r.ParseSurvivors(report)
+	reads := map[string]*lang.Reads{}
+	for _, m := range slices.Concat(killed, survived) {
+		reads[m.ID] = &lang.Reads{}
+	}
+	return reads
+}
+
 // A test-only package's pass one keys the answers of a package on what its
 // tests reach (#1391): a production change outside it keeps them.
 func TestOfTestOnlyPackageKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {

@@ -79,3 +79,18 @@ func (k mapped) Mutation(_ string, funcs []string) ([]string, string) {
 	}
 	return []string{"sh", "-c", `echo "mutation+$2" >> "$1"; printf %s "$3" > report; exit $4`, "sh", k.log, strings.Join(funcs, "+"), report, exit}, "report"
 }
+
+// MutantReads says that the runs of each mutant read nothing (#2068).
+func (k mapped) MutantReads(report []byte) map[string]*lang.Reads { return nothingRead(k, report) }
+
+// nothingRead are the reads of the mutants of report, as l parses it, if no
+// run of them read anything (#2068).
+func nothingRead(l lang.Language, report []byte) map[string]*lang.Reads {
+	killed, _ := l.ParseMutation(report)
+	survived, _ := l.ParseSurvivors(report)
+	reads := map[string]*lang.Reads{}
+	for _, m := range slices.Concat(killed, survived) {
+		reads[m.ID] = &lang.Reads{}
+	}
+	return reads
+}
