@@ -13,10 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-func namedUnits(l lang.Language, c runner.Config, dir string, units []lang.Unit) (named []lang.Unit, problem string) {
-	return runnableUnits(l, c, dir, nil, units)
-}
-
 // runnableUnits are units without those of a package that no file of the tree
 // in dir names (#2201, Q158): its tests cannot run, and its run would read as
 // code that does not build. All of them if the language cannot tell a name.

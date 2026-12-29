@@ -35,7 +35,7 @@ func (n namer) PackagesOf(_ []byte, files []string) (map[string]string, error) {
 
 // todd runs no package that no file of the tree names (#2201, Q158), and
 // lists the tree only for a package run whole.
-func TestNamedUnits(t *testing.T) {
+func TestRunnableUnits(t *testing.T) {
 	app, gen := lang.Unit{Package: "app"}, lang.Unit{Package: "gen"}
 	appTest, genTest := lang.Unit{Package: "app", Test: "TestApp"}, lang.Unit{Package: "gen", Test: "TestGen"}
 	names := map[string]string{"app/a.x": "app"}
@@ -58,7 +58,7 @@ func TestNamedUnits(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(dir, "app/a.x"), "a\n")
 			fixture.WriteFile(t, filepath.Join(dir, "gen/g.x"), "g\n")
 
-			got, problem := namedUnits(c.l, config(), dir, c.units)
+			got, problem := runnableUnits(c.l, config(), dir, nil, c.units)
 
 			if problem != "" || !reflect.DeepEqual(got, c.want) {
 				t.Errorf("got %#v, problem %q; want %#v", got, problem, c.want)
@@ -68,7 +68,7 @@ func TestNamedUnits(t *testing.T) {
 }
 
 // A listing that todd stops at the time limit is a problem too.
-func TestNamedUnitsListingTimesOut(t *testing.T) {
+func TestRunnableUnitsListingTimesOut(t *testing.T) {
 	conf := config()
 	conf.After = func(time.Duration) <-chan time.Time { // the limit fires at once
 		up := make(chan time.Time, 1)
@@ -76,7 +76,7 @@ func TestNamedUnitsListingTimesOut(t *testing.T) {
 		return up
 	}
 
-	got, problem := namedUnits(namer{list: "exec sleep 30"}, conf, t.TempDir(), []lang.Unit{{Package: "app"}})
+	got, problem := runnableUnits(namer{list: "exec sleep 30"}, conf, t.TempDir(), nil, []lang.Unit{{Package: "app"}})
 
 	if !strings.Contains(problem, "timed out true") || got != nil {
 		t.Errorf("units %v, problem %q; want no units and the timeout", got, problem)
@@ -84,10 +84,10 @@ func TestNamedUnitsListingTimesOut(t *testing.T) {
 }
 
 // So is a tree that todd cannot read, before any listing.
-func TestNamedUnitsUnreadableTree(t *testing.T) {
+func TestRunnableUnitsUnreadableTree(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "gone")
 
-	got, problem := namedUnits(namer{list: "true"}, config(), dir, []lang.Unit{{Package: "app"}})
+	got, problem := runnableUnits(namer{list: "true"}, config(), dir, nil, []lang.Unit{{Package: "app"}})
 
 	if !strings.Contains(problem, "no such file or directory") || strings.Contains(problem, "listing") || got != nil {
 		t.Errorf("units %v, problem %q; want no units and the error of the tree", got, problem)
@@ -96,7 +96,7 @@ func TestNamedUnitsUnreadableTree(t *testing.T) {
 
 // A listing that fails is a problem with the command and the message of the
 // tool (Q104).
-func TestNamedUnitsListingFails(t *testing.T) {
+func TestRunnableUnitsListingFails(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		l    namer
@@ -107,7 +107,7 @@ func TestNamedUnitsListingFails(t *testing.T) {
 		{"not readable", namer{list: "echo app", err: errors.New("no JSON")}, []string{"no JSON"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got, problem := namedUnits(c.l, config(), t.TempDir(), []lang.Unit{{Package: "app"}})
+			got, problem := runnableUnits(c.l, config(), t.TempDir(), nil, []lang.Unit{{Package: "app"}})
 
 			for _, want := range append(c.want, c.l.list) {
 				if !strings.Contains(problem, want) {
