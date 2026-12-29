@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
@@ -61,7 +60,7 @@ func TestRunAloneGivesNoVerdictOnToddsOwnFailure(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, err = golang.Go{}.Resolve(queue, map[string][]byte{tc.id: alone})
-		if none := err != nil && strings.Contains(err.Error(), "has no verdict"); none == tc.counts {
+		if (err == nil) != tc.counts {
 			t.Errorf("%s: Resolve says %v on the report %s; want a detection: %v", tc.name, err, alone, tc.counts)
 		}
 	}
