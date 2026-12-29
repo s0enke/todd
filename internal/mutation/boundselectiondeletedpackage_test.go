@@ -1,10 +1,10 @@
 package mutation
 
 import (
+	"maps"
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -13,35 +13,34 @@ import (
 )
 
 // A package that the map does not list has lost its units to a run that broke
-// off, or its tests are deleted (#2128). The tree tells the two apart: the
-// place that the last green had for the package is its dir or its test file.
-func TestBoundSelectionDropsTheLeftOutUnitsOfADeletedPackage(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{
-		"calc.toy":             boundAdd,
-		"far/far_test.toy":     "test_far() {\n\ttrue\n}\n",
-		"bare/notes.txt":       "no test is left here\n",
-		"bare/sub_test.toy/in": "a dir with the name of a test file\n",
-	})
+// off, or its tests are deleted (#2128). Its passing units are named only for
+// the packages that may run them by its place at the last green, so a deleted
+// test is not named for another package.
+func TestBoundSelectionPlacesAPackageThatItsMapLacks(t *testing.T) {
+	own := map[string]string{".": "."}
 	for _, tc := range []struct {
-		name  string
-		place map[string]string
-		want  []string
+		name       string
+		own, green map[string]string
+		pkg        string
+		want       []string
 	}{
-		{"its dir has a test file", map[string]string{"far": "far"}, []string{"test_far"}},
-		{"its test file is there", map[string]string{"far": "far/far_test.toy"}, []string{"test_far"}},
-		{"its dir is gone", map[string]string{"far": "gone"}, []string{}},
-		{"its dir has no test file", map[string]string{"far": "bare"}, []string{}},
-		{"its test file is gone", map[string]string{"far": "far/gone_test.toy"}, []string{}},
-		{"its place is unknown", nil, []string{"test_far"}},
+		{"another package", own, map[string]string{".": ".", "far": "far"}, ".", []string{}},
+		{"its own place", own, map[string]string{".": ".", "far": "far"}, "far", []string{"test_far"}},
+		{"no map knows its place", own, map[string]string{".": "."}, ".", []string{"test_far"}},
+		{"the map of the tree knows its place too", map[string]string{".": ".", "far": "far"}, map[string]string{"far": "."}, ".", []string{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			port := &testruntest.Maps{A: testrun.MapA{Map: boundMap(boundUnit("test_add", 1, 3))}}
-			f := SelectionFacts{Passing: []lang.UnitID{}, LeftOut: []lang.UnitID{{"far", "test_far"}}, LeftOutIn: tc.place}
+			before := maps.Clone(tc.green)
+			port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: tc.own}}}
+			f := SelectionFacts{Passing: []lang.UnitID{{"far", "test_far"}}, LastGreen: lang.CoverageMap{Packages: tc.green}}
 
-			got := BoundSelection(port, toy.Toy{}, runner.Config{}, root, nil, f).For(".", nil)
+			got := BoundSelection(port, toy.Toy{}, runner.Config{}, t.TempDir(), nil, f).For(tc.pkg, nil)
 
 			if got.Tests == nil || !slices.Equal(got.Tests, tc.want) {
 				t.Errorf("tests %#v, want %q", got.Tests, tc.want)
+			}
+			if !maps.Equal(tc.green, before) {
+				t.Errorf("the last green's packages are %v now, want %v", tc.green, before)
 			}
 		})
 	}
