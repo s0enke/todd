@@ -229,11 +229,8 @@ func TestAnAdapterWithoutReadsOfMutantsKeepsTheKeyOfTheTree(t *testing.T) {
 		t.Fatal("the adapter gives reads of mutants")
 	}
 
-	first := r.check(t, l)
-	slices.Sort(first)
-
-	if want := []string{"miss reach add", "miss reach mul", "not used add " + readsAdd + " no record", "not used mul " + readsMul + " no record"}; !slices.Equal(first, want) {
-		t.Errorf("first check: %q, want %q", first, want)
+	if got, want := r.check(t, l), []string{"miss reach add", "miss reach mul", "not used add " + readsAdd + " no record", "not used mul " + readsMul + " no record"}; !slices.Equal(got, want) {
+		t.Errorf("first check: %q, want %q", got, want)
 	}
 	if got, want := r.check(t, l), []string{"hit tree add", "hit tree mul"}; !slices.Equal(got, want) {
 		t.Errorf("the same tree: %q, want %q", got, want)
