@@ -275,8 +275,8 @@ func (sc Scenario) validate(id string) error {
 		return fmt.Errorf("%s: record %q, want real, none or stale", id, sc.Record)
 	}
 	for i, s := range sc.Steps {
-		if (s.Kind == "commit" || s.Kind == "outside") && s.Expect+s.Cause+s.After != "" {
-			return fmt.Errorf("%s: step %d: %s: want no expect, cause or after, it gets no verdict", id, i+1, s.Kind)
+		if (s.Kind == "commit" || s.Kind == "outside") && (s.Expect+s.Cause+s.After != "" || s.Start != nil) {
+			return fmt.Errorf("%s: step %d: %s: want no expect, cause, after or start, it gets no verdict", id, i+1, s.Kind)
 		}
 		if s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
 			return fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)

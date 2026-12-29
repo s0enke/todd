@@ -35,6 +35,9 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	return judgeCode(vcs, l, c, root, file, content, raw)
 }
 
+// judgeCode is the verdict on an edit that sets file, a code file of the kind
+// raw by its name, to content. The early allows run no test, or only the ones
+// that they need. A test edit and a production edit then have their own gates.
 func judgeCode(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, raw lang.Kind) judge.Verdict {
 	if cycle.CodeUnchangedBy(l, root, file, content) {
 		return judge.Allow("code-unchanged")

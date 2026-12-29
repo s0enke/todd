@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -45,10 +46,14 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	if r, ok := base.Load(root); ok {
 		seen, saw := covcache.Read[map[string]string](root, seenFile)
 		// An edit of a file that the listing leaves out is in the seen tree
-		// (After): it is no change while the file on disk is as todd saw it.
+		// (After): it is no change while the file on disk is as todd saw it. A
+		// file that .toddignore hides now is one: todd runs other tests.
 		maps.DeleteFunc(seen, func(f, hash string) bool {
+			if now[f] != "" || toddignore.Hides(vcs, root, f) {
+				return false
+			}
 			b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-			return now[f] == "" && err == nil && covcache.FileHash(b) == hash
+			return err == nil && covcache.FileHash(b) == hash
 		})
 		if saw && maps.Equal(now, seen) || maps.Equal(now, onlyCode(l, r.Files)) {
 			return judge.State{}, false, ""
