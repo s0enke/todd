@@ -1205,12 +1205,20 @@ func PassTwo(vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, 
 // keep accepts that each package's own tests do not detect, in the
 // mutation run of s's choice of tests for it (#1362), with mutated set
 // (files and what the run needs). A package whose choice runs no test runs
-// none: its mutants are listed with s's language's listing, and all
-// survive (#1236).
+// none: its mutants are listed with s's language's listing, and all survive
+// (#1236). Of a package that has no test, the helper also type-checks the
+// listed mutants, and those that compile survive (#2130, setByCheck); if it
+// cannot tell, the package runs as any other.
 func PassOneBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
 	return passOneIn(targets, slots, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
 		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
+		if po, ok := s.checker(l, c, pkg); ok {
+			set, told, problem := setByCheck(vcs, l, po, s, c, root, pkg, mutated, names)
+			if told || problem != "" {
+				return set, problem
+			}
+		}
 		if !s.choosesNone(pkg, names) {
 			return SetBy(vcs, l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
 		}

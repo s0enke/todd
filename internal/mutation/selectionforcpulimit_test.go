@@ -43,7 +43,10 @@ func TestSelectionForCPULimit(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: row.units}
-			files := map[string]string{row.facts.File: row.facts.Content}
+			var files map[string]string // none in a row without an edit
+			if row.facts.File != "" {
+				files = map[string]string{row.facts.File: row.facts.Content}
+			}
 			s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: time.Hour}, root, files, row.facts)
 
 			if got := s.For(".", row.funcs).CPULimit; got != row.want {

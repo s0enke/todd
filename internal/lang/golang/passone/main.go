@@ -728,6 +728,8 @@ type config struct {
 	// Reruns is runner.reruns: what becomes of a mutant that timed out in
 	// the queue (#1427).
 	Reruns string
+	// CheckOnly: type-check the mutants, build and run none (#2130).
+	CheckOnly bool
 }
 
 // load reads JSON todd wrote into v; a missing file reads as empty, so the
@@ -942,8 +944,15 @@ func realRunner(root string) runner {
 	}
 }
 
-// runnerFor wires run's steps to the toolchain for cfg.
+// runnerFor wires run's steps to the toolchain for cfg. In a run that only
+// checks (#2130), each mutant that the type check leaves escapes.
 func runnerFor(root string, cfg config) runner {
+	if cfg.CheckOnly {
+		return runner{
+			typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) { return typeCheckOwn(root, pkg, plan) },
+			mutant:    func(mutant, entry, string) string { return "escaped" },
+		}
+	}
 	rr := realRunner(root)
 	rr.reruns = cfg.Reruns
 	return rr

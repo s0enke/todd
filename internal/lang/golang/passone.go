@@ -194,6 +194,7 @@ type passOne struct {
 	cpu     time.Duration     // the run's CPU limit (#1439), zero: none
 	cpuOf   []time.Duration   // each mutant's own CPU limit (#1439), zero: cpu
 	reruns  string            // lang.PassOneRun's Reruns (#1427)
+	check   bool              // lang.PassOneRun's CheckOnly (#2130)
 }
 
 // PassOneFor builds the pass-one helper from run (#1118): its mutants from
@@ -207,7 +208,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	mutants, _ := g.ParseMutation(run.Listing)
 	var r struct{ Killed []json.RawMessage }
 	_ = json.Unmarshal(run.Listing, &r)
-	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, mutated: run.Mutated, cpu: run.CPULimit, reruns: run.Reruns}
+	p := passOne{Language: g, mutants: mutants, entries: r.Killed, tests: run.Tests, limit: run.Limit, mutated: run.Mutated, cpu: run.CPULimit, reruns: run.Reruns, check: run.CheckOnly}
 	for _, pm := range run.Mutants {
 		var e entry
 		e.Mutator.MutatorName, e.Mutator.OriginalFilePath, e.Mutator.OriginalStartLine = pm.Mutant.Mutator, pm.Mutant.File, pm.Mutant.Line
@@ -298,10 +299,11 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		procs = 1 // a rerun alone: nothing beside it (Q77, #1427)
 	}
 	cfg, _ := json.Marshal(struct {
-		Pkg     string
-		Workers int
-		Reruns  string // what becomes of a wall timeout (#1427)
-	}{pkg, procs, p.reruns})
+		Pkg       string
+		Workers   int
+		Reruns    string // what becomes of a wall timeout (#1427)
+		CheckOnly bool
+	}{pkg, procs, p.reruns, p.check})
 	tests := p.testsOf
 	if tests == nil {
 		for range p.mutants {

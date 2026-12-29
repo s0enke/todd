@@ -110,13 +110,16 @@ func (a answer) fresh(now map[string]string) []string {
 // tests are what s's run of it runs, so a test edit elsewhere
 // keeps them. The whole package, an adapter without test ids or a test
 // file of the package that does not parse runs as PassOneBy, as does a
-// package whose choice runs no test (#1236): nothing runs to store. The
-// packages run in pass one's slots (#1427), their mutants kept in package
-// order.
+// package whose choice runs no test (#1236) or that has none (#2130): nothing
+// runs to store. The packages run in pass one's slots (#1427), their mutants
+// kept in package order.
 func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
 	return passOneMappedIn(vcs, targets, l, slots, c, root, mutated, mappedRuns{
-		none: s.choosesNone,
+		none: func(pkg string, names []string) bool {
+			_, checks := s.checker(l, c, pkg)
+			return checks || s.choosesNone(pkg, names)
+		},
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids map[string]string, production map[string]string) ([]lang.Mutant, string) {
 			partial := func(sp spared, known func([]byte), parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
 				return setBySparing(sp, known, runner.Maps(vcs, l, c), vcs, l, s, c, parse, root, pkg, mutated, miss)

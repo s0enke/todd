@@ -16,11 +16,11 @@ import (
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
-// The map says what the tests run only for the tests it was made on
-// (#1389): a test file in the package's dir or its reach's that the edit
-// changes or adds keeps the whole tree's key, as such a test may start a
-// program outside the reach.
-func TestPassOneMappedByKeysTestsNewerThanTheMapOnTheWholeTree(t *testing.T) {
+// A test file that the edit changes or adds, in the dir of the package or in
+// a dir of its reach, keeps the key of the whole tree (#1389). The check
+// compares the edit with the file on disk, and does not ask of which tree the
+// map is (#2184).
+func TestPassOneMappedByKeysATestFileThatTheEditChangesOnTheWholeTree(t *testing.T) {
 	calcTest := ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n"
 	inCalc, inLib := map[string]bool{"calc": true}, map[string]bool{"calc": true, "lib": true}
 	for _, tc := range []struct {

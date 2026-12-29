@@ -20,6 +20,11 @@ import "time"
 // CPULimit is the CPU time a mutant's run may burn, from its tests' CPU
 // times in the coverage map (#1439). Core gives one for each run (#1791):
 // the helper measures none.
+//
+// CheckOnly: no test of the package can detect a mutant (#2130), so the helper
+// builds and runs none. The mutants that do not compile are its removed ones,
+// all others survive. If it cannot tell which do not compile, the
+// TypeCheckProblem of its stats says why.
 type PassOneRun struct {
 	Listing  []byte
 	Tests    []string
@@ -28,6 +33,8 @@ type PassOneRun struct {
 	Mutants  []PassOneMutant
 	Mutated  map[string]string
 	Reruns   string // "": the helper reruns a wall timeout alone itself; "defer": todd does, after every package; "alone": this run is that rerun (#1427)
+
+	CheckOnly bool
 }
 
 // PassOneMutant is a mutant of a pass-one run with the tests it runs against
