@@ -272,6 +272,11 @@ p's own tests stay the same and p's stored answers are asked for again: a
 stale answer makes that test test-added. Toy keeps no answers, so
 TestStoredAnswersEqualRecomputed plays the steps with a toy that does.
 
+In `mutant-reads-another-file`, only a mutant of p reads the file (#2068).
+Toy has no record of what its mutant runs read, and the toy that keeps
+answers claims that they read nothing. So its answer is stale here, and
+TestStoredAnswersOfAMutantRecordThatLiesDiffer plays this scenario instead.
+
 ## Commit steps
 
 `commit/`.

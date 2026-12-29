@@ -55,8 +55,7 @@ func TestPassOneMappedRunsTwoPackagesAtOnce(t *testing.T) {
 	f := &inFlight{}
 	targets := map[string]cycle.Target{"a": {Whole: true}, "b": {Whole: true}, "c": {Whole: true}}
 	r := mappedRuns{
-		none:  func(string, []string) bool { return false },
-		reach: func(string) map[string]bool { return nil },
+		none: func(string, []string) bool { return false },
 		mapped: func(*outcomes.Check, string, []string, map[string]string, map[string]string) ([]lang.Mutant, string) {
 			return nil, ""
 		},

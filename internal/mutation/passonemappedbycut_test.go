@@ -36,6 +36,11 @@ func (l cutAlonePassOne) PassOneFor(run lang.PassOneRun) lang.Language {
 	return countedRun{l.waitingPassOne.PassOneFor(run), l.ran}
 }
 
+// MutantReads says that the runs of each mutant read nothing (#2068).
+func (l cutAlonePassOne) MutantReads(report []byte) map[string]*lang.Reads {
+	return nothingRead(l, report)
+}
+
 // countedRun keeps the functions of each of its runs in ran.
 type countedRun struct {
 	lang.Language
