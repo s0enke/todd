@@ -15,10 +15,11 @@ import (
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
-// The check of a package without tests (#2130) reads no test file. An edit of a test file of another package keeps the stored report: neither the
-// listing nor the helper runs again. An edit of a production file does not
-// keep it, nor does one of a plain file of a testing helper (Q104): that file
-// is test code, but the type check can read it.
+// The check of a package without tests (#2130) reads no test file. An edit of
+// a test file of another package keeps the stored report: neither the listing
+// nor the helper runs again. An edit of a production file does not keep it. An
+// edit of a plain file of a testing helper (Q104) does not keep it either:
+// that file is test code, but the type check can read it.
 func TestPassOneCheckOfAPackageWithoutTestsIsStoredByItsProductionCode(t *testing.T) {
 	const (
 		testEdit       = ". ./calc/calc.toy\ntest_e2e() {\n\t[ \"$(add 2 2)\" = 4 ]\n}\n"
@@ -36,15 +37,15 @@ func TestPassOneCheckOfAPackageWithoutTestsIsStoredByItsProductionCode(t *testin
 		"a production file in the tree":        {disk: map[string]string{"calc/calc.toy": productionEdit}, runs: 2},
 		"a production file in the run's files": {files: map[string]string{"calc/calc.toy": productionEdit}, runs: 2},
 		"a production file of another package": {disk: map[string]string{"util/util.toy": utilEdit}, runs: 2},
-		"a helper's file in the tree":         {helpers: []string{"util"}, disk: map[string]string{"util/util.toy": utilEdit}, runs: 2},
-		"a helper's file in the run's files":  {helpers: []string{"util"}, files: map[string]string{"util/util.toy": utilEdit}, runs: 2},
+		"a helper's file in the tree":          {helpers: []string{"util"}, disk: map[string]string{"util/util.toy": utilEdit}, runs: 2},
+		"a helper's file in the run's files":   {helpers: []string{"util"}, files: map[string]string{"util/util.toy": utilEdit}, runs: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := checkingRoot(t)
 			listed := filepath.Join(t.TempDir(), "listed")
 			var runs []lang.PassOneRun
 			judged, _ := toy.Toy{}.WithTestPackages(c.helpers).(toy.Toy)
-			l := checking{ided: ided{fingerprinted{judged}}, runs: &runs, list:"echo listed >> '" + listed + `'; printf 'killed calc/calc.toy 2 \tx=$1\n' > report`}
+			l := checking{ided: ided{fingerprinted{judged}}, runs: &runs, list: "echo listed >> '" + listed + `'; printf 'killed calc/calc.toy 2 \tx=$1\n' > report`}
 			cfg := checkingConfig(t, l, root)
 			check := func(files map[string]string) {
 				t.Helper()

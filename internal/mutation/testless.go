@@ -57,12 +57,19 @@ func (s Selection) checker(l lang.Language, c runner.Config, pkg string) (lang.P
 // no test (#2130): the mutants of s's listing that compile, by the type check
 // of po's helper. No mutant is built and no test runs. told is false if the
 // check cannot tell which mutants compile; the package then needs a run. A
-// stored report needs neither the listing nor the helper. Its key holds no
-// test file: both read only production code, and testless is asked again on
-// each check.
+// stored report needs neither the listing nor the helper. Its key leaves out
+// only the files that are test code by their raw kind, which neither of them
+// reads; testless is asked again on each check. The detection map also leaves
+// out the code of test-only packages, because its answers hold test ids that
+// cover this code (testOnlyShapes); this report has no such ids, and the type
+// check can read this code (Q104).
 func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c runner.Config, root, pkg string, files map[string]string, funcs []string) (set map[lang.Mutant]bool, told bool, problem string) {
 	ls := s.listing(l)
-	test := func(path string) bool { return l.Classify(path) == lang.Test }
+	raw := l
+	if t, ok := l.(lang.TestPackager); ok {
+		raw = t.WithTestPackages(nil)
+	}
+	test := func(path string) bool { return raw.Classify(path) == lang.Test }
 	oc := c.Outcomes.Start(vcs, c).Production(test)
 	production := maps.Clone(files)
 	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
