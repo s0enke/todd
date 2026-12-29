@@ -63,6 +63,9 @@ type Step struct {
 	// run gives the dir, so a package that it does not list (in Go, a nested
 	// module that the root imports) fits no value. Empty: none to check.
 	Runs string
+	// Start says whether todd makes a start before it judges the step
+	// (#1700); nil: none to check.
+	Start *bool
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
 	// CheckpointCauses. Empty: the checkpoint gives Cause.
