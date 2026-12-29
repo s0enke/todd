@@ -484,6 +484,7 @@ func TestStartLine(t *testing.T) {
 		t.Errorf("ms %v, want the start's time", lines[0]["ms"])
 	}
 	delete(lines[0], "ms")
+	delete(lines[0], "saved") // TestStartLineSaysWhetherItSaved
 	if want := (map[string]any{"level": "INFO", "msg": "start", "result": "red", "cause": "no record", "units": 2.0}); !reflect.DeepEqual(lines[0], want) {
 		t.Errorf("line %v, want %v", lines[0], want)
 	}

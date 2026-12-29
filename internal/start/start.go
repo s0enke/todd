@@ -71,10 +71,11 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	if a.Problem == "" {
 		own = &covcache.Cache{Tree: tree, Map: a.Map}
 	}
-	if base.SaveStart(vcs, l, c, root, c.Read, own) { // else an older record may be there: the next check starts again
+	saved := base.SaveStart(vcs, l, c, root, c.Read, own)
+	if saved { // else an older record may be there: the next check starts again
 		_ = covcache.Write(root, seenFile, now) // not saved: the record is of this tree too
 	}
-	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", ran, "ms", time.Since(begin).Milliseconds())
+	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", ran, "saved", saved, "ms", time.Since(begin).Milliseconds())
 	return s, true, ""
 }
 
