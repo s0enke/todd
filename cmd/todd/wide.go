@@ -31,6 +31,9 @@ func allowHint(kind lang.Kind, v judge.Verdict, log []byte) string {
 	if v.Cause == "committed-content" { // what the check said, and the last green stays (#1575)
 		s += "\ntodd: " + v.Reason
 	}
+	if v.Start != "" {
+		s += "\n" + judge.StartLine(v.Start)
+	}
 	if h := wideHint(v, log); h != "" {
 		s += "\n" + h
 	}
