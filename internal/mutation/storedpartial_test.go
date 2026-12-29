@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // sparing is a waitingPassOne that names the test that caught a mutant. Its
@@ -142,7 +143,8 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 			cut = "never"
 		}
 		l := sparing{caught: p.caught, omitted: p.omitted, slow: p.slow, cut: cut, runs: &made}
-		facts := SelectionFacts{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}
+		cov, passing := p.mapped()
+		facts := SelectionFacts{Passing: passing}
 		files := map[string]string{}
 		if p.tests != "" {
 			files["calc_test.toy"] = p.tests
@@ -150,10 +152,9 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 				facts.File, facts.Content = "calc_test.toy", p.tests
 			}
 		}
-		facts = p.mapped(facts)
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}
-		left, problem := PassOneMappedBy(git.Adapter{}, targets, l, NewSelection(l, c, root, facts), c, root, files, func(lang.Mutant) bool { return true })
+		left, problem := PassOneMappedBy(git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool { return true })
 		if (problem != "") != (p.cut != "") {
 			t.Fatalf("problem %q; want one: %v", problem, p.cut != "")
 		}
@@ -167,8 +168,10 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 	return runs, survivors, sparedLines(t, c.Metrics)
 }
 
-// mapped is facts with the units of p's tests in the map.
-func (p sparePass) mapped(facts SelectionFacts) SelectionFacts {
+// mapped is the map with the units of p's tests, and the units that pass;
+// nil: every one.
+func (p sparePass) mapped() (cov lang.CoverageMap, passing []lang.UnitID) {
+	cov.Packages = map[string]string{".": "."}
 	ran := map[string][]int{"test_add": {2, 3}, "test_more": {2, 3}, "test_sub": {6}}
 	if strings.Contains(p.tests, "test_new") {
 		ran["test_new"] = []int{2, 3}
@@ -182,7 +185,7 @@ func (p sparePass) mapped(facts SelectionFacts) SelectionFacts {
 			continue
 		}
 		if p.oldMap {
-			facts.Passing = append(facts.Passing, lang.UnitID{".", name})
+			passing = append(passing, lang.UnitID{".", name})
 			if name == "test_new" {
 				continue
 			}
@@ -193,9 +196,9 @@ func (p sparePass) mapped(facts SelectionFacts) SelectionFacts {
 				u.Ran = append(u.Ran, lang.Block{File: "calc.toy", From: line, To: line})
 			}
 		}
-		facts.Map.Units = append(facts.Map.Units, u)
+		cov.Units = append(cov.Units, u)
 	}
-	return facts
+	return cov, passing
 }
 
 // After a test edit only the mutants that need it run (#2135): one that a

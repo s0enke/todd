@@ -40,16 +40,16 @@ func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 	}
 	usable := of(lang.Unit{Package: ".", Test: "test_add", Elapsed: time.Second, CPU: time.Second})
 	for _, tc := range []struct {
-		name   string
-		facts  SelectionFacts
-		answer testrun.MapA
-		asked  int
-		why    string
+		name    string
+		problem string // the selection's; "": none
+		answer  testrun.MapA
+		asked   int
+		why     string
 	}{
-		{"the port has a problem", SelectionFacts{}, testrun.MapA{Problem: "exit 1"}, 1, "no map: exit 1"},
-		{"the selection has a map problem", SelectionFacts{MapProblem: "exit 2"}, usable, 0, "no map: exit 2"},
-		{"no unit of the package", SelectionFacts{}, of(), 2, "no test of . in the answer"},
-		{"a test has no CPU time", SelectionFacts{}, of(lang.Unit{Package: ".", Test: "test_add", Elapsed: time.Second}), 2, "a test has no CPU time in the answer"},
+		{"the port has a problem", "", testrun.MapA{Problem: "exit 1"}, 1, "no map: exit 1"},
+		{"the selection has a map problem", "exit 2", usable, 0, "no map: exit 2"},
+		{"no unit of the package", "", of(), 2, "no test of . in the answer"},
+		{"a test has no CPU time", "", of(lang.Unit{Package: ".", Test: "test_add", Elapsed: time.Second}), 2, "a test has no CPU time in the answer"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -57,16 +57,17 @@ func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 			l := newFallingBack(dir, &runs)
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir(), Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-			set := func(port *testruntest.Maps, f SelectionFacts, want string) {
+			set := func(port *testruntest.Maps, mapProblem, want string) {
 				t.Helper()
-				got, problem := setByAsking(nil, port, git.Adapter{}, l, NewSelection(l, c, root, f), c, parseStatus("e"), root, ".", nil, nil)
+				s := BoundSelection(&testruntest.Maps{A: testrun.MapA{Problem: mapProblem}}, l, c, root, nil, SelectionFacts{})
+				got, problem := setByAsking(nil, port, git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, nil)
 				if problem != "" || !reflect.DeepEqual(setIDs(got), []string{want}) {
 					t.Errorf("set %v, problem %q; want %s and none", setIDs(got), problem, want)
 				}
 			}
 			port := &testruntest.Maps{A: tc.answer}
 
-			set(port, tc.facts, "w1")
+			set(port, tc.problem, "w1")
 
 			b, _ := os.ReadFile(filepath.Join(dir, "log"))
 			if len(port.Asked) != tc.asked || len(runs) != 0 || !prepareRan(b) {
@@ -77,13 +78,13 @@ func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 				t.Errorf("pass 1 run lines %v; want one of the wrapper, why %q", lines, tc.why)
 			}
 
-			set(&testruntest.Maps{A: usable}, SelectionFacts{}, "e1")
+			set(&testruntest.Maps{A: usable}, "", "e1")
 			if len(runs) != 1 {
 				t.Errorf("helper runs %+v; want one, as the stored report is the wrapper's", runs)
 			}
 
 			again := &testruntest.Maps{A: tc.answer}
-			set(again, tc.facts, "e1")
+			set(again, tc.problem, "e1")
 			if len(again.Asked) != 0 || len(runs) != 1 {
 				t.Errorf("asked %+v, helper runs %+v; want the helper's stored report", again.Asked, runs)
 			}

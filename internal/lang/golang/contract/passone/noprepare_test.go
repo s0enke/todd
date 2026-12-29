@@ -35,11 +35,11 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 	}
 	for _, tc := range []struct {
 		name  string
-		facts mutation.SelectionFacts
+		cov   lang.CoverageMap
 		funcs []string
 	}{
-		{"whole package", mutation.SelectionFacts{}, nil},
-		{"selected tests", mutation.SelectionFacts{Map: a.Map}, []string{"Add"}},
+		{"whole package", lang.CoverageMap{}, nil},
+		{"selected tests", a.Map, []string{"Add"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -58,7 +58,7 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 					}
 					return l.ParseSurvivors(b)
 				}
-				survived, problem := mutation.SetBy(git.Adapter{}, l, mutation.NewSelection(l, c, root, tc.facts), c, parse, root, "calc", nil, tc.funcs)
+				survived, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(tc.cov), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, tc.funcs)
 				if problem != "" {
 					t.Fatal(problem)
 				}

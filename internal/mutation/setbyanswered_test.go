@@ -47,6 +47,7 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 	asked := []testrun.MapQ{{Root: root, Files: tree}}
 	for _, tc := range []struct {
 		name   string
+		cov    lang.CoverageMap
 		facts  SelectionFacts
 		answer testrun.MapA
 		asked  []testrun.MapQ
@@ -54,9 +55,9 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 		limit  time.Duration
 		cpu    time.Duration
 	}{
-		{"every test passes", SelectionFacts{}, testrun.MapA{Map: of(add, sub)}, asked, nil, 24 * time.Second, 16 * time.Second},
-		{"a removal step beside a red test", SelectionFacts{Map: of(add, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
-		{"the selection has no CPU time", SelectionFacts{Map: of(noCPU, red), Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
+		{"every test passes", lang.CoverageMap{}, SelectionFacts{}, testrun.MapA{Map: of(add, sub)}, asked, nil, 24 * time.Second, 16 * time.Second},
+		{"a removal step beside a red test", of(add, red), SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
+		{"the selection has no CPU time", of(noCPU, red), SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}}, testrun.MapA{Map: of(add, red)}, asked, []string{"test_add"}, 16 * time.Second, 12 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -68,7 +69,7 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
 			port := &testruntest.Maps{A: tc.answer}
 
-			set, problem := setByAsking(nil, port, git.Adapter{}, l, NewSelection(l, c, root, tc.facts), c, parseStatus("e"), root, ".", tree, nil)
+			set, problem := setByAsking(nil, port, git.Adapter{}, l, BoundSelection(testruntest.MapOf(tc.cov), l, c, root, tree, tc.facts), c, parseStatus("e"), root, ".", tree, nil)
 
 			wantE1AndT1(t, problem, set)
 			if !reflect.DeepEqual(port.Asked, tc.asked) {

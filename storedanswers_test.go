@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // storedToy is toy with a fingerprint and test ids, so the detection map
@@ -213,7 +214,7 @@ func undetected(t *testing.T, l lang.Language, facts, c runner.Config, dir strin
 		}
 	}
 	reach, built := mutation.ListReachBuiltBy(gitAdapter, l, facts, dir, file, content, slices.Collect(maps.Keys(targets)))
-	sel := mutation.NewSelection(l, c, dir, mutation.SelectionFacts{Map: cov, Passing: passing, Reach: reach, Built: built})
+	sel := mutation.BoundSelection(testruntest.MapOf(cov), l, c, dir, nil, mutation.SelectionFacts{Passing: passing, Reach: reach, Built: built})
 	ms, problem := mutation.PassOneMappedBy(gitAdapter, targets, l, sel, c, dir, nil, func(lang.Mutant) bool { return true })
 	if problem != "" {
 		t.Fatal(problem)
