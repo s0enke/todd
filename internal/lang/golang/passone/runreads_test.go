@@ -58,7 +58,7 @@ func TestReadsOfAMutantRun(t *testing.T) {
 		{"a signal", log + "kill -KILL $$", "errored", nil},
 		{"no log", "exit 0", "escaped", nil},
 		{"a lost line", log + `mkdir "$TODD_READS.1.lost"`, "escaped", nil},
-		{"a loss without a sign", log + "exit 87", "errored", nil},
+		{"a loss without a sign", log + "exit 87", "untold", nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rr := realRunner(recorded(t, "", tc.body))
@@ -223,19 +223,23 @@ func TestReadsOfOwnBuilds(t *testing.T) {
 }
 
 // A build of its own that todd could not do tells nothing of the mutant
-// (#2068): errored, so todd runs the mutant itself. A mutant that does not
-// compile is skipped.
+// (#2068): untold. A mutant that does not compile is skipped. Both hold with
+// the swapped log and, if the units helper does not build, without it.
 func TestOwnBuildThatToddCouldNotDo(t *testing.T) {
-	root := ownBuilds(t, "")
-	fixture.WriteFile(t, filepath.Join(root, ".todd-passone", "overlays", "1.json"), "{")
-	fixture.WriteFile(t, filepath.Join(root, ".todd-passone", "overlays", "2.go"), "package calc\n\nfunc Add(a, b int) int { return nothing }\n")
-	rr := realRunner(root)
+	for name, src := range map[string]string{"with the log": "", "without the helper": "package main\n\nfunc main() {"} {
+		t.Run(name, func(t *testing.T) {
+			root := ownBuilds(t, src)
+			fixture.WriteFile(t, filepath.Join(root, ".todd-passone", "overlays", "1.json"), "{")
+			fixture.WriteFile(t, filepath.Join(root, ".todd-passone", "overlays", "2.go"), "package calc\n\nfunc Add(a, b int) int { return nothing }\n")
+			rr := realRunner(root)
 
-	torn := rr.mutant(mutant{N: 1, ID: "torn", LimitMs: 60000}, nil, "calc")
-	broken := rr.mutant(mutant{N: 2, ID: "broken", LimitMs: 60000}, nil, "calc")
+			torn := rr.mutant(mutant{N: 1, ID: "torn", LimitMs: 60000}, nil, "calc")
+			broken := rr.mutant(mutant{N: 2, ID: "broken", LimitMs: 60000}, nil, "calc")
 
-	if torn != "errored" || broken != "skipped" {
-		t.Errorf("%s with a torn overlay, %s with a mutant that does not compile; want errored, skipped", torn, broken)
+			if torn != "untold" || broken != "skipped" {
+				t.Errorf("%s with a torn overlay, %s with a mutant that does not compile; want untold, skipped", torn, broken)
+			}
+		})
 	}
 }
 
