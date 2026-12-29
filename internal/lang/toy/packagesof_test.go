@@ -44,6 +44,21 @@ func TestPackagesOf(t *testing.T) {
 	}
 }
 
+// The listing keeps the spelling of a sourced path; the asked files have the
+// clean one, and so do the files that source others.
+func TestPackagesOfAnUncleanSourcedPath(t *testing.T) {
+	stdout := []byte("built\tapp/app.toy\n" +
+		"sources\tapp/app.toy\tgen/./one.toy\n" +
+		"sources\tgen/one.toy\tapp/../gen/two.toy\n")
+	want := map[string]string{"gen/one.toy": "app", "gen/two.toy": "app"}
+
+	got, err := Toy{}.PackagesOf(stdout, []string{"gen/one.toy", "gen/two.toy"})
+
+	if err != nil || !maps.Equal(got, want) {
+		t.Errorf("PackagesOf = %v, %v; want %v", got, err, want)
+	}
+}
+
 // Only the asked files are in the answer.
 func TestPackagesOfOnlyTheAskedFiles(t *testing.T) {
 	got, err := Toy{}.PackagesOf([]byte("built\ta.toy\nbuilt\tb.toy\n"), []string{"a.toy"})

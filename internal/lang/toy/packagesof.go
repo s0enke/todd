@@ -11,15 +11,16 @@ import (
 // file they cannot run is absent (#2201). A build-ignored file that a built
 // file sources, also through other ignored files, is present: its package is
 // that of the first built file, in sorted order, that sources it. A limit:
-// the listing has only a source line that starts its line, so an ignored
-// file that is sourced only inside a function is absent.
+// the listing has a source line only if it is ". ./<path>.toy" with nothing
+// before or after it, so an ignored file that is sourced only by another
+// line, for example an indented one, is absent.
 func (Toy) PackagesOf(stdout []byte, files []string) (map[string]string, error) {
 	packages, sources := map[string]string{}, map[string][]string{}
 	var built []string
 	for line := range strings.Lines(string(stdout)) {
 		switch fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t"); len(fields) {
 		case 3: // sources file path
-			sources[fields[1]] = append(sources[fields[1]], fields[2])
+			sources[fields[1]] = append(sources[fields[1]], filepath.Clean(fields[2]))
 		default: // a test file, or built file
 			f := fields[len(fields)-1]
 			built = append(built, f)
