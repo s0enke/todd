@@ -45,7 +45,7 @@ func TestChildTreeOutside(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	problem, _ := childTree(readLog{}, root, treeOf(root), filepath.Join(root, "bin"), "calc", nil)
+	problem, _ := childTree(root, treeOf(root), filepath.Join(root, "bin"), "calc", nil)
 
 	if !strings.Contains(problem, "calc/calc.go lies outside the copy of the tree") {
 		t.Errorf("problem %q; want calc/calc.go outside the copy", problem)
