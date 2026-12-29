@@ -23,7 +23,7 @@ func TestRealOneBuildViewed(t *testing.T) {
 	t.Chdir(root)
 
 	fell, out, views := oneBuildViewed(root, "calc", []mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}}, func(overlay, out string) string {
-		return build("calc", overlay, out)
+		return readLog{}.build("", "calc", overlay, out)
 	}, func(overlay string) map[string][]int {
 		lines := map[string][]int{}
 		for file, found := range vetFindings("calc", overlay) {

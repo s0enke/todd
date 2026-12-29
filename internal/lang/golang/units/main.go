@@ -10,6 +10,13 @@
 // If .todd-units/unseen is there, todd has not run this tree: a package that
 // does not build, needed by a test or not, is then the whole answer,
 // {"NoBuild": "<package>"} (#2059).
+//
+// The pass-one helper asks it two more things, answered as JSON (#2068):
+//
+//	units log <dir>                  how to build test binaries that log what
+//	                                 they read, with the swapped file in dir
+//	units reads <logs> <dir> <root>  what the logs in the folder logs of a run
+//	                                 in dir say was read of the module at root
 package main
 
 import (
@@ -68,8 +75,25 @@ func main() {
 	}
 }
 
-// asked does what the arguments ask for.
-func asked(args []string, _ io.Writer) error {
+// asked does what the arguments ask for: a run of the units, or one of pass
+// one's questions (#2068), answered to out.
+func asked(args []string, out io.Writer) error {
+	switch args[0] {
+	case "log":
+		b := logging(args[1])
+		var env []string
+		if b.env != nil {
+			env = b.env[len(os.Environ()):]
+		}
+		return json.NewEncoder(out).Encode(struct {
+			Command  string
+			Env      []string // on top of this process's
+			Overlay  map[string]string
+			LostExit string
+		}{b.command, env, b.overlay, lostExit})
+	case "reads":
+		return json.NewEncoder(out).Encode(logged(&unit{logs: true, dir: args[2], root: args[3]}, args[1]))
+	}
 	return run(args[0])
 }
 
@@ -772,7 +796,7 @@ func readsOf(log []byte, dir, root string) reads {
 		return reads{All: true}
 	}
 	realRoot, _ := filepath.EvalSymlinks(root) // it is there: the units run in it
-	files, dirs, stats := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	files, dirs, stats, programs := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for line := range strings.Lines(lines) {
 		op, name, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		if !ok {
@@ -806,16 +830,26 @@ func readsOf(log []byte, dir, root string) reads {
 				return reads{All: true} // a ".." after a link, which may lead elsewhere later
 			}
 		}
-		addWithin(root, realRoot, name, into)
+		within := map[string]bool{} // its names in the module
+		addWithin(root, realRoot, name, within)
 		target, ok := followed(name) // through a link: its target too
 		if !ok {
 			return reads{All: true}
 		}
-		if rel, err := filepath.Rel(realRoot, target); err == nil && filepath.IsLocal(rel) {
-			into[filepath.ToSlash(rel)] = true
+		addWithin(realRoot, realRoot, target, within)
+		maps.Copy(into, within)
+		if op == "open" && len(within) == 0 && isProgram(target) {
+			programs[name] = true
 		}
 	}
-	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats))}
+	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats)), Programs: slices.Sorted(maps.Keys(programs))}
+}
+
+// isProgram: the file at name is there and can run. os.StartProcess leaves an
+// open line, so an opened one may have been started (#2068).
+func isProgram(name string) bool {
+	info, err := os.Stat(name)
+	return err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
 }
 
 // addWithin puts the absolute name into the set, relative to the root, if it
