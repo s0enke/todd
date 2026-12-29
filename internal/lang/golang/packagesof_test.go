@@ -65,16 +65,16 @@ func TestPackagesOfOnlyTheAskedFiles(t *testing.T) {
 	}
 }
 
-// In a workspace the matched packages are of several modules: the files are
-// relative to the outer one, the project's.
-func TestPackagesOfAWorkspace(t *testing.T) {
-	stdout := []byte(`{"ImportPath": "n", "Dir": "/m/nested", "Module": {"Dir": "/m/nested"}, "Match": ["./..."], "GoFiles": ["n.go"]}
+// The project's tests can run the code of a package that ./... does not
+// match, here one of a nested module, but not its tests: its test files and
+// what they embed are absent.
+func TestPackagesOfAnUnmatchedPackage(t *testing.T) {
+	stdout := []byte(`{"ImportPath": "a", "Dir": "/m/nested", "Module": {"Dir": "/m/nested"}, "GoFiles": ["n.go"], "CgoFiles": ["c.go"], "InvalidGoFiles": ["broken.go"], "TestGoFiles": ["n_test.go"], "XTestGoFiles": ["x_test.go"], "EmbedFiles": ["emb.go"], "TestEmbedFiles": ["t.go"], "XTestEmbedFiles": ["x.go"]}
 {"ImportPath": "m", "Dir": "/m", "Module": {"Dir": "/m"}, "Match": ["./..."], "GoFiles": ["m.go"]}
-{"ImportPath": "o", "Dir": "/m/other", "Module": {"Dir": "/m/other"}, "Match": ["./..."], "GoFiles": ["o.go"]}
 `)
-	want := map[string]string{"m.go": "m", "nested/n.go": "n", "other/o.go": "o"}
+	want := map[string]string{"m.go": "m", "nested/n.go": "a", "nested/c.go": "a", "nested/broken.go": "a", "nested/emb.go": "a"}
 
-	got, err := Go{}.PackagesOf(stdout, []string{"m.go", "nested/n.go", "other/o.go", "n.go", "o.go"})
+	got, err := Go{}.PackagesOf(stdout, []string{"m.go", "nested/n.go", "nested/c.go", "nested/broken.go", "nested/n_test.go", "nested/x_test.go", "nested/emb.go", "nested/t.go", "nested/x.go"})
 
 	if err != nil || !maps.Equal(got, want) {
 		t.Errorf("PackagesOf = %v, %v; want %v", got, err, want)

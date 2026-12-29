@@ -19,17 +19,10 @@ func (Go) PackagesOf(stdout []byte, files []string) (map[string]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	var plain, forTest []string // a build for a test names only what no plain package has
-	for _, name := range slices.Sorted(maps.Keys(all)) {
-		if all[name].ForTest == "" {
-			plain = append(plain, name)
-		} else {
-			forTest = append(forTest, name)
-		}
-	}
 	packages := map[string]string{} // absolute path of a file -> its package
 	for _, of := range []func(listedPackage) []string{compiledFiles, embeddedFiles} {
-		for _, name := range slices.Concat(plain, forTest) {
+		// sorted, "m" names its external tests before "m_test [m.test]" does
+		for _, name := range slices.Sorted(maps.Keys(all)) {
 			path, _, _ := strings.Cut(name, " [")
 			for _, f := range of(all[name]) {
 				f = filepath.Join(all[name].Dir, f)
@@ -39,15 +32,11 @@ func (Go) PackagesOf(stdout []byte, files []string) (map[string]string, error) {
 			}
 		}
 	}
-	var modules []string // of a workspace several; the project's is the outer one
+	root := "" // of one module: ./... skips each dir below with a go.mod, also in a workspace
 	for _, p := range modulePackages(all) {
-		modules = append(modules, p.Module.Dir)
+		root = p.Module.Dir
 	}
 	out := map[string]string{}
-	if len(modules) == 0 {
-		return out, nil
-	}
-	root := slices.Min(modules)
 	for _, f := range files {
 		if name, ok := packages[filepath.Join(root, f)]; ok {
 			out[f] = name
@@ -57,12 +46,22 @@ func (Go) PackagesOf(stdout []byte, files []string) (map[string]string, error) {
 }
 
 // compiledFiles are the Go files of p that go build or go test compiles, with
-// those that fail it because their header does not parse.
+// those that fail it because their header does not parse. Only the tests of a
+// matched package run, so the test files of another one do not count.
 func compiledFiles(p listedPackage) []string {
-	return slices.Concat(p.GoFiles, p.CgoFiles, p.TestGoFiles, p.XTestGoFiles, p.InvalidGoFiles)
+	files := slices.Concat(p.GoFiles, p.CgoFiles, p.InvalidGoFiles)
+	if len(p.Match) > 0 {
+		files = slices.Concat(files, p.TestGoFiles, p.XTestGoFiles)
+	}
+	return files
 }
 
-// embeddedFiles are the files that p or a test of it embeds.
+// embeddedFiles are the files that p embeds, and those that its tests embed
+// if they run.
 func embeddedFiles(p listedPackage) []string {
-	return slices.Concat(p.EmbedFiles, p.TestEmbedFiles, p.XTestEmbedFiles)
+	files := p.EmbedFiles
+	if len(p.Match) > 0 {
+		files = slices.Concat(files, p.TestEmbedFiles, p.XTestEmbedFiles)
+	}
+	return files
 }

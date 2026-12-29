@@ -45,6 +45,7 @@ func TestPackagesOfFilesTheTestsCanRun(t *testing.T) {
 		"all/excluded.go":       "//go:build never\n\npackage all\n",
 		"broken/ok.go":          "package broken\n",
 		"broken/broken.go":      "",
+		"alone/alone.go":        "",
 		"only/only_test.go":     "package only\n",
 		"only/external_test.go": "package only_test\n\nimport _ \"example.com/calc/testdata/helper\"\n",
 		"emb/emb.go":            "package emb\n\nimport _ \"embed\"\n\n//go:embed prog.go\nvar src string\n",
@@ -59,12 +60,37 @@ func TestPackagesOfFilesTheTestsCanRun(t *testing.T) {
 		"calc.go":               "example.com/calc",
 		"broken/ok.go":          "example.com/calc/broken",
 		"broken/broken.go":      "example.com/calc/broken",
+		"alone/alone.go":        "example.com/calc/alone",
 		"only/only_test.go":     "example.com/calc/only",
 		"only/external_test.go": "example.com/calc/only",
 		"emb/emb.go":            "example.com/calc/emb",
 		"emb/prog.go":           "example.com/calc/emb",
 		"testdata/helper/h.go":  "example.com/calc/testdata/helper",
 	}
+	if !maps.Equal(got, want) {
+		t.Errorf("packages %v, want %v", got, want)
+	}
+}
+
+// In a workspace, ./... of the root matches the root's own module only
+// (#2201): a nested module of the workspace is present if a package of the
+// root imports it, and absent if none does. The tests of the root do not run
+// those of the imported one, so its test file is absent.
+func TestPackagesOfAWorkspace(t *testing.T) {
+	t.Parallel()
+
+	got := packagesOf(t, map[string]string{
+		"go.work":        "go 1.24\n\nuse (\n\t.\n\t./used\n\t./apart\n)\n",
+		"go.mod":         "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":        "package calc\n\nimport _ \"example.com/used\"\n",
+		"used/go.mod":    "module example.com/used\n\ngo 1.24\n",
+		"used/u.go":      "package used\n",
+		"used/u_test.go": "package used\n",
+		"apart/go.mod":   "module example.com/apart\n\ngo 1.24\n",
+		"apart/a.go":     "package apart\n",
+	})
+
+	want := map[string]string{"calc.go": "example.com/calc", "used/u.go": "example.com/used"}
 	if !maps.Equal(got, want) {
 		t.Errorf("packages %v, want %v", got, want)
 	}
