@@ -1,6 +1,7 @@
 package mutation
 
 import (
+	"maps"
 	"os"
 	"path/filepath"
 	"time"
@@ -56,10 +57,15 @@ func (s Selection) checker(l lang.Language, c runner.Config, pkg string) (lang.P
 // no test (#2130): the mutants of s's listing that compile, by the type check
 // of po's helper. No mutant is built and no test runs. told is false if the
 // check cannot tell which mutants compile; the package then needs a run. A
-// stored report needs neither the listing nor the helper.
+// stored report needs neither the listing nor the helper. Its key holds no
+// test file: both read only production code, and testless is asked again on
+// each check.
 func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c runner.Config, root, pkg string, files map[string]string, funcs []string) (set map[lang.Mutant]bool, told bool, problem string) {
 	ls := s.listing(l)
-	oc := c.Outcomes.Start(vcs, c)
+	test := func(path string) bool { return l.Classify(path) == lang.Test }
+	oc := c.Outcomes.Start(vcs, c).Production(test)
+	production := maps.Clone(files)
+	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
 	command := func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := ls.Mutation(pkg, funcs)
 		return append(argv, "pass-one check "+po.PassOneFingerprint())
@@ -67,7 +73,7 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 	logRun := func(stored int) {
 		c.LogLine("pass 1 run", "package", pkg, "shards", 1, "stored", stored, "whole", funcs == nil, "path", "listing")
 	}
-	b, stored := oc.Report(files, command)
+	b, stored := oc.Report(production, command)
 	if stored {
 		c.LogLine("store hit", "store", "report", "argv", command(nil))
 		logRun(1)
@@ -81,7 +87,7 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 		return nil, false, problem
 	}
 	if !stored {
-		oc.PutReport(files, command, b) // store only a report that read (Q74)
+		oc.PutReport(production, command, b) // store only a report that read (Q74)
 	}
 	return set, po.PassOneStats(b).TypeCheckProblem == "", ""
 }
