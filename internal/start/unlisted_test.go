@@ -34,8 +34,9 @@ func TestBeforeWhenASeenFileLeftTheListing(t *testing.T) {
 			if !started || problem != "" {
 				t.Errorf("started %v, problem %q; want a start", started, problem)
 			}
-			if k := keptOf(root); maps.Equal(k.seen, seen.hashes()) {
-				t.Errorf("seen tree %v after a start, want it without %s", k.seen, tc.file)
+			delete(seen, tc.file)
+			if k := keptOf(root); !maps.Equal(k.seen, seen.hashes()) {
+				t.Errorf("seen tree %v after a start, want %v", k.seen, seen.hashes())
 			}
 		})
 	}

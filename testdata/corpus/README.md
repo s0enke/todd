@@ -317,4 +317,4 @@ expect, cause or after, and its fixture step names no file.
 
 The record at the start (#1694): on a green tree of which todd has no
 record, or a record of another tree, the agent's own wrong test can be
-fixed in the test file. Until #1700 that fix is denied test-passes.
+fixed in the test file. Until part 2 of #1700 that fix is denied test-passes.
