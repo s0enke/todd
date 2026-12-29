@@ -19,6 +19,7 @@ import (
 // mutant of the code that is left. The run's tree has no unit (#2128), but
 // the test is deleted, not broken: the mutant is lost.
 func TestOfWithRemovalOfTheOnlyTestLosesItsMutant(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	files := map[string]string{"calc.toy": sinceCalc, "calc_test.toy": sinceAdd}

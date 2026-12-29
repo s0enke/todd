@@ -20,6 +20,7 @@ import (
 // has its check (#1579, #2128): test_ops detects the mutant of sub that the
 // deleted test_sub detected.
 func TestChangedTestsSinceAllowsADeletedTestWhoseCheckAnotherHas(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	ops := ". ./calc.toy\ntest_ops() {\n\t[ \"$(add 2 3) $(sub 3 2)\" = \"5 1\" ]\n}\n"
