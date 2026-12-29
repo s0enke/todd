@@ -93,9 +93,10 @@ type Choice struct {
 // The files count by their clean paths, as the map names files.
 //
 // A tree without a map, as one that does not build, is the one exception: the
-// choice is by f.LastGreen, and says why (#2128). A package that
-// the tree's map lacks has its place at the last green, so that its passing
-// units are named only for the packages that may run them.
+// choice is by f.LastGreen (#2128). A choice of the whole package then says
+// why there is no map; one that names tests does not. A package that the
+// tree's map lacks has its place at the last green, so that its passing units
+// are named only for the packages that may run them.
 func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root string, files map[string]string, f SelectionFacts) Selection {
 	clean := map[string]string{}
 	for file, content := range cycle.Undiffed(files) {
