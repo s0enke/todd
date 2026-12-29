@@ -36,9 +36,9 @@ func (mapless) ParseUnits([]byte) (lang.CoverageMap, error) {
 	return lang.CoverageMap{}, errors.New("no map")
 }
 
-// A row's runs fact is the dir of the package whose tests can run the step's
-// file, as the adapter's own map run places the package, or none, in the tree
-// after the step, all changes of a bash step and a denied one's too (#2201).
+// A row's runs fact is the dir of the package that PackagesOf names for the
+// step's file, as the adapter's own map run places the package, or none, in the
+// tree after the step, all changes of a bash step and a denied one's too (#2201).
 // An adapter that has the file but not the name satisfies each dir. A failure
 // names the row and the field.
 func TestCheckRuns(t *testing.T) {
