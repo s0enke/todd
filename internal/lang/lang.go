@@ -382,6 +382,28 @@ type BuiltTestFileser interface {
 	BuiltTestFiles(stdout []byte) (map[string]bool, error)
 }
 
+// Function is a function of the project: its file, relative to the project
+// root, and its name as the key of Shape.Funcs (#2069).
+type Function struct{ File, Name string }
+
+// TestCaller is an adapter that says which functions each test could call
+// (#2069), so that a detection map answer outlives a change of a function
+// that its tests could not call. It is an answer about one tree.
+type TestCaller interface {
+	// TestCallsCommand is the command that tells it for the packages in dirs,
+	// relative to the project root.
+	TestCallsCommand(dirs []string) []string
+	// ParseTestCalls reads its stdout: by dir and test, each function of the
+	// project that a run of the test could call, the code outside functions
+	// that it runs included. A larger set is safe. A dir is absent if its
+	// answer is unknown, and present without a test if it has none.
+	ParseTestCalls(dirs []string, stdout []byte) (map[string]map[string]map[Function]bool, error)
+	// ListsTest says whether name is of a kind of test that ParseTestCalls
+	// lists in full: such a test of a known dir that it lacks is not in the
+	// tree. One of another kind that it lacks is unknown.
+	ListsTest(name string) bool
+}
+
 // TestFilePackager is an adapter that names the package of a test file with
 // no test run and no coverage map, also of a file no build compiles (#1917).
 type TestFilePackager interface {
