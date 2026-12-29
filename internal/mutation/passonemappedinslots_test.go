@@ -25,8 +25,7 @@ func TestPassOneMappedInWaitsForASlot(t *testing.T) {
 		}
 		ran := make(chan bool, 1)
 		r := mappedRuns{
-			none:  func(string, []string) bool { return false },
-			reach: func(string) map[string]bool { return nil },
+			none: func(string, []string) bool { return false },
 			mapped: func(*outcomes.Check, string, []string, map[string]string, map[string]string) ([]lang.Mutant, string) {
 				return nil, ""
 			},
