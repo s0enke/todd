@@ -14,7 +14,6 @@ import (
 // reads are what the runs of a mutant read, relative to the module root,
 // sorted, each once (#2068), in the form of the units helper's answer.
 type reads struct {
-	All      bool     `json:",omitempty"` // the log can't tell: it may have read every file
 	Files    []string `json:",omitempty"` // opened, there or not
 	Dirs     []string `json:",omitempty"` // listed
 	Stats    []string `json:",omitempty"` // asked for by stat
@@ -57,7 +56,9 @@ func readLogOf(root string) readLog {
 	if compile.Run() != nil || os.MkdirAll(l.dir, os.ModePerm) != nil {
 		return readLog{}
 	}
-	out, _ := exec.Command(helper, "log", l.dir).Output() // no output: no JSON
+	swap := exec.Command(helper, "log", l.dir)
+	swap.Dir = root
+	out, _ := swap.Output() // no output: no JSON
 	if json.Unmarshal(out, &l) != nil || l.Overlay == nil {
 		return readLog{}
 	}
@@ -80,7 +81,10 @@ func asking(helper string) func(logs, dir, root string) *reads {
 		mu.Lock()
 		defer mu.Unlock()
 		_ = questions.Encode(map[string]string{"Logs": logs, "Dir": dir, "Root": root}) // an error: no answer either
-		var r *reads
+		var r *struct {
+			All bool // the log can't tell: it may have read every file
+			reads
+		}
 		if answers.Decode(&r) != nil || r == nil || r.All {
 			return nil
 		}
@@ -98,7 +102,7 @@ func (l readLog) build(dir, pkg, overlay, out string) (problem string, own bool)
 		var with struct{ Replace map[string]string }
 		if overlay != "" {
 			if err := load(overlay, &with); err != nil {
-				return "todd: " + overlay + ": " + err.Error(), false // a build without the mutant would tell nothing of it
+				return "todd: " + overlay + ": " + err.Error(), true // a build without the mutant would tell nothing of it
 			}
 		}
 		if with.Replace == nil {
@@ -107,15 +111,21 @@ func (l readLog) build(dir, pkg, overlay, out string) (problem string, own bool)
 		maps.Copy(with.Replace, l.Overlay)
 		b, _ := json.Marshal(with) // strings only: cannot fail
 		command, overlay = l.Command, filepath.Join(l.dir, filepath.Base(out)+".json")
-		writeFile(overlay, b)
+		if err := written(overlay, b); err != nil {
+			return "todd: " + err.Error(), true
+		}
 	}
 	cmd := exec.Command(command, "test", "-c", "-overlay="+overlay, "-o", out, "./"+pkg)
 	cmd.Dir = dir
 	cmd.Env = slices.Concat(os.Environ(), l.Env, []string{"GOFLAGS=" + uncovered(os.Getenv("GOFLAGS"))})
-	if b, err := cmd.CombinedOutput(); err != nil {
-		return string(b), false
+	b, err := cmd.CombinedOutput()
+	if err == nil {
+		return "", false
 	}
-	return "", false
+	if len(b) == 0 || !cmd.ProcessState.Exited() { // it did not start (which has no output), or was cut off
+		return "todd: " + command + ": " + err.Error() + "\n" + string(b), true
+	}
+	return string(b), false
 }
 
 // taken is what the logs of a run in dir say that it read of the project at
@@ -125,7 +135,7 @@ func (l readLog) build(dir, pkg, overlay, out string) (problem string, own bool)
 // the shadow too, so the helper answers for both. What lies in todd's own
 // folder is no file of the project.
 func (l readLog) taken(o outcome, failed, logs, dir, root string) *reads {
-	if l.ask == nil {
+	if l.ask == nil || verdict(o) != "escaped" && failed == "" {
 		return nil
 	}
 	r := l.ask(logs, dir, root)
