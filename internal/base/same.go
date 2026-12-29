@@ -12,8 +12,8 @@ import (
 // the files on disk are still the ones it read at its start (c.Read; nil: not
 // asked), and its deadline is not past.
 func Same(vcs vcs.VCS, l Classifier, c runner.Config, root string) bool {
-	if !c.Until.IsZero() && !time.Now().Before(c.Until) {
+	if c.Read != nil && !maps.Equal(c.Read, DiskFiles(vcs, l, root)) {
 		return false
 	}
-	return c.Read == nil || maps.Equal(c.Read, DiskFiles(vcs, l, root))
+	return c.Until.IsZero() || time.Now().Before(c.Until) // asked last: the listing takes time too
 }
