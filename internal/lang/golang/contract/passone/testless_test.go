@@ -13,7 +13,8 @@ import (
 
 // Pass one lists the mutants of a package that only an e2e package tests,
 // and runs none of them (#2130). It takes out those that do not compile, as
-// the loop condition without i, which leaves i unused. The edit takes the check out of the only
+// the condition without ok, which leaves ok unused: mutago lists it only
+// because it counts the assignment to ok as a use. The edit takes the check out of the only
 // test: the deny shows that the other mutants went on to pass two.
 // GOFLAGS is cleared, as for the contract rows (#166).
 func TestATestOnlyEditListsTheMutantsOfAPackageWithoutTests(t *testing.T) {
@@ -23,7 +24,7 @@ func TestATestOnlyEditListsTheMutantsOfAPackageWithoutTests(t *testing.T) {
 	}
 	dir := fixture.Committed(t, map[string]string{
 		"go.mod":          "module example.com/calc\n\ngo 1.24\n",
-		"a/a.go":          "package a\n\nfunc Add(x, y int) int {\n\tfor i := 0; i < y; i++ {\n\t\tx++\n\t}\n\treturn x\n}\n",
+		"a/a.go":          "package a\n\nfunc Add(x, y int) int {\n\tok := false\n\tif x > 0 {\n\t\tok = true\n\t}\n\tif ok || y > 0 {\n\t\treturn x + y\n\t}\n\treturn 0\n}\n",
 		"e2e/add_test.go": e2e("\tif a.Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n"),
 	})
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
@@ -42,8 +43,9 @@ func TestATestOnlyEditListsTheMutantsOfAPackageWithoutTests(t *testing.T) {
 			t.Errorf("pass 1 run of %v by %v (%v), want only the listing of a", m["package"], m["path"], m)
 		}
 	}
-	if removed := metricsNamed(t, metrics, "pass 1 type-check removed"); len(removed) == 0 {
-		t.Error("the type check removed no mutant, want the one that leaves i unused")
+	removed := metricsNamed(t, metrics, "pass 1 type-check removed")
+	if len(removed) == 0 {
+		t.Error("the type check removed no mutant, want the one that leaves ok unused")
 	}
-	t.Logf("pass 1 run %v, stats %v", lines, metricsNamed(t, metrics, "pass 1 stats"))
+	t.Logf("pass 1 run %v, stats %v, removed %v", lines, metricsNamed(t, metrics, "pass 1 stats"), removed)
 }
