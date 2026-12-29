@@ -22,12 +22,14 @@ func ListReachBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, cont
 }
 
 // ListReachOfTargets is ListReachBuiltBy for the package dirs of targets,
-// with the test file file edited; nil, without a listing, if none of them
-// can have a reach's key (reachDirs): the root package never has it, nor
-// does file's, whose tests the map ran before the edit.
+// with file edited; nil, without a listing, if none of them can have a
+// reach's key (reachDirs): the root package never has it, nor does that of
+// a test file, whose tests the map ran before the edit. That of a
+// production file has it: a later edit elsewhere finds its answers (#1800).
 func ListReachOfTargets(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, targets map[string]cycle.Target) (reach map[string]map[string]bool, built map[string]bool) {
 	dirs := slices.Collect(maps.Keys(targets))
-	if !slices.ContainsFunc(dirs, func(d string) bool { return d != "." && d != filepath.Dir(file) }) {
+	test := l.Classify(file) == lang.Test
+	if !slices.ContainsFunc(dirs, func(d string) bool { return d != "." && (!test || d != filepath.Dir(file)) }) {
 		return nil, nil
 	}
 	return ListReachBuiltBy(vcs, l, c, root, file, content, dirs)
