@@ -122,6 +122,9 @@ func (l readLog) build(dir, pkg, overlay, out string) string {
 // their names there, and can read the shadow too, so the helper answers for
 // both. What lies in todd's own folder is no file of the project.
 func (l readLog) taken(logs, dir, root string) *reads {
+	if l.ask == nil {
+		return nil
+	}
 	r := l.ask(logs, dir, root)
 	if tree := treeOf(root); within(tree, dir) {
 		inTree := l.ask(logs, dir, tree)

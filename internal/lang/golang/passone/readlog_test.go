@@ -249,7 +249,7 @@ func TestReadLogBuild(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v: %s", tc.name, err, out)
 		}
-		if got := tc.log.taken(logs, cmd.Dir, root);!reflect.DeepEqual(got, tc.want) {
+		if got := tc.log.taken(logs, cmd.Dir, root); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: read %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
