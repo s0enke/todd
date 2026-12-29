@@ -2,4 +2,4 @@ refactor/new-unbuilt-test-file:
   intent: a new test file the default build excludes runs no test, so it is allowed with no run and the last green stays (#1410)
   languages: [go, toy]
   steps:
-    - {kind: edit, does: add a failing test in a file only an e2e build compiles, expect: allow, cause: test-not-built, after: green, says: none, package: .}
+    - {kind: edit, does: add a failing test in a file only an e2e build compiles, expect: allow, cause: test-not-built, after: green, says: none, package: ., runs: none}

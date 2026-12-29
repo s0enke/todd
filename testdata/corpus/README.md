@@ -77,6 +77,15 @@ scenario with this field is for one language. Each adapter's contract suite chec
 (lang.TestCaller; one without it skips the field). A dir that the adapter does
 not know fails. The key of the detection map is to hold the functions of this
 fact (Q94), so a missing function is a false allow.
+Optional runs (#2201): the dir of the package whose tests can run the file of
+the step, relative to the root, in the tree after the step. none: the tests of
+the project cannot run the file, as when a build tag excludes it. Each
+adapter's contract suite checks it with the adapter's own listing
+(lang.Language.PackagesOf), and the adapter's own map run gives the dir of the
+package. An adapter that has the file with the name "" does not know the
+package: it satisfies each dir, but not none. The check of a dir needs a map
+run for each row, so only a few steps have the field. todd is to ignore a file
+that the tests cannot run, so a wrong none is a false allow.
 
 Optional record, a field of the scenario beside its steps (#1699): todd's
 record of the last green when the scenario starts. real, the default: the
