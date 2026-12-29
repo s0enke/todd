@@ -97,8 +97,8 @@ type Reads struct {
 	Files []string `json:",omitempty"` // opened, there or not
 	Dirs  []string `json:",omitempty"` // listed
 	Stats []string `json:",omitempty"` // asked for by stat
-	// Programs are the programs outside the project that it started, by path
-	// (#2068). What they read is in no record.
+	// Programs are the programs outside the project that it opened or started,
+	// by path (#2068). What they read is in no record.
 	Programs []string `json:",omitempty"`
 }
 

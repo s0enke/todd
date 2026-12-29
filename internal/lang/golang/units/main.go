@@ -101,15 +101,19 @@ func asked(args []string, out io.Writer) error {
 // answers says to out, for each question in in, what the logs of a run read,
 // until in ends (#2068): pass one asks about more than a thousand runs of a
 // package, too many to start this program for each.
-func answers(in io.Reader, out io.Writer) (err error) {
+func answers(in io.Reader, out io.Writer) error {
 	questions, to := json.NewDecoder(in), json.NewEncoder(out)
-	for err == nil && questions.More() {
+	for {
 		var q struct{ Logs, Dir, Root string }
-		if err = questions.Decode(&q); err == nil {
-			err = to.Encode(logged(&unit{logs: true, dir: q.Dir, root: q.Root}, q.Logs))
+		if err := questions.Decode(&q); errors.Is(err, io.EOF) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if err := to.Encode(logged(&unit{logs: true, dir: q.Dir, root: q.Root}, q.Logs)); err != nil {
+			return err
 		}
 	}
-	return err
 }
 
 func run(timeout string) error {
@@ -770,8 +774,9 @@ type reads struct {
 	Files []string `json:",omitempty"` // opened, there or not
 	Dirs  []string `json:",omitempty"` // listed
 	Stats []string `json:",omitempty"` // asked for by stat
-	// Programs are the started programs outside the module, by path (#2068):
-	// what they read is in no log.
+	// Programs are the programs outside the module that it opened or started,
+	// by the path that their links lead to, without its own test binary
+	// (#2068): what they read is in no log.
 	Programs []string `json:",omitempty"`
 }
 
@@ -797,6 +802,8 @@ func logged(u *unit, logs string) *reads {
 		log = append(log, b...)
 	}
 	r := readsOf(log, u.dir, u.root)
+	own, _ := filepath.EvalSymlinks(u.binary) // started again it has a log of its own, and its path is new in each run (#2068)
+	r.Programs = slices.DeleteFunc(r.Programs, func(program string) bool { return program == own })
 	r.Files = slices.Compact(slices.Sorted(slices.Values(slices.Concat(r.Files, u.embeds))))
 	return &r
 }
@@ -845,16 +852,15 @@ func readsOf(log []byte, dir, root string) reads {
 				return reads{All: true} // a ".." after a link, which may lead elsewhere later
 			}
 		}
-		within := map[string]bool{} // its names in the module
-		addWithin(root, realRoot, name, within)
+		addWithin(root, realRoot, name, into)
 		target, ok := followed(name) // through a link: its target too
 		if !ok {
 			return reads{All: true}
 		}
-		addWithin(realRoot, realRoot, target, within)
-		maps.Copy(into, within)
-		if op == "open" && len(within) == 0 && isProgram(target) {
-			programs[name] = true
+		if rel, err := filepath.Rel(realRoot, target); err == nil && filepath.IsLocal(rel) {
+			into[filepath.ToSlash(rel)] = true
+		} else if op == "open" && isProgram(target) {
+			programs[target] = true
 		}
 	}
 	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats)), Programs: slices.Sorted(maps.Keys(programs))}
