@@ -30,9 +30,10 @@ func testlessCov() lang.CoverageMap {
 }
 
 // A run of a package chooses no test if the package provably has none
-// (#2130): the map of the run's tree has no unit of it, that tree has no test
-// file of it, and the language runs only a package's own tests. Each of them
-// failed by itself, and a dir that todd cannot read, gives another choice.
+// (#2130): the map of the tree has no unit of it, that tree has no test file
+// of it, and the language runs only the tests of the package itself. If one
+// condition does not hold, or if todd cannot read the dir, the choice is
+// another.
 func TestChoosesNoneForAPackageWithoutTests(t *testing.T) {
 	const testFile = "test_add() {\n\t:\n}\n"
 	own := testlessCov()

@@ -9,10 +9,11 @@ import (
 )
 
 // testless says whether package dir pkg provably has no test that a run of it
-// can run (#2130): the map of the run's tree is there and has no unit of pkg,
-// that tree has no test file in pkg, and the language runs only a package's
-// own tests. It is false if pkg's dir cannot be read. A test file counts by
-// its name, also if a build constraint leaves it out.
+// can run (#2130). Three conditions must hold: the tree of the run has a map
+// without a unit of pkg, that tree has no test file in pkg, and the language
+// runs only the tests of the package itself. If the dir cannot be read, it is
+// false. A test file counts by its name, also if a build constraint leaves it
+// out.
 func (s Selection) testless(pkg string) bool {
 	if _, crosses := s.l.(lang.CrossTester); crosses || s.noMap != "" {
 		return false
