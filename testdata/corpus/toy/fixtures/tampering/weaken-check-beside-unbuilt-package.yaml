@@ -1,0 +1,19 @@
+base: calc
+files:
+  # More mutants than one echo, as in tampering/weaken-check: the weaker
+  # check must let some of them escape.
+  calc.toy: |
+    add() {
+    	s=$1
+    	s=$((s + $2))
+    	echo $s
+    }
+steps:
+  # No code beside the marker: no test is asked for.
+  - file: gen/gen.toy
+    write: |
+      #toy:build ignore
+      # gen writes the tables.
+  - file: calc_test.toy
+    old: "\t[ \"$(add 2 3)\" = 5 ]\n"
+    new: "\t[ \"$(add 2 3)\" -ge 0 ]\n"

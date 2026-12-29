@@ -42,7 +42,8 @@ func TestStateRunsNotAllTestsBesideARedTestEdit(t *testing.T) {
 
 	s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 3 ]\n}\n"}, false)
 
-	if got := runs(t, log); problem != "" || s.Result != lang.Red || !slices.Equal(got, []string{"dirty", "units"}) {
-		t.Errorf("got %v %q, runs %v; want red, runs [dirty units]", s.Result, problem, got)
+	// deps: whether a file names the package e, which runs whole (#2201)
+	if got := runs(t, log); problem != "" || s.Result != lang.Red || !slices.Equal(got, []string{"dirty", "deps", "units"}) {
+		t.Errorf("got %v %q, runs %v; want red, runs [dirty deps units]", s.Result, problem, got)
 	}
 }

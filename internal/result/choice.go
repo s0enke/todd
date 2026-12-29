@@ -1,6 +1,7 @@
 package result
 
 import (
+	"os"
 	"slices"
 
 	"github.com/s0enke/todd/internal/base"
@@ -26,7 +27,7 @@ type choice struct {
 // that asks for the fewest, if it asks for fewer. The gate is open if the
 // last green's are more than 1 in 100 of its map's units. A proven map asks
 // for whole top-level tests. The log says what each map that can answer
-// asks for.
+// asks for. With a problem there is no choice, and no copy to remove.
 func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (ch choice, problem string) {
 	dir, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -38,7 +39,10 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	ch.lastGreen = len(from.Map.Units)
 	affected := affectedBy(vcs, l, c, root, dir)
 	if known { // else every unit
-		ch.units = affected(from)
+		if ch.units, problem = namedUnits(l, c, dir, affected(from)); problem != "" {
+			_ = os.RemoveAll(dir)
+			return choice{}, problem
+		}
 	}
 	greenAsks := covcache.Weight(ch.units, from.Map)
 	ch.wide = covcache.Wide(greenAsks, ch.lastGreen)
@@ -47,7 +51,11 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 		gate = "open"
 		fewest := greenAsks
 		for _, p := range covcache.Proven(root) {
-			units := affected(p)
+			units, problem := namedUnits(l, c, dir, affected(p))
+			if problem != "" {
+				_ = os.RemoveAll(dir)
+				return choice{}, problem
+			}
 			if units == nil {
 				continue // it cannot answer, such as one of another environment
 			}

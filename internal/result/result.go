@@ -145,7 +145,9 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		}
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 	} else {
-		ch.units = affectedUnits(vcs, l, c, root, shadow)
+		if ch.units, problem = namedUnits(l, c, shadow, affectedUnits(vcs, l, c, root, shadow)); problem != "" {
+			return s, problem
+		}
 	}
 	units := ch.units
 	switch {
@@ -375,8 +377,9 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
 	}
-	if len(units) == 0 {
-		return s, ""
+	units, problem := namedUnits(l, c, shadow, units)
+	if len(units) == 0 { // also with a problem
+		return s, problem
 	}
 	r, cause, results, _, problem := runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 	if cause == "zero-tests" && s.Result != lang.Red { // none of them is there, or a package failed before its tests: all tests say which (#1528)

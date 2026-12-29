@@ -65,6 +65,10 @@ for toy_d in ${toy_dir:-$toy_dirs}; do
 		done
 	done)
 	if [ -e "$toy_tmp/calls" ]; then echo "build-failed $(head -n 1 "$toy_tmp/calls")"; elif [ -n "$toy_recs" ]; then printf '%s\n' "$toy_recs"; fi
+done
+for toy_d in $toy_asked; do
+	for toy_f in "$toy_d"/*.toy; do [ "$(head -n 1 "$toy_f")" = "#toy:build ignore" ] || continue 2; done
+	printf '%s\n' "package $toy_d" "build-failed $toy_d"
 done`
 
 // NamedTestsCommand runs only the named tests, in any test file; none if
@@ -74,14 +78,26 @@ func (Toy) NamedTestsCommand(limit time.Duration, tests []string) []string {
 }
 
 // UnitsCommand runs the tests of units; none if none, all for a unit of
-// the whole package. The limit is not passed on: todd's own run timeout
-// stops it.
+// the whole package. A whole package below the root that no built file is
+// in fails its build, as in Go (#2201): toy_asked tells the run which ones
+// units ask for. The limit is not passed on: todd's own run timeout stops
+// it.
 func (Toy) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
 	tests, all := testsOf(units)
-	if all {
-		return []string{"bash", "-c", run, "bash"}
+	if !all {
+		return named(tests)
 	}
-	return named(tests)
+	argv := []string{"bash", "-c", run, "bash"}
+	var asked []string
+	for _, u := range units {
+		if u.Test == "" && u.Package != "." {
+			asked = append(asked, u.Package)
+		}
+	}
+	if len(asked) == 0 {
+		return argv
+	}
+	return append([]string{"env", "toy_asked=" + strings.Join(asked, " ")}, argv...)
 }
 
 // testsOf are the names of the tests of units; all: one is of the whole
