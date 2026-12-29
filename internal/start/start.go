@@ -27,14 +27,19 @@ const seenFile = "seen-tree.json"
 // tree builds (#2065). If it gives no map and no cause, all tests run plainly
 // and give the result (#2097). The
 // record and the seen tree are then of the tree on disk, whatever the result,
-// which is s, and so is the map beside the record, if the run gave one.
+// which is s, and the map beside the record is that of this run, if it gave
+// one (#1700). The tree on disk is what the check read at its start (c.Read;
+// nil: what Before reads): if a file changed since, or the check's deadline is
+// past, nothing is saved, and the next check starts again (Q157).
 // Without a start s is the zero State. A coverage run of no unit that timed
 // out, or a plain run that saw no test, as when it did not take place or was
 // stopped, is a problem and no start: nothing is written.
 func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge.State, started bool, problem string) {
 	begin := time.Now()
-	files := base.DiskFiles(vcs, l, root)
-	now := codeOf(l, files)
+	if c.Read == nil {
+		c.Read = base.DiskFiles(vcs, l, root)
+	}
+	now := codeOf(l, c.Read)
 	cause := "no record"
 	if r, ok := base.Load(root); ok {
 		seen, saw := covcache.Read[map[string]string](root, seenFile)
@@ -43,7 +48,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		}
 		cause = "unseen tree"
 	}
-	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root, Unseen: true})
+	a, tree := runner.MapOf(vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
 	s, ran := stateOf(a), len(a.Ran)
 	if a.Problem != "" && a.Cause == "" {
 		if a.TimedOut {
@@ -55,7 +60,11 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		}
 		s, ran = judge.State{Result: p.Result, Cause: p.Cause, Units: p.Results}, len(p.Results)
 	}
-	if base.WriteStart(vcs, l, c, root, files, a.Problem == "") == nil { // else an older record may be there: the next check starts again
+	var own *covcache.Cache // nil: the run gave no map
+	if a.Problem == "" {
+		own = &covcache.Cache{Tree: tree, Map: a.Map}
+	}
+	if base.SaveStart(vcs, l, c, root, c.Read, own) { // else an older record may be there: the next check starts again
 		_ = covcache.Write(root, seenFile, now) // not saved: the record is of this tree too
 	}
 	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", ran, "ms", time.Since(begin).Milliseconds())

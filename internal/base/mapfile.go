@@ -140,7 +140,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	files := map[string]string{file: content}
 	q := testrun.MapQ{Root: root, Files: files, Also: read}
-	a := runner.Maps(vcs, l, c).Map(q)
+	a, now := runner.MapOf(vcs, l, c, q) // now: the tree of this run, with the edit
 	ran, problem := a.Ran, a.Problem
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(vcs, l, c, root, file, content, v)
@@ -148,9 +148,6 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	if !moved(vcs, l, c, root, file, content, v, true) { // an allowed green judged step: it moves, but of another tree than the one on disk (Q157)
 		return v
 	}
-	now, _ := covcache.Scan(vcs, root, l) // an unreadable file: missing, of no version the record has, so no removal moves this map
-	tests, _ := l.Tests([]byte(content))
-	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covcache.TestFile{Tests: tests}
 	fresh := map[lang.UnitID]bool{}
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
@@ -245,7 +242,7 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 	defer func() { _ = os.RemoveAll(shadow) }()
 	stdout, exit, timedOut, err := c.List(shadow, l.DepsCommand())
 	d, perr := l.ParseDeps(stdout)
-	if err != nil || exit != 0 || timedOut || perr != nil {
+	if err != nil || exit != 0 || timedOut || perr != nil || !Same(vcs, l, c, root) { // the copy may be of another tree than the one read (Q157)
 		return nil, nil
 	}
 	t, ok := l.(lang.TestPackager)
