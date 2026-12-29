@@ -437,7 +437,8 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		}
 		told := map[string]bool{} // the functions whose line says why: the known report and the whole one store both
 		store := func(by map[string][]detection) {
-			for f, ds := range by {
+			for _, f := range slices.Sorted(maps.Keys(by)) { // the lines below in a fixed order
+				ds := by[f]
 				now, ok := tests[f]
 				if !ok || !sound(f, ds) {
 					continue
