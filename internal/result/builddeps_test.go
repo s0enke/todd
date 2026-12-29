@@ -35,6 +35,15 @@ func (plain) ParseDeps([]byte) (map[string][]string, error) {
 	return map[string][]string{"app": {"app", "lib"}, "lib": {"lib"}, "web": {"web"}}, nil
 }
 
+// PackagesOf has every file: its package is its dir.
+func (plain) PackagesOf(_ []byte, files []string) (map[string]string, error) {
+	out := map[string]string{}
+	for _, f := range files {
+		out[f] = filepath.Dir(f)
+	}
+	return out, nil
+}
+
 // split is plain whose package list also says what each package's own
 // build links: app's build does not link lib.
 type split struct {

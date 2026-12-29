@@ -48,15 +48,9 @@ func (r Row) checkPackage(l lang.Language, dir string, env []string, results map
 	if err != nil {
 		return fail(": the tests: %v", err)
 	}
-	units := l.Units(time.Minute, nil)
-	var werr error
-	for name, content := range units.Files {
-		werr = errors.Join(werr, write(filepath.Join(dir, name), string(content)))
-	}
-	out, _, _, err := e.Run(dir, time.Minute, units.Argv)
-	m, parseErr := l.ParseUnits(out)
-	if err := errors.Join(werr, err, parseErr); err != nil {
-		return fail(": the map: %v", err)
+	m, err := mapRun(l, dir, e, fail)
+	if err != nil {
+		return err
 	}
 	if got := m.Packages[pkg]; got != r.Package {
 		return fail(" of %s: %q, its dir %q, want %q", r.Step.File, pkg, got, r.Package)
@@ -68,4 +62,19 @@ func (r Row) checkPackage(l lang.Language, dir string, env []string, results map
 		}
 	}
 	return nil
+}
+
+// mapRun is l's own coverage map of the tree in dir, with an error of fail.
+func mapRun(l lang.Language, dir string, e runner.Exec, fail func(format string, a ...any) error) (lang.CoverageMap, error) {
+	units := l.Units(time.Minute, nil)
+	var werr error
+	for name, content := range units.Files {
+		werr = errors.Join(werr, write(filepath.Join(dir, name), string(content)))
+	}
+	out, _, _, err := e.Run(dir, time.Minute, units.Argv)
+	m, parseErr := l.ParseUnits(out)
+	if err := errors.Join(werr, err, parseErr); err != nil {
+		return lang.CoverageMap{}, fail(": the map: %v", err)
+	}
+	return m, nil
 }
