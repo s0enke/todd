@@ -145,9 +145,13 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		}
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 	} else {
-		if ch.units, problem = namedUnits(l, c, shadow, affectedUnits(vcs, l, c, root, shadow)); problem != "" {
+		m, _ := base.Map(l, c, root) // none: every unit
+		if ch.units, problem = runnableUnits(l, c, shadow, m.Map.Packages, affectedUnits(vcs, l, c, root, shadow)); problem != "" {
 			return s, problem
 		}
+	}
+	if s.Cause == "zero-tests" && len(dirty) > 0 && len(ch.units) == 0 {
+		ch.units = nil // no build has the changed tests now (#2201): all tests say whether the project has any (#277)
 	}
 	units := ch.units
 	switch {
@@ -377,8 +381,11 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
 	}
-	units, problem := namedUnits(l, c, shadow, units)
-	if len(units) == 0 { // also with a problem
+	if len(units) == 0 {
+		return s, ""
+	}
+	units, problem := runnableUnits(l, c, shadow, head.Map.Packages, units)
+	if problem != "" || units != nil && len(units) == 0 { // nil is every test
 		return s, problem
 	}
 	r, cause, results, _, problem := runner.UnitsIn(vcs, l, c, root, files, shadow, units)

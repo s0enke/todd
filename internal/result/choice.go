@@ -39,7 +39,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	ch.lastGreen = len(from.Map.Units)
 	affected := affectedBy(vcs, l, c, root, dir)
 	if known { // else every unit
-		if ch.units, problem = namedUnits(l, c, dir, affected(from)); problem != "" {
+		if ch.units, problem = runnableUnits(l, c, dir, from.Map.Packages, affected(from)); problem != "" {
 			_ = os.RemoveAll(dir)
 			return choice{}, problem
 		}
@@ -51,7 +51,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 		gate = "open"
 		fewest := greenAsks
 		for _, p := range covcache.Proven(root) {
-			units, problem := namedUnits(l, c, dir, affected(p))
+			units, problem := runnableUnits(l, c, dir, p.Map.Packages, affected(p))
 			if problem != "" {
 				_ = os.RemoveAll(dir)
 				return choice{}, problem

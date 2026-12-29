@@ -338,8 +338,8 @@ func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool 
 		head, _ := vcs.File(root, c.Base, f) // a new file: none
 		base[f] = string(head)
 	}
-	s, _ := result.State(vcs, l, c, root, base, false)
-	return s.Result == lang.Green
+	s, problem := result.State(vcs, l, c, root, base, false)
+	return problem == "" && s.Result == lang.Green
 }
 
 // checkRed judges a production edit on a red or amber tree
