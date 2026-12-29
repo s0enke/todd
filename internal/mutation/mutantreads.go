@@ -11,7 +11,8 @@ import (
 // functions under one key (#1391, #2068): oc and production give the key, and
 // key is its name in the metrics, "reach" or "tree". fresh says what a mutant
 // read that the key does not cover ("": nothing), nil for the key of the
-// whole tree, which covers every file.
+// whole tree, which takes every answer. That key holds no test file, so an
+// answer can outlive a change of one that only a mutant read (#2196).
 type answers struct {
 	key        string
 	oc         *outcomes.Check
