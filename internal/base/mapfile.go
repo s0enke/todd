@@ -126,10 +126,10 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 // the map is the tree's.
 // A run with a problem or a failed unit leaves the step a test edit
 // (TestEdited), as does a step that is no allowed green end, which runs
-// nothing.
+// nothing. Of a tree that the check may not save (Same) it writes nothing.
 func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict, cov lang.CoverageMap, changed map[string]string) judge.Verdict {
 	if v.Verdict != "allow" || v.After != lang.Green.String() {
-		return TestEdited(vcs, l, runner.Config{}, root, file, content, v)
+		return TestEdited(vcs, l, c, root, file, content, v)
 	}
 	m, _ := Map(l, c, root)
 	var read []lang.Unit
