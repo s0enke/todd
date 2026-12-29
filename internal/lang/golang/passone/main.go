@@ -117,7 +117,8 @@ type report struct {
 // exited on its own and with what code, whether a signal ended it, and
 // whether todd's limit timed it out: the wall limit (timedOut) or the CPU
 // limit (cpuLimited, #1047). idleCut: todd cut it at its planned wall limit, as
-// it had used almost no CPU time (#1918).
+// it had used almost no CPU time (#1918). untold: a failure of todd's own
+// ended it (#2068).
 type outcome struct {
 	exited     bool
 	code       int
@@ -125,6 +126,7 @@ type outcome struct {
 	timedOut   bool
 	cpuLimited bool
 	idleCut    bool
+	untold     bool
 }
 
 // runner is the steps run needs, as fields so a test fakes them: a run of one
@@ -205,9 +207,12 @@ type ownBuild struct {
 // timed out or that the idle cut ended (#1918) is timedout (the helper reruns
 // it alone, #1092), one its CPU limit ended is cpulimit (killed without a
 // rerun, #1047), and one that did not exit for another reason errored, whether
-// a signal ended it or it never started, so its run told nothing.
+// a signal ended it or it never started, so its run told nothing. One that a
+// failure of todd's own ended is untold (#2068): run says what becomes of it.
 func verdict(o outcome) string {
 	switch {
+	case o.untold:
+		return "untold"
 	case o.timedOut || o.idleCut:
 		return "timedout"
 	case o.cpuLimited:
@@ -413,6 +418,14 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 		resolve(plan[i], verdicts[i])
 		if rr.progress != nil {
 			rr.progress(ran("rerun", reruns, plan[i]))
+		}
+	}
+	// todd reruns an errored mutant, but not after a run alone: Resolve takes an
+	// errored one there for a second timeout, a detection (Q77). So an untold
+	// one is in no list of that report, and todd fails closed (#2068).
+	for i, v := range verdicts {
+		if v == "untold" && rr.reruns != "alone" {
+			verdicts[i] = "errored"
 		}
 	}
 	rep := assemble(plan, byID, verdicts)
@@ -807,7 +820,7 @@ func realRunner(root string) runner {
 				return o
 			})
 			if strconv.Itoa(o.code) == l.LostExit {
-				o = outcome{} // no test ended it: it could not write its log
+				o = outcome{untold: true} // no test ended it: it could not write its log
 			}
 			var read *reads
 			if logs != "" {
@@ -863,7 +876,7 @@ func realRunner(root string) runner {
 			problem, own := log().build("", pkg, overlay, out)
 			timed(&buildMs, start)
 			if own {
-				return "errored" // it tells nothing of the mutant: todd runs it itself
+				return "untold" // it tells nothing of the mutant
 			}
 			if problem != "" {
 				return "skipped"

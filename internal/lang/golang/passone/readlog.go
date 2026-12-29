@@ -98,13 +98,13 @@ func asking(helper string) func(logs, dir, root string) *reads {
 // with own, a failure of todd's own, which tells nothing of the mutant.
 func (l readLog) build(dir, pkg, overlay, out string) (problem string, own bool) {
 	command := "go"
-	if l.Overlay != nil {
-		var with struct{ Replace map[string]string }
-		if overlay != "" {
-			if err := load(overlay, &with); err != nil {
-				return "todd: " + overlay + ": " + err.Error(), true // a build without the mutant would tell nothing of it
-			}
+	var with struct{ Replace map[string]string }
+	if overlay != "" {
+		if err := load(overlay, &with); err != nil {
+			return "todd: " + overlay + ": " + err.Error(), true // a build without the mutant would tell nothing of it
 		}
+	}
+	if l.Overlay != nil {
 		if with.Replace == nil {
 			with.Replace = map[string]string{}
 		}
