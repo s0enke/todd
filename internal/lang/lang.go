@@ -616,4 +616,9 @@ type Language interface {
 	// ParseDeps reads its stdout: each package of the project -> the
 	// packages its tests build with, itself included.
 	ParseDeps(stdout []byte) (map[string][]string, error)
+	// PackagesOf reads DepsCommand's stdout: each of files, relative to the
+	// project root, that the project's tests can run -> its package, as a
+	// unit names it, "" if the language cannot tell the name. A file they
+	// cannot run is absent (#2201).
+	PackagesOf(stdout []byte, files []string) (map[string]string, error)
 }
