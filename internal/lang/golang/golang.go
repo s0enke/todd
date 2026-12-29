@@ -77,11 +77,8 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 	failed, ran, failedBuild, outside := false, false, false, false
 	failedTest := map[string]bool{} // packages with a failed test
 	for ev := range events(stdout) {
-		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: test timed out") {
-			return lang.Amber, "timeout"
-		}
-		if ev.Action == "output" && strings.HasPrefix(ev.Output, "panic: ") {
-			return lang.Amber, "panic"
+		if cause := crashOf(ev.Output); ev.Action == "output" && cause != "" {
+			return lang.Amber, cause
 		}
 		if ev.FailedBuild != "" {
 			failedBuild = true
@@ -110,6 +107,18 @@ func (Go) Parse(stdout []byte) (lang.Result, string) {
 		return lang.Red, ""
 	}
 	return lang.Green, ""
+}
+
+// crashOf is the crash that a line of a test's output tells of, panic or
+// timeout; "": none. Go has no field for it, only this text (Q49).
+func crashOf(line string) string {
+	switch {
+	case strings.HasPrefix(line, "panic: test timed out"):
+		return "timeout"
+	case strings.HasPrefix(line, "panic: "):
+		return "panic"
+	}
+	return ""
 }
 
 // event is one `go test -json` event.

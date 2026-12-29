@@ -89,6 +89,7 @@ type Unit struct {
 	Elapsed       time.Duration // how long it ran while mapped (#396)
 	CPU           time.Duration // its CPU time then, user + sys; zero: not measured (#1439)
 	Read          *Reads        `json:",omitempty"` // the files it read; nil: the adapter can't tell (#1528)
+	Broke         string        `json:",omitempty"` // why it failed if no check of the test did: panic, timeout or package-failed (#2096)
 }
 
 // Reads are the files of the project one unit read, relative to the root.
