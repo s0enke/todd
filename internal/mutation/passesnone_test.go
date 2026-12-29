@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // passesNoneLang is toy: PassesNone asks nothing of the language.
@@ -24,7 +25,7 @@ func TestSelectionPassesNone(t *testing.T) {
 		{"one unit", []lang.UnitID{{".", "test_add"}}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := NewSelection(passesNoneLang{}, runner.Config{}, t.TempDir(), SelectionFacts{Passing: tc.passing})
+			s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), passesNoneLang{}, runner.Config{}, t.TempDir(), nil, SelectionFacts{Passing: tc.passing})
 			if got := s.PassesNone(); got != tc.want {
 				t.Errorf("PassesNone() = %v, want %v", got, tc.want)
 			}

@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // TestSetPassOneKeyIsTheMutatorsArgv through SetBy (#1362): the helper's
@@ -33,7 +34,7 @@ func TestSetByPassOneKeyIsTheRunsArgv(t *testing.T) {
 	}}
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 
-	set, problem := setByAnswering(l, NewSelection(tr, c, root, SelectionFacts{Map: cov}), c, parseStatus("e"), root, ".", nil, []string{"add"})
+	set, problem := setByAnswering(l, BoundSelection(testruntest.MapOf(cov), tr, c, root, nil, SelectionFacts{}), c, parseStatus("e"), root, ".", nil, []string{"add"})
 
 	if problem != "" || !slices.Equal(setIDs(set), []string{"TestX-12s"}) {
 		t.Errorf("set %v, problem %q; want TestX's run, the choosing run missing the plain run's report", setIDs(set), problem)

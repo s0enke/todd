@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The edited file's own deny is the verdict: the other test files changed
@@ -50,7 +51,7 @@ func TestLastGreenEditedFileDenyFirst(t *testing.T) {
 	}
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_noop() {\n\t:\n}\n", none)

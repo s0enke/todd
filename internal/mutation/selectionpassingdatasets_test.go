@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // Passing names units as the map does, data sets included (#1330, roborev
@@ -21,7 +22,7 @@ func TestSelectionForPassingDataSets(t *testing.T) {
 		add,
 		{Package: ".", Test: "test_sub/y", Elapsed: 100 * time.Second, Ran: []lang.Block{{File: "calc.toy", From: 5, To: 7}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add/x"}, {".", "test_sub/y"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add/x"}, {".", "test_sub/y"}}})
 
 	got := s.For(".", []string{"add"})
 
@@ -37,7 +38,7 @@ func TestSelectionForPassingParentOfDataSets(t *testing.T) {
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_add/x", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 2, To: 4}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}})
 
 	if got := s.For(".", []string{"add"}); !slices.Equal(got.Tests, []string{"test_add"}) || got.Whole != "" {
 		t.Errorf("choice %+v, want test_add", got)

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // Pass one plans a mutant against data sets by their top-level test's name
@@ -26,7 +27,7 @@ func TestPassOnePlanTopLevelName(t *testing.T) {
 	c := runner.LoadConfig()
 
 	for _, passing := range [][]lang.UnitID{{{".", "test_add"}}, nil} {
-		s := NewSelection(toy.Toy{}, c, root, SelectionFacts{Map: cov, Passing: passing})
+		s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, SelectionFacts{Passing: passing})
 		run, _, problem := passOnePlan(git.Adapter{}, toy.Toy{}, c, root, map[string]string{}, ".", []lang.Mutant{m}, s.plannedMap())
 		if problem != "" || len(run) != 1 || !reflect.DeepEqual(run[0].Tests, []string{"test_add"}) {
 			t.Errorf("passing %v: run %+v, problem %q; want m1 against test_add", passing, run, problem)

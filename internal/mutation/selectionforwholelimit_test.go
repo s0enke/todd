@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A whole-package choice of the passing units is limited by their map
@@ -28,7 +29,7 @@ func TestSelectionForLimitsAWholePackageOfPassingUnits(t *testing.T) {
 		{"below the timeout", time.Hour, runner.Limit(2 * time.Second)},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_ok"}, {"other", "test_other"}}})
+			s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_ok"}, {"other", "test_other"}}})
 
 			if got := s.For(".", []string{"add"}).Limit; got != row.want {
 				t.Errorf("limit %s, want %s", got, row.want)

@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The behaviours the old selections' tests pinned that no Selection test
@@ -28,7 +29,7 @@ func TestSelectionMutatorLeavesAPlainLanguageAlone(t *testing.T) {
 	}}
 	l := plainOnly{toy.Toy{}}
 
-	if got := NewSelection(l, runner.Config{}, root, SelectionFacts{Map: cov}).run(".", []string{"add"}); got != lang.Language(l) {
+	if got := BoundSelection(testruntest.MapOf(cov), l, runner.Config{}, root, nil, SelectionFacts{}).run(".", []string{"add"}); got != lang.Language(l) {
 		t.Errorf("got %#v, want the language itself", got)
 	}
 }
@@ -42,7 +43,7 @@ func TestSelectionForKnowsAUnitByItsPackage(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 		{Package: "other", Test: "test_new", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}, {".", "test_new"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}, {".", "test_new"}}})
 
 	if got := s.For(".", []string{"add"}); !slices.Equal(got.Tests, []string{"test_add", "test_new"}) {
 		t.Errorf("choice %+v, want test_add and the unknown test_new", got)
@@ -60,7 +61,7 @@ func TestSelectionForKnowsATestByItsDataSets(t *testing.T) {
 		{Package: ".", Test: "test_sub/x", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},
 		{Package: ".", Test: "test_subtle", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}, {".", "test_sub"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}, {".", "test_sub"}}})
 
 	if got := s.For(".", []string{"add"}); !slices.Equal(got.Tests, []string{"test_add"}) {
 		t.Errorf("choice %+v, want only test_add", got)
@@ -73,7 +74,7 @@ func TestSelectionForKnowsATestByItsDataSets(t *testing.T) {
 func TestSelectionForWholePackageRunsEachDirsOwnPassingUnits(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": portedCalc})
 	cov := lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_a"}, {"sub", "test_b"}, {"new", "test_c"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_a"}, {"sub", "test_b"}, {"new", "test_c"}}})
 
 	for _, tc := range []struct {
 		pkg  string
@@ -95,7 +96,7 @@ func TestSelectionForWholePackageTimesATestByItsDataSets(t *testing.T) {
 		{Package: ".", Test: "test_a/y", Elapsed: 2 * time.Second},
 		{Package: ".", Test: "test_ab", Elapsed: time.Minute},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: time.Second}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_a"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: time.Second}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_a"}}})
 
 	if got := s.For(".", nil); got.Limit != runner.Limit(3*time.Second) {
 		t.Errorf("choice %+v, want the limit of test_a's 3 s", got)

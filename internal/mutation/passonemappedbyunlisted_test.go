@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // mappedUnlistedBy is ided, a toy with test ids for the detection map,
@@ -34,7 +35,7 @@ func TestPassOneMappedByChosenTestsAskNoListing(t *testing.T) {
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 	}}
-	s := NewSelection(mappedUnlistedBy{}, c, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), mappedUnlistedBy{}, c, root, nil, SelectionFacts{})
 	var left []lang.Mutant
 	var problem string
 

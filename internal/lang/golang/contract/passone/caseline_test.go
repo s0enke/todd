@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A mutant on a case line runs against the tests that reach its switch
@@ -53,7 +54,7 @@ func TestPassOneDetectsACaseLineByAFallThrough(t *testing.T) {
 		return left, err
 	}
 
-	_, problem := mutation.SetBy(git.Adapter{}, l, mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: a.Map}), c, parse, root, "calc", nil, []string{"Name"})
+	_, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, []string{"Name"})
 
 	if problem != "" {
 		t.Fatal(problem)

@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A package whose choice runs no test is listed too when the selection's
@@ -26,7 +27,7 @@ func TestPassOneByPassingNoneListsWithTheSelectionsListing(t *testing.T) {
 	l := listedPassOne{preparingPassOne{base, resolveRun{script: "exit 3"}}, "", &got}
 	sl := setByLister{testsRunning{Language: l, script: "exit 3"}}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
-	s := NewSelection(sl, c, root, SelectionFacts{Passing: []lang.UnitID{}})
+	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), sl, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
 	left, problem := PassOneBy(git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool { return true })

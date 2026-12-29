@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // lostSinceOf logs how many of the mutants the edited tests miss were held
@@ -47,7 +48,7 @@ func TestLostSinceLogsHeld(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}}
 	}
 
 	lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\tkeep >/dev/null && gone >/dev/null\n}\n", every)

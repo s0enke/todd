@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // SetBy plans each listed mutant only against the covering tests that pass
@@ -27,7 +28,7 @@ func TestSetByPlansOnlyPassingTests(t *testing.T) {
 	}, Packages: map[string]string{".": "."}}
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
-	s := NewSelection(tr, c, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}}})
+	s := BoundSelection(testruntest.MapOf(cov), tr, c, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}})
 
 	if _, problem := setByAnswering(l, s, c, parseStatus("e"), root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)

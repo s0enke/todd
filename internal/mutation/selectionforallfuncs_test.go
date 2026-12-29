@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A run of the whole package (nil funcs) mutates every function, so every
@@ -19,7 +20,7 @@ func TestSelectionForRunsEveryTestForTheWholePackage(t *testing.T) {
 		{Package: ".", Test: "test_base", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 1}}},
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 2, To: 4}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{})
 
 	if got := s.For(".", nil); got.Tests != nil || got.Whole != "every function" {
 		t.Errorf("choice %+v, want every test for every function", got)

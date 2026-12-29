@@ -11,12 +11,13 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // plainSelection is the selection of m's runs with no facts: a language
 // that runs only all its tests runs its own run (#1362).
 func plainSelection(m lang.Language, c runner.Config, root string) Selection {
-	return NewSelection(m, c, root, SelectionFacts{})
+	return BoundSelection(testruntest.MapOf(lang.CoverageMap{}), m, c, root, nil, SelectionFacts{})
 }
 
 // TestSetTimedOut through SetBy (#1362): a mutation run cut off at its

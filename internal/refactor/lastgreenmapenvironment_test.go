@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // fingerprinted is toy with a toolchain fingerprint, so a map that holds
@@ -58,7 +59,7 @@ func TestRemovalEndWithAMapOfAnotherEnvironmentNamesTheWayOut(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), strings.Replace(sinceCalc, "sub() {\n\techo $(($1 - $2))\n}\n", "", 1))
 	c := headConfig()
 	all := func(cov lang.CoverageMap) lastGreenRun {
-		return selectionRun{s: mutation.NewSelection(fingerprinted{}, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), fingerprinted{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all)

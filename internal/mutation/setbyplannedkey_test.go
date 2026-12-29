@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // plannedKeyed is SetBy's run of add with a selection from a map in which
@@ -28,7 +29,7 @@ func plannedKeyed(t *testing.T, suffix, stored string) (map[lang.Mutant]bool, st
 	tr := testsRunning{Language: l, script: "printf 'e wrapper\\n' > report"}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	s := NewSelection(tr, c, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), tr, c, root, nil, SelectionFacts{})
 	c.Outcomes.Start(git.Adapter{}, c).PutReport(nil, func(func([]lang.Unit) time.Duration) []string {
 		argv, _ := s.run(".", []string{"add"}).Mutation(".", []string{"add"})
 		return append(argv, "pass-one helper "+l.PassOneFingerprint()+suffix)

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // Pass one plans a mutant only against the covering tests its selection
@@ -33,7 +34,7 @@ func TestPassOnePlanPassing(t *testing.T) {
 		{[]lang.UnitID{{".", "test_add"}}, []string{"test_add"}},
 		{nil, []string{"test_add", "test_broken"}},
 	} {
-		s := NewSelection(toy.Toy{}, c, root, SelectionFacts{Map: cov, Passing: tc.passing})
+		s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, SelectionFacts{Passing: tc.passing})
 		run, _, problem := passOnePlan(git.Adapter{}, toy.Toy{}, c, root, map[string]string{}, ".", []lang.Mutant{m}, s.plannedMap())
 		if problem != "" || len(run) != 1 || !reflect.DeepEqual(run[0].Tests, tc.want) {
 			t.Errorf("passing %v: run %+v, problem %q; want m1 against %v", tc.passing, run, problem, tc.want)

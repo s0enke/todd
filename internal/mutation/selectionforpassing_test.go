@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // With the units that pass given, only they are chosen (#1028, #1330): a
@@ -21,7 +22,7 @@ func TestSelectionForChoosesOnlyPassingUnits(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: ran},
 		{Package: ".", Test: "test_broken", Elapsed: time.Second, Ran: ran},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}})
 
 	if got := s.For(".", []string{"add"}).Tests; !slices.Equal(got, []string{"test_add"}) {
 		t.Errorf("tests %q, want only test_add", got)

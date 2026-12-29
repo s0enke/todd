@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The choice's limit is the chosen tests' limit by their map times, not the
@@ -21,7 +22,7 @@ func TestSelectionForLimitsByTheChosenTests(t *testing.T) {
 		{Package: ".", Test: "test_add/b", Elapsed: time.Second},
 		{Package: ".", Test: "test_sub", Elapsed: 3 * time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{})
 
 	if got, want := s.For(".", []string{"add"}).Limit, runner.Limit(2*time.Second); got != want {
 		t.Errorf("limit %s, want test_add's %s", got, want)

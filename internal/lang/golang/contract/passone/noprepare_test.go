@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A run through the pass-one helper takes its limits from the
@@ -152,7 +153,7 @@ func TestNext(t *testing.T) {
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
 
-	detected, problem := mutation.SetBy(git.Adapter{}, l, mutation.NewSelection(l, c, root, mutation.SelectionFacts{}), c, l.ParseMutation, root, "calc", nil, nil)
+	detected, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseMutation, root, "calc", nil, nil)
 	if problem != "" {
 		t.Fatal(problem)
 	}

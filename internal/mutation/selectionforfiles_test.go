@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A unit that ran funcs and files of another dir or test files is picked
@@ -30,7 +31,7 @@ func TestSelectionForLooksAtEveryFileAUnitRan(t *testing.T) {
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_all", Elapsed: time.Second, Ran: blocks("other/other.toy", "helper_test.toy", "calc.toy")},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{})
 
 	for range 32 {
 		if got := s.For(".", []string{"add"}); !slices.Equal(got.Tests, []string{"test_all"}) {

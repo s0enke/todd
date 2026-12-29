@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // mergedPlan is passOnePlan of m with the planned map of a selection of
@@ -23,7 +24,7 @@ func mergedPlan(t *testing.T, m lang.Mutant, units []lang.Unit, passing []lang.U
 	}}
 	cov := lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}
 	c := runner.LoadConfig()
-	s := NewSelection(k, c, root, SelectionFacts{Map: cov, Passing: passing})
+	s := BoundSelection(testruntest.MapOf(cov), k, c, root, nil, SelectionFacts{Passing: passing})
 	run, _, problem := passOnePlan(git.Adapter{}, k, c, root, map[string]string{}, ".", []lang.Mutant{m}, s.plannedMap())
 	if problem != "" {
 		t.Fatalf("problem %q", problem)

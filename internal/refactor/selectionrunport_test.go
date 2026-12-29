@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -31,7 +32,7 @@ func TestSelectionRunPassOneAsksItsPort(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: toy.Toy{}, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
-	s := mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: selectionRunMap})
+	s := mutation.BoundSelection(testruntest.MapOf(selectionRunMap), toy.Toy{}, c, root, nil, mutation.SelectionFacts{})
 	asked := 0
 
 	_, _ = selectionRun{s: s, vcs: askedPort{asked: &asked}}.passOne(targets, toy.Toy{}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })

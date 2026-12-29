@@ -11,9 +11,11 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // TestOverImplementedSurvivors through SetBy (#1362): at each step the
@@ -93,7 +95,7 @@ func survivorsByOnChangedLines(t *testing.T, l golang.Go, root, file, content st
 	t.Helper()
 	scope := cycle.ScopeOfFiles(git.Adapter{}, l, root, cycle.Rev("HEAD"), cycle.ChangedProduction(git.Adapter{}, l, root, cycle.Rev("HEAD"), file, content))
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
-	s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{})
+	s := mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{})
 	n := 0
 	for pkg, target := range scope.Packages {
 		names := target.Funcs
