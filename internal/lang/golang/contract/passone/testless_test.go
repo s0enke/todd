@@ -13,9 +13,11 @@ import (
 
 // Pass one lists the mutants of a package that only an e2e package tests,
 // and runs none of them (#2130). It takes out those that do not compile, as
-// the condition without ok, which leaves ok unused: mutago lists it only
-// because it counts the assignment to ok as a use. The edit takes the check out of the only
-// test: the deny shows that the other mutants went on to pass two.
+// the condition without ok, which leaves ok unused. The fixture must keep the
+// assignment to ok: mutago leaves out a removal that takes all uses of a
+// variable, and it counts an assignment as a use, but the compiler does not.
+// The edit takes the check out of the only test: the deny shows that the
+// other mutants went on to pass two.
 // GOFLAGS is cleared, as for the contract rows (#166).
 func TestATestOnlyEditListsTheMutantsOfAPackageWithoutTests(t *testing.T) {
 	t.Parallel()
