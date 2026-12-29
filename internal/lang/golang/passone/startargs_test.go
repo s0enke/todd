@@ -13,7 +13,8 @@ import (
 // Each start of a test binary has the exit rule of `go test` (#1895): the
 // copy of the tree's run with no mutant, and a mutant's run in the copy, on
 // its own build and in the one build. The fake go command builds a binary
-// that logs its arguments and passes.
+// that logs its arguments and passes; it builds no units helper (#2068), whose
+// start is not one of a test binary.
 func TestRealRunnerStartArgs(t *testing.T) {
 	bin := t.TempDir()
 	log, binary := filepath.Join(bin, "log"), filepath.Join(bin, "binary")
@@ -28,7 +29,7 @@ func TestRealRunnerStartArgs(t *testing.T) {
 	}
 	for path, content := range map[string]string{
 		binary:                   script,
-		filepath.Join(bin, "go"): "#!/bin/sh\nfor a; do [ \"$prev\" = -o ] && cp '" + binary + "' \"$a\"; prev=$a; done\nexit 0\n",
+		filepath.Join(bin, "go"): "#!/bin/sh\n[ \"$1\" = test ] || exit 1\nfor a; do [ \"$prev\" = -o ] && cp '" + binary + "' \"$a\"; prev=$a; done\nexit 0\n",
 	} {
 		if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
 			t.Fatal(err)

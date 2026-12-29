@@ -106,6 +106,9 @@ type report struct {
 	// ID (#2134): the last that failed. A mutant has none if a panic or
 	// a limit ended its run, or an exit before any test failed. mutago omits it.
 	CaughtBy map[string]string `json:"caughtBy,omitempty"`
+	// Reads is what the runs of each mutant read, by the mutant's ID (#2068).
+	// A mutant has none if one of its runs left no record. mutago omits it.
+	Reads map[string]*reads `json:"reads,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
@@ -154,6 +157,9 @@ type runner struct {
 	// caughtBy is the test that caught each mutant so far, by the mutant's ID
 	// (#2134); nil names none.
 	caughtBy func() map[string]string
+	// reads is what the runs of each mutant read so far, by the mutant's ID
+	// (#2068); a mutant without a record is absent. Nil records none.
+	reads    func() map[string]*reads
 	switched func(m mutant, pkg string) string
 	// tree makes the copy of the tree with the switched sources on its disk
 	// (#1740), for the tests of plan's mutants that reach them through a child
@@ -874,8 +880,9 @@ func realRunner(root string) runner {
 		vetStats:    func() (int, int64) { return views, vetMs },
 		vetFindings: func() map[string]int { return analyzers },
 		caughtBy:    func() map[string]string { return names }, // asked once no run goes
+		reads:       func() map[string]*reads { return nil },
 		tree: func(plan []mutant, pkg string) string {
-			problem, line := childTree(root, treeOf(root), treeOf(root)+".test", pkg, plan)
+			problem, line := childTree(readLog{}, root, treeOf(root), treeOf(root)+".test", pkg, plan)
 			line["event"], line["mutants"], line["problem"] = "tree", len(plan), problem
 			logProgress(root, line)
 			return problem
