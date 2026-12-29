@@ -24,6 +24,7 @@ func TestOfDeletedTestOfAPackageWithoutTestsOfItsOwn(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 			root := fixture.Committed(t, map[string]string{
 				"calc.toy":             "add() {\n" + toyAddLine + "\n}\n",
 				"e2e/e2e_test.toy":     ". ./calc.toy\ntest_e2e() {\n" + checks + "}\n",
