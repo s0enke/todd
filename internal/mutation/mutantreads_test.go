@@ -224,7 +224,7 @@ func TestAMutantThatReadsSomethingNewKeepsTheKeyOfTheTree(t *testing.T) {
 // An adapter that gives no reads of mutants has no record of any (#2068).
 func TestAnAdapterWithoutReadsOfMutantsKeepsTheKeyOfTheTree(t *testing.T) {
 	r := newReadsChecks(t, true)
-	l := recordless{mapped: r.mapped}
+	l := recordless{r.mapped, noReads{}}
 	if _, ok := any(l).(lang.MutantReader); ok {
 		t.Fatal("the adapter gives reads of mutants")
 	}
