@@ -3,22 +3,25 @@ package mutation
 import (
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/vcs"
 )
 
 // testless says whether package dir pkg provably has no test that a run of it
-// can run (#2130). Three conditions must hold: the tree of the run has a map
-// without a unit of pkg, that tree has no test file in pkg, and the language
-// runs only the tests of the package itself. If the dir cannot be read, it is
-// false. A test file counts by its name, also if a build constraint leaves it
-// out.
-func (s Selection) testless(pkg string) bool {
-	if _, crosses := s.l.(lang.CrossTester); crosses || s.noMap != "" {
+// with l can run (#2130). Three conditions must hold: the tree of the run has
+// a map without a unit of pkg, that tree has no test file in pkg, and the
+// language runs only the tests of the package itself. If the dir cannot be
+// read, it is false. A test file counts by its name, also if a build
+// constraint leaves it out. l is the adapter itself: a wrapper hides that it
+// is a lang.CrossTester.
+func (s Selection) testless(l lang.Language, pkg string) bool {
+	if _, crosses := l.(lang.CrossTester); crosses || s.noMap != "" {
 		return false
 	}
-	runs := runsIn(s.cov, pkg, s.l)
+	runs := runsIn(s.cov, pkg, l)
 	for _, u := range s.cov.Units {
 		if runs(u.Package) {
 			return false
@@ -30,14 +33,75 @@ func (s Selection) testless(pkg string) bool {
 	}
 	for _, e := range entries {
 		f := filepath.Join(pkg, e.Name())
-		if s.l.Classify(f) == lang.Test && s.files[f] != runner.Removed {
+		if l.Classify(f) == lang.Test && s.files[f] != runner.Removed {
 			return false
 		}
 	}
 	for f, content := range s.files {
-		if filepath.Dir(f) == pkg && s.l.Classify(f) == lang.Test && content != runner.Removed {
+		if filepath.Dir(f) == pkg && l.Classify(f) == lang.Test && content != runner.Removed {
 			return false
 		}
 	}
 	return true
+}
+
+// checker is l's pass-one helper if pass one only checks the mutants of
+// package pkg (#2130): the helper is on and pkg is testless.
+func (s Selection) checker(l lang.Language, c runner.Config, pkg string) (lang.PassOner, bool) {
+	po, ok := l.(lang.PassOner)
+	return po, ok && c.PassOne && s.testless(l, pkg)
+}
+
+// setByCheck is the set of the survivors of funcs of package pkg, which has
+// no test (#2130): the mutants of s's listing that compile, by the type check
+// of po's helper. No mutant is built and no test runs. told is false if the
+// check cannot tell which mutants compile; the package then needs a run. A
+// stored report needs neither the listing nor the helper.
+func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c runner.Config, root, pkg string, files map[string]string, funcs []string) (set map[lang.Mutant]bool, told bool, problem string) {
+	ls := s.listing(l)
+	oc := c.Outcomes.Start(vcs, c)
+	command := func(func([]lang.Unit) time.Duration) []string {
+		argv, _ := ls.Mutation(pkg, funcs)
+		return append(argv, "pass-one check "+po.PassOneFingerprint())
+	}
+	logRun := func(stored int) {
+		c.LogLine("pass 1 run", "package", pkg, "shards", 1, "stored", stored, "whole", funcs == nil, "path", "listing")
+	}
+	b, stored := oc.Report(files, command)
+	if stored {
+		c.LogLine("store hit", "store", "report", "argv", command(nil))
+		logRun(1)
+	} else {
+		logRun(0)
+		if b, problem = checked(vcs, l, po, ls, c, root, pkg, files, funcs); problem != "" {
+			return nil, false, problem
+		}
+	}
+	if set, problem = Parse(s.l.ParseSurvivors, b); problem != "" {
+		return nil, false, problem
+	}
+	if !stored {
+		oc.PutReport(files, command, b) // store only a report that read (Q74)
+	}
+	return set, po.PassOneStats(b).TypeCheckProblem == "", ""
+}
+
+// checked is the report of po's helper on the mutants that ls lists, which it
+// only type-checks.
+func checked(vcs vcs.VCS, l lang.Language, po lang.PassOner, ls lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
+	listed, problem := Report(vcs, l, ls, c, root, pkg, files, funcs)
+	if problem != "" {
+		return nil, problem
+	}
+	por, problem := helperRunOf(vcs, l, c, root, pkg, files, listed, helperRun{})
+	if problem != "" {
+		return nil, problem
+	}
+	por.CheckOnly = true
+	start := time.Now()
+	b, problem := Report(vcs, l, po.PassOneFor(por), c, root, pkg, files, funcs)
+	if problem == "" {
+		logPassOneStats(po, b, c, pkg, time.Since(start).Milliseconds())
+	}
+	return b, problem
 }

@@ -24,7 +24,7 @@ func (l unbuiltListed) MutantList(dir string, funcs []string) ([]string, string)
 	return []string{"bash", "-c", `printf 'killed calc/calc.toy 2 %s\n' "$1" > "$2"`, "bash", unbuiltLine, report}, report
 }
 
-func (l unbuiltListed) PassOneFor(lang.PassOneRun) lang.Language { return unbuiltChecked{l.Toy} }
+func (l unbuiltListed) PassOneFor(lang.PassOneRun) lang.Language { return unbuiltChecked(l) }
 
 func (unbuiltListed) PassOneStats([]byte) lang.PassOneStats { return lang.PassOneStats{} }
 

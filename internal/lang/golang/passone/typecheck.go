@@ -240,6 +240,49 @@ func brokenOwn(pl *pkgList, own map[int]map[string]string) []int {
 	return broken
 }
 
+// typeCheckOwn is the type check of a run that only checks (#2130): the
+// mutants of plan that do not compile, each checked in its own files. No build
+// follows that could see an error, so it covers each mutant, also one that the
+// planner cannot switch. The second result says why it cannot tell.
+func typeCheckOwn(root, pkg string, plan []mutant) (map[int]bool, string) {
+	pl, err := listPkg(root, pkg)
+	if err != nil {
+		return nil, "todd: cannot type-check " + pkg + ": " + err.Error()
+	}
+	return brokenInOwnFiles(pl, pkg, plan)
+}
+
+// brokenInOwnFiles is typeCheckOwn for the listed package pl. It cannot tell
+// when go/types rejects the package without a mutant (cgo), nor for a mutant
+// with no overlay or in a file that go list does not name. As typeCheck, it
+// also takes out a mutant that no test can detect (#1294).
+func brokenInOwnFiles(pl *pkgList, pkg string, plan []mutant) (map[int]bool, string) {
+	if _, _, bad := checkSwitched(pl, nil); bad {
+		return nil, "todd: cannot type-check " + pkg + ": go/types rejects it without a mutant"
+	}
+	out := map[int]bool{}
+	for _, m := range plan {
+		var ov struct{ Replace map[string]string }
+		_ = load(filepath.Join(".todd-passone", "overlays", strconv.Itoa(m.N)+".json"), &ov)
+		if len(ov.Replace) == 0 {
+			return nil, "todd: cannot type-check mutant " + m.ID + ": it has no overlay"
+		}
+		for file, path := range ov.Replace { // one file: a mutant changes no other
+			base := filepath.Base(file)
+			if !slices.Contains(pl.goFiles, base) {
+				return nil, "todd: cannot type-check " + file + ": go list does not name it"
+			}
+			orig, _ := os.ReadFile(file)
+			src, _ := os.ReadFile(path)
+			_, _, bad := checkSwitched(pl, map[string]string{base: string(src)})
+			if bad || emptyIfCondition(orig, src) {
+				out[m.N] = true
+			}
+		}
+	}
+	return out, ""
+}
+
 // checkSwitched type-checks the switched package pl with the file sources in
 // `sources` overriding or adding to its production files, and returns the file
 // and innermost node at the FIRST type error, or ok=false when the package
