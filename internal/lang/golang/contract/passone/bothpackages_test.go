@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -31,6 +32,7 @@ func TestATestOnlyEditOverTwoPackagesTakesBothThroughPassOne(t *testing.T) {
 		"b/b.go":           production("b"),
 		"e2e/both_test.go": e2e("2", "5"),
 	})
+	t.Cleanup(func() { covcache.Drop(dir) }) // TODD_CACHE moves only the outcomes (#2102)
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 
 	got := check.Check(git.Adapter{}, golang.Go{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "TODD_CACHE=" + t.TempDir(), "GOFLAGS="}), dir, "e2e/both_test.go", e2e("4", "7"))
