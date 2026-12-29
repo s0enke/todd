@@ -63,6 +63,7 @@ type unit struct {
 	sets          []string // its data sets: direct subtests that ran
 	gone          bool     // no test of its name ran: a listed data set no test has any more
 	Output        []string `json:",omitempty"` // what it printed, if it failed (#802)
+	Outside       bool     `json:",omitempty"` // it failed, and no test of it did: a crash, or an exit in a test (#2096)
 	Read          *reads   `json:",omitempty"` // the files of the module it read (#1528); nil: no record (#2054)
 	root          string   // the module's
 	embeds        []string // the files its package's test files embed: no log shows them
@@ -729,10 +730,12 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		"-test.timeout="+timeout, "-test.gocoverdir="+dir, "-test.paniconexit0") // os.Exit(0) in a test fails it, as under go test (#1790)
 	test.Dir = u.dir
 	test.Env = append(coverEnv(child), "TODD_READS="+filepath.Join(logs, "r"))
-	test.Stdout = &out
+	stderr, _ := os.Create(dir + ".stderr") // a file: a process that the test leaves behind holds nothing up; none: closed for the test
+	test.Stdout, test.Stderr = &out, stderr
 	start := time.Now()
 	u.Failed = test.Run() != nil
 	u.Elapsed = time.Since(start)
+	_ = stderr.Close()
 	u.Read = logged(u, logs)
 	if ps := test.ProcessState; ps != nil {
 		u.CPU = ps.UserTime() + ps.SystemTime()
@@ -743,6 +746,7 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 	if err != nil {
 		return fmt.Errorf("test2json %s %s: %w", u.Package, u.Test, err)
 	}
+	u.Outside = u.Failed
 	names := map[string]bool{}
 	dec := json.NewDecoder(bytes.NewReader(events))
 	for dec.More() {
@@ -753,9 +757,16 @@ func ran(u *unit, dir, timeout string, dirs map[string]string) error {
 		if u.Failed && e.Action == "output" {
 			u.Output = append(u.Output, strings.TrimSuffix(e.Output, "\n"))
 		}
+		if e.Action == "fail" && e.Test != "" {
+			u.Outside = false
+		}
 		if e.Action == "run" {
 			names[e.Test] = true
 		}
+	}
+	if u.Failed { // go prints a panic there; its lines are output only, never events (#2096)
+		printed, _ := os.ReadFile(dir + ".stderr")
+		u.Output = append(u.Output, strings.FieldsFunc(string(printed), func(c rune) bool { return c == '\n' })...)
 	}
 	lost := strconv.Itoa(test.ProcessState.ExitCode()) == lostExit // it ended before its test or in it (#2054)
 	if !lost {

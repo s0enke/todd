@@ -43,12 +43,29 @@ func (Go) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 func (Go) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	var out struct {
 		lang.CoverageMap
+		Units []struct { // the map's, with what tells why one broke (#2096)
+			lang.Unit
+			Outside bool     // it failed, and no test of it did
+			Output  []string // what it printed, if it failed
+		}
 		Times   *lang.MapTimes // the map's own is not in JSON
 		NoBuild string         // a package that does not build; "": none known (#2059)
 	}
 	err := json.Unmarshal(stdout, &out)
 	if out.NoBuild != "" {
 		err = fmt.Errorf("go %w: %s", lang.ErrNoBuild, out.NoBuild)
+	}
+	for _, u := range out.Units {
+		if u.Outside {
+			u.Broke = "package-failed"
+		}
+		for _, line := range u.Output {
+			if cause := crashOf(line); cause != "" {
+				u.Broke = cause
+				break
+			}
+		}
+		out.CoverageMap.Units = append(out.CoverageMap.Units, u.Unit)
 	}
 	out.CoverageMap.Times = out.Times
 	return out.CoverageMap, err

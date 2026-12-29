@@ -60,7 +60,11 @@ func (Toy) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 			if untold {
 				read = nil
 			}
-			m.Units = append(m.Units, lang.Unit{Package: pkg, Test: rest, Ran: blocks, Failed: kind != "pass", Elapsed: took, Read: read})
+			broke := ""
+			if kind == "panic" { // no check failed (#2096)
+				broke = kind
+			}
+			m.Units = append(m.Units, lang.Unit{Package: pkg, Test: rest, Ran: blocks, Failed: kind != "pass", Elapsed: took, Read: read, Broke: broke})
 			blocks, read, untold = nil, &lang.Reads{}, false
 		}
 	}

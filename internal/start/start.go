@@ -64,17 +64,26 @@ func After(vcs vcs.VCS, l base.Classifier, root, file, content string, allowed b
 }
 
 // stateOf is the result of a start's run: that of every unit of the tree's
-// map, also of those that did not run now.
+// map, also of those that did not run now. A unit that panicked or timed out
+// makes it amber, also beside a red test (#2096).
 func stateOf(a testrun.MapA) judge.State {
 	s := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
+	broke := map[string]bool{}
 	for _, u := range a.Map.Units {
 		s.Units[lang.UnitID{u.Package, u.Test}] = !u.Failed
+		broke[u.Broke] = true
 	}
 	switch {
 	case a.Cause != "":
 		s.Result, s.Cause = lang.Amber, a.Cause
 	case len(s.Units) == 0:
 		s.Result, s.Cause = lang.Amber, "zero-tests"
+	case broke["panic"]:
+		s.Result, s.Cause = lang.Amber, "panic"
+	case broke["timeout"]:
+		s.Result, s.Cause = lang.Amber, "timeout"
+	case broke["package-failed"]:
+		s.Cause = "package-failed"
 	case covcache.Green(a.Map):
 		s.Result = lang.Green
 	}
