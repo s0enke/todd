@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A selection chooses for a package's functions once (#1362): SetBy asks
@@ -18,7 +20,7 @@ import (
 func TestSelectionForChoosesOnce(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	s := NewSelection(toy.Toy{}, runner.Config{Exec: runner.Exec{Metrics: metrics}}, root, SelectionFacts{})
+	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, runner.Config{Exec: runner.Exec{Metrics: metrics}}, root, nil, SelectionFacts{})
 
 	s.For(".", []string{"add"})
 	s.For(".", []string{"add"})

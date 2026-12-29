@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The whole package's limit is its passing units' map limit, also below the
@@ -27,7 +28,7 @@ func TestSelectionForWholePackageTakesItsUnitsLimit(t *testing.T) {
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: row.units}
-			s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: time.Hour}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_a"}}})
+			s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: time.Hour}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_a"}}})
 
 			if got := s.For(".", nil).Limit; got != row.want {
 				t.Errorf("limit %s, want %s", got, row.want)

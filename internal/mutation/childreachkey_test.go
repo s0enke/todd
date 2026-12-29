@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // Code a package's tests run without linking it, as a program they start,
@@ -52,11 +53,11 @@ func childReachKeyHits(t *testing.T, cov lang.CoverageMap) []string {
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	cov.Packages = map[string]string{"example/calc": "calc", "example/other": "other"}
-	facts := SelectionFacts{Map: cov, Reach: map[string]map[string]bool{"calc": {"calc": true}}, Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true}}
+	facts := SelectionFacts{Reach: map[string]map[string]bool{"calc": {"calc": true}}, Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true}}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
-		if _, problem := PassOneMappedBy(git.Adapter{}, targets, k, NewSelection(k, c, root, facts), c, root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, nil, facts), c, root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 	}

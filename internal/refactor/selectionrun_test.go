@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // selectionRunSeen is toy that keeps the tests of its mutation runs of
@@ -35,11 +36,11 @@ var selectionRunMap = lang.CoverageMap{Packages: map[string]string{".": "."}, Un
 func TestSelectionRunNoneIsPassesNone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
-	none := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{}})
+	none := mutation.BoundSelection(testruntest.MapOf(selectionRunMap), toy.Toy{}, runner.Config{}, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}})
 	if !(selectionRun{s: none, vcs: git.Adapter{}}).none(targets) {
 		t.Errorf("no passing unit runs a test, want none")
 	}
-	passing := mutation.NewSelection(toy.Toy{}, runner.Config{}, root, mutation.SelectionFacts{Map: selectionRunMap, Passing: []lang.UnitID{{".", "test_add"}}})
+	passing := mutation.BoundSelection(testruntest.MapOf(selectionRunMap), toy.Toy{}, runner.Config{}, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}})
 	if (selectionRun{s: passing, vcs: git.Adapter{}}).none(targets) {
 		t.Errorf("a passing test_add runs none, want it")
 	}
@@ -53,7 +54,7 @@ func TestSelectionRunPassOneRunsTheChoice(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
-	s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: selectionRunMap})
+	s := mutation.BoundSelection(testruntest.MapOf(selectionRunMap), l, c, root, nil, mutation.SelectionFacts{})
 
 	_, _ = selectionRun{s: s, vcs: git.Adapter{}}.passOne(targets, l, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 

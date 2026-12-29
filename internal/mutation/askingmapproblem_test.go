@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -21,7 +22,7 @@ func TestSetByAskingNothingAfterAMapProblem(t *testing.T) {
 	l := newFallingBack(t.TempDir(), &runs)
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-	s := NewSelection(l, c, root, SelectionFacts{MapProblem: "the coverage run failed (exit 1)"})
+	s := BoundSelection(&testruntest.Maps{A: testrun.MapA{Problem: "the coverage run failed (exit 1)"}}, l, c, root, nil, SelectionFacts{})
 	port := &testruntest.Maps{}
 
 	set, problem := setByAsking(nil, port, git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, nil)

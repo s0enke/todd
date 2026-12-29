@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // Pass one plans a mutant against a passing data set by the data set's own
@@ -25,7 +26,7 @@ func TestPassOnePlanPassingDataSet(t *testing.T) {
 	cov := lang.CoverageMap{Units: []lang.Unit{unit("test_add/x"), unit("test_add/y")}, Packages: map[string]string{".": "."}}
 	m := lang.Mutant{ID: "m1", File: "calc.toy", Line: 2, Mutator: "statement/remove"}
 	c := runner.LoadConfig()
-	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_add/x"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add/x"}}})
 
 	run, _, problem := passOnePlan(git.Adapter{}, toy.Toy{}, c, root, map[string]string{}, ".", []lang.Mutant{m}, s.plannedMap())
 

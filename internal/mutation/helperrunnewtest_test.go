@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // answeringAgain is a test run port that answers a question that names units
@@ -54,7 +55,7 @@ func TestSetByAskingLimitsOfATestNewToTheMap(t *testing.T) {
 			var reruns []lang.MutationRun
 			l := answeredPassOne{recordingPassOne{deferringPassOne{preparingPassOne{base, nil}, &runs}, &reruns}}
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
-			s := NewSelection(l, c, root, SelectionFacts{Map: tc.known, Passing: tc.passing})
+			s := BoundSelection(testruntest.MapOf(tc.known), l, c, root, nil, SelectionFacts{Passing: tc.passing})
 
 			set, problem := setByAsking(nil, tc.port, git.Adapter{}, l, s, c, parseStatus("e"), root, ".", nil, nil)
 

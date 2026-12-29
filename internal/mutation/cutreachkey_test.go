@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The answers stored before the reruns alone (#2141) are keyed on the
@@ -56,18 +57,18 @@ func cutRunsAround(t *testing.T, change string) [][]string {
 	l := cutAlonePassOne{waitingPassOne{full: records}, &ran}
 	c := runner.LoadConfig()
 	c.TestTimeout, c.MutationTimeout, c.PassOne, c.Cache = time.Minute, time.Minute, true, t.TempDir()
+	cov := lang.CoverageMap{
+		Packages: map[string]string{"example/calc": "calc", "example/other": "other"},
+		Units:    []lang.Unit{{Package: "example/calc", Test: "test_calc", Elapsed: time.Second, CPU: time.Second, Read: &lang.Reads{}}},
+	}
 	facts := SelectionFacts{
-		Map: lang.CoverageMap{
-			Packages: map[string]string{"example/calc": "calc", "example/other": "other"},
-			Units:    []lang.Unit{{Package: "example/calc", Test: "test_calc", Elapsed: time.Second, CPU: time.Second, Read: &lang.Reads{}}},
-		},
 		Reach: map[string]map[string]bool{"calc": {"calc": true}},
 		Built: map[string]bool{"calc/calc.toy": true, "calc/util.toy": true, "other/other.toy": true},
 	}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add", "mul", "sub"}}}
-		_, problem := PassOneMappedBy(git.Adapter{}, targets, l, NewSelection(l, c, root, facts), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+		_, problem := PassOneMappedBy(git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, facts), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 		if !strings.Contains(problem, "cut") {
 			t.Fatalf("problem %q; want the rerun's", problem)
 		}

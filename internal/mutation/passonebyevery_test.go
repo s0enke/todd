@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A choice of every test of the package (no map, no passing units given)
@@ -24,7 +25,7 @@ func TestPassOneByEveryTestRuns(t *testing.T) {
 	})
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
-	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{})
+	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, c, root, nil, SelectionFacts{})
 
 	PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 

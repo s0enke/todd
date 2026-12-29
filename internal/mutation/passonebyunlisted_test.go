@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // unlistedBy is toy whose listing cannot be built, as PHP's diff mode,
@@ -32,7 +33,7 @@ func TestPassOneByChosenTestsAskNoListing(t *testing.T) {
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 	}}
-	s := NewSelection(unlistedBy{}, c, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), unlistedBy{}, c, root, nil, SelectionFacts{})
 	var left []lang.Mutant
 	var problem string
 

@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The edited production file's lines are the edit's, where the disk has
@@ -23,7 +24,7 @@ func TestSelectionForReadsTheEditedFileWhereTheDiskDiffers(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},
 		{Package: ".", Test: "test_sub", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, File: "calc.toy", Content: sub + add})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, map[string]string{"calc.toy": sub + add}, SelectionFacts{File: "calc.toy", Content: sub + add})
 
 	if got := s.For(".", []string{"add"}).Tests; !slices.Equal(got, []string{"test_add"}) {
 		t.Errorf("tests %q, want only test_add", got)

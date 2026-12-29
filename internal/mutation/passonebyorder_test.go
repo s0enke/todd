@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // PassOneBy chooses for a package's functions once whatever their order in
@@ -24,7 +25,7 @@ func TestPassOneByChoosesOnceForUnsortedFuncs(t *testing.T) {
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, Exec: runner.Exec{Metrics: metrics}}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"sub", "add"}}}
-	s := NewSelection(toy.Toy{}, c, root, SelectionFacts{})
+	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, c, root, nil, SelectionFacts{})
 
 	PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 

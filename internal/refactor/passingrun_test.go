@@ -43,7 +43,7 @@ func TestPassingRunMakesItsSelectionForATargetOnly(t *testing.T) {
 	made := 0
 	r := passingRun{vcs: git.Adapter{}, sel: func() mutation.Selection {
 		made++
-		return mutation.NewSelection(toy.Toy{}, runner.Config{}, "", mutation.SelectionFacts{Passing: []lang.UnitID{}})
+		return mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, runner.Config{}, "", nil, mutation.SelectionFacts{Passing: []lang.UnitID{}})
 	}}
 
 	none := r.none(nil)

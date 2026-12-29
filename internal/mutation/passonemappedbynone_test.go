@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // TestPassOneMappedSelectingNoTestRunsNone through PassOneMappedBy
@@ -27,7 +28,7 @@ func TestPassOneMappedByPassingNoneRunsNone(t *testing.T) {
 	l := ided{}
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
-	s := NewSelection(l, c, root, SelectionFacts{Passing: []lang.UnitID{}})
+	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 
 	left, problem := PassOneMappedBy(git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 

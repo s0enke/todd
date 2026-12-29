@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A removal that deletes every test of package a while b's tests still
@@ -27,7 +28,7 @@ func TestLostSinceOfOtherPackagesPassingIsNoNoneDeny(t *testing.T) {
 		{Package: "b", Test: "test_b", Elapsed: time.Second, Ran: []lang.Block{{File: "a/calc.toy", From: 2, To: 2}}},
 	}}
 	c := headConfig()
-	s := mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{{"b", "test_b"}}})
+	s := mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{{"b", "test_b"}}})
 	was := func(map[string]string, []lang.Mutant, func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
 		return map[lang.Mutant]bool{}, ""
 	}

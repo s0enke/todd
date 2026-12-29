@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // The map says what the tests run only for the tests it was made on
@@ -61,8 +62,8 @@ func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit map[strin
 	k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	cov := lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/lib": "lib", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}}
 	facts := SelectionFacts{
-		Map:   lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/lib": "lib", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}},
 		Reach: map[string]map[string]bool{"calc": reach},
 		Built: map[string]bool{"calc/calc.toy": true, "lib/lib.toy": true, "other/other.toy": true},
 	}
@@ -72,7 +73,7 @@ func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit map[strin
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
-		if _, problem := PassOneMappedBy(git.Adapter{}, targets, k, NewSelection(k, c, root, facts), c, root, maps.Clone(edit), func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, edit, facts), c, root, maps.Clone(edit), func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 	}

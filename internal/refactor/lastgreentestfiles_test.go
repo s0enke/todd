@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 const (
@@ -88,7 +89,7 @@ func TestLastGreenSearchesTheLastGreensTestFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root, cfg := slackRoot(t, tt.slack), headConfig()
 			none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-				return selectionRun{s: mutation.NewSelection(toy.Toy{}, cfg, root, mutation.SelectionFacts{Map: cov, Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
+				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, cfg, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
 			}
 
 			got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, cfg, root, tt.file, tt.content, none)

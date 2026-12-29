@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A test of the last green moved in amber steps into a file new this cycle
@@ -66,7 +67,7 @@ func judgedWithMovedTest(t *testing.T, moved string) judge.Verdict {
 	fixture.WriteFile(t, filepath.Join(root, moved), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
 	c := headConfig()
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.NewSelection(toy.Toy{}, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}}
 	}
 
 	return lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, every)

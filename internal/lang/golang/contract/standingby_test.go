@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // TestConstMutantMeetsItsUsesTest through SetBy (#1362): a const line no
@@ -23,7 +24,7 @@ func TestConstMutantBySetByMeetsItsUsesTest(t *testing.T) {
 	})
 	l := golang.Go{}
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
-	s := mutation.NewSelection(l, c, root, mutation.SelectionFacts{})
+	s := mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{})
 	survivors, problem := mutation.SetBy(git.Adapter{}, l, s, c, l.ParseSurvivors, root, "calc", map[string]string{}, nil)
 	if problem != "" {
 		t.Fatal(problem)

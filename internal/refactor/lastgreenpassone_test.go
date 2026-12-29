@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // lastGreenPassOne is a toy that is also a PassOner (#1148): it counts the
@@ -77,7 +78,7 @@ func TestLastGreenTakesPassOne(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), l, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}}
 	}
 
 	lastGreenRunBy(git.Adapter{}, l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)

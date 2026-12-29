@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A selected test that the kept map does not know runs once more, alone, and
@@ -42,7 +43,7 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	survived, problem := mutation.SetBy(git.Adapter{}, l, mutation.NewSelection(l, c, root, mutation.SelectionFacts{Map: a.Map}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
+	survived, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
 
 	if problem != "" || len(survived) != 0 {
 		t.Errorf("survived %v, problem %q; want none", survived, problem)

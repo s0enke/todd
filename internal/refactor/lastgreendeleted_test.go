@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A test file of the last green deleted in amber steps is judged when
@@ -78,7 +79,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 			}
 			c := headConfig()
 			selected := func(cov lang.CoverageMap) lastGreenRun {
-				return selectionRun{s: mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov, Passing: tc.passing}), vcs: git.Adapter{}}
+				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), tc.l, c, root, nil, mutation.SelectionFacts{Passing: tc.passing}), vcs: git.Adapter{}}
 			}
 
 			got := lastGreenRunBy(git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // When no unit of the map ran funcs, the choice is the whole package, and
@@ -19,7 +20,7 @@ func TestSelectionForNamesWhyTheWholePackageRuns(t *testing.T) {
 	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_sub", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{})
 
 	if got := s.For(".", []string{"add"}); got.Whole != "no unit ran funcs" || got.Tests != nil {
 		t.Errorf("got %+v, want the whole package because no unit ran funcs", got)

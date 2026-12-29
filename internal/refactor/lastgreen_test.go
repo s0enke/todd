@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // toyNoKeeper is toy without lang.Keeper: it can't tell where the lines a
@@ -92,7 +93,7 @@ func TestLastGreen(t *testing.T) {
 			}
 			c := headConfig()
 			every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-				return selectionRun{s: mutation.NewSelection(tc.l, c, root, mutation.SelectionFacts{Map: cov}), vcs: git.Adapter{}}
+				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), tc.l, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}}
 			}
 
 			got := lastGreenRunBy(git.Adapter{}, tc.l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)

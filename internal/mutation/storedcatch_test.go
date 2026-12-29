@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // catching is ided whose mutation run logs a line to log and reports
@@ -84,7 +85,8 @@ func catchRuns(t *testing.T, l func(catching) lang.Language, records string, sur
 	before := 0
 	for _, p := range passes {
 		k := l(catching{records: records, flag: p.flag, log: log})
-		facts := SelectionFacts{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}, Passing: p.passing}
+		cov := lang.CoverageMap{Packages: map[string]string{".": "."}}
+		facts := SelectionFacts{Passing: p.passing}
 		files := map[string]string{}
 		for file, text := range map[string]string{"calc.toy": p.calc, "calc_test.toy": p.tests} {
 			if text != "" {
@@ -100,10 +102,10 @@ func catchRuns(t *testing.T, l func(catching) lang.Language, records string, sur
 			if !p.ranNone {
 				u.Ran = []lang.Block{{File: "calc.toy", From: 1, To: 4}}
 			}
-			facts.Map.Units = append(facts.Map.Units, u)
+			cov.Units = append(cov.Units, u)
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		left, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, NewSelection(k, c, root, facts), c, root, files, func(lang.Mutant) bool { return true })
+		left, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, BoundSelection(testruntest.MapOf(cov), k, c, root, files, facts), c, root, files, func(lang.Mutant) bool { return true })
 		var lines []int
 		for _, m := range left {
 			lines = append(lines, m.Line)
@@ -221,14 +223,14 @@ func TestStoredCatchOfARunForTwoFunctions(t *testing.T) {
 	k := catching{records: caughtNoName, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
-	facts := SelectionFacts{Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 4}}},
 		{Package: ".", Test: "test_mul", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 5, To: 7}}},
-	}}}
+	}}
 	var got []int
 	for range 3 {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		_, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "mul"}}}, k, NewSelection(k, c, root, facts), c, root, nil, func(lang.Mutant) bool { return true })
+		_, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "mul"}}}, k, BoundSelection(testruntest.MapOf(cov), k, c, root, nil, SelectionFacts{}), c, root, nil, func(lang.Mutant) bool { return true })
 		if problem != "" {
 			t.Fatal(problem)
 		}

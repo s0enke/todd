@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A whole-package choice is logged as a "selection" line with the package
@@ -24,7 +25,7 @@ func TestSelectionForLogsAWholePackageChoice(t *testing.T) {
 		{Package: ".", Test: "test_sub", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 4, To: 6}}},
 	}}
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	s := NewSelection(toy.Toy{}, runner.Config{Exec: runner.Exec{Metrics: metrics}}, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{Exec: runner.Exec{Metrics: metrics}}, root, nil, SelectionFacts{})
 
 	s.For(".", []string{"sub"})
 	s.For(".", []string{"add"})

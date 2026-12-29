@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A test that asked for a manifest's name keeps the narrow key if the
@@ -25,13 +26,10 @@ func TestReachDirsOfATestThatAskedForAManifest(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc/calc.toy": "add() {\n\t:\n}\n", tc.file: "one\n"})
 			reach := map[string]bool{"calc": true}
-			s := NewSelection(toy.Toy{}, runner.LoadConfig(), root, SelectionFacts{
-				Map: lang.CoverageMap{
-					Packages: map[string]string{"example/calc": "calc"},
-					Units:    []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{Stats: []string{"other/toy.mod"}}}},
-				},
-				Reach: map[string]map[string]bool{"calc": reach},
-			})
+			s := BoundSelection(testruntest.MapOf(lang.CoverageMap{
+				Packages: map[string]string{"example/calc": "calc"},
+				Units:    []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{Stats: []string{"other/toy.mod"}}}},
+			}), toy.Toy{}, runner.LoadConfig(), root, nil, SelectionFacts{Reach: map[string]map[string]bool{"calc": reach}})
 
 			if got := s.reachDirs("calc") != nil; got != tc.narrow {
 				t.Errorf("a narrow key: %v, want %v", got, tc.narrow)

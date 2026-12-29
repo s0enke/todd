@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A test the edit adds in another package is not one a mutation run of
@@ -21,7 +22,8 @@ func TestSelectionForLeavesOutTestsEditedInAnotherPackage(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 		{Package: "other", Test: "test_other", Elapsed: time.Second},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, File: "other/other_test.toy", Content: test + "test_new() {\n\tadd 1 1\n}\n"})
+	edited := test + "test_new() {\n\tadd 1 1\n}\n"
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, map[string]string{"other/other_test.toy": edited}, SelectionFacts{File: "other/other_test.toy", Content: edited})
 
 	if got := s.For(".", []string{"add"}); !slices.Equal(got.Tests, []string{"test_add"}) {
 		t.Errorf("got %+v, want only test_add", got)

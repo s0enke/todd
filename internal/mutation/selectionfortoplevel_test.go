@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A unit that ran a line outside every function (ChangedFuncs names none)
@@ -21,7 +22,7 @@ func TestSelectionForChoosesAUnitThatRanTopLevelLines(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 3, To: 5}}},
 		{Package: ".", Test: "test_limit", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 1}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{})
 
 	if got := s.For(".", []string{"add"}).Tests; !slices.Equal(got, []string{"test_add", "test_limit"}) {
 		t.Errorf("tests %q, want test_add and test_limit", got)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A test of the same name in a package the run cannot run does not stretch
@@ -19,7 +20,7 @@ func TestSelectionForLimitsByTheRunnableTests(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}},
 		{Package: "other", Test: "test_add", Elapsed: 5 * time.Second, Ran: []lang.Block{{File: "other/calc.toy", From: 1, To: 3}}},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{})
 
 	if got, want := s.For(".", []string{"add"}).Limit, runner.Limit(time.Second); got != want {
 		t.Errorf("limit %s, want the package's own test_add's %s", got, want)

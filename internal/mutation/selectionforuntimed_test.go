@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A chosen test the map has no time for (test_new, which the edit adds)
@@ -30,7 +31,8 @@ func TestSelectionForWidensTheLimitForAnUntimedTest(t *testing.T) {
 		{"below the timeout", time.Hour, runner.Limit(4 * time.Second)},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, SelectionFacts{Map: cov, File: "calc_test.toy", Content: test + "test_new() {\n\tadd 1 1\n}\n"})
+			edited := test + "test_new() {\n\tadd 1 1\n}\n"
+			s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, map[string]string{"calc_test.toy": edited}, SelectionFacts{File: "calc_test.toy", Content: edited})
 
 			if got := s.For(".", []string{"add"}).Limit; got != row.want {
 				t.Errorf("limit %s, want %s", got, row.want)

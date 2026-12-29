@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // A choice's CPU limit is Q84's rule on the map CPU times of the units its
@@ -41,9 +42,9 @@ func TestSelectionForCPULimit(t *testing.T) {
 		{"none for a passing unit without a time", untimed, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}}, nil, 0},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			f := row.facts
-			f.Map = lang.CoverageMap{Packages: map[string]string{".": "."}, Units: row.units}
-			s := NewSelection(toy.Toy{}, runner.Config{TestTimeout: time.Hour}, root, f)
+			cov := lang.CoverageMap{Packages: map[string]string{".": "."}, Units: row.units}
+			files := map[string]string{row.facts.File: row.facts.Content}
+			s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: time.Hour}, root, files, row.facts)
 
 			if got := s.For(".", row.funcs).CPULimit; got != row.want {
 				t.Errorf("CPU limit %s, want %s", got, row.want)

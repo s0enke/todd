@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // With the units that pass given, the whole package is only its passing
@@ -23,7 +24,7 @@ func TestSelectionForWholePackageRunsOnlyPassingUnits(t *testing.T) {
 		{Package: ".", Test: "test_ok", Elapsed: time.Second},
 		{Package: "other", Test: "test_other", Elapsed: time.Second},
 	}}
-	s := NewSelection(toy.Toy{}, runner.Config{}, root, SelectionFacts{Map: cov, Passing: []lang.UnitID{{".", "test_ok"}, {"other", "test_other"}}})
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_ok"}, {"other", "test_other"}}})
 
 	if got := s.For(".", []string{"add"}); got.Whole == "" || !slices.Equal(got.Tests, []string{"test_ok"}) {
 		t.Errorf("got %+v, want the whole package as only test_ok", got)

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // passOneByLister is toy that lists its run's mutants itself, as diff
@@ -35,7 +36,7 @@ func TestPassOneByListsNoneWithTheSelectionsListing(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": prod})
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
-	s := NewSelection(passOneByLister{}, c, root, SelectionFacts{Passing: []lang.UnitID{}})
+	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), passOneByLister{}, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 
 	left, problem := PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 
