@@ -13,10 +13,11 @@
 //
 // The pass-one helper asks it two more things, answered as JSON (#2068):
 //
-//	units log <dir>                  how to build test binaries that log what
-//	                                 they read, with the swapped file in dir
-//	units reads <logs> <dir> <root>  what the logs in the folder logs of a run
-//	                                 in dir say was read of the module at root
+//	units log <dir>  how to build test binaries that log what they read, with
+//	                 the swapped file in dir
+//	units reads      for each {"Logs", "Dir", "Root"} on the standard input:
+//	                 what the logs in the folder Logs of a run in Dir say was
+//	                 read of the module at Root
 package main
 
 import (
@@ -92,9 +93,23 @@ func asked(args []string, out io.Writer) error {
 			LostExit string
 		}{b.command, env, b.overlay, lostExit})
 	case "reads":
-		return json.NewEncoder(out).Encode(logged(&unit{logs: true, dir: args[2], root: args[3]}, args[1]))
+		return answers(os.Stdin, out)
 	}
 	return run(args[0])
+}
+
+// answers says to out, for each question in in, what the logs of a run read,
+// until in ends (#2068): pass one asks about more than a thousand runs of a
+// package, too many to start this program for each.
+func answers(in io.Reader, out io.Writer) (err error) {
+	questions, to := json.NewDecoder(in), json.NewEncoder(out)
+	for err == nil && questions.More() {
+		var q struct{ Logs, Dir, Root string }
+		if err = questions.Decode(&q); err == nil {
+			err = to.Encode(logged(&unit{logs: true, dir: q.Dir, root: q.Root}, q.Logs))
+		}
+	}
+	return err
 }
 
 func run(timeout string) error {

@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 )
 
 // reads are what the runs of a mutant read, relative to the module root,
@@ -36,11 +37,12 @@ func joined(a, b *reads) *reads {
 // log and the rules for its lines. The zero readLog builds as go does, and its
 // binaries log nothing.
 type readLog struct {
-	helper, dir string // the units helper's binary, and the folder for the logs
-	Command     string
-	Env         []string          // on top of the helper's
-	Overlay     map[string]string // the swap
-	LostExit    string            // the exit code of a process that lost a line
+	dir      string                              // the folder for the logs
+	ask      func(logs, dir, root string) *reads // the units helper on the logs of a run; nil: it can't tell
+	Command  string
+	Env      []string          // on top of the helper's
+	Overlay  map[string]string // the swap
+	LostExit string            // the exit code of a process that lost a line
 }
 
 // readLogOf builds the units helper that todd shipped under root and asks it
@@ -48,18 +50,42 @@ type readLog struct {
 // record.
 func readLogOf(root string) readLog {
 	at := filepath.Join(root, ".todd-passone")
-	l := readLog{helper: filepath.Join(at, "bin", "units"), dir: filepath.Join(at, "log")}
-	compile := exec.Command("go", "build", "-o", l.helper, filepath.Join(at, "units", "main.go"))
+	helper, l := filepath.Join(at, "bin", "units"), readLog{dir: filepath.Join(at, "log")}
+	compile := exec.Command("go", "build", "-o", helper, filepath.Join(at, "units", "main.go"))
 	compile.Dir = root
 	compile.Env = append(os.Environ(), "GOFLAGS="+uncovered(os.Getenv("GOFLAGS")))
 	if compile.Run() != nil || os.MkdirAll(l.dir, os.ModePerm) != nil {
 		return readLog{}
 	}
-	out, _ := exec.Command(l.helper, "log", l.dir).Output() // no output: no JSON
+	out, _ := exec.Command(helper, "log", l.dir).Output() // no output: no JSON
 	if json.Unmarshal(out, &l) != nil || l.Overlay == nil {
 		return readLog{}
 	}
+	l.ask = asking(helper)
 	return l
+}
+
+// asking starts the units helper once and asks it about one run after the
+// other: a package can have more than a thousand, and a start for each costs
+// milliseconds. The helper ends when this process does, which closes its
+// input. One that fails gives no answer from then on.
+func asking(helper string) func(logs, dir, root string) *reads {
+	cmd := exec.Command(helper, "reads")
+	in, _ := cmd.StdinPipe()
+	out, _ := cmd.StdoutPipe()
+	_ = cmd.Start() // an error closes both pipes: no answer
+	questions, answers := json.NewEncoder(in), json.NewDecoder(out)
+	var mu sync.Mutex // the runs are parallel
+	return func(logs, dir, root string) *reads {
+		mu.Lock()
+		defer mu.Unlock()
+		_ = questions.Encode(map[string]string{"Logs": logs, "Dir": dir, "Root": root}) // an error: no answer either
+		var r *reads
+		if answers.Decode(&r) != nil || r == nil || r.All {
+			return nil
+		}
+		return &reads{Files: project(r.Files), Dirs: project(r.Dirs), Stats: project(r.Stats), Programs: r.Programs}
+	}
 }
 
 // build compiles pkg's test binary with the mutant's overlay into out, in dir,
@@ -96,9 +122,9 @@ func (l readLog) build(dir, pkg, overlay, out string) string {
 // their names there, and can read the shadow too, so the helper answers for
 // both. What lies in todd's own folder is no file of the project.
 func (l readLog) taken(logs, dir, root string) *reads {
-	r := l.answer(logs, dir, root)
+	r := l.ask(logs, dir, root)
 	if tree := treeOf(root); within(tree, dir) {
-		inTree := l.answer(logs, dir, tree)
+		inTree := l.ask(logs, dir, tree)
 		if inTree != nil {
 			inTree.Programs = nil // the project's own are outside the copy
 		}
@@ -115,16 +141,6 @@ func project(names []string) (left []string) {
 		}
 	}
 	return left
-}
-
-// answer is what the units helper reads in the logs; nil if it can't tell.
-func (l readLog) answer(logs, dir, root string) *reads {
-	out, _ := exec.Command(l.helper, "reads", logs, dir, root).Output() // no output: no JSON
-	var r *reads
-	if json.Unmarshal(out, &r) != nil || r == nil || r.All {
-		return nil
-	}
-	return &reads{Files: project(r.Files), Dirs: project(r.Dirs), Stats: project(r.Stats), Programs: r.Programs}
 }
 
 // within: dir is base or below it.
