@@ -32,6 +32,7 @@ func TestPassOneCheckOfAPackageWithoutTestsIsStoredByItsProductionCode(t *testin
 		"a test file in the run's files":       {files: map[string]string{"e2e/e2e_test.toy": testEdit}, runs: 1},
 		"a production file in the tree":        {disk: map[string]string{"calc/calc.toy": productionEdit}, runs: 2},
 		"a production file in the run's files": {files: map[string]string{"calc/calc.toy": productionEdit}, runs: 2},
+		"a production file of another package": {disk: map[string]string{"util/util.toy": "twice() {\n\techo $(($1 * 2))\n}\n"}, runs: 2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := checkingRoot(t)
