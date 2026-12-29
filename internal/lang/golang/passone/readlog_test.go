@@ -93,6 +93,25 @@ func TestReadLogTaken(t *testing.T) {
 	}
 }
 
+// Only a run in the copy of the tree asks for the names of the copy (#2068):
+// most packages have no copy, and what can't tell there would leave no record
+// of a run elsewhere.
+func TestReadLogTakenOutsideTheCopy(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "p")
+	l := readLog{ask: func(_, _, at string) *reads {
+		if at != root {
+			return nil
+		}
+		return &reads{Files: []string{"calc/a.txt"}}
+	}}
+	if got := l.taken("logs", filepath.Join(root, "calc"), root); got == nil || !reflect.DeepEqual(got.Files, []string{"calc/a.txt"}) {
+		t.Errorf("outside the copy: read %+v, want calc/a.txt", got)
+	}
+	if got := l.taken("logs", filepath.Join(treeOf(root), "calc"), root); got != nil {
+		t.Errorf("in the copy: read %+v, want no record", got)
+	}
+}
+
 // Two records join, sorted and each name once (#2068). One that is missing
 // leaves none, whether it is the first or the last.
 func TestReadsJoined(t *testing.T) {
