@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -20,7 +21,7 @@ func TestRecordCarriesUpstreamBase(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	TestEdited(repo, toy.Toy{}, clone, "calc_test.toy", tested+"test_more() {\n\t:\n}\n", judge.Allowed("refactor", judge.State{Result: lang.Green}))
+	TestEdited(repo, toy.Toy{}, runner.Config{}, clone, "calc_test.toy", tested+"test_more() {\n\t:\n}\n", judge.Allowed("refactor", judge.State{Result: lang.Green}))
 
 	if r, _ := Load(clone); r.Base != repo.UpstreamID {
 		t.Errorf("record base %q, want the upstream base %q", r.Base, repo.UpstreamID)

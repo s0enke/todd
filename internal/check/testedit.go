@@ -83,7 +83,7 @@ func testEdited(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conte
 			return w
 		}
 	}
-	return base.TestEditedBy(vcs, l, c, root, file, content, v)
+	return base.TestEdited(vcs, l, c, root, file, content, v)
 }
 
 // upstreamMoved are the files upstream delivered when its base under the
