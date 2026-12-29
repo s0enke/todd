@@ -87,9 +87,10 @@ func treeRun(plan []mutant) (pattern string, limit time.Duration) {
 
 // childTree makes the copy of the tree for the child tests of plan (#1740):
 // the shadow's files with the switched sources, one build of pkg's test
-// binary there to bin, and one run of the tests with no mutant. problem says
-// why the copy is of no use, empty: it is. times are the ms of its steps.
-func childTree(root, tree, bin, pkg string, plan []mutant) (problem string, times map[string]any) {
+// binary there to bin, which logs what log says, and one run of the tests with
+// no mutant. problem says why the copy is of no use, empty: it is. times are
+// the ms of its steps.
+func childTree(log readLog, root, tree, bin, pkg string, plan []mutant) (problem string, times map[string]any) {
 	times = map[string]any{}
 	start := time.Now()
 	took := func(step string) {
@@ -102,7 +103,7 @@ func childTree(root, tree, bin, pkg string, plan []mutant) (problem string, time
 	if problem != "" {
 		return problem, times
 	}
-	problem = buildIn(tree, pkg, "", bin)
+	problem, _ = log.build(tree, pkg, "", bin)
 	took("buildMs")
 	if problem != "" {
 		return problem, times

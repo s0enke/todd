@@ -12,9 +12,11 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -106,13 +108,17 @@ type report struct {
 	// ID (#2134): the last that failed. A mutant has none if a panic or
 	// a limit ended its run, or an exit before any test failed. mutago omits it.
 	CaughtBy map[string]string `json:"caughtBy,omitempty"`
+	// Reads is what the runs of each mutant read, by the mutant's ID (#2068).
+	// A mutant has none if one of its runs left no record. mutago omits it.
+	Reads map[string]*reads `json:"reads,omitempty"`
 }
 
 // outcome is a mutant run's result, read from its process state: whether it
 // exited on its own and with what code, whether a signal ended it, and
 // whether todd's limit timed it out: the wall limit (timedOut) or the CPU
 // limit (cpuLimited, #1047). idleCut: todd cut it at its planned wall limit, as
-// it had used almost no CPU time (#1918).
+// it had used almost no CPU time (#1918). untold: a failure of todd's own
+// ended it (#2068).
 type outcome struct {
 	exited     bool
 	code       int
@@ -120,6 +126,7 @@ type outcome struct {
 	timedOut   bool
 	cpuLimited bool
 	idleCut    bool
+	untold     bool
 }
 
 // runner is the steps run needs, as fields so a test fakes them: a run of one
@@ -154,6 +161,9 @@ type runner struct {
 	// caughtBy is the test that caught each mutant so far, by the mutant's ID
 	// (#2134); nil names none.
 	caughtBy func() map[string]string
+	// reads is what the runs of each mutant read so far, by the mutant's ID
+	// (#2068); a mutant without a record is absent. Nil records none.
+	reads    func() map[string]*reads
 	switched func(m mutant, pkg string) string
 	// tree makes the copy of the tree with the switched sources on its disk
 	// (#1740), for the tests of plan's mutants that reach them through a child
@@ -197,9 +207,12 @@ type ownBuild struct {
 // timed out or that the idle cut ended (#1918) is timedout (the helper reruns
 // it alone, #1092), one its CPU limit ended is cpulimit (killed without a
 // rerun, #1047), and one that did not exit for another reason errored, whether
-// a signal ended it or it never started, so its run told nothing.
+// a signal ended it or it never started, so its run told nothing. One that a
+// failure of todd's own ended is untold (#2068): run says what becomes of it.
 func verdict(o outcome) string {
 	switch {
+	case o.untold:
+		return "untold"
 	case o.timedOut || o.idleCut:
 		return "timedout"
 	case o.cpuLimited:
@@ -407,6 +420,14 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 			rr.progress(ran("rerun", reruns, plan[i]))
 		}
 	}
+	// todd reruns an errored mutant, but not after a run alone: Resolve takes an
+	// errored one there for a second timeout, a detection (Q77). So an untold
+	// one is in no list of that report, and todd fails closed (#2068).
+	for i, v := range verdicts {
+		if v == "untold" && rr.reruns != "alone" {
+			verdicts[i] = "errored"
+		}
+	}
 	rep := assemble(plan, byID, verdicts)
 	rep.Reruns = reruns
 	for _, v := range verdicts {
@@ -425,6 +446,15 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	}
 	if rr.caughtBy != nil {
 		rep.CaughtBy = rr.caughtBy()
+	}
+	if rr.reads != nil {
+		rep.Reads = map[string]*reads{}
+		taken := rr.reads()
+		for i, m := range plan { // todd reruns the others, or a limit ended them
+			if r := taken[m.ID]; r != nil && (verdicts[i] == "killed" || verdicts[i] == "escaped") {
+				rep.Reads[m.ID] = r
+			}
+		}
 	}
 	// The removed mutants' listing entries, in plan order, so todd logs each by
 	// its file, line and mutator (#1119).
@@ -734,24 +764,6 @@ func inputs() (config, []mutant, []entry, string) {
 	return cfg, plan, listing, ""
 }
 
-// build compiles pkg's test binary with the mutant's overlay into out; a
-// non-empty return is the build's output, so the mutant does not compile and
-// is skipped.
-func build(pkg, overlay, out string) string {
-	return buildIn("", pkg, overlay, out)
-}
-
-// buildIn is build in dir, a copy of the tree (#1740); empty: here.
-func buildIn(dir, pkg, overlay, out string) string {
-	cmd := exec.Command("go", "test", "-c", "-overlay="+overlay, "-o", out, "./"+pkg)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GOFLAGS="+uncovered(os.Getenv("GOFLAGS")))
-	if b, err := cmd.CombinedOutput(); err != nil {
-		return string(b)
-	}
-	return ""
-}
-
 // logProgress adds line to the run's progress file under root (#1344).
 func logProgress(root string, line map[string]any) {
 	b, _ := json.Marshal(line)
@@ -783,18 +795,43 @@ func realRunner(root string) runner {
 	runs := map[int]times{}
 	cuts := map[int]bool{}
 	names := map[string]string{}
+	// What the runs of each mutant read so far (#2068); nil: one of them left
+	// no record. The first build or run asks how the binaries log it.
+	log := sync.OnceValue(func() readLog { return readLogOf(root) })
+	records := map[string]*reads{}
 	metered := func(m mutant) func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
 		idleAt := time.Duration(m.idleCutMs) * time.Millisecond
 		return func(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
 			var wall, used time.Duration
+			l := log()
+			var logs string // this run's own folder; none: no record
+			if l.Overlay != nil {
+				// Outside the tree: a test of another mutant can walk it meanwhile.
+				logs, _ = os.MkdirTemp("", "todd-reads-")
+			}
+			if logs != "" {
+				defer func() { _ = os.RemoveAll(logs) }() // a package can have more than a thousand runs
+				env = append(slices.Clip(env), "TODD_READS="+filepath.Join(logs, "r"))
+			}
 			o, test := failedIn(filepath.Join(root, ".todd-passone", "out-"+strconv.Itoa(m.N)), outputCap, func(out *os.File) (o outcome) {
 				start := time.Now()
 				o, used = runBinTo(out, dir, limit, idleAt, cpu, cpuTime, env, bin, args...)
 				wall = time.Since(start)
 				return o
 			})
+			if strconv.Itoa(o.code) == l.LostExit {
+				o = outcome{untold: true} // no test ended it: it could not write its log
+			}
+			var read *reads
+			if logs != "" {
+				read = l.taken(o, test, logs, dir, root)
+			}
 			mu.Lock()
 			defer mu.Unlock()
+			if earlier, ran := records[m.ID]; ran {
+				read = joined(earlier, read)
+			}
+			records[m.ID] = read
 			sum := runs[m.N]
 			runs[m.N] = times{sum.wall + wall, sum.cpu + used}
 			cuts[m.N] = o.idleCut // a cut ends m's runs, so the last tells
@@ -836,8 +873,11 @@ func realRunner(root string) runner {
 			}
 			out := filepath.Join(root, ".todd-passone", "bin", n)
 			start := time.Now()
-			problem := build(pkg, overlay, out)
+			problem, own := log().build("", pkg, overlay, out)
 			timed(&buildMs, start)
+			if own {
+				return "untold" // it tells nothing of the mutant
+			}
 			if problem != "" {
 				return "skipped"
 			}
@@ -864,7 +904,8 @@ func realRunner(root string) runner {
 		},
 		oneBuildOutput: func(plan []mutant, pkg string) (map[int]fallbackKind, string) {
 			fell, out, k := oneBuildViewed(root, pkg, plan, func(overlay, out string) string {
-				return build(pkg, overlay, out)
+				problem, _ := log().build("", pkg, overlay, out) // each problem gives every mutant a build of its own
+				return problem
 			}, timedVet(countedVet(func(overlay string) map[string][]vetFinding {
 				return vetFindings(pkg, overlay)
 			}, analyzers), &vetMs))
@@ -874,8 +915,12 @@ func realRunner(root string) runner {
 		vetStats:    func() (int, int64) { return views, vetMs },
 		vetFindings: func() map[string]int { return analyzers },
 		caughtBy:    func() map[string]string { return names }, // asked once no run goes
+		reads: func() map[string]*reads { // asked once no run goes
+			maps.DeleteFunc(records, func(_ string, r *reads) bool { return r == nil })
+			return records
+		},
 		tree: func(plan []mutant, pkg string) string {
-			problem, line := childTree(root, treeOf(root), treeOf(root)+".test", pkg, plan)
+			problem, line := childTree(log(), root, treeOf(root), treeOf(root)+".test", pkg, plan)
 			line["event"], line["mutants"], line["problem"] = "tree", len(plan), problem
 			logProgress(root, line)
 			return problem

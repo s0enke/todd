@@ -242,6 +242,16 @@ type CatchNamer interface {
 	CaughtBy(report []byte) map[string]string
 }
 
+// MutantReader is an adapter whose mutation report says what the runs of each
+// mutant read (#2068), so that todd knows when a mutant made a test read
+// something that the tests do not read without it.
+type MutantReader interface {
+	// MutantReads are the reads of each mutant of the report, by mutant ID. A
+	// mutant without a record is absent, which is not a record of nothing:
+	// after a panic or a limit, say.
+	MutantReads(report []byte) map[string]*Reads
+}
+
 // Resolver is an Unconfirmer that reruns each unconfirmed mutant alone and
 // writes the reruns' verdicts into the report (#754).
 type Resolver interface {

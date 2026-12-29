@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"errors"
 	"go/parser"
 	"go/token"
 	"os"
@@ -141,9 +142,14 @@ func firstLines(out string, n int) []string {
 // write and so without an explicit mode (os.Create's default, as the shadow is
 // todd's own).
 func writeFile(path string, data []byte) {
-	f, _ := os.Create(path)
-	_, _ = f.Write(data)
-	_ = f.Close()
+	_ = written(path, data)
+}
+
+// written is writeFile with the error of the step that failed (#2068).
+func written(path string, data []byte) error {
+	f, err := os.Create(path)
+	_, wrote := f.Write(data) // no file: an error too
+	return errors.Join(err, wrote, f.Close())
 }
 
 // packageName is the package clause of a Go source file; the toddMutant file

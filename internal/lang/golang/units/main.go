@@ -435,7 +435,8 @@ func (b both) Chdir(dir string) {
 	}
 }
 
-// to is this process's log; "" outside todd's coverage map. The file is
+// to is the log of this process; "" if todd asked for none: it does for the
+// coverage map and for the mutant runs of pass one (#2068). The file is
 // opened for each line: a test may close every descriptor it finds.
 var to = start()
 
