@@ -41,7 +41,7 @@ The last tree a verdict found green after judging every change since the last gr
 _Avoid_: HEAD, last commit, baseline, cycle start
 
 **Seen tree**:
-The code files of the project as todd saw them at the end of its last edit check or Bash check. For an allowed edit: the tree on disk with the edit. For a denied edit: the tree on disk.
+The code files of the project as todd saw them at the end of its last edit check or Bash check. For an allowed edit: the tree on disk with the edit. For a denied edit: the tree on disk. If another file changes during the check, or the check ends at its deadline, the seen tree stays as it was.
 _Avoid_: last green (that one needs a green verdict), working tree, snapshot
 
 **Start**:
