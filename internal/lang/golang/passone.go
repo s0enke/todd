@@ -126,6 +126,20 @@ var passOneEmptyIf []byte
 //go:embed passone/tree.go
 var passOneTree []byte
 
+// passOneReadLog is the helper's source for what each mutant run read
+// (#2068). It asks the units helper, which ships beside it in a folder of its
+// own. It compiles with the others as one program.
+//
+//go:embed passone/readlog.go
+var passOneReadLog []byte
+
+// MutantReads is what the helper report says that each mutant's runs read
+// (#2068). mutago's own report says nothing, and neither does one that an
+// older helper wrote: their mutants have no record.
+func (Go) MutantReads([]byte) map[string]*lang.Reads {
+	return nil
+}
+
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
 // #1118, #1119, #1128, #1105, #1272, #1294, #1740): main.go and the plan.go, onebuild.go,
 // typecheck.go, astdiff.go, types.go, vetarm.go, emptyif.go and tree.go that ship beside it. The outcome store folds it into the helper report's key, so a
