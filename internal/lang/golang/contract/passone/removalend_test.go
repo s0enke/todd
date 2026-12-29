@@ -13,7 +13,8 @@ import (
 
 // The end of a removal runs against the last green, whose map has the test
 // that the edit deletes. The run names only tests of its own tree (#2128), so
-// it goes through the pass-one helper, with no reason. The code that is left
+// it goes through the pass-one helper, with no reason. If the package has no
+// test left, pass one only lists the mutants. The code that is left
 // has lost its test only if the deleted one detected a mutant of it at the
 // last green: TestFeeFree with only the check of Fee(200) did not, as the
 // removed line set that result.
