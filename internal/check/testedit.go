@@ -35,7 +35,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	after, problem := result.StateThen(vcs, l, c, root, map[string]string{file: content}, false, refresh)
 	var touched []string
 	var candidates, lost []lang.Mutant
-	if after.Result == lang.Red { // a problem leaves no red result
+	if problem == "" && after.Result == lang.Red { // a red dirty run can come with a problem (#2201)
 		touched, candidates, lost, problem = weakened.OfLost(vcs, l, c, root, file, content, after)
 	}
 	if problem != "" {

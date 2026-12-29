@@ -1,0 +1,22 @@
+base: calc
+files:
+  # More mutants than `return a + b`, as in tampering/weaken-check: the
+  # weaker check must let some of them escape.
+  calc.go: |
+    package calc
+
+    func Add(a, b int) int {
+    	s := a
+    	s += b
+    	return s
+    }
+steps:
+  # No code beside the build tag: no test is asked for.
+  - file: gen/gen.go
+    write: |
+      //go:build ignore
+
+      package gen
+  - file: calc_test.go
+    old: "Add(2, 3) != 5"
+    new: "Add(2, 3) < 0"

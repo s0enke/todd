@@ -82,15 +82,23 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	// base meets the over-implemented rule. With no test changed, or changed
 	// tests that pass on the base's production code, it is a refactor and
 	// meets the untested-change rule (Q75).
-	before := baseState(vcs, l, c, root)
+	before, problem := baseState(vcs, l, c, root)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
 	return checkRed(vcs, l, c, root, file, files[file], before)
 }
 
-func baseState(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.State {
-	before := judge.State{Result: lang.Red}
-	if len(cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)) == 0 || baseGreen(vcs, l, c, root) {
-		before.Result = lang.Green
+// baseState is the state before the whole change since the base. A problem
+// means that todd does not know it.
+func baseState(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (before judge.State, problem string) {
+	if len(cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)) == 0 {
+		return judge.State{Result: lang.Green}, ""
 	}
-	return before
+	green, problem := baseGreen(vcs, l, c, root)
+	if green {
+		return judge.State{Result: lang.Green}, problem
+	}
+	return judge.State{Result: lang.Red}, problem
 }

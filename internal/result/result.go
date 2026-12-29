@@ -145,7 +145,19 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		}
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 	} else {
-		ch.units = affectedUnits(vcs, l, c, root, shadow)
+		m, _ := base.Map(l, c, root) // none: every unit
+		if ch.units, problem = runnableUnits(l, c, shadow, m.Map.Packages, affectedUnits(vcs, l, c, root, shadow)); problem != "" {
+			return s, problem
+		}
+	}
+	if s.Cause == "zero-tests" && len(ch.units) == 0 {
+		changed := !base.TestsSame(vcs, l, since, root) // a deleted one too
+		for f := range files {
+			changed = changed || l.Classify(f) == lang.Test
+		}
+		if changed {
+			ch.units = nil // no build has the changed tests now (#2201): all tests say whether the project has any (#277)
+		}
 	}
 	units := ch.units
 	switch {
@@ -377,6 +389,10 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	}
 	if len(units) == 0 {
 		return s, ""
+	}
+	units, problem := runnableUnits(l, c, shadow, head.Map.Packages, units)
+	if problem != "" || units != nil && len(units) == 0 { // nil is every test
+		return s, problem
 	}
 	r, cause, results, _, problem := runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 	if cause == "zero-tests" && s.Result != lang.Red { // none of them is there, or a package failed before its tests: all tests say which (#1528)

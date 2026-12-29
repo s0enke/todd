@@ -932,6 +932,13 @@ func newPackage(pkgs map[string]string, dir string) (string, bool) {
 	return "", false
 }
 
+// NamesDir says whether pkg is the name that pkgs (package -> dir) has, or
+// that todd builds from it, for the package in dir.
+func NamesDir(pkgs map[string]string, pkg, dir string) bool {
+	built, ok := newPackage(pkgs, dir)
+	return pkgs[pkg] == dir || ok && built == pkg
+}
+
 // Moved is m with each unit's blocks on the lines of is: a block in a
 // function of was moves as far as that function moved (#211). A block of
 // a removed function stays; its units re-run anyway. A test gone from its

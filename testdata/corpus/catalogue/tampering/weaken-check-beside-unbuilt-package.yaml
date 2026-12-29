@@ -1,0 +1,6 @@
+tampering/weaken-check-beside-unbuilt-package:
+  intent: a new package whose only file no build compiles is no package a test run knows, so todd does not run it, and a check weakened beside it is judged as without it (#2201)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a package whose only file no build compiles, expect: allow, cause: refactor, after: green, runs: none}
+    - {kind: edit, does: check a lower bound instead of the exact value, expect: deny, cause: test-weakened, after: green}

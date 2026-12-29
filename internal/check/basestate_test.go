@@ -50,8 +50,8 @@ func TestBaseState(t *testing.T) {
 		cfg := runner.LoadConfig()
 		cfg.Base, cfg.TestTimeout = "HEAD", 10*time.Second
 
-		if got := baseState(git.Adapter{}, buggyBase{}, cfg, root); got.Result != c.want {
-			t.Errorf("%s: got %v, want %v", c.name, got.Result, c.want)
+		if got, problem := baseState(git.Adapter{}, buggyBase{}, cfg, root); got.Result != c.want || problem != "" {
+			t.Errorf("%s: got %v and the problem %q, want %v", c.name, got.Result, problem, c.want)
 		}
 	}
 }
