@@ -4,6 +4,7 @@ package start
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -43,6 +44,12 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	cause := "no record"
 	if r, ok := base.Load(root); ok {
 		seen, saw := covcache.Read[map[string]string](root, seenFile)
+		// An edit of a file that the listing leaves out is in the seen tree
+		// (After): it is no change while the file on disk is as todd saw it.
+		maps.DeleteFunc(seen, func(f, hash string) bool {
+			b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+			return now[f] == "" && err == nil && covcache.FileHash(b) == hash
+		})
 		if saw && maps.Equal(now, seen) || maps.Equal(now, onlyCode(l, r.Files)) {
 			return judge.State{}, false, ""
 		}
@@ -75,6 +82,21 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 // tree is then the code on disk, with the edit if it was allowed.
 func After(vcs vcs.VCS, l base.Classifier, root, file, content string, allowed bool) {
 	files := base.DiskFiles(vcs, l, root)
+	if allowed {
+		files[filepath.ToSlash(filepath.Clean(file))] = content
+	}
+	_ = covcache.Write(root, seenFile, codeOf(l, files)) // not saved: the next check may start once more
+}
+
+// AfterEdit is told the final verdict of a check with c on an edit that sets
+// file to content: the seen tree is then the code that the check read at its
+// start (c.Read, not nil), with the edit if it was allowed. If a file changed
+// since, or the check's deadline is past, the seen tree stays (Q157).
+func AfterEdit(vcs vcs.VCS, l base.Classifier, c runner.Config, root, file, content string, allowed bool) {
+	if !base.Same(vcs, l, c, root) {
+		return
+	}
+	files := maps.Clone(c.Read)
 	if allowed {
 		files[filepath.ToSlash(filepath.Clean(file))] = content
 	}
