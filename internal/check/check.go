@@ -328,18 +328,18 @@ func moveBeside(from, to string) error {
 }
 
 // baseGreen says the tests as they are pass on the base's production code,
-// as a production edit on a green tree (Q75). A problem is not green: the
-// checks after it report it. ponytail: a new production file is emptied, not
-// removed; an empty file that builds reads as absent, one that does not is
-// red, as a test of missing code is.
-func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) bool {
+// as a production edit on a green tree (Q75). A problem ends the check: no
+// check after it lists this tree (#2201, Q104). ponytail: a new production
+// file is emptied, not removed; an empty file that builds reads as absent,
+// one that does not is red, as a test of missing code is.
+func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (green bool, problem string) {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production) {
 		head, _ := vcs.File(root, c.Base, f) // a new file: none
 		base[f] = string(head)
 	}
 	s, problem := result.State(vcs, l, c, root, base, false)
-	return problem == "" && s.Result == lang.Green
+	return s.Result == lang.Green, problem
 }
 
 // checkRed judges a production edit on a red or amber tree

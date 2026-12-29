@@ -56,7 +56,7 @@ func TestBaseWhoseListingFailsIsNotGreen(t *testing.T) {
 	root, c := mappedBesideNewPackage(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), namelessTest+"test_zero() {\n\t[ \"$(add 0 0)\" = 0 ]\n}\n")
 
-	if baseGreen(git.Adapter{}, nameless{}, c, root) {
-		t.Error("the base is green beside a problem")
+	if _, problem := baseGreen(git.Adapter{}, nameless{}, c, root); !strings.Contains(problem, "no JSON") {
+		t.Errorf("got the problem %q, want the message of the listing", problem)
 	}
 }
