@@ -10,6 +10,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // After a green removal step, the affected run left out units that ran no
@@ -24,7 +26,7 @@ func TestPassingSelectionOfAfterGreenChoosesTheUnitsLeftOut(t *testing.T) {
 	}}
 	after := judge.State{Result: lang.Green, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	got := passingSelectionOf(toy.Toy{}, runner.Config{}, root, after)(cov).For(".", []string{"add"})
+	got := passingSelectionOf(&testruntest.Maps{A: testrun.MapA{Map: cov}}, toy.Toy{}, runner.Config{}, root, nil, after)(cov).For(".", []string{"add"})
 
 	if !slices.Equal(got.Tests, []string{"test_add", "test_sub"}) {
 		t.Errorf("tests %v, want test_add and test_sub, which the affected run left out", got.Tests)

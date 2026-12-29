@@ -27,7 +27,15 @@ type SelectionFacts struct {
 	Map           lang.CoverageMap
 	File, Content string
 	Passing       []lang.UnitID // nil: every unit may run; else only these (#1028)
-	MapProblem    string        // why Map failed to load, if it did (#1326)
+	// LeftOut are units that passed at the last green and that the run after
+	// the edit left out (#1270). BoundSelection counts each as passing if the
+	// run's tree still has it (#2128). Passing is given beside them, not nil.
+	LeftOut []lang.UnitID
+	// LastGreen is the last green's map, with its lines moved to the run's
+	// tree. BoundSelection chooses by it if that tree has no map of its own, and
+	// takes from it the place of a package that the own map lacks (#2128).
+	LastGreen  lang.CoverageMap
+	MapProblem string // why the map of the run's tree failed to load, if it did (#1326)
 	// Reach is the package dirs each package dir's tests reach
 	// (lang.TestDepDirser), from ListReachBy on the tree with the edit
 	// (#1389); nil: unknown, as is one package's nil (#1913).
@@ -80,8 +88,9 @@ type Choice struct {
 }
 
 // NewSelection is the selection of l's mutation runs in root by f, with the
-// map that the caller holds: of root's tree with the edit, or of an older one,
-// as the last green's. Only f's file is read as f's content.
+// map that the caller holds. Only f's file is read as f's content. Only tests
+// call it: production code asks for the map of its tree (BoundSelection,
+// #2128).
 func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFacts) Selection {
 	return Selection{l, c, root, f, map[string]string{filepath.Clean(f.File): f.Content}, newChosen()}
 }
@@ -91,23 +100,58 @@ func NewSelection(l lang.Language, c runner.Config, root string, f SelectionFact
 // problem do not count, and f's edit names tests only if files hold it. In a
 // run on the tree before the edit, a test that the edit adds has no result.
 // The files count by their clean paths, as the map names files.
+//
+// A tree without a map, as one that does not build, is the one exception: the
+// choice is by f.LastGreen, and MapProblem stays set (#2128). A package that
+// the tree's map lacks has its place at the last green, so that its passing
+// units are named only for the packages that may run them.
 func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root string, files map[string]string, f SelectionFacts) Selection {
 	clean := map[string]string{}
 	for file, content := range cycle.Undiffed(files) {
 		clean[filepath.Clean(file)] = content
 	}
 	f.Map, f.MapProblem = testrun.UnitsMap(m, root, clean)
+	if f.MapProblem != "" {
+		f.Map = f.LastGreen
+	}
+	f.Passing = append(slices.Clip(f.Passing), standing(f)...)
+	packages := map[string]string{}
+	maps.Copy(packages, f.LastGreen.Packages)
+	maps.Copy(packages, f.Map.Packages) // the tree's own place counts
+	f.Map.Packages = packages
 	return Selection{l, c, root, f, clean, newChosen()}
+}
+
+// standing are the units of f.LeftOut that the run's tree still has, by its
+// map f.Map (#2128). A data set and its table are the same test: a table whose
+// process ended early is one unit. A package that the map does not list keeps
+// its units: a run that broke off gives a map without them.
+func standing(f SelectionFacts) []lang.UnitID {
+	has, tables := map[lang.UnitID]bool{}, map[lang.UnitID]bool{}
+	for _, u := range f.Map.Units {
+		has[lang.UnitID{u.Package, u.Test}] = true
+		tables[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
+	}
+	var out []lang.UnitID
+	for _, id := range f.LeftOut {
+		_, listed := f.Map.Packages[id[0]]
+		if !listed || has[id] || tables[id] || has[lang.UnitID{id[0], lang.TopTest(id[1])}] {
+			out = append(out, id)
+		}
+	}
+	return out
 }
 
 func newChosen() *chosen {
 	return &chosen{by: map[string]Choice{}, ran: map[[3]string]funcsRan{}}
 }
 
-// PassesNone says whether no unit passes: Passing is given and empty, so
-// no run runs a test (#1028, #1362).
+// PassesNone says whether no unit passes and none was left out: Passing is
+// given and empty, so no run runs a test (#1028, #1362). With a unit left out
+// it is false, also if the run's tree lacks that unit (#2128): its test is
+// deleted, not broken, and the last green says whether a mutant is lost.
 func (s Selection) PassesNone() bool {
-	return s.f.Passing != nil && len(s.f.Passing) == 0
+	return s.f.Passing != nil && len(s.f.Passing) == 0 && len(s.f.LeftOut) == 0
 }
 
 // For is the choice for funcs of package dir pkg: of the tests a mutation
@@ -129,7 +173,10 @@ func (s Selection) For(pkg string, funcs []string) Choice {
 	return c
 }
 
-// choose is For's choice, made anew.
+// choose is For's choice, made anew. EditedTests reads the lines of a changed
+// helper from the file before the edit, but the map is of the tree after it
+// (#2127). So it can name a test that does not reach the helper, or leave out
+// one that does. No wrong verdict of this is known.
 func (s Selection) choose(pkg string, funcs []string) Choice {
 	runs := runsIn(s.f.Map, pkg, s.l)
 	if funcs == nil {

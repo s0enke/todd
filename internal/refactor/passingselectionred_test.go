@@ -10,6 +10,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
 // After a red removal step, a unit the run left out may not build, so the
@@ -23,7 +25,7 @@ func TestPassingSelectionOfAfterRedLeavesOutTheUnitsNotRun(t *testing.T) {
 	}}
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	got := passingSelectionOf(toy.Toy{}, runner.Config{}, root, after)(cov).For(".", []string{"add"})
+	got := passingSelectionOf(&testruntest.Maps{A: testrun.MapA{Map: cov}}, toy.Toy{}, runner.Config{}, root, nil, after)(cov).For(".", []string{"add"})
 
 	if !slices.Equal(got.Tests, []string{"test_add"}) {
 		t.Errorf("tests %v, want only the passing test_add", got.Tests)
