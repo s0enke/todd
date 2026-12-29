@@ -324,7 +324,7 @@ func checkSwitched(pl *pkgList, sources map[string]string) (*ast.File, ast.Node,
 	if !have {
 		return nil, nil, false
 	}
-	p := fset.Position(pos)
+	p := fset.PositionFor(pos, false) // a //line directive changes the name (#2130)
 	file := byPath[p.Filename]
 	return file, innermost(file, p.Offset, p.Offset, fset), true
 }
