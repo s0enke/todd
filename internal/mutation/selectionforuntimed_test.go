@@ -31,7 +31,8 @@ func TestSelectionForWidensTheLimitForAnUntimedTest(t *testing.T) {
 		{"below the timeout", time.Hour, runner.Limit(4 * time.Second)},
 	} {
 		t.Run(row.name, func(t *testing.T) {
-			s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, map[string]string{"calc_test.toy": test + "test_new() {\n\tadd 1 1\n}\n"}, SelectionFacts{File: "calc_test.toy", Content: test + "test_new() {\n\tadd 1 1\n}\n"})
+			edited := test + "test_new() {\n\tadd 1 1\n}\n"
+			s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{TestTimeout: row.timeout}, root, map[string]string{"calc_test.toy": edited}, SelectionFacts{File: "calc_test.toy", Content: edited})
 
 			if got := s.For(".", []string{"add"}).Limit; got != row.want {
 				t.Errorf("limit %s, want %s", got, row.want)

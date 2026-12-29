@@ -25,7 +25,8 @@ func TestSelectionForChoosesOnlyPassingEditedTests(t *testing.T) {
 		{Package: ".", Test: "test_add", Elapsed: time.Second, Ran: ran},
 		{Package: ".", Test: "test_other", Elapsed: time.Second, Ran: ran},
 	}}
-	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, map[string]string{"calc_test.toy": test(`[ "$(add 2 3)" = 6 ]`)}, SelectionFacts{File: "calc_test.toy", Content: test(`[ "$(add 2 3)" = 6 ]`), Passing: []lang.UnitID{{".", "test_other"}}})
+	edited := test(`[ "$(add 2 3)" = 6 ]`)
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, map[string]string{"calc_test.toy": edited}, SelectionFacts{File: "calc_test.toy", Content: edited, Passing: []lang.UnitID{{".", "test_other"}}})
 
 	if got := s.For(".", []string{"add"}).Tests; !slices.Equal(got, []string{"test_other"}) {
 		t.Errorf("tests %q, want only test_other", got)

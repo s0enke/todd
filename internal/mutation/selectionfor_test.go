@@ -43,7 +43,8 @@ func TestSelectionForPicksTheTestsThatRanFuncs(t *testing.T) {
 			ran(".", "test_helper", "helper_test.toy"),
 		},
 	}
-	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, map[string]string{"calc_test.toy": test + "test_new() {\n\tadd 1 1\n}\n"}, SelectionFacts{File: "calc_test.toy", Content: test + "test_new() {\n\tadd 1 1\n}\n"})
+	edited := test + "test_new() {\n\tadd 1 1\n}\n"
+	s := BoundSelection(testruntest.MapOf(cov), toy.Toy{}, runner.Config{}, root, map[string]string{"calc_test.toy": edited}, SelectionFacts{File: "calc_test.toy", Content: edited})
 
 	got := s.For(".", []string{"add"})
 
