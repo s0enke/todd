@@ -21,7 +21,10 @@ import (
 // the target (#1362): SetBy asks For with them sorted, and a whole-package
 // choice is logged once.
 func TestPassOneByChoosesOnceForUnsortedFuncs(t *testing.T) {
-	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"})
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n",
+		"calc_test.toy": "test_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n",
+	})
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, Exec: runner.Exec{Metrics: metrics}}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"sub", "add"}}}

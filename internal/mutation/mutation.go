@@ -1204,9 +1204,9 @@ func PassTwo(vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, 
 // PassOneBy are the mutants of targets (package dir -> functions) on lines
 // keep accepts that each package's own tests do not detect, in the
 // mutation run of s's choice of tests for it (#1362), with mutated set
-// (files and what the run needs). A package whose choice runs no test runs
-// none: its mutants are listed with s's language's listing, and all
-// survive (#1236).
+// (files and what the run needs). A package whose choice runs no test, or
+// that has none (#2130), runs none: its mutants are listed with s's
+// language's listing, and all survive (#1236).
 func PassOneBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
 	return passOneIn(targets, slots, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
@@ -1222,10 +1222,14 @@ func PassOneBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s 
 }
 
 // choosesNone says whether s's run of pkg's funcs runs no test: its
-// language runs only some, and For chooses none (#1236).
+// language runs only some, and pkg has none (#2130) or For chooses none
+// (#1236).
 func (s Selection) choosesNone(pkg string, funcs []string) bool {
 	if _, ok := s.l.(lang.TestsMutator); !ok {
 		return false
+	}
+	if s.testless(pkg) {
+		return true
 	}
 	ch := s.For(pkg, funcs)
 	return ch.Tests != nil && len(ch.Tests) == 0
