@@ -45,3 +45,21 @@ func TestBoundSelectionPlacesAPackageThatItsMapLacks(t *testing.T) {
 		})
 	}
 }
+
+// The place at the last green does not count as a listing by the tree's map
+// (#2128): a unit that was left out stays if only the last green places its
+// package, and it is named for that package alone.
+func TestBoundSelectionKeepsALeftOutUnitWhosePackageOnlyTheLastGreenPlaces(t *testing.T) {
+	port := &testruntest.Maps{A: testrun.MapA{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}}
+	s := BoundSelection(port, toy.Toy{}, runner.Config{}, t.TempDir(), nil, SelectionFacts{
+		Passing:   []lang.UnitID{},
+		LeftOut:   []lang.UnitID{{"example.com/far", "test_far"}},
+		LastGreen: lang.CoverageMap{Packages: map[string]string{".": ".", "example.com/far": "far"}},
+	})
+
+	for pkg, want := range map[string][]string{"far": {"test_far"}, ".": {}} {
+		if got := s.For(pkg, nil); got.Tests == nil || !slices.Equal(got.Tests, want) {
+			t.Errorf("tests of %s are %#v, want %q", pkg, got.Tests, want)
+		}
+	}
+}
