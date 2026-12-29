@@ -251,7 +251,8 @@ func TestAMutantThatDoesNotCompileNeedsNoRecord(t *testing.T) {
 
 // The key of the reach does not name the programs that the tests start. So an
 // answer under it counts only while the tests start each program that a mutant
-// started (#2068).
+// started (#2068). The answer of the run after that is under the key of the
+// tree, and the next check takes it from there.
 func TestAnAnswerCountsWhileTheTestsReadWhatItsMutantsRead(t *testing.T) {
 	r := newReadsChecks(t, true)
 	l := reading{r.mapped, map[string]*lang.Reads{readsAdd: {Programs: []string{"/bin/tool"}}}}
@@ -262,6 +263,52 @@ func TestAnAnswerCountsWhileTheTestsReadWhatItsMutantsRead(t *testing.T) {
 
 	if want := []string{"miss reach add", "hit reach mul", "not used add " + readsAdd + " program /bin/tool"}; !slices.Equal(got, want) {
 		t.Errorf("the tests start no program now: %q, want %q", got, want)
+	}
+	if got, want := r.check(t, l), []string{"hit tree add", "hit reach mul"}; !slices.Equal(got, want) {
+		t.Errorf("the same tree: %q, want %q", got, want)
+	}
+}
+
+// A run with reruns alone stores an answer twice: from the report before them
+// and from the whole one. The metrics say once why it is not under the key of
+// the reach (#2068).
+func TestTheMetricsSayOnceWhyTheReachKeyIsNotUsed(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{
+		"calc/calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc/calc_test.toy": "test_calc() {\n\t:\n}\n",
+	})
+	l := mapped{}
+	c := runner.LoadConfig()
+	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	oc := (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c)
+	report := []byte("killed calc/calc.toy 2 \techo $(($1 + $2))\n")
+	r := mappedRun{
+		reach:     &answers{key: "reach", oc: oc, production: map[string]string{}, fresh: func(*lang.Reads) string { return "no record" }},
+		argv:      func(f string) []string { return []string{"run", f} },
+		survivors: l.ParseSurvivors,
+		set: func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), _ []string) (map[lang.Mutant]bool, string) {
+			known(report)
+			_, _ = parse(report) // it has no survivor
+			return map[lang.Mutant]bool{}, ""
+		},
+	}
+
+	if _, problem := mappedPackageOf(l, c, oc, root, "calc", []string{"add"}, "ids", map[string]string{}, map[string]string{}, func(lang.Mutant) bool { return true }, r); problem != "" {
+		t.Fatal(problem)
+	}
+
+	if got, want := answerLines(t, c.Metrics), []string{"miss reach add", "not used add " + readsAdd + " no record"}; !slices.Equal(got, want) {
+		t.Errorf("lines %q, want %q", got, want)
+	}
+}
+
+// The joined record of two runs names each thing once, so the stored record
+// does not grow with each run that reads the same (#2068).
+func TestAJoinedRecordNamesEachThingOnce(t *testing.T) {
+	got := joined(&lang.Reads{Files: []string{"b", "a"}}, &lang.Reads{Files: []string{"b"}})
+
+	if want := []string{"a", "b"}; !slices.Equal(got.Files, want) {
+		t.Errorf("files %q, want %q", got.Files, want)
 	}
 }
 
@@ -285,9 +332,7 @@ func (l sparingReads) MutantReads(report []byte) map[string]*lang.Reads {
 // After a run in part, an answer has mutants of that run and of runs before
 // it, and a mutant that ran only against a new test has read what its earlier
 // runs read too (#2068, #2135). One of them that read something new, or has no
-// record, keeps the answer under the key of the tree. The metrics say so once
-// for each check, although the answer is stored before and after the reruns
-// alone.
+// record, keeps the answer under the key of the tree.
 func TestAnAnswerOfARunInPartHasTheReadsOfEachRun(t *testing.T) {
 	const again, kept = "calc/calc.toy:2", "calc/calc.toy:3" // the mutant that runs against the new test, and one that does not run
 	data := &lang.Reads{Files: []string{"other/DATA"}}
@@ -304,6 +349,7 @@ func TestAnAnswerOfARunInPartHasTheReadsOfEachRun(t *testing.T) {
 		{"the earlier run may have read every file", map[string]*lang.Reads{again: {All: true}}, nil, again, "every file"},
 		{"the earlier run has no record", map[string]*lang.Reads{again: nil}, nil, again, "no record"},
 		{"the new run opened a file", nil, map[string]*lang.Reads{again: data}, again, "file other/DATA"},
+		{"the new run may have read every file", nil, map[string]*lang.Reads{again: {All: true}}, again, "every file"},
 		{"the new run has no record", nil, map[string]*lang.Reads{again: nil}, again, "no record"},
 		{"a mutant that did not run opened a file", map[string]*lang.Reads{kept: data}, nil, kept, "file other/DATA"},
 		{"a mutant that did not run has no record", map[string]*lang.Reads{kept: nil}, nil, kept, "no record"},
