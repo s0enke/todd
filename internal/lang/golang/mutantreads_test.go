@@ -36,11 +36,12 @@ func TestMutantReads(t *testing.T) {
 }
 
 // The reruns' verdicts leave the records in the report as they are (#2068),
-// and give the mutant that ran again none.
+// and give the mutant that ran again none: the rerun's own record leaves out
+// what the first run read.
 func TestResolveKeepsReads(t *testing.T) {
 	report := `{"killed":[{"ID":"a"}],"errored":[{"ID":"b"}],"reads":{"a":{"Files":["f"]}}}`
 
-	resolved, err := (Go{}).Resolve([]byte(report), map[string][]byte{"b": []byte(`{"killed":[{"ID":"b"}]}`)})
+	resolved, err := (Go{}).Resolve([]byte(report), map[string][]byte{"b": []byte(`{"killed":[{"ID":"b"}],"reads":{"b":{"Files":["g"]}}}`)})
 
 	want := map[string]*lang.Reads{"a": {Files: []string{"f"}}}
 	if got := (Go{}).MutantReads(resolved); err != nil || !reflect.DeepEqual(got, want) {

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -90,11 +91,32 @@ func TestAskedForTheReads(t *testing.T) {
 }
 
 // Any other argument is the test timeout of a run of the units, as before
-// (#2068): in a folder without a module that run fails.
+// (#2068): the units go to the standard output.
 func TestAskedForTheUnits(t *testing.T) {
-	t.Chdir(t.TempDir())
-	var out bytes.Buffer
-	if err := asked([]string{"1m"}, &out); err == nil || out.Len() != 0 {
-		t.Errorf("error %v, output %q; want the error of the run alone", err, out.Bytes())
+	dir := t.TempDir()
+	writeFiles(t, dir, map[string]string{
+		"go.mod":                "module example.com/m\n\ngo 1.24\n",
+		"a/a_test.go":           "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n",
+		".todd-units/only.json": `[{"Package":"example.com/m/a","Test":"TestA"}]`,
+	})
+	t.Chdir(dir)
+	file, err := os.Create(filepath.Join(t.TempDir(), "out"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = file
+
+	err = asked([]string{"1m"}, io.Discard)
+
+	os.Stdout = stdout
+	_ = file.Close()
+	b, readErr := os.ReadFile(file.Name())
+	var got struct{ Units []struct{ Test string } }
+	if err != nil || readErr != nil || json.Unmarshal(b, &got) != nil {
+		t.Fatalf("asked: %v, %v, output %q", err, readErr, b)
+	}
+	if len(got.Units) != 1 || got.Units[0].Test != "TestA" {
+		t.Errorf("units %+v, want TestA alone", got.Units)
 	}
 }

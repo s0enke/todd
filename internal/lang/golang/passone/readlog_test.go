@@ -124,28 +124,35 @@ func TestReadsInTheCopyOfTheTree(t *testing.T) {
 	}
 }
 
-// The record of a mutant joins its runs (#2068): one per -run pattern, and a
-// rerun. One run without a record leaves the mutant without one, whether it
-// came first or last.
+// The record of a mutant joins its runs (#2068): one per -run pattern, and
+// those in the copy of the tree. One run without a record leaves the mutant
+// without one, whether it came first or last.
 func TestReadsJoinTheRuns(t *testing.T) {
 	const byPattern = `case "$1" in
-*A*) echo "open $PWD/b.txt" >"$TODD_READS.1";;
+*A*) printf 'open %s/b.txt\nopen %s/d/x\n' "$PWD" "$PWD" >"$TODD_READS.1";;
 *B*) printf 'open %s/a.txt\nopen %s/b.txt\n' "$PWD" "$PWD" >"$TODD_READS.1";;
 esac`
-	both := &reads{Files: []string{"calc/a.txt", "calc/b.txt"}}
+	both := &reads{Files: []string{"calc/a.txt", "calc/b.txt", "calc/d/x"}}
 	for _, tc := range []struct {
-		name string
-		runs []string
-		want *reads
+		name        string
+		runs, child []string
+		want        *reads
 	}{
-		{"two records", []string{"A", "B"}, both},
-		{"none first", []string{"C", "A"}, nil},
-		{"none last", []string{"A", "C"}, nil},
+		{"two records", []string{"A", "B"}, nil, both},
+		{"none first", []string{"C", "A"}, nil, nil},
+		{"none last", []string{"A", "C"}, nil, nil},
+		{"a child run too", []string{"A"}, []string{"B"}, both},
+		{"a child run without one", []string{"A"}, []string{"C"}, nil},
+		{"a child run after none", []string{"C"}, []string{"A"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rr := realRunner(recorded(t, byPattern))
 
-			rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: tc.runs}, "calc")
+			m := mutant{N: 1, ID: "a", LimitMs: 60000, Runs: tc.runs, ChildRuns: tc.child}
+			rr.switched(m, "calc")
+			if tc.child != nil {
+				rr.child(m, "calc")
+			}
 
 			if got := rr.reads()["a"]; !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("read %+v, want %+v", got, tc.want)
@@ -168,7 +175,7 @@ func TestReadsLeaveNoFolder(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	folders := strings.Fields(string(b))
+	folders := strings.Split(strings.TrimSpace(string(b)), "\n")
 	if len(folders) != 2 || folders[0] == folders[1] {
 		t.Errorf("folders %q, want one of its own for each run", folders)
 	}
@@ -200,6 +207,31 @@ func TestReadsWithoutTheHelper(t *testing.T) {
 
 			if r, ok := rr.reads()["a"]; v != "killed" || r != nil {
 				t.Errorf("%s, a record %v: %+v; want killed without one", v, ok, r)
+			}
+		})
+	}
+}
+
+// A helper that gives the swap and then can't say what a log holds leaves the
+// mutant without a record (#2068), which is not a record of nothing.
+func TestReadsTheHelperCannotTell(t *testing.T) {
+	for name, answer := range map[string]string{
+		"an error":        "os.Exit(1)",
+		"no output":       "",
+		"not JSON":        `_, _ = os.Stdout.WriteString("x")`,
+		"null":            `_, _ = os.Stdout.WriteString("null")`,
+		"may be any file": `_, _ = os.Stdout.WriteString("{\"All\":true}")`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			root := recorded(t, `: >"$TODD_READS.1"`)
+			src := "package main\n\nimport \"os\"\n\nfunc main() {\n\tif os.Args[1] == \"log\" {\n\t\t_, _ = os.Stdout.WriteString(`{\"Command\":\"go\",\"Overlay\":{\"a\":\"b\"},\"LostExit\":\"87\"}`)\n\t\treturn\n\t}\n\t" + answer + "\n}\n"
+			fixture.WriteFile(t, filepath.Join(root, ".todd-passone", "units", "main.go"), src)
+			rr := realRunner(root)
+
+			v := rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000}, "calc")
+
+			if r := rr.reads()["a"]; v != "escaped" || r != nil {
+				t.Errorf("%s with the record %+v; want escaped without one", v, r)
 			}
 		})
 	}
@@ -314,9 +346,13 @@ func TestRunReportsReads(t *testing.T) {
 		reruns: "defer",
 	})
 
-	b, err := json.Marshal(rep.Reads)
-	if want := `{"k":{"Files":["a.txt"]},"s":{}}`; problem != "" || err != nil || string(b) != want {
-		t.Errorf("reads %s (%v), problem %q; want %s", b, err, problem, want)
+	b, err := json.Marshal(rep)
+	var keys map[string]json.RawMessage
+	if err != nil || json.Unmarshal(b, &keys) != nil {
+		t.Fatalf("report %s (%v)", b, err)
+	}
+	if want := `{"k":{"Files":["a.txt"]},"s":{}}`; problem != "" || string(keys["reads"]) != want {
+		t.Errorf("reads %s, problem %q; want %s", keys["reads"], problem, want)
 	}
 	if b, _ := json.Marshal(report{}); strings.Contains(string(b), "reads") {
 		t.Errorf("a report without records has the field: %s", b)
