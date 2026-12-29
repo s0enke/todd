@@ -793,7 +793,8 @@ func realRunner(root string) runner {
 			l := log()
 			var logs string // this run's own folder; none: no record
 			if l.Overlay != nil {
-				logs, _ = os.MkdirTemp(l.dir, "run-")
+				// Outside the tree: a test of another mutant can walk it meanwhile.
+				logs, _ = os.MkdirTemp("", "todd-reads-")
 			}
 			if logs != "" {
 				defer func() { _ = os.RemoveAll(logs) }() // a package can have more than a thousand runs
