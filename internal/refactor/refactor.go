@@ -450,7 +450,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	after := maps.Clone(sources)
 	after[file] = content
 	var missed []lang.Mutant
-	if problem == "" && len(targets) > 0 { // without a target nothing is mutated, and no map is needed
+	if len(targets) > 0 { // without a target, as with a problem, nothing is mutated, and no map is needed
 		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
 		sel := mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}) // one map of the tree after the edit (#2127), not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
