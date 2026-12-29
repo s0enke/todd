@@ -24,11 +24,13 @@ const seenFile = "seen-tree.json"
 // tree nor the tree of the record, or no record loads, it starts. A start is
 // one coverage run, of the units the nearest kept map leaves stale and those
 // that failed in it (#2095), also if that is none: the run tells whether the
-// tree builds (#2065). The
+// tree builds (#2065). If it gives no map and no cause, all tests run plainly
+// and give the result (#2097). The
 // record and the seen tree are then of the tree on disk, whatever the result,
 // which is s, and so is the map beside the record, if the run gave one.
-// Without a start s is the zero State. A run that did not take place, or that
-// was of no unit and timed out, is a problem and no start: nothing is written.
+// Without a start s is the zero State. A coverage run of no unit that timed
+// out, or a plain run that saw no test, as when it did not take place or was
+// stopped, is a problem and no start: nothing is written.
 func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge.State, started bool, problem string) {
 	begin := time.Now()
 	files := base.DiskFiles(vcs, l, root)
@@ -42,14 +44,21 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		cause = "unseen tree"
 	}
 	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root, Unseen: true})
+	s, ran := stateOf(a), len(a.Ran)
 	if a.Problem != "" && a.Cause == "" {
-		return judge.State{}, false, a.Problem
+		if a.TimedOut {
+			return judge.State{}, false, a.Problem
+		}
+		p := runner.UnitsRun(vcs, l, c, testrun.UnitsQ{Root: root})
+		if len(p.Results) == 0 || p.Cause == "zero-tests" {
+			return judge.State{}, false, a.Problem
+		}
+		s, ran = judge.State{Result: p.Result, Cause: p.Cause, Units: p.Results}, len(p.Results)
 	}
-	s = stateOf(a)
 	if base.WriteStart(vcs, l, c, root, files, a.Problem == "") == nil { // else an older record may be there: the next check starts again
 		_ = covcache.Write(root, seenFile, now) // not saved: the record is of this tree too
 	}
-	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", len(a.Ran), "ms", time.Since(begin).Milliseconds())
+	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", ran, "ms", time.Since(begin).Milliseconds())
 	return s, true, ""
 }
 
