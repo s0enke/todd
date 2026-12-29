@@ -82,6 +82,9 @@ func TestReadLogTaken(t *testing.T) {
 		{"no log", t.TempDir(), calc, nil},
 		{"in the copy", left(t, "open "+tree+"/other/o.txt", "open "+calc+"/b.txt", "open "+root+"/.todd-passone/overlays/none.txt", "stat "+root+"/.todd-passone", "open /bin/sh"), filepath.Join(tree, "calc"),
 			&reads{Files: []string{"calc/b.txt", "other/o.txt"}, Programs: []string{shell}}},
+		{"a folder and a stat in the copy", left(t, "open "+tree+"/calc", "stat "+tree+"/calc/a.txt", "open "+root+"/.todd-passone/overlays"), filepath.Join(tree, "calc"),
+			&reads{Dirs: []string{"calc"}, Stats: []string{"calc/a.txt"}}},
+		{"beside todd's folder", left(t, "open "+root+"/.todd-passone.txt"), calc, &reads{Files: []string{".todd-passone.txt"}}},
 		{"no log in the copy", t.TempDir(), filepath.Join(tree, "calc"), nil},
 	} {
 		if got := l.taken(tc.logs, tc.dir, root); !reflect.DeepEqual(got, tc.want) {
@@ -246,7 +249,7 @@ func TestReadLogBuild(t *testing.T) {
 		if out, err := cmd.CombinedOutput(); err != nil {
 			t.Fatalf("%s: %v: %s", tc.name, err, out)
 		}
-		if got := l.taken(logs, cmd.Dir, root); !reflect.DeepEqual(got, tc.want) {
+		if got := tc.log.taken(logs, cmd.Dir, root);!reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: read %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
