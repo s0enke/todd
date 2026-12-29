@@ -803,7 +803,8 @@ func logged(u *unit, logs string) *reads {
 	}
 	r := readsOf(log, u.dir, u.root)
 	own, _ := filepath.EvalSymlinks(u.binary) // started again it has a log of its own, and its path is new in each run (#2068)
-	r.Programs = slices.DeleteFunc(r.Programs, func(program string) bool { return program == own })
+	helper, _ := os.Executable()              // the unit's /proc/self/exe leads to it here
+	r.Programs = slices.DeleteFunc(r.Programs, func(program string) bool { return program == own || program == helper })
 	r.Files = slices.Compact(slices.Sorted(slices.Values(slices.Concat(r.Files, u.embeds))))
 	return &r
 }
