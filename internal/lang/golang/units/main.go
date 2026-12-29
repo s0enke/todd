@@ -23,6 +23,7 @@ import (
 	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -61,10 +62,15 @@ type unit struct {
 }
 
 func main() {
-	if err := run(os.Args[1]); err != nil {
+	if err := asked(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
+}
+
+// asked does what the arguments ask for.
+func asked(args []string, _ io.Writer) error {
+	return run(args[0])
 }
 
 func run(timeout string) error {
@@ -725,6 +731,9 @@ type reads struct {
 	Files []string `json:",omitempty"` // opened, there or not
 	Dirs  []string `json:",omitempty"` // listed
 	Stats []string `json:",omitempty"` // asked for by stat
+	// Programs are the started programs outside the module, by path (#2068):
+	// what they read is in no log.
+	Programs []string `json:",omitempty"`
 }
 
 // logged are the reads of unit u, which ran with its processes' logs

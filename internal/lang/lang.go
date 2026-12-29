@@ -97,6 +97,9 @@ type Reads struct {
 	Files []string `json:",omitempty"` // opened, there or not
 	Dirs  []string `json:",omitempty"` // listed
 	Stats []string `json:",omitempty"` // asked for by stat
+	// Programs are the programs outside the project that it started, by path
+	// (#2068). What they read is in no record.
+	Programs []string `json:",omitempty"`
 }
 
 // UnitID is a unit's identity: its package and test (#1230).
@@ -237,6 +240,16 @@ type CatchNamer interface {
 	// mutant whose test the report does not name is absent, never guessed:
 	// after a panic or a limit, say.
 	CaughtBy(report []byte) map[string]string
+}
+
+// MutantReader is an adapter whose mutation report says what the runs of each
+// mutant read (#2068), so that todd knows when a mutant made a test read
+// something that the tests do not read without it.
+type MutantReader interface {
+	// MutantReads are the reads of each mutant of the report, by mutant ID. A
+	// mutant without a record is absent, which is not a record of nothing:
+	// after a panic or a limit, say.
+	MutantReads(report []byte) map[string]*Reads
 }
 
 // Resolver is an Unconfirmer that reruns each unconfirmed mutant alone and

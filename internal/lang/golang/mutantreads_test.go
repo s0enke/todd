@@ -25,7 +25,7 @@ func TestMutantReads(t *testing.T) {
 		`{"killed":[{"ID":"a"}]}`: {},
 		`{"killed":[{"ID":"a"},{"ID":"b"}],"reads":{"a":null,"b":{"All":true}}}`: {},
 		`{"reads":{"a":{},"b":{"Files":1}}}`:                                     {},
-		`no report`: {},
+		`no report`:                                                              {},
 		string(passOne{}.CutReport([]byte(`{"verdict":"killed","entry":{"ID":"a"},"test":"TestA"}` + "\n"))): {},
 	} {
 		got := (Go{}).MutantReads([]byte(report))
