@@ -151,6 +151,9 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	q := testrun.MapQ{Root: root, Files: files, Also: read}
 	a := runner.Maps(vcs, l, c).Map(q)
 	ran, problem := a.Ran, a.Problem
+	if !Same(vcs, l, c, root) { // the step ran on another tree than the one on disk (Q157)
+		return v
+	}
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(vcs, l, root, file, content, v)
 	}

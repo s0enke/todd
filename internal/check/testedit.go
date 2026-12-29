@@ -83,6 +83,9 @@ func testEdited(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conte
 			return w
 		}
 	}
+	if !base.Same(vcs, l, c, root) { // v is of another tree than the one on disk (Q157)
+		return v
+	}
 	return base.TestEdited(vcs, l, root, file, content, v)
 }
 
