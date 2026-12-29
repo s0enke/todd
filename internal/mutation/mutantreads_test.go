@@ -337,8 +337,10 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
+	// toy runs the tests from the root.
+	tests := strings.Replace(spareTests, "./calc.toy", "./calc/calc.toy", 1)
 	root := fixture.Committed(t, map[string]string{
-		"calc/calc.toy": spareCalc, "calc/calc_test.toy": spareTests, "other/other.toy": "one() {\n\techo 1\n}\n",
+		"calc/calc.toy": spareCalc, "calc/calc_test.toy": tests, "other/other.toy": "one() {\n\techo 1\n}\n",
 	})
 	c := runner.LoadConfig()
 	c.TestTimeout, c.MutationTimeout, c.PassOne, c.Cache = time.Minute, time.Minute, true, t.TempDir()
@@ -355,7 +357,7 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 		files := map[string]string{}
 		if i > 0 {
 			ran["test_new"] = []int{2, 3}
-			files["calc/calc_test.toy"] = spareTests + spareNew
+			files["calc/calc_test.toy"] = tests + spareNew
 		}
 		cov := lang.CoverageMap{Packages: map[string]string{"calc": "calc", "other": "other"}}
 		for _, name := range []string{"test_add", "test_new", "test_sub"} {
