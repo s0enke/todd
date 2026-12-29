@@ -11,6 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
+var _ lang.TestCaller = Toy{}
+
 // The functions that a test could call are those its body names, and those
 // that these name in turn, in the files that its test file sources, also
 // through other files (#2069). The code outside functions of these files runs
@@ -37,14 +39,21 @@ func TestTestCalls(t *testing.T) {
 		"none/none.toy": "none() {\n\t:\n}\n",
 		// A test that calls nothing: known, with an empty set.
 		"alone/alone_test.toy": "test_alone() {\n\t:\n}\n",
+		// A sourced file whose last line, a call, has no newline.
+		"tail/tail.toy":      "last() {\n\t:\n}\nlast",
+		"tail/tail_test.toy": ". ./tail/tail.toy\ntest_tail() {\n\t:\n}\n",
 		// A file that does not parse, and one that is not there: unknown.
 		"broken/broken.toy":      "broken() {\n",
 		"broken/broken_test.toy": ". ./broken/broken.toy\ntest_broken() {\n\t:\n}\n",
 		"lost/lost_test.toy":     ". ./lost/lost.toy\ntest_lost() {\n\t:\n}\n",
+		// A file that runs another way than by a line of its own that sources
+		// it, in a function or outside: unknown.
+		"inside/inside_test.toy": "test_inside() {\n\t. ./q/q.toy\n\tfloor\n}\n",
+		"script/script_test.toy": "bash ./q/q.toy\ntest_script() {\n\t:\n}\n",
 	} {
 		fixture.WriteFile(t, filepath.Join(dir, name), src)
 	}
-	dirs := []string{"p", "none", "alone", "broken", "lost"}
+	dirs := []string{"p", "none", "alone", "tail", "broken", "lost", "inside", "script"}
 	argv := Toy{}.TestCallsCommand(dirs)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir = dir
@@ -71,6 +80,7 @@ func TestTestCalls(t *testing.T) {
 		},
 		"none":  {},
 		"alone": {"test_alone": {}},
+		"tail":  {"test_tail": calls("tail/tail.toy last")},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("ParseTestCalls = %v, %v; want %v", got, err, want)
@@ -80,8 +90,16 @@ func TestTestCalls(t *testing.T) {
 // Output that the command did not write gives an error that names the file, no
 // answer (#2069).
 func TestTestCallsOfTornOutput(t *testing.T) {
-	got, err := Toy{}.ParseTestCalls([]string{"p"}, []byte("p/p_test.toy\ncontent\tp/p_test.toy\t!\n"))
-	if err == nil || !strings.Contains(err.Error(), "p/p_test.toy") {
-		t.Errorf("ParseTestCalls = %v, %v; want an error that names p/p_test.toy", got, err)
+	for name, torn := range map[string]string{
+		"no base64":          "content\tp/p_test.toy\t!\n",
+		"a cut content line": "content\tp/p_test.toy",
+		"a cut sources line": "sources\tp/p_test.toy",
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := Toy{}.ParseTestCalls([]string{"p"}, []byte("p/p_test.toy\n"+torn))
+			if err == nil || !strings.Contains(err.Error(), "p/p_test.toy") {
+				t.Errorf("ParseTestCalls = %v, %v; want an error that names p/p_test.toy", got, err)
+			}
+		})
 	}
 }

@@ -18,7 +18,7 @@ func TestCheckCallsAfterAnAppend(t *testing.T) {
 		Changes: []corpus.Change{notes},
 		Before:  []corpus.Change{notes},
 		Step:    corpus.Change{File: "notes.toy", Old: "\t:\n", New: "\ttrue\n"},
-		Calls:   corpus.Calls{".": {"test_add": {"add"}}},
+		Calls:   corpus.Calls{".": {"test_add": {"calc.toy add"}}},
 	}
 
 	if err := r.Check(toy.Toy{}, t.TempDir(), nil); err != nil {

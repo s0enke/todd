@@ -25,13 +25,15 @@ func (c caller) ParseTestCalls(dirs []string, stdout []byte) (map[string]map[str
 }
 
 // A row's calls fact is, for each package dir it names, the dir's tests and
-// the names of the functions that each could call, in the tree after the step,
-// a denied one's too (#2069). A set that differs, or a dir the adapter does not
-// know, fails. A failure names the row and the field. An adapter without the
-// fact skips it.
+// the functions that each could call, by file and name, in the tree after the
+// step, all changes of a bash step and a denied one's too (#2069). A set that
+// differs, or a dir the adapter does not know, fails. A failure names the row
+// and the field. An adapter without the fact skips it.
 func TestCheckCalls(t *testing.T) {
 	step := corpus.Change{File: "calc_test.toy", Append: "test_step() {\n\tfive\n}\n"}
-	want := corpus.Calls{".": {"test_add": {"five", "add"}, "test_before": {}, "test_step": {"five"}}}
+	bash := step
+	bash.More = &corpus.Change{File: "more_test.toy", Write: "test_more() {\n\t:\n}\n"}
+	want := corpus.Calls{".": {"test_add": {"calc.toy five", "calc.toy add"}, "test_before": {}, "test_step": {"calc.toy five"}}}
 	for _, tc := range []struct {
 		name  string
 		l     lang.Language
@@ -40,8 +42,10 @@ func TestCheckCalls(t *testing.T) {
 		err   string // in the error; "" none
 	}{
 		{"so", toy.Toy{}, step, want, ""},
-		{"a function too few", toy.Toy{}, step, corpus.Calls{".": {"test_add": {"add"}, "test_before": {}, "test_step": {"five"}}}, `s/step2: calls of ".": map[test_add:[add five] test_before:[] test_step:[five]], want map[test_add:[add] test_before:[] test_step:[five]]`},
-		{"a test too few", toy.Toy{}, step, corpus.Calls{".": {"test_add": {"add", "five"}}}, `s/step2: calls of ".": `},
+		{"a bash step", toy.Toy{}, bash, corpus.Calls{".": {"test_add": {"calc.toy five", "calc.toy add"}, "test_before": {}, "test_more": {}, "test_step": {"calc.toy five"}}}, ""},
+		{"a function too few", toy.Toy{}, step, corpus.Calls{".": {"test_add": {"calc.toy add"}, "test_before": {}, "test_step": {"calc.toy five"}}}, `s/step2: calls of ".": map[test_add:[calc.toy add calc.toy five] test_before:[] test_step:[calc.toy five]], want map[test_add:[calc.toy add] test_before:[] test_step:[calc.toy five]]`},
+		{"a function of another file", toy.Toy{}, step, corpus.Calls{".": {"test_add": {"calc.toy add", "calc.toy five"}, "test_before": {}, "test_step": {"more.toy five"}}}, `want map[test_add:[calc.toy add calc.toy five] test_before:[] test_step:[more.toy five]]`},
+		{"a test too few", toy.Toy{}, step, corpus.Calls{".": {"test_add": {"calc.toy add", "calc.toy five"}}}, `s/step2: calls of ".": `},
 		{"the second dir differs", toy.Toy{}, step, corpus.Calls{".": want["."], "geo": {"test_area": {}}}, `s/step2: calls of "geo": map[], want map[test_area:[]]`},
 		{"not known", toy.Toy{}, corpus.Change{File: "lost/lost_test.toy", Write: ". ./no.toy\ntest_lost() {\n\t:\n}\n"}, corpus.Calls{"lost": {}}, `s/step2: calls of "lost": unknown, want map[]`},
 		{"no such step", toy.Toy{}, corpus.Change{File: "calc.toy", Old: "no such text", New: "x"}, want, "s/step2: calls: the tree: "},

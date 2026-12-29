@@ -21,12 +21,18 @@ for f in **/*.toy; do printf 'content\t%s\t%s\n' "$f" "$(base64 < "$f" | tr -d '
 // ParseTestCalls reads the functions that each test could call (#2069): those
 // that its body names as a word, or the code outside functions of a file that
 // its test file sources, also through other files, and those that these name in
-// turn. A dir is absent if one of these files is not there or does not parse.
-// Not seen: a name that a test puts together as it runs.
+// turn. A dir is absent if one of these files is not there, does not parse, or
+// runs a toy file in another way (runsFile).
+// Not seen: a name, of a function or of a file, that a test puts together as
+// it runs, and a function in a form that parse does not read as one.
 func (t Toy) ParseTestCalls(dirs []string, stdout []byte) (map[string]map[string]map[lang.Function]bool, error) {
 	project := sourced{files: map[string]parsedFile{}, sources: map[string][]string{}}
 	for line := range strings.Lines(string(stdout)) {
-		switch fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t"); fields[0] {
+		fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t")
+		if (fields[0] == "content" || fields[0] == "sources") && len(fields) != 3 {
+			return nil, fmt.Errorf("toy: no whole record: %q", line)
+		}
+		switch fields[0] {
 		case "content":
 			src, err := base64.StdEncoding.DecodeString(fields[2])
 			if err != nil {
@@ -74,7 +80,7 @@ type sourced struct {
 
 // from are the bodies of the functions, and the code outside functions, of
 // file and of each file it sources, also through other files; known: all of
-// these files are there.
+// these files are there, and none runs a toy file in another way.
 func (s sourced) from(file string) (funcs map[lang.Function]string, top string, known bool) {
 	funcs, known = map[lang.Function]string{}, true
 	seen := map[string]bool{}
@@ -82,10 +88,10 @@ func (s sourced) from(file string) (funcs map[lang.Function]string, top string, 
 	add = func(path string) {
 		seen[path] = true
 		f, ok := s.files[path]
-		if !ok {
+		if !ok || f.runsFile() {
 			known = false
 		}
-		top += f.skeleton
+		top += f.skeleton + "\n" // its last line can lack one
 		for name, fn := range f.funcs {
 			funcs[lang.Function{File: path, Name: name}] = fn.Body
 		}
@@ -97,6 +103,22 @@ func (s sourced) from(file string) (funcs map[lang.Function]string, top string, 
 	}
 	add(file)
 	return funcs, top, known
+}
+
+// runsFile: f names a toy file in a function, or outside on a line that does
+// more than source it. DepsCommand gives no sources record for such a file.
+func (f parsedFile) runsFile() bool {
+	for line := range strings.Lines(f.skeleton) {
+		if !sourceLine.MatchString(line) && strings.Contains(line, ".toy") {
+			return true
+		}
+	}
+	for _, fn := range f.funcs {
+		if strings.Contains(fn.Body, ".toy") {
+			return true
+		}
+	}
+	return false
 }
 
 // addCalls adds to could each function of funcs that src names as a word, and

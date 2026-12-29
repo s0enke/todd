@@ -63,8 +63,8 @@ type Step struct {
 }
 
 // Calls is a step's fact about the functions that the tests could call, in the
-// tree after it (#2069): by package dir, each test of the dir with the names of
-// those functions, as exact sets.
+// tree after it (#2069): by package dir, each test of the dir with those
+// functions as "file name", as exact sets.
 type Calls map[string]map[string][]string
 
 // Mutants is a step's mutation fact about the lines it changed, in the tree
