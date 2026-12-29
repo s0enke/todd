@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 )
 
@@ -51,21 +52,35 @@ func TestRecovers(t *testing.T) {
 func TestFails(t *testing.T) { t.Error("want 1, got 2") }
 `,
 	}
-	a := golang.Go{}.Units(3*time.Second, nil)
-	for name, content := range a.Files {
-		files[name] = string(content)
-	}
 	for name, content := range files {
 		write(t, filepath.Join(dir, name), content)
 	}
-
-	m, err := golang.Go{}.ParseUnits(unseenRun(t, dir, a.Argv))
-
 	got := map[string]string{}
-	for _, u := range m.Units {
-		got[u.Test] = u.Broke
-		if passes := u.Test == "TestRecovers"; u.Failed == passes {
-			t.Errorf("%s: failed %v, want %v", u.Test, u.Failed, !passes)
+	// A run of its own with a short limit for the test that hangs: the limit of
+	// the others must hold on a loaded machine too.
+	for limit, tests := range map[time.Duration][]string{
+		time.Second: {"TestHangs"},
+		time.Minute: {"TestPanics", "TestPanicsInASubtest", "TestPanicsInAGoroutine", "TestNilPointer", "TestExits", "TestRecovers", "TestFails"},
+	} {
+		var only []lang.Unit
+		for _, test := range tests {
+			only = append(only, lang.Unit{Package: "example.com/m/a", Test: test})
+		}
+		a := golang.Go{}.Units(limit, only)
+		for name, content := range a.Files {
+			write(t, filepath.Join(dir, name), string(content))
+		}
+
+		m, err := golang.Go{}.ParseUnits(unseenRun(t, dir, a.Argv))
+
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, u := range m.Units {
+			got[u.Test] = u.Broke
+			if passes := u.Test == "TestRecovers"; u.Failed == passes {
+				t.Errorf("%s: failed %v, want %v", u.Test, u.Failed, !passes)
+			}
 		}
 	}
 	want := map[string]string{
@@ -78,7 +93,7 @@ func TestFails(t *testing.T) { t.Error("want 1, got 2") }
 		"TestRecovers":             "",
 		"TestFails":                "",
 	}
-	if err != nil || !maps.Equal(got, want) {
-		t.Errorf("broke %q (%v), want %q", got, err, want)
+	if !maps.Equal(got, want) {
+		t.Errorf("broke %q, want %q", got, want)
 	}
 }
