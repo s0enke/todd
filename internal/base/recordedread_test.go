@@ -34,6 +34,7 @@ func TestRecordedSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir())
 			root, repo := vcstest.Committed(t, read)
 			if tc.file != "" {
 				fixture.WriteFile(t, filepath.Join(root, tc.file), sub)

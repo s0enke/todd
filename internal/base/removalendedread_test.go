@@ -25,6 +25,7 @@ func TestRemovalEndedRunSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 		{"another file changed", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
 			root, last, cov := feeStarted(t)
 			repo := feeRepo(t, root)
 			was, _ := Load(root)

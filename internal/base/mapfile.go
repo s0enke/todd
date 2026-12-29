@@ -190,10 +190,12 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	return v
 }
 
-// moved is moved in a check with c: the record is of the files that the
-// check read (c.Read; nil: those on disk), and it stays unless the check may
-// save that tree (Same, Q157). A record that moves names HEAD's commit and
-// keeps what HEAD does not have (atHead, #1624).
+// moved writes the record of root's tree, with file set to content, if the
+// step of v (judged: its gate judged every production change since the
+// record) moves it, and says whether it did. The record is of the files
+// that the check with c read (c.Read; nil: those on disk), and it stays
+// unless the check may save that tree (Same, Q157). A record that moves
+// names HEAD's commit and keeps what HEAD does not have (atHead, #1624).
 func moved(vcs vcs.VCS, l Classifier, c runner.Config, root, file, content string, v judge.Verdict, judged bool) bool {
 	files := maps.Clone(c.Read)
 	if files == nil {
@@ -214,7 +216,7 @@ func moved(vcs vcs.VCS, l Classifier, c runner.Config, root, file, content strin
 
 // nextOf sets file to content in files, those of root's tree (path ->
 // content), and is the record of them after the step of v, and whether that
-// step moves it: what TestEditMoves and movedBy share.
+// step moves it: what TestEditMoves and moved share.
 func nextOf(l Classifier, root string, files map[string]string, file, content string, v judge.Verdict, judged bool) (Record, bool) {
 	files[filepath.ToSlash(filepath.Clean(file))] = content
 	r, _ := Load(root)

@@ -29,6 +29,7 @@ func TestTestEditedSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir())
 			files := map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests, "notes.md": "notes\n"}
 			root := fixture.Committed(t, files)
 			r, _ := base.Next(toy.Toy{}, base.Record{}, files, base.Step{Allowed: true, Green: true, Judged: true})
