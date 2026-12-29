@@ -17,9 +17,13 @@ import (
 
 // A package whose choice runs no test is listed too when the selection's
 // language lists its own run's mutants, as in diff mode (#1791): no prepare
-// run and no helper run, which would have no CPU limit.
+// run and no helper run, which would have no CPU limit. The package has a
+// test file: without one, the helper checks the listing (#2130).
 func TestPassOneByPassingNoneListsWithTheSelectionsListing(t *testing.T) {
-	root := fixture.Committed(t, toolRoot)
+	root := fixture.Committed(t, map[string]string{
+		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
+		"calc_test.toy": "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
+	})
 	dir := t.TempDir()
 	log := filepath.Join(dir, "log")
 	var got lang.PassOneRun
