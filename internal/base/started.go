@@ -26,12 +26,12 @@ func SaveStart(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	if !Same(vcs, l, c, root) || Save(root, r) != nil { // asked last: the work above takes time too
 		return false // the map there goes with the record there
 	}
+	covcache.Remove(root, mapFile) // also before a write, as that may fail: a reader of the test packages checks no versions
 	if m == nil {
-		covcache.Remove(root, mapFile)
 		return true
 	}
 	own := *m
 	own.Deps, own.TestPackages = deps(vcs, l, c, root, nil)
-	_ = covcache.Write(root, mapFile, own) // not saved: a reader checks the map's versions, as with Recorded
+	_ = covcache.Write(root, mapFile, own) // not saved: no map
 	return true
 }
