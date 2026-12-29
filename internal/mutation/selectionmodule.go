@@ -30,7 +30,10 @@ type SelectionFacts struct {
 	// LeftOut are units that passed at the last green and that the run after
 	// the edit left out (#1270). BoundSelection counts each as passing if the
 	// run's tree still has it (#2128). Passing is given beside them, not nil.
-	LeftOut    []lang.UnitID
+	LeftOut []lang.UnitID
+	// LeftOutIn is where the last green had each package of LeftOut, as its
+	// map names the place: the package's dir, or its test file with PHP.
+	LeftOutIn  map[string]string
 	MapProblem string // why Map failed to load, if it did (#1326)
 	// Reach is the package dirs each package dir's tests reach
 	// (lang.TestDepDirser), from ListReachBy on the tree with the edit
@@ -102,29 +105,47 @@ func BoundSelection(m testrun.Maps, l lang.Language, c runner.Config, root strin
 		clean[filepath.Clean(file)] = content
 	}
 	f.Map, f.MapProblem = testrun.UnitsMap(m, root, clean)
-	f.Passing = append(slices.Clip(f.Passing), standing(f.Map, f.LeftOut)...)
+	f.Passing = append(slices.Clip(f.Passing), standing(l, root, f)...)
 	return Selection{l, c, root, f, clean, newChosen()}
 }
 
-// standing are the units of ids that the tree of the map m still has
-// (#2128). A data set and its table are the same test: a table whose process
-// ended early is one unit. A package that m does not list keeps its units: a
-// run that broke off gives a map without them. So does a map that failed to
-// load, which has no package.
-func standing(m lang.CoverageMap, ids []lang.UnitID) []lang.UnitID {
+// standing are the units of f.LeftOut that root's tree still has, by its map
+// f.Map (#2128). A data set and its table are the same test: a table whose
+// process ended early is one unit. A package that the map does not list keeps
+// its units if its tests are still there: a run that broke off gives a map
+// without them, and a map that failed to load has no package.
+func standing(l lang.Language, root string, f SelectionFacts) []lang.UnitID {
+	deleted := map[string]bool{}
+	for pkg, place := range f.LeftOutIn {
+		_, listed := f.Map.Packages[pkg]
+		deleted[pkg] = !listed && !hasTests(l, root, place)
+	}
 	has, tables := map[lang.UnitID]bool{}, map[lang.UnitID]bool{}
-	for _, u := range m.Units {
+	for _, u := range f.Map.Units {
 		has[lang.UnitID{u.Package, u.Test}] = true
 		tables[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
 	var out []lang.UnitID
-	for _, id := range ids {
-		_, listed := m.Packages[id[0]]
-		if !listed || has[id] || tables[id] || has[lang.UnitID{id[0], lang.TopTest(id[1])}] {
+	for _, id := range f.LeftOut {
+		_, listed := f.Map.Packages[id[0]]
+		if !listed && !deleted[id[0]] || has[id] || tables[id] || has[lang.UnitID{id[0], lang.TopTest(id[1])}] {
 			out = append(out, id)
 		}
 	}
 	return out
+}
+
+// hasTests says whether place, a package's dir or its test file, still holds
+// tests in root.
+func hasTests(l lang.Language, root, place string) bool {
+	entries, err := os.ReadDir(filepath.Join(root, place))
+	if err != nil { // a file, or nothing
+		_, err = os.Stat(filepath.Join(root, place))
+		return !errors.Is(err, fs.ErrNotExist)
+	}
+	return slices.ContainsFunc(entries, func(e fs.DirEntry) bool {
+		return !e.IsDir() && l.Classify(filepath.Join(place, e.Name())) == lang.Test
+	})
 }
 
 func newChosen() *chosen {
