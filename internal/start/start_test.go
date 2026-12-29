@@ -407,7 +407,7 @@ func TestAfter(t *testing.T) {
 			eachVCS(t, calc(add), func(t *testing.T, root string, vcs vcstest.Memory) {
 				ownCache(t)
 
-				After(vcs, toy.Toy{}, root, tc.file, tc.content, tc.allowed)
+				After(vcs, toy.Toy{}, runner.Config{Read: base.DiskFiles(vcs, toy.Toy{}, root)}, root, tc.file, tc.content, tc.allowed)
 
 				if got := keptOf(root).seen; !maps.Equal(got, tc.want.hashes()) {
 					t.Errorf("seen tree %v, want %v", got, tc.want.hashes())
@@ -436,7 +436,7 @@ func TestBeforeAfterAJudgedEdit(t *testing.T) {
 			save(t, root, "last-green.json", base.Record{Files: calc("older").hashes()})
 			l := canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}
 
-			After(repo, l, root, "calc.toy", sub, tc.allowed)
+			After(repo, l, runner.Config{Read: base.DiskFiles(repo, l, root)}, root, "calc.toy", sub, tc.allowed)
 			if tc.written {
 				fixture.WriteFile(t, filepath.Join(root, "calc.toy"), sub)
 			}
@@ -458,7 +458,7 @@ func TestTwoRoots(t *testing.T) {
 		save(t, root, "last-green.json", base.Record{Files: calc(sub).hashes()})
 	}
 
-	After(repoOne, l, one, "calc.toy", add, false)
+	After(repoOne, l, runner.Config{Read: base.DiskFiles(repoOne, l, one)}, one, "calc.toy", add, false)
 
 	if _, started, _ := Before(repoOne, l, c, one); started {
 		t.Error("the root with the seen tree started")

@@ -42,7 +42,7 @@ func TestAfterEdit(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), "changed")
 			}
 
-			AfterEdit(repo, toy.Toy{}, c, root, "calc.toy", sub, tc.allowed)
+			After(repo, toy.Toy{}, c, root, "calc.toy", sub, tc.allowed)
 
 			if got := keptOf(root).seen; !maps.Equal(got, tc.want.hashes()) {
 				t.Errorf("seen tree %v, want %v", got, tc.want.hashes())

@@ -78,21 +78,11 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	return s, true, ""
 }
 
-// After is told a judgement of an edit that sets file to content: the seen
-// tree is then the code on disk, with the edit if it was allowed.
-func After(vcs vcs.VCS, l base.Classifier, root, file, content string, allowed bool) {
-	files := base.DiskFiles(vcs, l, root)
-	if allowed {
-		files[filepath.ToSlash(filepath.Clean(file))] = content
-	}
-	_ = covcache.Write(root, seenFile, codeOf(l, files)) // not saved: the next check may start once more
-}
-
-// AfterEdit is told the final verdict of a check with c on an edit that sets
+// After is told the final verdict of a check with c on an edit that sets
 // file to content: the seen tree is then the code that the check read at its
 // start (c.Read, not nil), with the edit if it was allowed. If a file changed
 // since, or the check's deadline is past, the seen tree stays (Q157).
-func AfterEdit(vcs vcs.VCS, l base.Classifier, c runner.Config, root, file, content string, allowed bool) {
+func After(vcs vcs.VCS, l base.Classifier, c runner.Config, root, file, content string, allowed bool) {
 	if !base.Same(vcs, l, c, root) {
 		return
 	}
