@@ -130,6 +130,24 @@ type closed struct{}
 
 func (closed) Write([]byte) (int, error) { return 0, os.ErrClosed }
 
+// An input that ends in another way than after a whole question is an error
+// (#2068), also after a question that has its answer.
+func TestAskedForTheReadsOfABrokenInput(t *testing.T) {
+	whole := question(t, t.TempDir(), t.TempDir(), t.TempDir())
+	for _, rest := range []string{"}\n", "]\n", "{"} {
+		stdin(t, whole+rest)
+		var out bytes.Buffer
+		if err := asked([]string{"reads"}, &out); err == nil || bytes.Count(out.Bytes(), []byte("\n")) != 1 {
+			t.Errorf("%q after a question: error %v, output %q; want an error after one answer", rest, err, out.Bytes())
+		}
+	}
+	stdin(t, "")
+	_ = os.Stdin.Close()
+	if err := asked([]string{"reads"}, io.Discard); !errors.Is(err, os.ErrClosed) {
+		t.Errorf("an input that fails: error %v, want it", err)
+	}
+}
+
 // A question that does not read, or an answer that nobody takes, ends the
 // helper with an error (#2068).
 func TestAskedForTheReadsFails(t *testing.T) {
