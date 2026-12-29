@@ -3,5 +3,5 @@ reach/linked-package-changes:
   languages: [toy]
   steps:
     - {kind: edit, does: change the linked package's test to the new value, expect: allow, cause: red, after: red}
-    - {kind: edit, does: the linked package gives the new value, expect: allow, cause: red, after: green, reach: {p: [p, q], q: [q]}, built: true}
+    - {kind: edit, does: the linked package gives the new value, expect: allow, cause: red, after: green, reach: {p: [p, q], q: [q]}, built: true, calls: {p: {test_clamp: [p/p.toy clamp, q/q.toy floor]}, q: {test_floor: [q/q.toy floor]}}}
     - {kind: edit, does: add a test of the first package in a new dir that passes at once, expect: allow, cause: test-redundant, after: green}

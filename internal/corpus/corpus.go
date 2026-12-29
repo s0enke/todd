@@ -53,11 +53,19 @@ type Step struct {
 	// each caught mutant of the package of the step's file (#2133). Empty:
 	// none to check.
 	Caught Caught
+	// Calls are the functions that the tests could call in the tree after
+	// the step (#2069). Nil: none to check.
+	Calls Calls
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
 	// CheckpointCauses. Empty: the checkpoint gives Cause.
 	Checkpoint string
 }
+
+// Calls is a step's fact about the functions that the tests could call, in the
+// tree after it (#2069): by package dir, each test of the dir with those
+// functions as "file name", as exact sets.
+type Calls map[string]map[string][]string
 
 // Mutants is a step's mutation fact about the lines it changed, in the tree
 // after it (#922): survived, at least one of their mutants survives all

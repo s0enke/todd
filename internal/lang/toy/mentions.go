@@ -8,8 +8,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// parsedFile is a toy test file parse split: its path, functions and
-// skeleton.
+// parsedFile is a toy file parse split: its functions and skeleton, and for
+// Mentions its path.
 type parsedFile struct {
 	path     string
 	funcs    map[string]lang.Func

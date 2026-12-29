@@ -68,6 +68,15 @@ The rows are for toy only today. The names of Go have their own tests, in
 internal/lang/golang/passone and internal/lang/golang/contract/passone.
 The detection map keeps an answer as long as the named test is unchanged
 (Q94), so a wrong name is a false allow.
+Optional calls (#2069): which functions the tests could call, in the tree
+after the step. It maps a package dir to the tests of the dir, and each test
+to these functions, each as its file and its name, as exact sets: calls: {p:
+{test_clamp: [p/p.toy clamp, q/q.toy floor]}}. The code outside functions that a
+test runs counts too. The files and names are those of one language, so a
+scenario with this field is for one language. Each adapter's contract suite checks it with the adapter's own answer
+(lang.TestCaller; one without it skips the field). A dir that the adapter does
+not know fails. The key of the detection map is to hold the functions of this
+fact (Q94), so a missing function is a false allow.
 
 Optional record, a field of the scenario beside its steps (#1699): todd's
 record of the last green when the scenario starts. real, the default: the
