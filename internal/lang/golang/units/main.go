@@ -10,6 +10,14 @@
 // If .todd-units/unseen is there, todd has not run this tree: a package that
 // does not build, needed by a test or not, is then the whole answer,
 // {"NoBuild": "<package>"} (#2059).
+//
+// The pass-one helper asks it two more things, answered as JSON (#2068):
+//
+//	units log <dir>  how to build test binaries that log what they read, with
+//	                 the swapped file in dir
+//	units reads      for each {"Logs", "Dir", "Root"} on the standard input:
+//	                 what the logs in the folder Logs of a run in Dir say was
+//	                 read of the module at Root
 package main
 
 import (
@@ -23,6 +31,7 @@ import (
 	"go/build/constraint"
 	"go/parser"
 	"go/token"
+	"io"
 	"maps"
 	"os"
 	"os/exec"
@@ -61,9 +70,49 @@ type unit struct {
 }
 
 func main() {
-	if err := run(os.Args[1]); err != nil {
+	if err := asked(os.Args[1:], os.Stdout); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+}
+
+// asked does what the arguments ask for: a run of the units, or one of pass
+// one's questions (#2068), answered to out.
+func asked(args []string, out io.Writer) error {
+	switch args[0] {
+	case "log":
+		b := logging(args[1])
+		var env []string
+		if b.env != nil {
+			env = b.env[len(os.Environ()):]
+		}
+		return json.NewEncoder(out).Encode(struct {
+			Command  string
+			Env      []string // on top of this process's
+			Overlay  map[string]string
+			LostExit string
+		}{b.command, env, b.overlay, lostExit})
+	case "reads":
+		return answers(os.Stdin, out)
+	}
+	return run(args[0])
+}
+
+// answers says to out, for each question in in, what the logs of a run read,
+// until in ends (#2068): pass one asks about more than a thousand runs of a
+// package, too many to start this program for each.
+func answers(in io.Reader, out io.Writer) error {
+	questions, to := json.NewDecoder(in), json.NewEncoder(out)
+	for {
+		var q struct{ Logs, Dir, Root string }
+		if err := questions.Decode(&q); errors.Is(err, io.EOF) {
+			return nil
+		} else if err != nil {
+			return err
+		}
+		if err := to.Encode(logged(&unit{logs: true, dir: q.Dir, root: q.Root}, q.Logs)); err != nil {
+			return err
+		}
 	}
 }
 
@@ -725,6 +774,10 @@ type reads struct {
 	Files []string `json:",omitempty"` // opened, there or not
 	Dirs  []string `json:",omitempty"` // listed
 	Stats []string `json:",omitempty"` // asked for by stat
+	// Programs are the programs outside the module that it opened or started,
+	// by the path that their links lead to, without its own test binary
+	// (#2068): what they read is in no log.
+	Programs []string `json:",omitempty"`
 }
 
 // logged are the reads of unit u, which ran with its processes' logs
@@ -749,6 +802,8 @@ func logged(u *unit, logs string) *reads {
 		log = append(log, b...)
 	}
 	r := readsOf(log, u.dir, u.root)
+	own, _ := filepath.EvalSymlinks(u.binary) // started again it has a log of its own, and its path is new in each run (#2068)
+	r.Programs = slices.DeleteFunc(r.Programs, func(program string) bool { return program == own })
 	r.Files = slices.Compact(slices.Sorted(slices.Values(slices.Concat(r.Files, u.embeds))))
 	return &r
 }
@@ -763,7 +818,7 @@ func readsOf(log []byte, dir, root string) reads {
 		return reads{All: true}
 	}
 	realRoot, _ := filepath.EvalSymlinks(root) // it is there: the units run in it
-	files, dirs, stats := map[string]bool{}, map[string]bool{}, map[string]bool{}
+	files, dirs, stats, programs := map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for line := range strings.Lines(lines) {
 		op, name, ok := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
 		if !ok {
@@ -804,9 +859,18 @@ func readsOf(log []byte, dir, root string) reads {
 		}
 		if rel, err := filepath.Rel(realRoot, target); err == nil && filepath.IsLocal(rel) {
 			into[filepath.ToSlash(rel)] = true
+		} else if op == "open" && isProgram(target) {
+			programs[target] = true
 		}
 	}
-	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats))}
+	return reads{Files: slices.Sorted(maps.Keys(files)), Dirs: slices.Sorted(maps.Keys(dirs)), Stats: slices.Sorted(maps.Keys(stats)), Programs: slices.Sorted(maps.Keys(programs))}
+}
+
+// isProgram: the file at name is there and can run. os.StartProcess leaves an
+// open line, so an opened one may have been started (#2068).
+func isProgram(name string) bool {
+	info, err := os.Stat(name)
+	return err == nil && info.Mode().IsRegular() && info.Mode()&0o111 != 0
 }
 
 // addWithin puts the absolute name into the set, relative to the root, if it

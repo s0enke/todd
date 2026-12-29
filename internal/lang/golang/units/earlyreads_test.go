@@ -18,6 +18,7 @@ import (
 type earlyRead struct {
 	All                bool
 	Files, Dirs, Stats []string
+	Programs           []string
 }
 
 // earlyModule reads files before, after and beside its tests (#2054).
