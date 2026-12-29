@@ -62,7 +62,7 @@ func (k toyCanned) DepsCommand() []string {
 	if k.depsFail {
 		return []string{"sh", "-c", `echo deps >> "$1"; exit 1`, "sh", k.log}
 	}
-	return k.print("deps", "")
+	return append([]string{"sh", "-c", `echo deps >> "$1"; shift; exec "$@"`, "sh", k.log}, k.Toy.DepsCommand()...)
 }
 func (k toyCanned) Units(time.Duration, []lang.Unit) *lang.Analysis {
 	return &lang.Analysis{Argv: k.print("map", k.cov)}

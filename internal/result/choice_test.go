@@ -26,7 +26,7 @@ type pinned struct {
 func (k pinned) Fingerprint() []string { return []string{"echo", k.toolchain} }
 
 func (k pinned) DepsCommand() []string {
-	return []string{"sh", "-c", `echo deps >> "$1"`, "sh", k.log}
+	return append([]string{"sh", "-c", `echo deps >> "$1"; shift; exec "$@"`, "sh", k.log}, k.Toy.DepsCommand()...)
 }
 
 // built is a coverage map a test builds: of the tree with this calc.toy, by
