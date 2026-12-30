@@ -52,6 +52,9 @@ type Step struct {
 	// Binding says whether the step changes the bindings of the code of its
 	// file (#2228). Empty: none to check.
 	Binding Binding
+	// Order says whether the step changes the order in which the packages of a
+	// test binary initialize (#2230). Empty: none to check.
+	Order Order
 	// Caught says whether the mutation report names the test that caught
 	// each caught mutant of the package of the step's file (#2133). Empty:
 	// none to check.
@@ -165,6 +168,24 @@ func (b *Binding) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: binding: %q, want changed or kept", n.Line, n.Value)
 	}
 	*b = Binding(n.Value)
+	return nil
+}
+
+// Order is a step's fact about the order in which the packages of a test binary
+// initialize, from the adapter's answers for the tree before it and the tree
+// after it (#2230). It compares each test package that is in both trees:
+// changed, one of them has another order after the step; kept, each has the same
+// one. The core is to rerun tests on it (#2233), so each adapter's contract
+// suite checks it (Q128). Empty: none to check.
+type Order string
+
+// UnmarshalYAML takes changed or kept only: a typo is an error, never a
+// check that checks nothing.
+func (o *Order) UnmarshalYAML(n *yaml.Node) error {
+	if n.Value != "changed" && n.Value != "kept" {
+		return fmt.Errorf("line %d: order: %q, want changed or kept", n.Line, n.Value)
+	}
+	*o = Order(n.Value)
 	return nil
 }
 

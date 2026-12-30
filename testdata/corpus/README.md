@@ -69,6 +69,16 @@ declaration to compare, neither value fits. A declaration without bindings has
 no entry, so the check does not see its first or its last binding. Each
 adapter's contract suite checks it with the adapter's own answer (lang.Binder;
 one without it skips the field). No code of the core reads the fact yet.
+Optional order (#2230): whether the order in which the packages of a test
+binary initialize differs in the tree after the step from the tree before it:
+changed or kept. It is changed if it differs for at least one test package that
+both trees have. A test package is one with a test that ran in the map run of
+the adapter. All changes of a bash step count, and those of a denied step
+too. If there is no test package to compare, or if the adapter has no order for
+one of them, neither value fits. The contract suite of each adapter checks it
+with the answer of the adapter (lang.InitOrderer; one without it skips the
+field). The check builds each test binary of both trees, so only a few steps
+have the field. No code of the core reads the fact yet.
 Optional caught (#2133): whether a mutation report names the test that
 caught each caught mutant. The report is that of the package with the file
 of the step. It is made in the tree after the step, against all tests of the
