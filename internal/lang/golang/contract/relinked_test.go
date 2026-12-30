@@ -17,7 +17,7 @@ import (
 // links other packages than the kept map knows, so the map refresh reruns
 // its tests whole (#2215, #2229). With the old coverage of app, no test ran
 // p, and the last edit, which breaks TestA, was allowed as a refactor. It is
-// a contract test because toy has one package only.
+// a contract test because toy cannot say that a package links others.
 func TestMapRefreshRerunsAPackageThatLinksOthers(t *testing.T) {
 	t.Parallel()
 	const (
