@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 const (
@@ -18,9 +19,9 @@ const (
 )
 
 // With TODD_MUTANTS=off a check of a test edit runs no mutant and does not
-// list any (#2261): the tests alone judge the edit, an allowed green one moves
-// the last green, and the reason says what todd did not check. With on, the
-// mutants judge it.
+// list any (#2261): the tests and the coverage judge the edit, an allowed green
+// one moves the last green, and the reason says what todd did not check. With
+// on, the mutants judge it too.
 func TestTestEditWithMutantsOnAndOff(t *testing.T) {
 	for _, tc := range []struct {
 		name            string
@@ -58,17 +59,23 @@ func TestTestEditWithMutantsOnAndOff(t *testing.T) {
 				if mutants == "off" && v.Reason != tc.reason {
 					t.Errorf("got the reason %q, want %q", v.Reason, tc.reason)
 				}
-				if ran := mutantRuns(t, c); ran != (mutants == "on") {
-					t.Errorf("got mutant runs %v, want %v", ran, !ran)
-				}
-				if n := listings(t, c.Metrics); mutants == "off" && n != 0 {
-					t.Errorf("got %d mutant listings, want none", n)
-				}
+				mutantsRanOnlyWithOn(t, c, mutants)
 				r, _ := base.Load(root)
 				if moved := r.Contents[r.Files["calc_test.toy"]] == tc.edit; mutants == "off" && moved != (v.After == "green") {
 					t.Errorf("after %s: the last green has the edit: %v", v.After, moved)
 				}
 			})
 		}
+	}
+}
+
+// mutantsRanOnlyWithOn checks in the metrics that a check ran mutants with on,
+// and neither ran nor listed one with off.
+func mutantsRanOnlyWithOn(t *testing.T, c runner.Config, mutants string) {
+	if ran := mutantRuns(t, c); ran != (mutants == "on") {
+		t.Errorf("got mutant runs %v, want %v", ran, !ran)
+	}
+	if n := listings(t, c.Metrics); mutants == "off" && n != 0 {
+		t.Errorf("got %d mutant listings, want none", n)
 	}
 }
