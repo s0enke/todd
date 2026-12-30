@@ -2,8 +2,10 @@
 
 todd is a deterministic TDD guard: it allows or denies each edit an AI agent
 makes, from test runs, a coverage map, stored results and mutation testing.
-Most changes here were written under todd's own guard: a red test first, and
-no surviving mutant on the changed lines ([CONTRIBUTING.md](CONTRIBUTING.md)).
+Most changes here were written under todd's own guard: a red test first
+([CONTRIBUTING.md](CONTRIBUTING.md)). The guard of this repo runs no mutant
+(Q163). The CI job `mutants` checks that no mutant survives on the changed
+production lines. No job finds a weakened test yet (#142).
 Spend the review on what the guard can't see.
 
 Read before judging a design: [CLAUDE.md](CLAUDE.md) (working rules),
