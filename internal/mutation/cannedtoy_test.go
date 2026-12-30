@@ -66,6 +66,8 @@ func (cannedSparing) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
 	return cannedUnits("", "calc.toy", only)
 }
 
+func (cannedSparing) DepsCommand() []string { return []string{"true"} } // ParseDeps of toy reads no output
+
 // cannedReads is sparingReads with a canned listing and a canned map run.
 type cannedReads struct{ sparingReads }
 
@@ -76,6 +78,8 @@ func (cannedReads) MutantList(_ string, funcs []string) ([]string, string) {
 func (cannedReads) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
 	return cannedUnits("package calc\n", "calc/calc.toy", only)
 }
+
+func (cannedReads) DepsCommand() []string { return []string{"true"} } // ParseDeps of toy reads no output
 
 // cannedSpareRuns is spareRuns without a run of toy, for two passes that are
 // not cut: the helper runs of the second one, and the lines that it gave as
