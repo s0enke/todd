@@ -7,6 +7,7 @@ import (
 	"go/token"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -57,7 +58,7 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 				}
 			} else {
 				text, at := span(d.Doc, d)
-				decls = append(decls, lang.Decl{Kind: d.Tok.String(), Lines: at, Source: text, Removable: d.Tok != token.VAR && !directed(d.Doc), Addable: addition(d, nil) && !directed(d.Doc), Type: declares(d)})
+				decls = append(decls, lang.Decl{Kind: d.Tok.String(), Lines: at, Source: text, Removable: d.Tok != token.VAR && !directed(d.Doc), Addable: addition(d, nil) && !directed(d.Doc), Type: declares(d), Names: strings.Join(namesOf(d), " ")})
 			}
 		}
 	}
@@ -71,6 +72,23 @@ func (Go) Decls(src []byte) ([]lang.Decl, error) {
 		}
 	}
 	return decls, nil
+}
+
+// namesOf are the names that g, a const, var or type declaration, declares,
+// in order: its keys in the bindings (#2231).
+func namesOf(g *ast.GenDecl) []string {
+	var names []string
+	for _, s := range g.Specs {
+		switch s := s.(type) {
+		case *ast.TypeSpec:
+			names = append(names, s.Name.Name)
+		case *ast.ValueSpec:
+			for _, id := range s.Names {
+				names = append(names, id.Name)
+			}
+		}
+	}
+	return names
 }
 
 // typesOf are the types ds declare, as declares tells them.

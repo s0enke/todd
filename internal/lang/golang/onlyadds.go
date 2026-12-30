@@ -233,18 +233,7 @@ func addedNames(n ast.Node) []string {
 		if n.Tok != token.TYPE && n.Tok != token.CONST {
 			return nil
 		}
-		var names []string
-		for _, s := range n.Specs {
-			switch s := s.(type) {
-			case *ast.TypeSpec:
-				names = append(names, s.Name.Name)
-			case *ast.ValueSpec:
-				for _, id := range s.Names {
-					names = append(names, id.Name)
-				}
-			}
-		}
-		return names
+		return namesOf(n)
 	}
 	return nil
 }
