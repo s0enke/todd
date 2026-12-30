@@ -49,9 +49,9 @@ Rule: if one tool step fails, do not make a hand edit. Split the step. The detou
 
 ## Resolve a merge conflict
 
-The rule is in `CLAUDE.md` (Q160): git resolves a file that `git ls-files --unmerged` lists. A hand edit of such a file is denied (#360).
+The rule is in `CLAUDE.md` (Q160): git resolves a file that `git ls-files --unmerged` lists. The guard can deny a hand edit of such a file as `amber-passes` (#360).
 
-Run each line as its own Bash call, in the root of the repo. The hook glue keeps one plain git command without a check. It judges a git command with a redirect (`git merge-file -p … > F`) with a full check when `F` is a Go file, and it can put the file back.
+Run each line as its own Bash call, in the root of the repo. The hook glue lets one plain git command through without a check. It judges a git command with a redirect (`git merge-file -p … > F`) with a full check when `F` is a Go file, and it can put the file back.
 
 Keep the lines of both sides:
 
@@ -59,10 +59,10 @@ Keep the lines of both sides:
 git checkout-index --stage=all --temp -- F
 git restore --ours -- F
 git merge-file --union F <base> <theirs>
-rm <base> <ours> <theirs>
+rm <each .merge_file_… that the first command printed>
 ```
 
-The first command writes the three versions of `F` to temporary files. It prints their names in the order base, ours, theirs (`.merge_file_…`). If both sides added `F`, there is no base: git prints `.` for it. Use `/dev/null` as `<base>` then.
+The first command writes the three versions of `F` to temporary files. It prints their names in the order base, ours, theirs (`.merge_file_…`). If both sides added `F`, there is no base: git prints `.` for it. Give `git merge-file` the name `/dev/null` as `<base>` then, and do not remove `/dev/null`.
 
 Or take one side whole:
 
@@ -72,7 +72,9 @@ git restore --ours -- F
 
 Use `--theirs` for the other side.
 
-Then, for both ways:
+If one side deleted `F`, there is nothing to unite. To accept the deletion, run `git rm -- F` and leave out the `git add F` below. To keep the file, restore the side that has it.
+
+Then:
 
 ```
 git add F
@@ -85,7 +87,7 @@ In a merge, the last command is `git -c core.editor=true merge --continue`.
 - `--union` keeps both versions of a line that both sides changed. Read `F` before `git add F`. If the result is wrong, take one side whole. Make the change of the other side again in guarded edits after the rebase ends. During the rebase, such an edit ran into the deadline (measured, #360).
 - After the rebase or merge ends, run `go test ./...` once, and name the git command in the commit or in the PR.
 
-Measured with git 2.44.0 in a toy repo: `--union` in a rebase and in a merge, `--union` in a rebase for a file that both sides added, and each side whole in a rebase.
+Measured with git 2.44.0 in a toy repo: `--union` in a rebase and in a merge, `--union` in a rebase for a file that both sides added, each side whole in a rebase, and both ways for a file that one side deleted.
 
 ## Limits (measured)
 

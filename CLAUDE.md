@@ -49,8 +49,9 @@
   and script in the commit. Recipes for moves in several steps, and
   the tools' limits: [docs/agents/refactor-recipes.md](docs/agents/refactor-recipes.md).
 - **Git resolves a merge conflict.** Resolve a file that git lists as unmerged
-  (`git ls-files --unmerged`) with git, not with a hand edit: the guard denies
-  the hand edit as `amber-passes`. Each git command is allowed for this. The
+  (`git ls-files --unmerged`) with git, not with a hand edit: the guard can
+  deny the hand edit as `amber-passes`. Each git command is allowed for this.
+  Run it as one plain command: the hook judges a redirect into a code file. The
   output may land outside the guard, on the same terms as the output of rf and
   gopls: run `go test ./...` once after the rebase or merge ends, and name the
   command in the commit or in the PR. Recipe:
