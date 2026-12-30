@@ -118,17 +118,15 @@ func declared(p *packages.Package, f *ast.File, decls map[string][]binding) {
 			}
 			add(key, d)
 		case *ast.GenDecl:
-			var repeated ast.Node // the last constant with an expression
 			for _, s := range d.Specs {
 				switch s := s.(type) {
 				case *ast.TypeSpec:
 					add(s.Name.Name, s)
 				case *ast.ValueSpec:
 					var n ast.Node = s
-					if d.Tok == token.CONST && s.Values == nil && repeated != nil {
-						n = repeated
+					if d.Tok == token.CONST {
+						n = d // a constant can repeat an expression of its declaration
 					}
-					repeated = n
 					for _, name := range s.Names {
 						add(name.Name, n)
 					}

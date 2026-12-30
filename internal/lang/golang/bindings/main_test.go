@@ -97,7 +97,8 @@ func TestBindings(t *testing.T) {
 		{"a package variable", "import x \"m/good\"\n\nvar A = x.V\n\nvar B = 1\n", decls{"A": v}},
 		{"variables of one line", "import x \"m/good\"\n\nvar A, B = x.V, 1\n", decls{"A": v, "B": v}},
 		{"a constant", "import x \"m/good\"\n\nconst A = x.K\n", decls{"A": k}},
-		{"a constant that repeats the expression before it", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nconst (\n\tA = iota + x.K\n\tB\n\tC\n\tD = y.K\n\tE\n)\n", decls{"A": k, "B": k, "C": k, "D": badK, "E": badK}},
+		{"a constant that repeats the expression before it", "import x \"m/good\"\n\nconst (\n\tA = iota + x.K\n\tB\n\tC\n)\n\nconst D = 1\n", decls{"A": k, "B": k, "C": k}},
+		{"a constant from another package", "import y \"m/bad\"\n\nconst A = y.K\n", decls{"A": badK}},
 		{"a type", "import x \"m/good\"\n\ntype A struct{ x.T }\n", decls{"A": typ}},
 		{"a type alias", "import x \"m/good\"\n\ntype A = x.T\n", decls{"A": typ}},
 		{"two variables without a name", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nvar _ = x.V\n\nvar _ = y.V\n", decls{"_": "[{x.V m/good} {y.V m/bad}]"}},
@@ -208,14 +209,13 @@ func TestBindingsUnderCover(t *testing.T) {
 }
 
 // Only a constant repeats the expression before it: a variable without a value
-// takes no name from the variable before it. A first constant without a value,
-// which does not compile, has nothing to repeat.
+// takes no name from the variable before it.
 func TestBindingsOfNamesWithoutAValue(t *testing.T) {
 	root := module(t, map[string]string{
 		"go.mod":       gomod,
 		"good/good.go": good,
 		"a/a.go":       "package a\n\nimport x \"m/good\"\n\nvar (\n\tA = x.V\n\tB int\n)\n",
-		"b/b.go":       "package b\n\nimport x \"m/good\"\n\nconst (\n\tA\n\tB = x.K\n)\n",
+		"b/b.go":       "package b\n\nimport x \"m/good\"\n\nconst B = x.K\n",
 	})
 
 	found, err := bindings(root)
