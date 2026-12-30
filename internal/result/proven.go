@@ -105,12 +105,17 @@ func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[st
 // units not affected, with ch's missing data sets noted. It says why it could
 // not, "" if it did.
 func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covcache.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
-	deps, testPackages := depsListed(l, list)
+	stdout, exit, timedOut, err := list()
+	deps, testPackages := depsListed(l, func() ([]byte, int, bool, error) { return stdout, exit, timedOut, err })
 	if deps == nil {
 		return "deps"
 	}
+	var hashes map[string]string
+	if e, ok := l.(lang.ImportEdger); ok {
+		hashes, _ = e.ParseImportEdges(stdout) // the stream ParseDeps read: none if it does not parse
+	}
+	var whole []string // packages run whole
 	if ch.units != nil {
-		var whole []string // packages run whole
 		for _, u := range ch.units {
 			if u.Test == "" {
 				whole = append(whole, u.Package)
@@ -121,10 +126,31 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 		rerun.Units = ran
 		m = covcache.Merge(covcache.Moved(covcache.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
-	if covcache.SaveProven(root, covcache.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing}) != nil {
+	edges, orders := provenEdges(ch, now, hashes, whole)
+	if covcache.SaveProven(root, covcache.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
 		return "write"
 	}
 	return ""
+}
+
+// provenEdges are the hash of the imports and the order of initialization
+// that each result of a package in the proven map of now was made with
+// (#2233). hashes are those of now, and whole are the packages that ran whole.
+// A package has none if its hash changed and it did not run whole: the choice
+// of the units does not read the hash, so some of its results are of the
+// order before. A refresh from the map then runs it whole.
+func provenEdges(ch choice, now covcache.Tree, hashes map[string]string, whole []string) (edges map[string]string, orders map[string][]string) {
+	edges, orders = map[string]string{}, map[string][]string{}
+	for pkg, hash := range hashes {
+		same := ch.from.Edges[pkg] == hash && ch.from.Tree.Environment == now.Environment
+		if same || ch.units == nil || slices.Contains(whole, pkg) {
+			edges[pkg] = hash
+		}
+		if order := ch.from.Orders[pkg]; same && order != nil {
+			orders[pkg] = order
+		}
+	}
+	return edges, orders
 }
 
 // complete says whether ran has a result at all, and one for each top-level

@@ -77,6 +77,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	var own *covcache.Cache // nil: the run gave no map
 	if a.Problem == "" {
 		own = &covcache.Cache{Tree: tree, Map: a.Map}
+		own.Edges, own.Orders = covcache.OrderOf(root, tree) // the run kept them with its map (#2233)
 	}
 	saved := base.SaveStart(vcs, l, c, root, c.Read, own)
 	if saved { // else an older record may be there: the next check starts again

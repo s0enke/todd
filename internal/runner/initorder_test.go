@@ -1,0 +1,39 @@
+package runner
+
+import (
+	"path/filepath"
+	"testing"
+
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/testrun"
+)
+
+// A build that is killed at the test timeout gives no order, whatever it
+// printed, and neither does a tree that cannot be copied (#2233).
+func TestInitOrderOfABuildThatGivesNone(t *testing.T) {
+	t.Parallel()
+	killed := ConfigFrom(nil)
+	killed.After = fireNow // the limit fires at once (#1081)
+	l := ordering{script: "echo dep; sleep 60"}
+	l.log = filepath.Join(t.TempDir(), "log")
+
+	if got := initOrder(git.Adapter{}, l, l, killed, testrun.MapQ{Root: t.TempDir()}, "."); got != nil {
+		t.Errorf("got %v of a killed build, want none", got)
+	}
+	l.script = "echo dep"
+	if got := initOrder(git.Adapter{}, l, l, ConfigFrom(nil), testrun.MapQ{Root: filepath.Join(t.TempDir(), "gone")}, "."); got != nil {
+		t.Errorf("got %v of a tree that is not there, want none", got)
+	}
+}
+
+// A listing that is killed at the test timeout gives no hash of the imports.
+func TestImportEdgesOfAListKilledAtTheTimeout(t *testing.T) {
+	t.Parallel()
+	c := ConfigFrom(nil)
+	c.After = fireNow
+	l := hashing{linking: linking{list: []string{"sleep", "60"}}, hash: "1"}
+
+	if edges, ok := importEdges(l, l, c, t.TempDir()); edges != nil || ok {
+		t.Errorf("got %v, %v; want no hash of a list that failed", edges, ok)
+	}
+}

@@ -3,7 +3,11 @@ package golang
 import (
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/lang"
 )
+
+var _ lang.ImportEdger = Go{}
 
 // edgeStream is a listing of m/p, whose test binary links m/a and m/b, and of
 // m/none, which has no test binary.

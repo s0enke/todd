@@ -14,3 +14,14 @@ type InitOrderer interface {
 	// it as an order that is the same. An empty order is an error too.
 	ParseInitOrder(stdout []byte) ([]string, error)
 }
+
+// ImportEdger is an adapter whose dependency listing tells when the order of
+// initialization may have changed (#2233): todd asks an InitOrderer for the
+// order of a package, which costs a build, only then.
+type ImportEdger interface {
+	// ParseImportEdges reads the stdout of DepsCommand: each package with
+	// tests -> a hash of the imports between the packages that they link. Two
+	// trees with the same linked packages and the same hash have the same
+	// order.
+	ParseImportEdges(stdout []byte) (map[string]string, error)
+}

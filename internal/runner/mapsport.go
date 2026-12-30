@@ -62,15 +62,57 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 				return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
 			}
 			now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
-			return cached.Scanned{
+			s := cached.Scanned{
 				Now: now, Dir: shadow, Standing: Standing(vcs, l, c, q.Root, q.Files), Conversions: Conversions(vcs, l, c, q.Root, q.Files),
 				Deps: func() (map[string][]string, bool) { return linked(l, c, shadow) },
-			}, ""
+			}
+			e, edges := l.(lang.ImportEdger)
+			o, orders := l.(lang.InitOrderer)
+			if edges && orders {
+				if c.Listings == nil {
+					c.Listings = &Listings{} // Deps and Edges read one listing
+				}
+				s.Edges = func() (map[string]string, bool) { return importEdges(l, e, c, shadow) }
+				s.Order = func(pkg string) []string { return initOrder(vcs, l, o, c, q, pkg) }
+			}
+			return s, ""
 		},
 		Log:    c.LogLine,
 		Flight: c.flight(),
 	}.Map(q)
 	return a, now
+}
+
+// importEdges is e's hash of the imports for each package with tests of the
+// tree in dir (#2233), not ok if the tree cannot be listed.
+func importEdges(l lang.Language, e lang.ImportEdger, c Config, dir string) (edges map[string]string, ok bool) {
+	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
+	edges, perr := e.ParseImportEdges(stdout)
+	if err != nil || exit != 0 || timedOut || perr != nil {
+		return nil, false
+	}
+	return edges, true
+}
+
+// initOrder is o's order of initialization of the tests of pkg in q's tree
+// (#2233), nil if there is none to read. It is built in a copy of its own: the
+// tests run in the other one, without the files of the command.
+func initOrder(vcs vcs.VCS, l lang.Language, o lang.InitOrderer, c Config, q testrun.MapQ, pkg string) []string {
+	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
+	if problem != "" {
+		return nil
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	a := o.InitOrderCommand(pkg)
+	if WriteFiles(shadow, a.Files) != nil {
+		return nil
+	}
+	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
+	order, perr := o.ParseInitOrder(stdout)
+	if err != nil || exit != 0 || timedOut || perr != nil {
+		return nil
+	}
+	return order
 }
 
 // linked are the packages that the tests of each package of the tree in dir
