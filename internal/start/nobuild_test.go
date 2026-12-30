@@ -171,7 +171,11 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 					t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
 				}
-				if want := []string{"every unit", "none"}; !reflect.DeepEqual(*l.asked, want) {
+				want := []string{"every unit", "none"}
+				if broken == doesNotBuild { // todd reads this tree, but the stopped listing leaves every unit stale (#2229)
+					want[1] = "every unit"
+				}
+				if !reflect.DeepEqual(*l.asked, want) {
 					t.Errorf("asked for %q, want %q", *l.asked, want)
 				}
 				if after := keptOf(root); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(startLines(t, c), lines) {

@@ -62,12 +62,30 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 				return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
 			}
 			now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
-			return cached.Scanned{Now: now, Dir: shadow, Standing: Standing(vcs, l, c, q.Root, q.Files), Conversions: Conversions(vcs, l, c, q.Root, q.Files)}, ""
+			return cached.Scanned{
+				Now: now, Dir: shadow, Standing: Standing(vcs, l, c, q.Root, q.Files), Conversions: Conversions(vcs, l, c, q.Root, q.Files),
+				Deps: func() (map[string][]string, bool) { return linked(l, c, shadow) },
+			}, ""
 		},
 		Log:    c.LogLine,
 		Flight: c.flight(),
 	}.Map(q)
 	return a, now
+}
+
+// linked are the packages that the tests of each package of the tree in dir
+// link (Q66). They are nil, and ok, for a language without a package graph;
+// not ok if the tree cannot be listed.
+func linked(l lang.Language, c Config, dir string) (links map[string][]string, ok bool) {
+	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
+	links, perr := l.ParseDeps(stdout)
+	if errors.Is(perr, lang.ErrNoPackageGraph) {
+		return nil, true
+	}
+	if err != nil || exit != 0 || timedOut || perr != nil {
+		return nil, false
+	}
+	return links, true
 }
 
 // plainMaps is the coverage run with nothing kept: each unit asked for runs

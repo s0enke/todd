@@ -138,13 +138,13 @@ func TestState(t *testing.T) {
 		runs       []string
 	}{
 		{"red dirty tests", map[string]string{"calc.toy": toySub}, false, toyRed, toyGreen, lang.Red, "", []string{"dirty"}},
-		{"red dirty tests, affected too", map[string]string{"calc.toy": toySub}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "map", "all"}},
+		{"red dirty tests, affected too", map[string]string{"calc.toy": toySub}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "deps", "map", "all"}},
 		{"green test edit", map[string]string{"calc_test.toy": toyMore}, false, toyGreen, toyRed, lang.Green, "", []string{"dirty"}},
 		{"green dirty tests, red affected", map[string]string{"calc.toy": toySwap}, false, toyGreen, toyRed, lang.Red, "", []string{"dirty", "all"}},
 		{"green", map[string]string{"calc.toy": toySwap}, false, toyGreen, toyGreen, lang.Green, "", []string{"dirty", "all"}},
 		{"failed build", map[string]string{"calc.toy": toyBroke}, false, toyBroken, toyGreen, lang.Amber, "compile-error", []string{"dirty"}},
 		{"failed build, affected too", map[string]string{"calc.toy": toyBroke}, true, toyBroken, toyRed, lang.Amber, "compile-error", []string{"dirty", "all"}},
-		{"red dirty tests, affected too, test edit", map[string]string{"calc_test.toy": toyMore}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "map", "all"}},
+		{"red dirty tests, affected too, test edit", map[string]string{"calc_test.toy": toyMore}, true, toyRed, toyGreen, lang.Red, "", []string{"dirty", "deps", "map", "all"}},
 		{"no test anywhere", map[string]string{"calc.toy": toySwap}, false, toyNone, toyNone, lang.Amber, "zero-tests", []string{"dirty", "all"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -220,10 +220,10 @@ func TestBefore(t *testing.T) {
 		runs            []string
 		head            string // the map of HEAD: none, with or without its package list
 	}{
-		{"clean, map green", false, false, toyCovMap, lang.Green, []string{"map", "deps"}, "with deps"},
-		{"clean, package list fails", false, true, toyCovMap, lang.Green, []string{"map", "deps"}, "without deps"},
-		{"clean, a unit failed", false, false, failed, lang.Green, []string{"map", "deps", "dirty", "units"}, "with deps"}, // untouched: pre-existing (#561); the base run (#1514) reports no plain pass for it
-		{"clean, no map", false, false, toyNoMap, lang.Red, []string{"map", "dirty"}, "none"},
+		{"clean, map green", false, false, toyCovMap, lang.Green, []string{"deps", "map", "deps"}, "with deps"},
+		{"clean, package list fails", false, true, toyCovMap, lang.Green, []string{"deps", "map", "deps"}, "without deps"},
+		{"clean, a unit failed", false, false, failed, lang.Green, []string{"deps", "map", "deps", "dirty", "units"}, "with deps"}, // untouched: pre-existing (#561); the base run (#1514) reports no plain pass for it
+		{"clean, no map", false, false, toyNoMap, lang.Red, []string{"deps", "map", "dirty"}, "none"},
 		{"dirty", true, false, toyCovMap, lang.Red, []string{"dirty"}, "none"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -295,8 +295,8 @@ func TestBeforeMapTimesOut(t *testing.T) {
 
 	s, problem := BeforeOf(git.Adapter{}, toySlow{toyCanned{log: log}}, c, root, nil)
 
-	if n := toolRuns(t, c.Metrics); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || n != 1 {
-		t.Errorf("got %v %q %q, %d tool runs; want amber timeout, only the map's", s.Result, s.Cause, problem, n)
+	if n := toolRuns(t, c.Metrics); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || n != 2 {
+		t.Errorf("got %v %q %q, %d tool runs; want amber timeout, only the map's and its package listing", s.Result, s.Cause, problem, n)
 	}
 }
 

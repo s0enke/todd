@@ -80,7 +80,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	if want := map[string]bool{"proven": false, "failed_0": false, "idle_0": false}; !maps.Equal(units, want) {
 		t.Errorf("units (failed) %v, want %v", units, want)
 	}
-	if listed, _ := os.ReadFile(log); string(listed) != toySwap {
-		t.Errorf("listed the packages of %q, want one listing of the choice's copy", listed)
+	if listed, _ := os.ReadFile(log); string(listed) != toySwap+toySwap { // for the kept map and for the proven one
+		t.Errorf("listed the packages of %q, want two listings of the choice's copy", listed)
 	}
 }

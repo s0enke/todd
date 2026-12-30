@@ -19,8 +19,8 @@ func TestCoverageResultOfATableAskedForWhole(t *testing.T) {
 		name, cov string
 		runs      []string
 	}{
-		{"its data set ran", "pass test_tab/a\n", []string{"map"}},
-		{"a test named alike ran", "pass test_table\n", []string{"map", "all"}},
+		{"its data set ran", "pass test_tab/a\n", []string{"deps", "map"}},
+		{"a test named alike ran", "pass test_table\n", []string{"deps", "map", "all"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
