@@ -40,8 +40,11 @@ type lastGreenRun interface {
 // each package's dir (#1207, #1362), e.g. of only the tests that pass
 // after the edit: a broken test fails on every mutant, so it would seem to
 // detect them all. A run where no unit passes: none detects a mutant of
-// the code the deleted tests ran.
+// the code the deleted tests ran. With mutants off (#2261) nothing is judged.
 func lastGreenRunBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
+	if c.MutantsOff {
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+	}
 	c.Route = "against-last-green"
 	since := base.For(vcs, l, root, c)
 	// The map is brought in step with its record first, then moved (#1197).
