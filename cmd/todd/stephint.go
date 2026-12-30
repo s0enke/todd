@@ -44,18 +44,18 @@ func stepHint(kind lang.Kind, v judge.Verdict) string {
 		if v.Cause == "amber" { // amber before does not say that a test failed on an assertion
 			step = "red phase: a test fails; make it pass next"
 		}
-	case v.Cause == "red" && kind == lang.Test:
-		step = "the tests pass again: cycle closed"
-		if v.Reason != "" { // mutants off (#2261)
-			step += "; " + v.Reason
-		}
 	case v.Cause == "red":
 		step = "the failing test passes: cycle closed"
+		if kind == lang.Test {
+			step = "the tests pass again: cycle closed"
+		}
+		if v.Reason != "" { // mutants off, also for a testing helper (#2261)
+			step += "; " + v.Reason
+		}
+	case v.Cause == "refactor" && v.Reason != "": // mutants off, also for a testing helper (#2261)
+		step = v.Reason
 	case v.Cause == "refactor" && kind == lang.Test: // from green, from red with the tests taken back, or the end of a removal
 		step = "no detection was lost"
-		if v.Reason != "" { // mutants off (#2261)
-			step = v.Reason
-		}
 	}
 	return "todd allow · tests now: " + now + " (" + step + ")" + next
 }

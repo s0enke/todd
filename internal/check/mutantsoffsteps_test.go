@@ -48,6 +48,41 @@ func TestRemovalWithMutantsOff(t *testing.T) {
 	}
 }
 
+// A green test edit leaves the map behind the last green. With mutants off
+// the end of a removal after it still moves the last green (#1384, #2261),
+// so a second removal in the same file starts.
+func TestRemovalAfterATestEditWithMutantsOff(t *testing.T) {
+	c := mutantsConfig(t, "off")
+	const (
+		start = "fee() {\n\tlocal f=$(($1 / 10))\n"
+		high  = "\tif [ \"$1\" -gt 100 ]; then\n\t\tf=0\n\tfi\n"
+		low   = "\tif [ \"$1\" -lt 10 ]; then\n\t\tf=1\n\tfi\n"
+		end   = "\techo $f\n}\n"
+		kept  = ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n"
+		other = ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 60)\" = 6 ]\n}\n"
+		free  = "test_fee_free() {\n\t[ \"$(fee 200)\" = 0 ]\n}\n"
+		least = "test_fee_least() {\n\t[ \"$(fee 5)\" = 1 ]\n}\n"
+	)
+	root := greenAt(t, map[string]string{"fee.toy": start + high + low + end, "fee_test.toy": kept + free + least})
+	c = runner.WithRoot(c, root)
+	for _, step := range []struct{ file, edit, want string }{
+		{"fee_test.toy", other + free + least, "allow refactor green"},
+		{"fee.toy", start + low + end, "allow removal red"},
+		{"fee_test.toy", other + least, "allow refactor green"},
+		{"fee.toy", start + end, "allow removal red"},
+	} {
+		v := Check(git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
+
+		if got := v.Verdict + " " + v.Cause + " " + v.After; got != step.want {
+			t.Fatalf("%s: got %s (%s), want %s", step.edit, got, v.Reason, step.want)
+		}
+		fixture.WriteFile(t, filepath.Join(root, step.file), step.edit)
+	}
+	if ran, n := mutantRuns(t, c), listings(t, c.Metrics); ran || n != 0 {
+		t.Errorf("got mutant runs %v and %d mutant listings, want none", ran, n)
+	}
+}
+
 // A test edit that mutants off allows moves the last green (#2261), so a
 // refactor after it judges only its own change, also with mutants on again.
 func TestRefactorAfterATestEditWithMutantsOff(t *testing.T) {

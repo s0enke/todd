@@ -66,6 +66,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	}
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
 		since := base.For(vcs, l, root, c)
+		_, _ = base.MapInStep(vcs, l, c, root, since) // with mutants off no judgement did it (#2261); a problem: the map stays behind
 		if cov, p := refactor.LastGreenMap(vcs, l, c, root, since); p == "" {
 			return base.RemovalEndedRun(vcs, l, c, root, file, content, v, cov, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 		}
