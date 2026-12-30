@@ -1,5 +1,5 @@
 start/weakened-test-record-stale:
-  intent: after a start, a passing test is protected as on a record of the tree; a deny keeps the seen tree, so todd makes no second start for the way out (#1700)
+  intent: after a start, a passing test is protected as on a record of the tree; the tree on disk stays the tree of that record after a deny, so todd makes no second start for the way out (#1700)
   languages: [toy]
   record: stale
   steps:

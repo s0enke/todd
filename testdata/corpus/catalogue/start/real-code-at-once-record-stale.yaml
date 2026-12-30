@@ -1,5 +1,5 @@
 start/real-code-at-once-record-stale:
-  intent: after a start, real code at once after a red test skips red as on a record of the tree; the way out is a stub that returns another literal (#1700)
+  intent: after a start, real code at once after a test that does not compile skips red, as on a record of the tree; the way out is a stub that returns another literal; the deny keeps the seen tree, so todd makes no second start for the way out (#1700)
   languages: [toy]
   record: stale
   steps:

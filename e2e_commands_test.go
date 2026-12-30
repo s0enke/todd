@@ -180,6 +180,7 @@ func TestCheckJudgesOneFileChange(t *testing.T) {
 		name, testFile, file, content, verdict, cause, after, start string // after: the tests' result after an allow (#173)
 	}{
 		{"test ends green from red", red, "calc_test.toy", green, "allow", "refactor", "green", "red"},
+		{"code breaks a passing test", green, "calc.toy", "add() {\n\techo 0\n}\n", "deny", "refactor-breaks-tests", "", "green"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := toyFixture(t, map[string]string{"toy.mod": "", "calc.toy": toyAdd, "calc_test.toy": c.testFile})

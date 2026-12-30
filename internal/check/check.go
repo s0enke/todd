@@ -58,6 +58,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 	select {
 	case a = <-edit:
 		if time.Now().After(c.Until) {
+			late.Start = a.v.Start // the next check makes no start that could name it
 			a.v = late
 		}
 	case <-after(backstop(c)): // work in todd's own process past the deadline (#1775)
