@@ -1,11 +1,5 @@
 package todd_test
 
-import (
-	"os"
-	"strings"
-	"testing"
-)
-
 // Plumbing tests run `todd check` in-process (#174, Q65) on a temp git repo
 // with a toy fixture project and the real tools (plumbing_mutation_test.go):
 // runs, processes, timeouts, TODD_EXEC, test selection, mutation passes. The
@@ -31,14 +25,4 @@ func timeouts(v any) (s []float64) {
 		}
 	}
 	return s
-}
-
-// marks counts the lines in the file at path; none if it is missing.
-func marks(t *testing.T, path string) int {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	return strings.Count(string(b), "\n")
 }

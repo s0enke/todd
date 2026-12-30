@@ -24,9 +24,12 @@ production-file listing names the step's file: only such a file outside
 a package's reach may be left out of that key, and an unlisted file (a
 test file, a build-ignored file a test sources) stays in it. A test file
 is never built here; the test side is #1410's BuiltTestFiles. Optional
-checkpoint (a deny step only): the cause the checkpoint (check-tree
+checkpoint, on a deny step: the cause the checkpoint (check-tree
 against HEAD) gives where it differs from cause, as for a rule about the
-last green, which a checkpoint has not (#1575).
+last green, which a checkpoint has not (#1575). An allowed step that ends
+green may have the field too, with test-passes: the edit check allows a
+change of a test that failed already at the start, and the checkpoint, which
+knows no start, denies the tree (#1700).
 Optional layout (#1648): where the code of the step's file sits, in the
 tree after the step against the tree before it, checked by each adapter's
 contract suite with its Shape: moved, some function keeps its Body and
@@ -101,8 +104,7 @@ yes: it makes one. no: it makes none. Without the field nothing is checked.
 TestCorpusStart checks it at the root, on toy, with the start that the verdict
 names. It replays a scenario that states a start on one of its steps, and such
 a scenario may have only edit steps: a step of another kind fails the test. The
-contract suites do not read the field. No edit check makes a start before part 2 of #1700,
-so no scenario states one yet.
+contract suites do not read the field.
 
 Optional record, a field of the scenario beside its steps (#1699): todd's
 record of the last green when the scenario starts. real, the default: the
@@ -326,4 +328,5 @@ expect, cause or after, and its fixture step names no file.
 
 The record at the start (#1694): on a green tree of which todd has no
 record, or a record of another tree, the agent's own wrong test can be
-fixed in the test file. Until part 2 of #1700 that fix is denied test-passes.
+fixed in the test file, because todd makes a start before it judges the first
+edit (#1700).

@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/start"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -23,6 +24,7 @@ import (
 // takes longer than TODD_DEADLINE is denied, so it ends before the hook's
 // timeout lets the edit through unjudged (#82). A deny of the file's
 // content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
+// The final verdict decides the seen tree (#1700).
 func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		if c.Outcomes != nil { // the check got as far as its outcome cache
@@ -43,18 +45,31 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 		after = time.After
 	}
 	late := judge.Denied("todd-error", "the check took longer than TODD_DEADLINE ("+c.Deadline.String()+"): try the edit again, finished runs are kept; if it ends here again, tell the maintainer")
-	edit := make(chan judge.Verdict, 1)
-	go func() { edit <- checkEdit(vcs, l, c, root, file, content) }()
-	var v judge.Verdict
+	type answer struct {
+		v    judge.Verdict
+		read readTree
+	}
+	edit := make(chan answer, 1)
+	go func() {
+		v, read := judgeEdit(vcs, l, c, root, file, content)
+		edit <- answer{v, read}
+	}()
+	var a answer
 	select {
-	case v = <-edit:
+	case a = <-edit:
 		if time.Now().After(c.Until) {
-			v = late
+			late.Start = a.v.Start // the next check makes no start that could name it
+			a.v = late
 		}
 	case <-after(backstop(c)): // work in todd's own process past the deadline (#1775)
-		v = late
+		a.v = late
 	}
-	return headHint(vcs, l, committedOr(vcs, l, v, root, file, content), root)
+	v := headHint(vcs, l, committedOr(vcs, l, a.v, root, file, content), root).WithStart(a.v.Start)
+	if a.read.accepted {
+		c.Read = a.read.files
+		start.After(vcs, l, c, root, file, content, v.Verdict == "allow")
+	}
+	return v
 }
 
 // backstop is how long Check waits for the edit check (Q141): to the

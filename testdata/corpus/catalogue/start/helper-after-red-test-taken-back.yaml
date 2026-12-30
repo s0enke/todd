@@ -1,0 +1,8 @@
+start/helper-after-red-test-taken-back:
+  intent: as start/helper-makes-red-test-pass, but the agent takes the red test back before it changes the helper (the case of 2026-12-25, #1642, #1700)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: new test file in the helper package that fails on a stub, expect: allow, cause: red, after: red, start: yes}
+    - {kind: edit, does: write the test file without the test, expect: allow, cause: refactor, after: green, start: no}
+    - {kind: edit, does: implement the stub in the helper, expect: allow, cause: refactor, after: green, start: no}

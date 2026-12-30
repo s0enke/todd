@@ -59,6 +59,17 @@ func TestOverImplementedEditDeniedThroughHook(t *testing.T) {
 	wantCause(t, stdout, "over-implemented")
 }
 
+// seeTree makes the toy tree in dir one that todd has seen: the hook judges an
+// edit that changes nothing, with env, so a start is made here and none at the
+// next edit (#1700).
+func seeTree(t *testing.T, dir string, env ...string) {
+	t.Helper()
+	stdout, code := hookPre(t, dir, testEditPayload(dir, "calc.toy", "add() {\n", "add() {\n"), env...)
+	if code != 0 || strings.Contains(stdout, `"deny"`) {
+		t.Fatalf("exit code = %d, stdout %q, want an allow", code, stdout)
+	}
+}
+
 // Amber: tests fail, but not on an assertion. A test file that does not
 // build lets a production edit pass through (#76). The other amber cases
 // are unit tests: judge TestTransition, toy TestParse (#139).
@@ -69,6 +80,7 @@ func TestProdEditAllowedWhileAmber(t *testing.T) {
 		"calc.toy":      toyAdd,
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n",
 	})
+	seeTree(t, dir)
 
 	stdout, code := hookPre(t, dir, testEditPayload(dir, "calc.toy", "$1 + $2", "$1 - $2"))
 
@@ -94,6 +106,7 @@ func TestTestEditThroughHook(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			dir := toyFixture(t, map[string]string{"toy.mod": "", "calc.toy": toyAdd, "calc_test.toy": green})
+			seeTree(t, dir)
 
 			stdout, code := hookPre(t, dir, testEditPayload(dir, "calc_test.toy", c.old, c.new))
 
@@ -121,6 +134,7 @@ func TestExecPrefixWrapsTheTestCommand(t *testing.T) {
 		"calc.toy":      toyAdd,
 		"calc_test.toy": toyAddTest(`[ "$VIA_PREFIX" != 1 ] || [ "$(add 2 3)" = 6 ]`),
 	})
+	seeTree(t, dir, "TODD_EXEC=env VIA_PREFIX=1")
 
 	t.Run("prefix is used", func(t *testing.T) {
 		stdout, code := hookPre(t, dir, testEditPayload(dir, "calc.toy", "$1 + $2", "$1 - $2"), "TODD_EXEC=env VIA_PREFIX=1")
@@ -157,14 +171,16 @@ func TestResultPrintsTheClassifiedResult(t *testing.T) {
 }
 
 // todd check judges one proposed file change, harness-free: the new content
-// comes on stdin, the verdict goes to stdout as JSON.
+// comes on stdin, the verdict goes to stdout as JSON. todd has no record of
+// the tree, so it makes a start and names its result (#1700).
 func TestCheckJudgesOneFileChange(t *testing.T) {
 	t.Parallel()
 	green, red := toyAddTest(`[ "$(add 2 3)" = 5 ]`), toyAddTest(`[ "$(add 2 3)" = 6 ]`)
 	for _, c := range []struct {
-		name, testFile, file, content, verdict, cause, after string // after: the tests' result after an allow (#173)
+		name, testFile, file, content, verdict, cause, after, start string // after: the tests' result after an allow (#173)
 	}{
-		{"test ends green from red", red, "calc_test.toy", green, "deny", "test-passes", ""},
+		{"test ends green from red", red, "calc_test.toy", green, "allow", "refactor", "green", "red"},
+		{"code breaks a passing test", green, "calc.toy", "add() {\n\techo 0\n}\n", "deny", "refactor-breaks-tests", "", "green"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			dir := toyFixture(t, map[string]string{"toy.mod": "", "calc.toy": toyAdd, "calc_test.toy": c.testFile})
@@ -174,14 +190,14 @@ func TestCheckJudgesOneFileChange(t *testing.T) {
 			if code != 0 {
 				t.Fatalf("exit %d, stdout %q", code, stdout)
 			}
-			var got struct{ Verdict, Cause, Reason, After string }
+			var got struct{ Verdict, Cause, Reason, After, Start string }
 			dec := json.NewDecoder(strings.NewReader(stdout))
 			dec.DisallowUnknownFields()
 			if err := dec.Decode(&got); err != nil || dec.More() {
 				t.Fatalf("stdout is not one verdict object (%v): %q", err, stdout)
 			}
-			if got.Verdict != c.verdict || got.Cause != c.cause || got.After != c.after {
-				t.Errorf("got %s %q after %q, want %s %q after %q", got.Verdict, got.Cause, got.After, c.verdict, c.cause, c.after)
+			if got.Verdict != c.verdict || got.Cause != c.cause || got.After != c.after || got.Start != c.start {
+				t.Errorf("got %s %q after %q with start %q, want %s %q after %q with start %q", got.Verdict, got.Cause, got.After, got.Start, c.verdict, c.cause, c.after, c.start)
 			}
 			if got.Verdict == "deny" && got.Reason == "" {
 				t.Error("deny without reason")

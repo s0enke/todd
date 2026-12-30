@@ -15,12 +15,12 @@ import (
 // themselves are TestCorpus's job.
 func TestCorpusStart(t *testing.T) {
 	for _, id := range toyScenarios(t) {
-		sc := readScenario(t, id)
-		if !slices.ContainsFunc(sc.Steps, func(s corpus.Step) bool { return s.Start != nil }) {
-			continue
-		}
 		t.Run("toy/"+id, func(t *testing.T) {
 			t.Parallel()
+			sc := readScenario(t, id) // in the subtest: a broken scenario fails only its own
+			if !slices.ContainsFunc(sc.Steps, func(s corpus.Step) bool { return s.Start != nil }) {
+				return
+			}
 			dir, fx := scenarioRepo(t, "toy", id, sc)
 			recordStart(t, toy.Toy{}, "toy", dir, fx, sc.Record)
 

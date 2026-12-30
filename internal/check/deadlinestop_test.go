@@ -25,6 +25,7 @@ func TestCheckStopsAToolRunAtTheDeadline(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2")})
+	makeStart(t, git.Adapter{}, toy.Toy{}, root) // so the deny is the deadline's alone
 	pidFile := filepath.Join(t.TempDir(), "pid")
 	c := runner.ConfigFrom([]string{"TODD_DEADLINE=3s"})
 	c.KillGrace = 100 * time.Millisecond

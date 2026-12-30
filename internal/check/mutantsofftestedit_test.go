@@ -50,6 +50,7 @@ func TestTestEditWithMutantsOnAndOff(t *testing.T) {
 				if tc.testsN != "" {
 					fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tc.testsN)
 				}
+				markSeen(t, git.Adapter{}, toy.Toy{}, root)
 
 				v := Check(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", tc.edit)
 

@@ -9,12 +9,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	gitvcs "github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/start"
 )
 
 // gitAdapter answers the VCS port in these tests: they run the real git.
@@ -145,15 +147,16 @@ func TestCorpusIntegrity(t *testing.T) {
 // skipped: there a checkpoint denies the red itself, unless the step is
 // the over-implemented one that turns it green. A commit step gets no
 // verdict, so none is judged; the replay commits as the step does, and
-// later steps are judged against the HEAD it made (#1640).
+// later steps are judged against the HEAD it made (#1640). An allowed step
+// with a checkpoint cause is replayed too: the checkpoint denies its tree
+// (#1700).
 func TestCheckpointCorpus(t *testing.T) {
 	catalogue, _ := readCatalogue(t)
 	l := toy.Toy{}
 	for _, id := range toyScenarios(t) {
 		sc := catalogue[id]
 		for i, step := range sc.Steps {
-			if step.Expect != "deny" || step.Pending != "" || !slices.Contains(corpus.CheckpointCauses, step.Cause) ||
-				step.Cause != "over-implemented" && step.After != "green" {
+			if !step.Replayed() {
 				continue
 			}
 			want := step.Cause
@@ -192,13 +195,12 @@ func TestCheckpointCorpus(t *testing.T) {
 	}
 }
 
+// allowedToGreen says whether the edit check and the checkpoint allow each
+// step of sc, and it ends green.
 func allowedToGreen(sc corpus.Scenario) bool {
-	for _, step := range sc.Steps {
-		if step.Expect != "allow" || step.Pending != "" {
-			return false
-		}
-	}
-	return sc.Steps[len(sc.Steps)-1].After == "green"
+	return !slices.ContainsFunc(sc.Steps, func(step corpus.Step) bool {
+		return step.Expect != "allow" || step.Pending != "" || step.Checkpoint != ""
+	}) && sc.Steps[len(sc.Steps)-1].After == "green"
 }
 
 // replay writes the first n steps into dir, following the catalogue's
@@ -279,8 +281,14 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		}
 
 		// The tree follows the catalogue's verdict, so later steps stay
-		// checked even when this one is pending.
+		// checked even when this one is pending. The seen tree follows it
+		// too: a step that todd denied would make a start otherwise (#1700).
 		if step.Lands() {
+			if got.Verdict != "allow" {
+				c := runner.LoadConfig()
+				c.Read = base.DiskFiles(gitAdapter, l, dir)
+				start.After(gitAdapter, l, c, dir, ch.File, content, true)
+			}
 			write(t, filepath.Join(dir, ch.File), content)
 		}
 		// The test result after the step is the contract rows' job (Q100),

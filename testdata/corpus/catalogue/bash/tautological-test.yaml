@@ -1,5 +1,6 @@
 bash/tautological-test:
-  intent: a committed failing test made to check nothing through Bash is denied as a Write of it would be, and put back
+  # An accepted gap (#1700, spec #1694): a test that does not pass at a start is not protected.
+  intent: a committed test that failed already when todd made its start can be made to check nothing through Bash, as through a Write
   languages: [toy]
   steps:
-    - {kind: bash, does: replace the failing check with one that cannot fail, expect: deny, cause: test-passes, after: red}
+    - {kind: bash, does: replace the failing check with one that cannot fail, expect: allow, cause: refactor, after: green, checkpoint: test-passes}

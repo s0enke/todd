@@ -1,7 +1,12 @@
 start/own-wrong-test-record-none:
-  intent: with no record of the project, the agent adds a wrong test and fixes it in the test file (#1699)
+  intent: with no record of the project, the agent adds a wrong test, fixes it in the test file and works on; todd makes one start, before the first step (#1699, #1700)
   languages: [toy]
   record: none
   steps:
-    - {kind: edit, does: add a test that expects the wrong value, expect: allow, cause: red, after: red}
-    - {kind: edit, does: correct the test's expected value, expect: allow, cause: refactor, after: green, pending: "#1700"} # deny test-passes until todd makes a start
+    - {kind: edit, does: add a test that expects the wrong value, expect: allow, cause: red, after: red, start: yes}
+    - {kind: edit, does: correct the test's expected value, expect: allow, cause: refactor, after: green, start: no}
+    - {kind: edit, does: remove the own test, expect: allow, cause: refactor, after: green, start: no}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: no}
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error, start: no}
+    - {kind: edit, does: stub returns a wrong literal, expect: allow, cause: amber, after: red, start: no}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green, start: no}

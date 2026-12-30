@@ -13,8 +13,8 @@ import (
 )
 
 // The deny side of a map left behind (roborev 1816): after a green test
-// edit moved the record and not the map, test_sub weakened by a step todd
-// did not see, then a production refactor, is denied test-weakened, and
+// edit moved the record and not the map, test_sub weakened in a tree that
+// todd has seen, then a production refactor, is denied test-weakened, and
 // the last green stays (#1579).
 func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
@@ -41,6 +41,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 		t.Fatalf("the map holds the record's test_sub, want it left behind")
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_sub() {\n\t:\n}\n")
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 
 	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo 0\n}\n")
 

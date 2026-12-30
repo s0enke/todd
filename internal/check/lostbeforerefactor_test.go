@@ -15,7 +15,7 @@ import (
 
 // A production refactor from a green tree judges the test files changed
 // since the last green before it moves the last green (#1579): test_sub
-// went back to HEAD's content by a step todd did not see, so the last
+// went back to HEAD's content in a tree that todd has seen, so the last
 // green's sub is untested, and the operand swap of add is denied
 // test-weakened. The record stays at the last green.
 func TestProductionRefactorJudgesTestsChangedSinceTheLastGreen(t *testing.T) {
@@ -36,6 +36,7 @@ func TestProductionRefactorJudgesTestsChangedSinceTheLastGreen(t *testing.T) {
 	step("calc.toy", add+"sub() {\n\techo 0\n}\n", "amber")
 	step("calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n", "red")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests) // git checkout HEAD -- calc_test.toy
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	green, _ := base.Load(root)
 
 	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(add, "$1 + $2", "$2 + $1", 1)+"sub() {\n\techo $(($1 - $2))\n}\n")

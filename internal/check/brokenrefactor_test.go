@@ -45,6 +45,7 @@ func TestExtractThroughBrokenCode(t *testing.T) {
 			if tc.test != "" {
 				fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tc.test)
 			}
+			markSeen(t, git.Adapter{}, toy.Toy{}, root)
 			second := Check(git.Adapter{}, toy.Toy{}, conf, root, "calc.toy", extracted)
 
 			if first.Verdict != "allow" || first.Cause != "amber" || second.Cause != tc.cause {

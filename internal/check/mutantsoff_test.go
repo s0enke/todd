@@ -100,6 +100,7 @@ func TestMutantsOffJudgesNoTestsChangedSinceTheLastGreen(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), offTestAdd) // no test of sub is left
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	edit := strings.Replace(offAdd, "$1 + $2", "$2 + $1", 1) + sub
 
 	v := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", edit)

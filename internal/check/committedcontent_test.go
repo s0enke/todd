@@ -11,12 +11,14 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/start"
 )
 
 // An edit that gives a code file its content in HEAD is judged as any
 // edit; where the check denies it, it is allowed anyway (#1575, ADR 0012),
 // its reason names the check's deny, and the last green stays where it was,
-// here past HEAD.
+// here past HEAD. The tree on disk is the seen tree, as todd judged the edit
+// that wrote the broken test (#1700).
 func TestCommittedContentIsAllowedWithoutACheck(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -33,7 +35,11 @@ func TestCommittedContentIsAllowedWithoutACheck(t *testing.T) {
 				t.Fatal(err)
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), green["calc.toy"])
-			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), green["calc_test.toy"]+"test_broken() {\n\tif true; then\n}\n")
+			broken := green["calc_test.toy"] + "test_broken() {\n\tif true; then\n}\n"
+			seen := runner.LoadConfig()
+			seen.Read = base.DiskFiles(git.Adapter{}, toy.Toy{}, root)
+			start.After(git.Adapter{}, toy.Toy{}, seen, root, "calc_test.toy", broken, true)
+			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken)
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 

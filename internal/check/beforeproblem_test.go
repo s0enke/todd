@@ -17,7 +17,8 @@ import (
 // A production edit whose tree before it cannot be judged is todd's error
 // at once: nothing runs after the runs that found the problem but the one
 // listing of the judged tree (#1684). The exec prefix logs each run, then
-// fails it.
+// fails it. The rule belongs to the judgement of the edit, below the start
+// (#1700).
 func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 	add := "add() {\n\techo $(($1 + $2))\n}\n"
 	root := fixture.Committed(t, map[string]string{
@@ -42,7 +43,7 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	fixture.WriteFile(t, prefix, "#!/bin/sh\necho >> "+log+"\n[ \"$(wc -l < "+log+")\" -gt 1 ] && exit 3\nexit 0\n") // the listing, the first run, lists nothing
 
-	got := checkEdit(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := judgeCode(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n", toy.Toy{}.Classify("calc.toy"))
 
 	if want := judge.Denied("todd-error", problem); got != want || problem == "" || runs() != before+1 {
 		t.Errorf("got %+v after its runs, want %+v after Before's %d and the listing", got, want, before)

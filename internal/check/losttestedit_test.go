@@ -41,10 +41,12 @@ func lostRoot(t *testing.T) (string, runner.Config) {
 }
 
 // A green test edit that moves the last green judges the test files
-// changed since then first (#1579): test_sub is gone, and the edit that
-// adds a passing test is denied test-weakened; the last green stays.
+// changed since then first (#1579): test_sub is gone from the tree that todd
+// has seen, and the edit that adds a passing test is denied test-weakened;
+// the last green stays.
 func TestTestEditJudgesTheTestsChangedSinceTheLastGreen(t *testing.T) {
 	root, c := lostRoot(t)
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	before, _ := base.Load(root)
 
 	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)
@@ -77,6 +79,7 @@ func TestTestEditPuttingTheTestBackMovesTheLastGreen(t *testing.T) {
 // since then (#1579).
 func TestRedTestEditJudgesNoTestsChangedSince(t *testing.T) {
 	root, c := lostRoot(t)
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	before, _ := base.Load(root)
 
 	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+"test_add_one() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n")
@@ -94,6 +97,7 @@ func TestRedTestEditJudgesNoTestsChangedSince(t *testing.T) {
 func TestTestEditWithProductionChangedJudgesNoTestsChangedSince(t *testing.T) {
 	root, c := lostRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo $(($1 - $2))\n}\n")
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	before, _ := base.Load(root)
 
 	got := Check(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)

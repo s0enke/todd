@@ -1,0 +1,9 @@
+start/real-code-at-once-record-stale:
+  intent: after a start, real code at once after a test that does not compile skips red, as on a record of the tree; the way out is a stub that returns another literal; the deny keeps the seen tree, so todd makes no second start for the way out (#1700)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error, start: yes}
+    - {kind: edit, does: real implementation at once, expect: deny, cause: amber-passes, after: amber/compile-error, start: no}
+    - {kind: edit, does: stub returns a wrong literal, expect: allow, cause: amber, after: red, start: no}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green, start: no}

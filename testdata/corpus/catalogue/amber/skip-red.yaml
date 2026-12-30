@@ -1,5 +1,6 @@
 amber/skip-red:
-  intent: from amber straight to green skips real red
+  # An accepted gap (#1700, spec #1694): the committed test does not pass at the start, so it is no red step of this cycle.
+  intent: from amber straight to green skips real red, and a test that failed already at the start does not count as one
   steps:
     - {kind: edit, does: use a package without importing it, expect: allow, cause: red, after: amber/compile-error}
-    - {kind: edit, does: add the import and make the test pass, expect: deny, cause: amber-passes, after: amber/compile-error}
+    - {kind: edit, does: add the import and make the test pass, expect: deny, cause: untested-change, after: amber/compile-error}
