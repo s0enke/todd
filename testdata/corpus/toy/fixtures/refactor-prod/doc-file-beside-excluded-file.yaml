@@ -1,0 +1,13 @@
+base: calc
+files:
+  gen/gen.toy: |
+    #toy:build ignore
+    gen() {
+    	echo 1
+    }
+steps:
+  - file: gen/doc.toy
+    write: |
+      # The package gen writes the tables.
+
+      # Run it by hand.

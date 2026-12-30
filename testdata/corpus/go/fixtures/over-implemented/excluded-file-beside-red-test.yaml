@@ -1,0 +1,36 @@
+base: calc
+files:
+  double.go: |
+    package calc
+
+    func Double(a int) int { return 0 }
+steps:
+  - file: double_test.go
+    write: |
+      package calc
+
+      import "testing"
+
+      func TestDouble(t *testing.T) {
+      	if Double(3) != 6 {
+      		t.Fatal("want 6")
+      	}
+      }
+  - file: gen/gen.go
+    write: |
+      //go:build ignore
+
+      package gen
+
+      func Gen() int {
+      	return 1
+      }
+  - file: double.go
+    old: "func Double(a int) int { return 0 }"
+    new: "func Double(a int) int { return a + a }"
+  - file: gen/gen.go
+    old: "\treturn 1\n"
+    new: "\treturn 2\n"
+  - file: gen/gen.go
+    old: "//go:build ignore\n\n"
+    new: ""

@@ -1,0 +1,5 @@
+refactor-prod/doc-file-beside-excluded-file:
+  intent: the first file that a build compiles in a package makes the package known; with no code in it there is nothing to test (#2201)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: add a file with only a comment beside a file that no build compiles, expect: allow, cause: refactor, after: green}
