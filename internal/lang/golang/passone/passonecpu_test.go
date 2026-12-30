@@ -10,8 +10,8 @@ import (
 )
 
 // The wiring of the CPU limit through main (#1047): a mutant that makes the
-// test spin ends at the plan's CPU limit, 10 s, inside its widened wall
-// limit, 4 × 5 s. That is a detection with no rerun alone.
+// test spin ends at the plan's CPU limit, 2 s, inside its widened wall
+// limit, 4 × 20 s. That is a detection with no rerun alone.
 func TestPassOneCPULimit(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
 		"go.mod":                        "module example.com/calc\n\ngo 1.25\n",
@@ -20,7 +20,7 @@ func TestPassOneCPULimit(t *testing.T) {
 		".todd-passone/overlays/1.go":   "package calc\n\nfunc Next(i int) int { return i - 1 }\n",
 		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
 		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
-		".todd-passone/plan.json":       `[{"n":1,"mutant":"spin","limit_ms":5000,"cpu_limit_ms":10000}]`,
+		".todd-passone/plan.json":       `[{"n":1,"mutant":"spin","limit_ms":20000,"cpu_limit_ms":2000}]`,
 		".todd-passone/listing.json":    `[{"ID":"spin","Diff":"d1"}]`,
 	})
 	if err := os.MkdirAll(filepath.Join(root, ".todd-passone", "bin"), 0o755); err != nil {
