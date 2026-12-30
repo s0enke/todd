@@ -69,7 +69,8 @@ one without it skips the field). No code of the core reads the fact yet.
 Optional order (#2230): whether the order in which the packages of a test
 binary initialize differs in the tree after the step from the tree before it:
 changed or kept. It is changed if it differs for at least one test package that
-both trees have. All changes of a bash step count, and those of a denied step
+both trees have. A test package is one with a test that ran in the map run of
+the adapter. All changes of a bash step count, and those of a denied step
 too. If there is no test package to compare, or if the adapter has no order for
 one of them, neither value fits. The contract suite of each adapter checks it
 with the answer of the adapter (lang.InitOrderer; one without it skips the

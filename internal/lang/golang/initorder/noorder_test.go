@@ -1,8 +1,10 @@
 package main
 
 import (
+	"debug/elf"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,13 +14,18 @@ import (
 )
 
 // Each state in which the lists cannot be read is errNoOrder, without a list
-// (#2230).
+// (#2230). The error has the first cause: a later step does not hide it.
 func TestNoOrder(t *testing.T) {
-	for _, tc := range []struct{ name, pkg, goflags, tmp string }{
-		{"no such package", "m/ord/none", "", ""},
-		{"no tests, so no binary", "m/ord/a", "", ""},
-		{"a stripped binary", "m/ord/p", "-ldflags=-s", ""},
-		{"no directory for the binary", "m/ord/p", "", "none"},
+	is := func(cause error) func(error) bool { return func(err error) bool { return errors.Is(err, cause) } }
+	exited := func(err error) bool { return errors.As(err, new(*exec.ExitError)) }
+	for _, tc := range []struct {
+		name, pkg, goflags, tmp string
+		cause                   func(error) bool
+	}{
+		{"no such package", "m/ord/none", "", "", exited},
+		{"no tests, so no binary", "m/ord/a", "", "", is(fs.ErrNotExist)},
+		{"a stripped binary", "m/ord/p", "-ldflags=-s", "", is(elf.ErrNoSymbols)},
+		{"no directory for the binary", "m/ord/p", "", "none", is(fs.ErrNotExist)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			module(t, ord)
@@ -29,8 +36,8 @@ func TestNoOrder(t *testing.T) {
 
 			got, err := order(tc.pkg)
 
-			if !errors.Is(err, errNoOrder) || got != nil {
-				t.Errorf("got %q, %v; want no list and %v", got, err, errNoOrder)
+			if !errors.Is(err, errNoOrder) || !tc.cause(err) || got != nil {
+				t.Errorf("got %q, %v; want no list and %v with its cause", got, err, errNoOrder)
 			}
 		})
 	}
@@ -77,12 +84,12 @@ func TestMainPrintsTheOrder(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		os.Stdout, os.Args = file, []string{"initorder", pkg}
+		os.Stdout, os.Args = file, []string{"initorder", "--", pkg}
 		func() {
 			defer func() {
 				failed = recover()
 				os.Stdout, os.Args = stdout, args
-				file.Close()
+				_ = file.Close()
 			}()
 			main()
 		}()

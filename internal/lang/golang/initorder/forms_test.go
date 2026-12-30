@@ -18,7 +18,6 @@ func TestOrderInOtherForms(t *testing.T) {
 	}{
 		{"position-independent", "-buildmode=pie", ord},
 		{"without DWARF", "-ldflags=-w", ord},
-		{"with coverage in GOFLAGS", "-cover", ord},
 		{"cgo", "", cgo},
 		{"cgo, position-independent", "-buildmode=pie", cgo},
 	} {
@@ -33,5 +32,22 @@ func TestOrderInOtherForms(t *testing.T) {
 				t.Errorf("got %q (%v), want %q", got, err, want)
 			}
 		})
+	}
+}
+
+// Coverage in GOFLAGS adds no package to the order: the whole list is the same.
+func TestOrderIsWithoutCoverage(t *testing.T) {
+	module(t, ord)
+	t.Setenv("GOFLAGS", "")
+	want, err := order("m/ord/p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOFLAGS", "-cover")
+
+	got, err := order("m/ord/p")
+
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("got %q (%v), want %q", got, err, want)
 	}
 }

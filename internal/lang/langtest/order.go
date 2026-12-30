@@ -25,50 +25,54 @@ func (r Row) checkOrder(l lang.Language, dir string, env []string) error {
 	if !ok || r.Order == "" {
 		return nil
 	}
+	fail := func(format string, a ...any) error {
+		return fmt.Errorf("%s: order"+format, append([]any{r.Name}, a...)...)
+	}
 	changes := slices.Clone(r.Before)
 	for ch := &r.Step; ch != nil; ch = ch.More { // a bash step's files, one call (#1545)
 		changes = append(changes, *ch)
 	}
-	was, err1 := r.orders(l, o, filepath.Join(dir, ".todd-order-before"), r.Before, env)
-	is, err2 := r.orders(l, o, filepath.Join(dir, ".todd-order-after"), changes, env)
+	was, err1 := r.orders(l, o, filepath.Join(dir, ".todd-order-before"), r.Before, env, fail)
+	is, err2 := r.orders(l, o, filepath.Join(dir, ".todd-order-after"), changes, env, fail)
 	if err := errors.Join(err1, err2); err != nil {
-		return fmt.Errorf("%s: order: %w", r.Name, err)
+		return err
 	}
 	got := corpus.Order("none to compare")
-	for pkg, order := range was {
+	for _, pkg := range slices.Sorted(maps.Keys(was)) {
 		if is[pkg] == nil {
 			continue
 		}
-		if !slices.Equal(order, is[pkg]) {
+		if !slices.Equal(was[pkg], is[pkg]) {
 			got = "changed"
 			break
 		}
 		got = "kept"
 	}
 	if got != r.Order {
-		return fmt.Errorf("%s: order: %s, want %s", r.Name, got, r.Order)
+		return fail(": %s, want %s", got, r.Order)
 	}
 	return nil
 }
 
 // orders are o's answers for the test packages of the row's tree after changes,
-// written to dir. The map run of l gives the test packages.
-func (r Row) orders(l lang.Language, o lang.InitOrderer, dir string, changes []corpus.Change, env []string) (map[string][]string, error) {
+// written to dir. The test packages are those of the units in l's map run: a
+// package without a test that ran is not among them.
+func (r Row) orders(l lang.Language, o lang.InitOrderer, dir string, changes []corpus.Change, env []string, fail func(format string, a ...any) error) (map[string][]string, error) {
 	if err := tree(dir, r.Files, changes); err != nil {
-		return nil, fmt.Errorf("the tree: %w", err)
+		return nil, fail(": the tree: %v", err)
 	}
 	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: env}
-	m, err := mapRun(l, dir, e, func(format string, a ...any) error { return fmt.Errorf(format[len(": "):], a...) })
+	m, err := mapRun(l, dir, e, fail)
 	if err != nil {
 		return nil, err
 	}
 	found := map[string][]string{}
 	for _, u := range m.Units {
-		found[u.Package] = nil
-	}
-	for pkg := range maps.Clone(found) {
-		if found[pkg], err = order(o, dir, pkg, e); err != nil {
-			return nil, fmt.Errorf("%s: %w", pkg, err)
+		if found[u.Package] != nil {
+			continue
+		}
+		if found[u.Package], err = order(o, dir, u.Package, e); err != nil {
+			return nil, fail(": %s: %v", u.Package, err)
 		}
 	}
 	return found, nil

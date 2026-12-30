@@ -1,5 +1,7 @@
-# a and b register a name each when they initialize. The test of p asks only
-# whether the names are there, so the order that swaps breaks no test.
+# a, b and c register a name each when they initialize. The test of p asks only
+# whether the names are there, so the order that swaps breaks no test. The order
+# is a, b, c. Step 1 lets c import b, which is before it already: a, b, c. Step 2
+# lets a import b, which is after it: b, a, c.
 base: pair
 files:
   reg/reg.go: |
@@ -18,12 +20,19 @@ files:
     import "example.com/pair/reg"
 
     func init() { reg.Names = append(reg.Names, "b") }
+  c/c.go: |
+    package c
+
+    import "example.com/pair/reg"
+
+    func init() { reg.Names = append(reg.Names, "c") }
   p/p.go: |
     package p
 
     import (
     	_ "example.com/pair/a"
     	_ "example.com/pair/b"
+    	_ "example.com/pair/c"
     )
   p/p_test.go: |
     package p
@@ -36,14 +45,16 @@ files:
     )
 
     func TestRegistered(t *testing.T) {
-    	if !slices.Contains(reg.Names, "a") || !slices.Contains(reg.Names, "b") {
-    		t.Fatalf("got %q, want a and b", reg.Names)
+    	for _, name := range []string{"a", "b", "c"} {
+    		if !slices.Contains(reg.Names, name) {
+    			t.Errorf("got %q, want %s in it", reg.Names, name)
+    		}
     	}
     }
 steps:
-  - file: p/p.go
-    old: "\t_ \"example.com/pair/b\"\n"
-    new: "\t_ \"example.com/pair/b\"\n\t_ \"example.com/pair/reg\"\n"
+  - file: c/c.go
+    old: "import \"example.com/pair/reg\"\n"
+    new: "import (\n\t_ \"example.com/pair/b\"\n\t\"example.com/pair/reg\"\n)\n"
   - file: a/a.go
     old: "import \"example.com/pair/reg\"\n"
     new: "import (\n\t_ \"example.com/pair/b\"\n\t\"example.com/pair/reg\"\n)\n"

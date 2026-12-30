@@ -19,12 +19,13 @@ import (
 // todd embeds it as .todd-initorder/main.go in a shadow copy's module root and
 // runs it there with the import path of a test package:
 //
-//	go run ./.todd-initorder/main.go m/ord/p
+//	go run ./.todd-initorder/main.go -- m/ord/p
 //
-// Without an order it prints nothing on stdout, says why on stderr and exits
-// with a code that is not 0 (Q148).
+// The -- ends the source files of go run: without it, go run takes a path that
+// ends in .go for one more of them. Without an order main prints nothing on
+// stdout, says why on stderr and exits with a code that is not 0 (Q148).
 func main() {
-	paths, err := order(os.Args[1])
+	paths, err := order(os.Args[len(os.Args)-1])
 	if err == nil {
 		err = json.NewEncoder(os.Stdout).Encode(paths)
 	}
@@ -55,7 +56,7 @@ func built(pkg string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	bin := filepath.Join(dir, "test")
 	if out, err := exec.Command("go", "test", "-c", "-cover=false", "-o", bin, pkg).CombinedOutput(); err != nil {
 		return nil, fmt.Errorf("go test -c: %w\n%s", err, out)
@@ -71,7 +72,7 @@ func read(bin string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	syms, err := f.Symbols()
 	if err != nil {
 		return nil, err

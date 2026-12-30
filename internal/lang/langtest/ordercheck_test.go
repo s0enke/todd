@@ -92,6 +92,7 @@ func TestCheckOrder(t *testing.T) {
 		{"not the changes before the step", orderer{}, []corpus.Change{swap}, other, "kept", ""},
 		{"a new test package", orderer{}, nil, added, "kept", ""},
 		{"a test package less", orderer{}, nil, packages("p"), "kept", ""},
+		{"the first test package less", orderer{}, nil, packages("q"), "kept", ""},
 		{"a bash step", orderer{}, nil, bash, "changed", ""},
 		{"kept: not so", orderer{}, nil, swap, "kept", "s/step2: order: changed, want kept"},
 		{"changed: not so", orderer{}, nil, other, "changed", "s/step2: order: kept, want changed"},

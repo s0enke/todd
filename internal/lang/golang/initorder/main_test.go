@@ -29,13 +29,14 @@ func module(t *testing.T, files map[string]string) {
 }
 
 // ord is the fixture of #2230: the tests of ord/p see the order in which ord/a
-// and ord/b initialize.
+// and ord/b initialize. Its test fails, so a helper that runs the binary has no
+// order.
 var ord = map[string]string{
 	"ord/reg/reg.go":  "package reg\n\nvar Names []string\n",
 	"ord/a/a.go":      "package a\n\nimport \"m/ord/reg\"\n\nfunc init() { reg.Names = append(reg.Names, \"a\") }\n",
 	"ord/b/b.go":      "package b\n\nimport \"m/ord/reg\"\n\nfunc init() { reg.Names = append(reg.Names, \"b\") }\n",
 	"ord/p/p.go":      "package p\n\nimport (\n\t_ \"m/ord/a\"\n\t_ \"m/ord/b\"\n)\n",
-	"ord/p/p_test.go": "package p\n\nimport \"testing\"\n\nfunc TestP(t *testing.T) {}\n",
+	"ord/p/p_test.go": "package p\n\nimport \"testing\"\n\nfunc TestP(t *testing.T) { t.Fatal(\"it runs\") }\n",
 }
 
 // own are the packages of the module m in paths.

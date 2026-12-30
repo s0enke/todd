@@ -11,19 +11,20 @@ import (
 var _ lang.InitOrderer = Go{}
 
 // The command writes the initorder helper into the shadow copy and runs it
-// there for one test package (#2230).
+// there for one test package (#2230). The path of the package is no source file
+// of go run, also if it ends in .go.
 func TestInitOrderCommand(t *testing.T) {
 	src, err := os.ReadFile("initorder/main.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	a := Go{}.InitOrderCommand("m/ord/p")
+	a := Go{}.InitOrderCommand("m/ord/p.go")
 
 	if len(a.Files) != 1 || string(a.Files[".todd-initorder/main.go"]) != string(src) {
 		t.Errorf("files %q, want the helper as .todd-initorder/main.go alone", a.Files)
 	}
-	if argv := trimpath("go", "run", "./.todd-initorder/main.go", "m/ord/p"); !slices.Equal(a.Argv, argv) {
+	if argv := trimpath("go", "run", "./.todd-initorder/main.go", "--", "m/ord/p.go"); !slices.Equal(a.Argv, argv) {
 		t.Errorf("argv %q, want %q", a.Argv, argv)
 	}
 }

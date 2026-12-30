@@ -18,7 +18,7 @@ func (Go) InitOrderCommand(pkg string) *lang.Analysis {
 	const file = ".todd-initorder/main.go"
 	return &lang.Analysis{
 		Files: map[string][]byte{file: initOrderSrc},
-		Argv:  trimpath("go", "run", "./"+file, pkg),
+		Argv:  trimpath("go", "run", "./"+file, "--", pkg),
 	}
 }
 

@@ -5,5 +5,5 @@ refactor-prod/import-swaps-init-order:
   intent: a new import between two packages swaps the order in which they initialize, and no test reads the order; another new import keeps it (#2230)
   languages: [go]
   steps:
-    - {kind: edit, does: import a package that the tests link already, expect: allow, cause: refactor, after: green, order: kept}
+    - {kind: edit, does: "import, in a package, one that initialized before it", expect: allow, cause: refactor, after: green, order: kept}
     - {kind: edit, does: "import, in a package, the one that initialized after it", expect: allow, cause: refactor, after: green, order: changed}
