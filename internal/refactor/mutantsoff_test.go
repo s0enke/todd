@@ -34,6 +34,7 @@ func TestOfGatedMutantsOff(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // macOS: os.UserCacheDir does not read XDG_CACHE_HOME
 			files := map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests}
 			root := fixture.Committed(t, files)
 			record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
