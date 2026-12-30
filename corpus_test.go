@@ -9,12 +9,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	gitvcs "github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/start"
 )
 
 // gitAdapter answers the VCS port in these tests: they run the real git.
@@ -279,8 +281,14 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		}
 
 		// The tree follows the catalogue's verdict, so later steps stay
-		// checked even when this one is pending.
+		// checked even when this one is pending. The seen tree follows it
+		// too: a step that todd denied would make a start otherwise (#1700).
 		if step.Lands() {
+			if got.Verdict != "allow" {
+				c := runner.LoadConfig()
+				c.Read = base.DiskFiles(gitAdapter, l, dir)
+				start.After(gitAdapter, l, c, dir, ch.File, content, true)
+			}
 			write(t, filepath.Join(dir, ch.File), content)
 		}
 		// The test result after the step is the contract rows' job (Q100),
