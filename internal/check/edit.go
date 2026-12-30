@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/start"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
@@ -30,7 +31,9 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 }
 
 // judgeEdit is the verdict on an edit that sets file to content, and the tree
-// that the check read for it: none where the verdict needs no tree.
+// that the check read for it: none where the verdict needs no tree. On a tree
+// that todd has not seen it first makes a start (#1700), also before an allow
+// that runs no test: else that allow would mark the tree as seen.
 func judgeEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (judge.Verdict, readTree) {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
@@ -46,8 +49,16 @@ func judgeEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	if toddignore.Hides(vcs, root, file) {
 		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore"), readTree{}
 	}
-	read := readTree{files: base.DiskFiles(vcs, l, root), accepted: true}
-	return judgeCode(vcs, l, c, root, file, content, raw), read
+	c.Read = base.DiskFiles(vcs, l, root)
+	s, started, problem := start.Before(vcs, l, c, root)
+	if problem != "" { // no run took place: the tree stays unseen (Q152)
+		return judge.Denied("todd-error", problem), readTree{}
+	}
+	v := judgeCode(vcs, l, c, root, file, content, raw)
+	if started {
+		v.Start = s.Word()
+	}
+	return v, readTree{files: c.Read, accepted: true}
 }
 
 // judgeCode is the verdict on an edit that sets file, a code file of the kind
