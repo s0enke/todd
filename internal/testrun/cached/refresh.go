@@ -13,6 +13,7 @@ type staleness struct {
 	units []lang.Unit
 	by    map[string]int
 	every bool
+	order covcache.Reorder // what the edges of the map say (#2233)
 }
 
 // size is how many units of from's map a run of s asks for.

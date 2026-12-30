@@ -61,6 +61,13 @@ type Cache struct {
 	// Missing are the data sets the run of a proven map had no result for
 	// (#2060): a check that uses the map runs their whole tables.
 	Missing []lang.UnitID `json:",omitempty"`
+	// Edges is, for each package with tests, a hash of the imports between
+	// the packages that its tests link in Tree (#2233); none on a map from
+	// before it, or of a language without an order of initialization.
+	Edges map[string]string `json:",omitempty"`
+	// Orders is the order of initialization of the tests of a package, for
+	// each package that todd asked for it (#2233, Reordered).
+	Orders map[string][]string `json:",omitempty"`
 }
 
 // Shaper is the part of a language adapter Scan needs.
@@ -278,9 +285,10 @@ func StaleWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[l
 // StaleLinked is StaleWith with the units that Relinked gives for listed
 // (#2229): a relinked package counts under whole_pkgs, and a unit of another
 // package that ran its code under by_link. A nil listed is a language
-// without a package graph: it relinks nothing.
-func StaleLinked(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), listed map[string][]string) (stale []lang.Unit, by map[string]int, all bool) {
-	stale, by, _, all = staleAnd(c, now, root, standing, conversions, Relinked(c, listed))
+// without a package graph: it relinks nothing. reordered are the packages
+// that Reordered gives (#2233): each counts under whole_pkgs too.
+func StaleLinked(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), listed map[string][]string, reordered ...lang.Unit) (stale []lang.Unit, by map[string]int, all bool) {
+	stale, by, _, all = staleAnd(c, now, root, standing, conversions, outsideWhole(append(Relinked(c, listed), reordered...)))
 	return stale, by, all
 }
 

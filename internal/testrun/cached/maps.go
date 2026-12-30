@@ -35,6 +35,14 @@ type Scanned struct {
 	// called once and before a run: nil for a language without a package
 	// graph, and false if the tree cannot be listed. Nil: no such list.
 	Deps func() (listed map[string][]string, ok bool)
+	// Edges are, for each package with tests, a hash of the imports between
+	// the packages that its tests link (#2233), read after Deps and before a
+	// run: false if they cannot be read. Nil: the language has no order of
+	// initialization, and Order is nil too.
+	Edges func() (edges map[string]string, ok bool)
+	// Order is the order of initialization of the tests of pkg, nil if there
+	// is none to read. It costs a build.
+	Order func(pkg string) []string
 }
 
 // Maps answers for the coverage map of a tree from the map in Kept it is
@@ -141,6 +149,11 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	if s.Deps != nil {
 		links, listed = s.Deps()
 	}
+	now := covcache.Cache{Tree: s.Now, Deps: links} // the map to keep
+	if s.Edges != nil && listed {
+		now.Edges, listed = s.Edges()
+	}
+	asked := &orders{ask: s.Order}
 	if !all {
 		var stale staleness
 		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left staleness) {
@@ -149,11 +162,16 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 			}
 			// a deleted test tells nothing about who reads a file (#1528)
 			from.Map = covcache.Forget(from.Map, covcache.Gone(from, s.Now))
-			left.units, left.by, left.every = covcache.StaleLinked(from, s.Now, s.Dir, s.Standing, s.Conversions, links) // an unseen file through standing lines (#920)
+			if now.Edges != nil && from.Tree.Environment == s.Now.Environment { // of another one every unit is stale: no build for its orders
+				left.order = covcache.Reordered(from, links, now.Edges, asked.of)
+			}
+			left.units, left.by, left.every = covcache.StaleLinked(from, s.Now, s.Dir, s.Standing, s.Conversions, links, left.order.Stale...) // an unseen file through standing lines (#920)
 			return left
 		})
 		all = stale.every
+		now.Orders = stale.order.Orders
 		if !all {
+			logUnknown(m.Log, stale.order.Unknown)
 			taken = m.taken(q, kept.Map, stale.units)
 		}
 		if len(taken) > 0 {
@@ -179,19 +197,23 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		if failed > 0 {
 			causes = append(causes, "by_failed", failed)
 		}
+		causes = append(causes, asked.cost()...)
 	}
 	if len(only) == 0 {
 		only = []lang.Unit{} // none: nil is every unit
 	}
 	if !all && len(only) == 0 && !q.Unseen {
-		moved := covcache.Moved(kept.Map, kept.Tree, s.Now)
-		_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: moved, Deps: links}) // the map of now: of HEAD if clean (#194)
-		return testrun.MapA{Map: moved, Ran: withTaken(nil, moved, taken)}
+		now.Map = covcache.Moved(kept.Map, kept.Tree, s.Now)
+		_ = m.Kept.Save(q.Root, now) // the map of now: of HEAD if clean (#194)
+		if asked.builds > 0 {
+			m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", "kept", "units", 0, "total", len(now.Map.Units), "timed_out", false}, causes...)...)
+		}
+		return testrun.MapA{Map: now.Map, Ran: withTaken(nil, now.Map, taken)}
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
 	// stale units, how many ran and how many the map holds, from todd's own
 	// values, and the stale entries by cause; a hit above runs nothing and
-	// logs none.
+	// logs none, unless it built a test binary for its order (#2233).
 	kind := "stale"
 	if all {
 		only, kind = nil, "full"
@@ -211,7 +233,8 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		}
 		a.Map = covcache.Merge(covcache.Moved(covcache.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
 	}
-	_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: a.Map, Deps: links}) // no cache: the next map is built in full
+	now.Map = a.Map
+	_ = m.Kept.Save(q.Root, now) // no cache: the next map is built in full
 	m.Log("coverage map", slices.Concat([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(a.Map.Units), "timed_out", false}, causes, times)...)
 	a.Ran = withTaken(a.Ran, a.Map, taken)
 	return a
