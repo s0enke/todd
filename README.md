@@ -99,7 +99,7 @@ With `off`, todd no longer checks:
 - if a test edit weakens a test (with `on`: `test-weakened`);
 - if a new test detects anything new. A green test edit gets the cause `refactor` (with `on`, a new test gets `test-added` or `test-redundant`). A test edit that closes a cycle keeps the cause `red`.
 
-The hint of an allowed green test edit says which of the last two todd did not check. The tests and the coverage still judge each edit. A production edit that breaks a passing test is still denied, unless it starts a removal. A cycle still cannot end with a changed line that no test runs.
+The hint of an allowed green test edit says which of the last two todd did not check. The tests and the coverage still judge each edit. A production edit that breaks a passing test is still denied, unless it is a step of a removal. A cycle still cannot end with a changed line that no test runs.
 
 An allowed green edit moves the last green, as with `on`. So the hook does not judge the changes from this time by mutants later, also after the setting is `on` again.
 
