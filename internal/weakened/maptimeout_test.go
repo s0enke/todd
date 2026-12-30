@@ -26,7 +26,7 @@ func TestOfLostMapTimedOutRunsNothingAgain(t *testing.T) {
 	limits := 0 // one for each run
 	c.After = func(d time.Duration) <-chan time.Time {
 		limits++
-		if limits > 1 {
+		if limits != 2 { // the package listing is the first run, the map's the second
 			return time.After(d)
 		}
 		fired := make(chan time.Time)
@@ -36,7 +36,7 @@ func TestOfLostMapTimedOutRunsNothingAgain(t *testing.T) {
 
 	_, _, _, problem := OfLost(git.Adapter{}, hangingMap{}, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
 
-	if problem == "" || limits != 1 {
-		t.Errorf("problem %q after %d runs; want the timeout after the map's run alone", problem, limits)
+	if problem == "" || limits != 2 {
+		t.Errorf("problem %q after %d runs; want the timeout after the listing and the map's run", problem, limits)
 	}
 }

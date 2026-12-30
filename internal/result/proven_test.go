@@ -118,7 +118,8 @@ func passes(units []lang.Unit) string {
 // A coverage run saves a proven map if the affected tests are more than 1
 // in 100 of the last green's units, a whole package counting each of its
 // units, and the run was complete (#1767, Q140). The log says so, or why
-// not. A closed gate or an incomplete run lists no packages.
+// not. Each run lists the packages once before it (#2229); a closed gate or
+// an incomplete run lists them no second time.
 func TestCoverageRunSavesAProvenMap(t *testing.T) {
 	named := func(tests ...string) []lang.Unit {
 		units := []lang.Unit{}
@@ -135,18 +136,18 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 		want     provenRow
 		listings int
 	}{
-		{"2 in 100", named("test_add", "test_1"), wideRun{cov: "pass test_add\nfail test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 1},
-		{"1 in 100", named("test_1"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "closed", Asked: 1, Ran: 1, Why: "gate-closed"}, 0},
-		{"no affected test", named(), wideRun{}, provenRow{Gate: "closed", Why: "gate-closed"}, 0},
-		{"a whole package", []lang.Unit{{Package: "."}}, wideRun{cov: passes(inRoot)}, provenRow{Gate: "open", Asked: 99, Ran: 99, Saved: true}, 1},
-		{"a table and its data sets", named("test_tab"), wideRun{cov: "pass test_tab/a\npass test_tab/b\npass test_tab/c\n"}, provenRow{Gate: "open", Asked: 2, Ran: 3, Saved: true}, 1},
-		{"a test the map does not have", named("test_1", "test_new"), wideRun{cov: "pass test_1\npass test_new\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 1},
-		{"every test", nil, wideRun{cov: passes(hundred())}, provenRow{Gate: "open", Asked: 100, Ran: 100, Saved: true}, 1},
-		{"every test, none ran", nil, wideRun{}, provenRow{Gate: "open", Asked: 100, Why: "unrun"}, 0},
-		{"a test without a result", named("test_1", "test_2"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 1, Why: "unrun"}, 0},
-		{"a failed run", named("test_1", "test_2"), wideRun{cov: toyNoMap}, provenRow{Gate: "open", Asked: 2, Why: "run-failed"}, 0},
-		{"a timeout", named("test_1", "test_2"), wideRun{hangs: true}, provenRow{Gate: "open", Asked: 2, Why: "timeout"}, 0},
-		{"no package list", named("test_add", "test_1"), wideRun{cov: "pass test_add\npass test_1\n", depsExit: "1"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Why: "deps"}, 1},
+		{"2 in 100", named("test_add", "test_1"), wideRun{cov: "pass test_add\nfail test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 2},
+		{"1 in 100", named("test_1"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "closed", Asked: 1, Ran: 1, Why: "gate-closed"}, 1},
+		{"no affected test", named(), wideRun{}, provenRow{Gate: "closed", Why: "gate-closed"}, 1},
+		{"a whole package", []lang.Unit{{Package: "."}}, wideRun{cov: passes(inRoot)}, provenRow{Gate: "open", Asked: 99, Ran: 99, Saved: true}, 2},
+		{"a table and its data sets", named("test_tab"), wideRun{cov: "pass test_tab/a\npass test_tab/b\npass test_tab/c\n"}, provenRow{Gate: "open", Asked: 2, Ran: 3, Saved: true}, 2},
+		{"a test the map does not have", named("test_1", "test_new"), wideRun{cov: "pass test_1\npass test_new\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 2},
+		{"every test", nil, wideRun{cov: passes(hundred())}, provenRow{Gate: "open", Asked: 100, Ran: 100, Saved: true}, 2},
+		{"every test, none ran", nil, wideRun{}, provenRow{Gate: "open", Asked: 100, Why: "unrun"}, 1},
+		{"a test without a result", named("test_1", "test_2"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 1, Why: "unrun"}, 1},
+		{"a failed run", named("test_1", "test_2"), wideRun{cov: toyNoMap}, provenRow{Gate: "open", Asked: 2, Why: "run-failed"}, 1},
+		{"a timeout", named("test_1", "test_2"), wideRun{hangs: true}, provenRow{Gate: "open", Asked: 2, Why: "timeout"}, 1},
+		{"no package list", named("test_add", "test_1"), wideRun{cov: "pass test_add\npass test_1\n", depsExit: "1"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Why: "deps"}, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
@@ -156,7 +157,10 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 			conf := config()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 			if l.hangs {
-				conf.After = func(time.Duration) <-chan time.Time {
+				conf.After = func(d time.Duration) <-chan time.Time {
+					if len(runs(t, log)) == 0 { // the listing before the run ends
+						return time.After(d)
+					}
 					fired := make(chan time.Time)
 					close(fired)
 					return fired
@@ -221,7 +225,7 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 			kept.Environment = runner.MapEnvironment(l, config(), root)
-			if err := covcache.Save(root, covcache.Cache{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}}); err != nil {
+			if err := covcache.Save(root, covcache.Cache{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -413,7 +417,7 @@ func TestProvenMapHasNoKeptResults(t *testing.T) {
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
 	kept := lang.CoverageMap{Units: []lang.Unit{add, {Package: ".", Test: "test_keep", Failed: true}, {Package: ".", Test: "test_kept_only"}}, Packages: map[string]string{".": "."}}
-	if err := covcache.Save(root, covcache.Cache{Tree: tree, Map: kept}); err != nil {
+	if err := covcache.Save(root, covcache.Cache{Tree: tree, Map: kept, Deps: map[string][]string{".": {"."}}}); err != nil {
 		t.Fatal(err)
 	}
 

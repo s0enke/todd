@@ -103,7 +103,7 @@ func (PHP) DepsCommand() []string { return []string{"true"} }
 
 // ParseDeps: no deps, so every unit is affected.
 func (PHP) ParseDeps([]byte) (map[string][]string, error) {
-	return nil, errors.New("PHP has no package graph")
+	return nil, errors.Join(errors.New("PHP classes load at run time"), lang.ErrNoPackageGraph)
 }
 
 // codecept is TestCommand for only the tests whose "Class:method" matches

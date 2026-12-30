@@ -31,6 +31,10 @@ type Scanned struct {
 	Dir         string
 	Standing    func([]lang.Line) (map[lang.Line]lang.Stand, error)
 	Conversions func([]lang.Line) ([]lang.Line, error)
+	// Deps lists the packages that the tests of each package link (Q66),
+	// called once and before a run: nil for a language without a package
+	// graph, and false if the tree cannot be listed. Nil: no such list.
+	Deps func() (listed map[string][]string, ok bool)
 }
 
 // Maps answers for the coverage map of a tree from the map in Kept it is
@@ -132,12 +136,20 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	var causes []any
 	var kept covcache.Cache // not read if all
 	var taken map[lang.UnitID]bool
+	var links map[string][]string // what the packages of the tree link (Q66)
+	listed := true
+	if s.Deps != nil {
+		links, listed = s.Deps()
+	}
 	if !all {
 		var stale staleness
 		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left staleness) {
+			if !listed {
+				return staleness{every: true}
+			}
 			// a deleted test tells nothing about who reads a file (#1528)
 			from.Map = covcache.Forget(from.Map, covcache.Gone(from, s.Now))
-			left.units, left.by, left.every = covcache.StaleWith(from, s.Now, s.Dir, s.Standing, s.Conversions) // an unseen file through standing lines (#920)
+			left.units, left.by, left.every = covcache.StaleLinked(from, s.Now, s.Dir, s.Standing, s.Conversions, links) // an unseen file through standing lines (#920)
 			return left
 		})
 		all = stale.every
@@ -159,7 +171,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 				}
 			}
 		}
-		for _, k := range []string{"by_func", "by_dir", "by_test", "by_read", "by_unseen", "by_decl", "by_conv", "whole_pkgs"} {
+		for _, k := range []string{"by_func", "by_dir", "by_test", "by_read", "by_unseen", "by_decl", "by_conv", "by_link", "whole_pkgs"} {
 			if stale.by[k] > 0 {
 				causes = append(causes, k, stale.by[k])
 			}
@@ -173,7 +185,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	}
 	if !all && len(only) == 0 && !q.Unseen {
 		moved := covcache.Moved(kept.Map, kept.Tree, s.Now)
-		_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: moved}) // the map of now: of HEAD if clean (#194)
+		_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: moved, Deps: links}) // the map of now: of HEAD if clean (#194)
 		return testrun.MapA{Map: moved, Ran: withTaken(nil, moved, taken)}
 	}
 	// Each map run logs one "coverage map" line (#532): in full or only the
@@ -199,7 +211,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		}
 		a.Map = covcache.Merge(covcache.Moved(covcache.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
 	}
-	_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: a.Map}) // no cache: the next map is built in full
+	_ = m.Kept.Save(q.Root, covcache.Cache{Tree: s.Now, Map: a.Map, Deps: links}) // no cache: the next map is built in full
 	m.Log("coverage map", slices.Concat([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(a.Map.Units), "timed_out", false}, causes, times)...)
 	a.Ran = withTaken(a.Ran, a.Map, taken)
 	return a

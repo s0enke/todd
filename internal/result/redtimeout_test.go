@@ -34,7 +34,7 @@ func TestRedEditCoverageRunTimesOut(t *testing.T) {
 
 	s, problem := State(git.Adapter{}, toyMapTimesOut{toyCanned{dirty: toyNone, all: toyGreen, units: toyRed, log: log}, mapping}, conf, root, map[string]string{"calc.toy": toySub}, true)
 
-	if got := runs(t, log); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || !slices.Equal(got, []string{"dirty"}) {
-		t.Errorf("got %v %q %q, runs %v; want amber timeout, runs [dirty]", s.Result, s.Cause, problem, got)
+	if got := runs(t, log); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || !slices.Equal(got, []string{"dirty", "deps"}) {
+		t.Errorf("got %v %q %q, runs %v; want amber timeout, runs [dirty deps]", s.Result, s.Cause, problem, got)
 	}
 }

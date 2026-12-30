@@ -79,7 +79,7 @@ func TestAfterGreenProblems(t *testing.T) {
 		setup func(t *testing.T)
 		runs  []string
 	}{
-		"map run fails":  {func(*testing.T) {}, []string{"dirty", "map", "units"}},
+		"map run fails":  {func(*testing.T) {}, []string{"dirty", "deps", "map", "units"}},
 		"no shadow copy": {func(t *testing.T) { t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) }, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -25,7 +25,7 @@ func TestStateUnless(t *testing.T) {
 	}{
 		{"failed build, stopped", toyBroken, toyBroke, true, true, lang.Amber, "compile-error", []string{"dirty"}},
 		{"failed build, not stopped", toyBroken, toyBroke, false, true, lang.Amber, "compile-error", []string{"dirty", "all"}},
-		{"red dirty tests", toyRed, toySub, true, false, lang.Red, "", []string{"dirty", "map", "all"}},
+		{"red dirty tests", toyRed, toySub, true, false, lang.Red, "", []string{"dirty", "deps", "map", "all"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)

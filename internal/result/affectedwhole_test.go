@@ -26,10 +26,10 @@ func TestCoverageResultWholePackageUnit(t *testing.T) {
 		rerun string
 		runs  []string
 	}{
-		{"whole-package unit matches a passing test", []lang.Unit{{Package: "."}}, "pass test_add\n", "", []string{"map"}},
-		{"specific unit matches its own test", []lang.Unit{{Package: ".", Test: "test_add"}}, "pass test_add\n", "", []string{"map"}},
-		{"no reported test of the unit's package falls back", []lang.Unit{{Package: "other"}}, "pass test_add\n", "", []string{"map", "all"}},
-		{"whole-package unit matches a test that failed under coverage", []lang.Unit{{Package: "."}}, "fail test_add\n", "pass test_add\n", []string{"map", "units"}},
+		{"whole-package unit matches a passing test", []lang.Unit{{Package: "."}}, "pass test_add\n", "", []string{"deps", "map"}},
+		{"specific unit matches its own test", []lang.Unit{{Package: ".", Test: "test_add"}}, "pass test_add\n", "", []string{"deps", "map"}},
+		{"no reported test of the unit's package falls back", []lang.Unit{{Package: "other"}}, "pass test_add\n", "", []string{"deps", "map", "all"}},
+		{"whole-package unit matches a test that failed under coverage", []lang.Unit{{Package: "."}}, "fail test_add\n", "pass test_add\n", []string{"deps", "map", "units"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)

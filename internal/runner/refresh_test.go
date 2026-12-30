@@ -71,7 +71,7 @@ func (b refreshMap) in(t *testing.T, root string) covcache.Cache {
 	for i := range b.idle {
 		units = append(units, lang.Unit{Package: ".", Test: fmt.Sprintf("idle_%d", i)})
 	}
-	return covcache.Cache{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}}
+	return covcache.Cache{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}
 }
 
 // The coverage map refresh starts from the nearest kept map or, its gate
