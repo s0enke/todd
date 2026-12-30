@@ -1,11 +1,11 @@
 package main
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -22,6 +22,28 @@ func module(t *testing.T, files map[string]string) string {
 		}
 	}
 	return dir
+}
+
+// texts is found with the bindings of each declaration as text, for example
+// "[{F m/good} {x m/good}]".
+func texts[B any](found map[string]map[string]B) map[string]map[string]string {
+	files := map[string]map[string]string{}
+	for name, decls := range found {
+		files[name] = map[string]string{}
+		for key, b := range decls {
+			files[name][key] = fmt.Sprint(b)
+		}
+	}
+	return files
+}
+
+// from is the text of the bindings of names, all from the package at path.
+func from(path string, names ...string) string {
+	var list []string
+	for _, name := range names {
+		list = append(list, "{"+name+" "+path+"}")
+	}
+	return "[" + strings.Join(list, " ") + "]"
 }
 
 const gomod = "module m\n\ngo 1.24\n"
@@ -43,42 +65,44 @@ func (T) M() int { return 4 }
 `
 
 // Each declaration has the names that it takes from another package, with
-// the path of that package, as the type checker resolves them (#2228).
+// the path of that package, as the type checker resolves them (#2228): the
+// name of the import and the name behind it.
 func TestBindings(t *testing.T) {
-	type names = map[string]string
-	x := names{"x": "m/good"}
+	type decls = map[string]string
+	f, k, typ, v := from("m/good", "F", "x"), from("m/good", "K", "x"), from("m/good", "T", "x"), from("m/good", "V", "x")
+	badF, badK := from("m/bad", "F", "y"), from("m/bad", "K", "y")
 	cases := []struct {
 		name, src string
-		want      map[string]names
+		want      decls
 	}{
-		{"a function", "import \"m/good\"\n\nfunc Do() int { return good.F() }\n", map[string]names{"Do": {"good": "m/good"}}},
-		{"a renamed import", "import x \"m/good\"\n\nfunc Do() int { return x.F() }\n", map[string]names{"Do": x}},
-		{"the same name from another package", "import x \"m/bad\"\n\nfunc Do() int { return x.F() }\n", map[string]names{"Do": {"x": "m/bad"}}},
-		{"only the function that uses the import", "import x \"m/good\"\n\nfunc Do() int { return x.F() }\n\nfunc Other() int { return 1 }\n", map[string]names{"Do": x}},
-		{"the path /v2", "import \"m/lib/v2\"\n\nfunc Do() int { return lib.F() }\n", map[string]names{"Do": {"lib": "m/lib/v2"}}},
-		{"the path /v3", "import \"m/lib/v3\"\n\nfunc Do() int { return lib.F() }\n", map[string]names{"Do": {"lib": "m/lib/v3"}}},
-		{"a package name that differs from its path", "import \"m/odd\"\n\nfunc Do() int { return even.F() }\n", map[string]names{"Do": {"even": "m/odd"}}},
-		{"a dot import", "import . \"m/good\"\n\nfunc Do() int { return F() + K }\n\nfunc Other() int { return 1 }\n", map[string]names{"Do": {"F": "m/good", "K": "m/good"}}},
-		{"the same name from a dot import and behind an import", "import (\n\t. \"m/good\"\n\ty \"m/bad\"\n)\n\nfunc Do() int { return F() + y.F() }\n", map[string]names{"Do": {"F": "m/good", "y": "m/bad"}}},
-		{"a field and a method of a dot-imported type", "import . \"m/good\"\n\nfunc Do(t T) int { return t.N + t.M() + T{N: 1}.N }\n", map[string]names{"Do": {"T": "m/good"}}},
-		{"a blank import", "import _ \"m/good\"\n\nfunc Do() int { return 1 }\n", map[string]names{}},
-		{"a package of the standard library", "import \"strconv\"\n\nfunc Do() string { return strconv.Itoa(1) }\n", map[string]names{"Do": {"strconv": "strconv"}}},
-		{"the type switch whose guard reuses the import name", "import x \"m/good\"\n\nfunc Do(v any) int {\n\tswitch x := v.(type) {\n\tcase x.T:\n\t\treturn x.N\n\t}\n\treturn 0\n}\n", map[string]names{"Do": x}},
-		{"a local name that shadows the import", "import x \"m/good\"\n\nvar _ x.T\n\nfunc Do() int {\n\tx := struct{ F func() int }{}\n\treturn x.F()\n}\n", map[string]names{"_": x}},
-		{"a parameter that shadows the import", "import x \"m/good\"\n\nvar _ x.T\n\nfunc Do(x struct{ N int }) int { return x.N }\n", map[string]names{"_": x}},
-		{"a signature", "import x \"m/good\"\n\nfunc Do(t *x.T) {}\n", map[string]names{"Do": x}},
-		{"a type argument", "import x \"m/good\"\n\nfunc Do() int { return len([]x.G[x.T]{}) }\n", map[string]names{"Do": x}},
-		{"methods", "import x \"m/good\"\n\ntype A struct{}\n\ntype B[E any] struct{}\n\ntype C[E, F any] struct{}\n\nfunc (a A) M() int { return x.K }\n\nfunc (*B[E]) M() int { return x.K }\n\nfunc (C[E, F]) M() int { return x.K }\n", map[string]names{"A.M": x, "B.M": x, "C.M": x}},
-		{"each init", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nfunc init() { x.F() }\n\nfunc init() { y.F() }\n", map[string]names{"init#0": x, "init#1": {"y": "m/bad"}}},
-		{"a package variable", "import x \"m/good\"\n\nvar A = x.V\n\nvar B = 1\n", map[string]names{"A": x}},
-		{"variables of one line", "import x \"m/good\"\n\nvar A, B = x.V, 1\n", map[string]names{"A": x, "B": x}},
-		{"a constant", "import x \"m/good\"\n\nconst A = x.K\n", map[string]names{"A": x}},
-		{"a constant that repeats the expression before it", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nconst (\n\tA = iota + x.K\n\tB\n\tC\n\tD = y.K\n\tE\n)\n", map[string]names{"A": x, "B": x, "C": x, "D": {"y": "m/bad"}, "E": {"y": "m/bad"}}},
-		{"a type", "import x \"m/good\"\n\ntype A struct{ x.T }\n", map[string]names{"A": x}},
-		{"a type alias", "import x \"m/good\"\n\ntype A = x.T\n", map[string]names{"A": x}},
-		{"two variables without a name", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nvar _ = x.V\n\nvar _ = y.V\n", map[string]names{"_": {"x": "m/good", "y": "m/bad"}}},
-		{"code that does not type-check", "import x \"m/good\"\n\nfunc Do() string { return x.F() + x.Gone() }\n", map[string]names{"Do": x}},
-		{"an import that is not there", "import x \"m/gone\"\n\nfunc Do() int { return x.F() }\n", map[string]names{"Do": {"x": "m/gone"}}},
+		{"a function", "import \"m/good\"\n\nfunc Do() int { return good.F() }\n", decls{"Do": from("m/good", "F", "good")}},
+		{"a renamed import", "import x \"m/good\"\n\nfunc Do() int { return x.F() }\n", decls{"Do": f}},
+		{"the same name from another package", "import x \"m/bad\"\n\nfunc Do() int { return x.F() }\n", decls{"Do": from("m/bad", "F", "x")}},
+		{"only the function that uses the import", "import x \"m/good\"\n\nfunc Do() int { return x.F() }\n\nfunc Other() int { return 1 }\n", decls{"Do": f}},
+		{"the path /v2", "import \"m/lib/v2\"\n\nfunc Do() int { return lib.F() }\n", decls{"Do": from("m/lib/v2", "F", "lib")}},
+		{"the path /v3", "import \"m/lib/v3\"\n\nfunc Do() int { return lib.F() }\n", decls{"Do": from("m/lib/v3", "F", "lib")}},
+		{"a package name that differs from its path", "import \"m/odd\"\n\nfunc Do() int { return even.F() }\n", decls{"Do": from("m/odd", "F", "even")}},
+		{"a dot import", "import . \"m/good\"\n\nfunc Do() int { return F() + K }\n\nfunc Other() int { return 1 }\n", decls{"Do": from("m/good", "F", "K")}},
+		{"the same name from a dot import and behind an import", "import (\n\t. \"m/good\"\n\ty \"m/bad\"\n)\n\nfunc Do() int { return F() + y.F() }\n", decls{"Do": "[{F m/bad} {F m/good} {y m/bad}]"}},
+		{"a field and a method of a dot-imported type", "import . \"m/good\"\n\nfunc Do(t T) int { return t.N + t.M() + T{N: 1}.N }\n", decls{"Do": from("m/good", "T")}},
+		{"a blank import", "import _ \"m/good\"\n\nfunc Do() int { return 1 }\n", decls{}},
+		{"a package of the standard library", "import \"strconv\"\n\nfunc Do() string { return strconv.Itoa(1) }\n", decls{"Do": from("strconv", "Itoa", "strconv")}},
+		{"the type switch whose guard reuses the import name", "import x \"m/good\"\n\nfunc Do(v any) int {\n\tswitch x := v.(type) {\n\tcase x.T:\n\t\treturn x.N\n\t}\n\treturn 0\n}\n", decls{"Do": typ}},
+		{"a local name that shadows the import", "import x \"m/good\"\n\nvar _ x.T\n\nfunc Do() int {\n\tx := struct{ F func() int }{}\n\treturn x.F()\n}\n", decls{"_": typ}},
+		{"a parameter that shadows the import", "import x \"m/good\"\n\nvar _ x.T\n\nfunc Do(x struct{ N int }) int { return x.N }\n", decls{"_": typ}},
+		{"a signature", "import x \"m/good\"\n\nfunc Do(t *x.T) {}\n", decls{"Do": typ}},
+		{"a type argument", "import x \"m/good\"\n\nfunc Do() int { return len([]x.G[x.T]{}) }\n", decls{"Do": from("m/good", "G", "T", "x")}},
+		{"methods", "import x \"m/good\"\n\ntype A struct{}\n\ntype B[E any] struct{}\n\ntype C[E, F any] struct{}\n\nfunc (a A) M() int { return x.K }\n\nfunc (*B[E]) M() int { return x.K }\n\nfunc (C[E, F]) M() int { return x.K }\n", decls{"A.M": k, "B.M": k, "C.M": k}},
+		{"each init", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nfunc init() { x.F() }\n\nfunc init() { y.F() }\n", decls{"init#0": f, "init#1": badF}},
+		{"a package variable", "import x \"m/good\"\n\nvar A = x.V\n\nvar B = 1\n", decls{"A": v}},
+		{"variables of one line", "import x \"m/good\"\n\nvar A, B = x.V, 1\n", decls{"A": v, "B": v}},
+		{"a constant", "import x \"m/good\"\n\nconst A = x.K\n", decls{"A": k}},
+		{"a constant that repeats the expression before it", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nconst (\n\tA = iota + x.K\n\tB\n\tC\n\tD = y.K\n\tE\n)\n", decls{"A": k, "B": k, "C": k, "D": badK, "E": badK}},
+		{"a type", "import x \"m/good\"\n\ntype A struct{ x.T }\n", decls{"A": typ}},
+		{"a type alias", "import x \"m/good\"\n\ntype A = x.T\n", decls{"A": typ}},
+		{"two variables without a name", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nvar _ = x.V\n\nvar _ = y.V\n", decls{"_": "[{V m/bad} {V m/good} {x m/good} {y m/bad}]"}},
+		{"code that does not type-check", "import x \"m/good\"\n\nfunc Do() string { return x.F() + x.Gone() }\n", decls{"Do": f}},
+		{"an import that is not there", "import x \"m/gone\"\n\nfunc Do() int { return x.F() }\n", decls{"Do": from("m/gone", "x")}},
 	}
 	files := map[string]string{
 		"go.mod":       gomod,
@@ -93,11 +117,12 @@ func TestBindings(t *testing.T) {
 		files[dir(i)] = "package a\n\n" + c.src
 	}
 
-	got, err := bindings(module(t, files))
+	found, err := bindings(module(t, files))
 
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := texts(found)
 	for i, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if file, ok := got[dir(i)]; !ok || !reflect.DeepEqual(file, c.want) {
@@ -119,13 +144,14 @@ func TestBindingsOfTests(t *testing.T) {
 		"a/x_test.go":  "package a_test\n\nimport (\n\t\"testing\"\n\n\t. \"m/a\"\n)\n\nfunc TestOut(t *testing.T) { A() }\n",
 	})
 
-	got, err := bindings(root)
+	found, err := bindings(root)
 
-	want := map[string]map[string]map[string]string{
+	got := texts(found)
+	want := map[string]map[string]string{
 		"good/good.go": {},
 		"a/a.go":       {},
-		"a/in_test.go": {"TestIn": {"testing": "testing", "x": "m/good"}, "helper": {"x": "m/good"}},
-		"a/x_test.go":  {"TestOut": {"testing": "testing", "A": "m/a"}},
+		"a/in_test.go": {"TestIn": "[{F m/good} {T testing} {testing testing} {x m/good}]", "helper": from("m/good", "F", "x")},
+		"a/x_test.go":  {"TestOut": "[{A m/a} {T testing} {testing testing}]"},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
@@ -144,12 +170,13 @@ func TestBindingsUnderCover(t *testing.T) {
 		"a/extra.go":   "//go:build extra\n\npackage a\n\nimport x \"m/good\"\n\nvar A = x.V\n",
 	})
 
-	got, err := bindings(root)
+	found, err := bindings(root)
 
-	want := map[string]map[string]map[string]string{
+	got := texts(found)
+	want := map[string]map[string]string{
 		"good/good.go": {},
-		"a/a_test.go":  {"TestA": {"testing": "testing"}},
-		"a/extra.go":   {"A": {"x": "m/good"}},
+		"a/a_test.go":  {"TestA": from("testing", "T", "testing")},
+		"a/extra.go":   {"A": from("m/good", "V", "x")},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
@@ -167,12 +194,13 @@ func TestBindingsOfNamesWithoutAValue(t *testing.T) {
 		"b/b.go":       "package b\n\nimport x \"m/good\"\n\nconst (\n\tA\n\tB = x.K\n)\n",
 	})
 
-	got, err := bindings(root)
+	found, err := bindings(root)
 
-	want := map[string]map[string]map[string]string{
+	got := texts(found)
+	want := map[string]map[string]string{
 		"good/good.go": {},
-		"a/a.go":       {"A": {"x": "m/good"}},
-		"b/b.go":       {"B": {"x": "m/good"}},
+		"a/a.go":       {"A": from("m/good", "V", "x")},
+		"b/b.go":       {"B": from("m/good", "K", "x")},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
@@ -203,9 +231,10 @@ func TestBindingsOfATreeThatDoesNotBuild(t *testing.T) {
 		"a/a.go": "package a\n\nimport \"example.com/x\"\n\nfunc A() int { return x.F() }\n",
 	})
 
-	got, err := bindings(root)
+	found, err := bindings(root)
 
-	want := map[string]map[string]map[string]string{"a/a.go": {"A": {"x": "example.com/x"}}}
+	got := texts(found)
+	want := map[string]map[string]string{"a/a.go": {"A": from("example.com/x", "x")}}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
@@ -242,11 +271,9 @@ func printed(t *testing.T, root string) (out []byte, problem any) {
 func TestMainPrintsBindings(t *testing.T) {
 	out, problem := printed(t, module(t, map[string]string{"go.mod": gomod, "good/good.go": good, "a.go": "package m\n\nimport x \"m/good\"\n\nvar A = x.V\n"}))
 
-	var got map[string]map[string]map[string]string
-	err := json.Unmarshal(out, &got)
-	want := map[string]map[string]map[string]string{"good/good.go": {}, "a.go": {"A": {"x": "m/good"}}}
-	if problem != nil || err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("printed %q (%v, panic %v), want %v", out, err, problem, want)
+	want := `{"a.go":{"A":[{"Name":"V","Path":"m/good"},{"Name":"x","Path":"m/good"}]},"good/good.go":{}}` + "\n"
+	if problem != nil || string(out) != want {
+		t.Errorf("printed %q (panic %v), want %q", out, problem, want)
 	}
 }
 

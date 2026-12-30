@@ -4,12 +4,12 @@
 package main
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
-	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,19 +36,24 @@ func main() {
 	}
 }
 
+// binding is a name that stands for the package at Path or for something that
+// this package declares.
+type binding struct{ Name, Path string }
+
 // bindings maps each file of the module at root to its declarations, and each
-// declaration to the names that it takes from another package, with the path
-// of that package. A declaration without such a name has no entry. A file
-// that the build of this platform leaves out, or that uses cgo, has none
-// either. The packages load from source, their dependencies included. Code
-// that does not type-check has the bindings that the type checker still finds.
-func bindings(root string) (map[string]map[string]map[string]string, error) {
+// declaration to its bindings: x.F of the import x has one for x and one for
+// F. They are in order, each one once. A declaration without a binding has no
+// entry. A file that the build of this platform leaves out, or that uses cgo,
+// has none either. The packages load from source, their dependencies included.
+// Code that does not type-check has the bindings that the type checker still
+// finds.
+func bindings(root string) (map[string]map[string][]binding, error) {
 	env := append(os.Environ(), "GOFLAGS="+uncovered(os.Getenv("GOFLAGS")))
 	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax, Dir: root, Tests: true, Env: env}, "./...")
 	if err != nil {
 		return nil, err
 	}
-	found := map[string]map[string]map[string]string{}
+	found := map[string]map[string][]binding{}
 	for _, p := range pkgs {
 		// For some failures go list or Load answers with a package that it
 		// makes up. Only a real package has a directory.
@@ -59,7 +64,7 @@ func bindings(root string) (map[string]map[string]map[string]string, error) {
 			name, _ := filepath.Rel(root, p.Fset.PositionFor(f.FileStart, false).Filename)
 			if filepath.IsLocal(name) { // not the test main that go list generates
 				if found[name] == nil {
-					found[name] = map[string]map[string]string{}
+					found[name] = map[string][]binding{}
 				}
 				declared(p, f, found[name])
 			}
@@ -75,16 +80,15 @@ func uncovered(goflags string) string {
 }
 
 // declared adds the bindings of each declaration of f to decls.
-func declared(p *packages.Package, f *ast.File, decls map[string]map[string]string) {
+func declared(p *packages.Package, f *ast.File, decls map[string][]binding) {
 	add := func(key string, n ast.Node) {
-		names := used(p, n)
-		if len(names) == 0 {
-			return
+		if names := used(p, n); len(names) > 0 {
+			names = append(names, decls[key]...)
+			slices.SortFunc(names, func(a, b binding) int {
+				return cmp.Or(strings.Compare(a.Name, b.Name), strings.Compare(a.Path, b.Path))
+			})
+			decls[key] = slices.Compact(names)
 		}
-		if decls[key] == nil {
-			decls[key] = map[string]string{}
-		}
-		maps.Copy(decls[key], names)
 	}
 	inits := 0
 	for _, d := range f.Decls {
@@ -135,29 +139,24 @@ func funcKey(d *ast.FuncDecl) string {
 	return key
 }
 
-// used are the names in n that stand for an import or come from a dot import,
-// with the path of the package.
-func used(p *packages.Package, n ast.Node) map[string]string {
-	names := map[string]string{}
-	var visit func(ast.Node) bool
-	visit = func(n ast.Node) bool {
-		switch n := n.(type) {
-		case *ast.SelectorExpr:
-			ast.Inspect(n.X, visit) // the selected name belongs to X
-			return false
-		case *ast.Ident:
-			switch o := p.TypesInfo.Uses[n].(type) {
+// used are the bindings in n: each name of an import, and each name that
+// another package declares. A method and a field are in the scope of no
+// package, so they are none.
+func used(p *packages.Package, n ast.Node) []binding {
+	var names []binding
+	ast.Inspect(n, func(n ast.Node) bool {
+		if id, ok := n.(*ast.Ident); ok {
+			switch o := p.TypesInfo.Uses[id].(type) {
 			case nil:
 			case *types.PkgName:
-				names[n.Name] = o.Imported().Path()
+				names = append(names, binding{id.Name, o.Imported().Path()})
 			default:
 				if o.Pkg() != nil && o.Pkg() != p.Types && o.Parent() == o.Pkg().Scope() {
-					names[n.Name] = o.Pkg().Path()
+					names = append(names, binding{id.Name, o.Pkg().Path()})
 				}
 			}
 		}
 		return true
-	}
-	ast.Inspect(n, visit)
+	})
 	return names
 }
