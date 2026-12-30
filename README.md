@@ -90,6 +90,19 @@ A checkpoint whose `composer.lock` differs from its base is skipped (allow, caus
 | `todd check-tree <base> [<tree>]` | a checkpoint: judges a whole tree against a base commit (before a commit, in CI). Exit 1 on deny, 2 on a todd error. |
 | `todd result <dir>` | the test result of a project as todd sees it: red, green or amber, plus the cause |
 
+## Switch the mutants off
+
+The mutant runs can take a large part of the time of a check. Set `TODD_MUTANTS=off`, and no check starts one. The values are `on` and `off`, and empty means `on`. With another value each check denies with `todd-error`.
+
+With `off`, todd no longer checks:
+- if code that the tests run does more than they need. The edit is allowed (with `on`: `over-implemented` or `untested-change`);
+- if a test edit weakens a test (with `on`: `test-weakened`);
+- if a new test detects anything new. A green test edit gets the cause `refactor` (with `on`, a new test gets `test-added` or `test-redundant`).
+
+The hint of an allowed green test edit says which of the last two todd did not check. The tests and the coverage still judge each edit. A production edit still needs a red test first, no edit may break a passing test, and a changed line that no test runs is still denied.
+
+An allowed green edit moves the last green, as with `on`. So the hook does not judge the changes from this time by mutants later, also after the setting is `on` again.
+
 ## Metrics
 
 Set `TODD_METRICS` to a file path, and todd appends one JSON line for each tool run:

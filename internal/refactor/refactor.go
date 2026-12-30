@@ -349,11 +349,16 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	case judge.OverImplementedGate:
 		// The tests the edit touches are the last green's again: the cycle's
 		// production faces the cycle-end gates (#1147), after the tests
-		// changed since the last green face it (#1187).
-		if v := unchangedSince(vcs, l, c, root, file, content); v.Verdict != "allow" {
-			return v
+		// changed since the last green face it (#1187), by mutants (#2261).
+		if !c.MutantsOff {
+			if v := unchangedSince(vcs, l, c, root, file, content); v.Verdict != "allow" {
+				return v
+			}
 		}
 		return gate()
+	}
+	if c.MutantsOff { // only mutants tell what the edit no longer detects (#2261)
+		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
 	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {

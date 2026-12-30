@@ -35,7 +35,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	after, problem := result.StateThen(vcs, l, c, root, map[string]string{file: content}, false, refresh)
 	var touched []string
 	var candidates, lost []lang.Mutant
-	if problem == "" && after.Result == lang.Red { // a red dirty run can come with a problem (#2201)
+	if problem == "" && after.Result == lang.Red && !c.MutantsOff { // a red dirty run can come with a problem (#2201)
 		touched, candidates, lost, problem = weakened.OfLost(vcs, l, c, root, file, content, after)
 	}
 	if problem != "" {
@@ -60,13 +60,17 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	v := refactor.OfGated(vcs, l, c, root, file, content, after, func() judge.Verdict {
 		return gate(vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
 	})
+	adds := testedit.AddsTests(l, root, file, content)
+	if c.MutantsOff {
+		v = v.Unmutated(adds) // the hint says what no mutant checked (#2261)
+	}
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
 		since := base.For(vcs, l, root, c)
 		if cov, p := refactor.LastGreenMap(vcs, l, c, root, since); p == "" {
 			return base.RemovalEndedRun(vcs, l, c, root, file, content, v, cov, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 		}
 	}
-	if v.Cause != "refactor" || !testedit.AddsTests(l, root, file, content) {
+	if c.MutantsOff || v.Cause != "refactor" || !adds {
 		return testEdited(vcs, l, c, root, file, content, v)
 	}
 	kills, problem := added.Of(vcs, l, c, root, file, content)
@@ -78,7 +82,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 // last green (#1579). Their deny stands in its place, and the last green
 // stays.
 func testEdited(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
-	if base.TestEditMoves(vcs, l, root, file, content, v) {
+	if !c.MutantsOff && base.TestEditMoves(vcs, l, root, file, content, v) {
 		if w := refactor.ChangedTestsSince(vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}

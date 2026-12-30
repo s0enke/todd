@@ -156,6 +156,20 @@ func AddedTests(kills []lang.Mutant) Verdict {
 	return v
 }
 
+// Unmutated is v, the verdict on a test edit that no mutant judged
+// (TODD_MUTANTS=off, #2261): the reason of an allow with green tests says what
+// todd did not check. adds: the edit only adds tests.
+func (v Verdict) Unmutated(adds bool) Verdict {
+	switch {
+	case v.After != lang.Green.String():
+	case adds:
+		v.Reason = "mutants off: not checked if the new test detects anything new"
+	default:
+		v.Reason = "mutants off: not checked if this edit weakens a test"
+	}
+	return v
+}
+
 // listed names the first MaxListed of left, in line order.
 func listed(left []lang.Mutant) string {
 	slices.SortFunc(left, func(a, b lang.Mutant) int {
