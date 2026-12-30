@@ -16,6 +16,6 @@ type Binder interface {
 // takes none has no entry.
 type Bindings map[string]map[string][]Binding
 
-// Binding is a name in the code and the path of the package that it comes
-// from.
+// Binding is a name as the code writes it, in Go x.F behind the import x, and
+// the path of the package that it comes from.
 type Binding struct{ Name, Path string }

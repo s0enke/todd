@@ -49,6 +49,9 @@ type Step struct {
 	// Beside is what the step's test-file edit changes beside the tests
 	// (#1957). Empty: none to check.
 	Beside Beside
+	// Binding says whether the step changes the bindings of the code of its
+	// file (#2228). Empty: none to check.
+	Binding Binding
 	// Caught says whether the mutation report names the test that caught
 	// each caught mutant of the package of the step's file (#2133). Empty:
 	// none to check.
@@ -139,6 +142,24 @@ func (b *Beside) UnmarshalYAML(n *yaml.Node) error {
 		return fmt.Errorf("line %d: beside: %q, want nothing or other", n.Line, n.Value)
 	}
 	*b = Beside(n.Value)
+	return nil
+}
+
+// Binding is a step's fact about the bindings of the code of its file, from
+// the adapter's answers for the tree before it and the tree after it (#2228).
+// It compares the declarations that have bindings in both trees: changed, one
+// of them has other bindings after the step; kept, each has the same ones. The
+// core is to rerun the tests of a function on it, so each adapter's contract
+// suite checks it (Q128). Empty: none to check.
+type Binding string
+
+// UnmarshalYAML takes changed or kept only: a typo is an error, never a
+// check that checks nothing.
+func (b *Binding) UnmarshalYAML(n *yaml.Node) error {
+	if n.Value != "changed" && n.Value != "kept" {
+		return fmt.Errorf("line %d: binding: %q, want changed or kept", n.Line, n.Value)
+	}
+	*b = Binding(n.Value)
 	return nil
 }
 

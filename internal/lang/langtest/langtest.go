@@ -35,6 +35,7 @@ type Row struct {
 	Package string                      // the step's package fact (#1917); "": none to check
 	Changed corpus.Changed              // the step's changed fact (#1582); "": none to check
 	Beside  corpus.Beside               // the step's beside fact (#1957); "": none to check
+	Binding corpus.Binding              // the step's binding fact (#2228); "": none to check
 	Caught  corpus.Caught               // the step's caught fact (#2133); "": none to check
 	Calls   corpus.Calls                // the step's calls fact (#2069); nil: none to check
 	Runs    string                      // the step's runs fact (#2201); "": none to check
@@ -68,7 +69,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 			if step.Kind == "outside" { // no check judged it (#1425)
 				continue
 			}
-			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Package: step.Package, Changed: step.Changed, Beside: step.Beside, Caught: step.Caught, Calls: step.Calls, Runs: step.Runs, Before: before, Step: fx.Steps[i]})
+			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Package: step.Package, Changed: step.Changed, Beside: step.Beside, Binding: step.Binding, Caught: step.Caught, Calls: step.Calls, Runs: step.Runs, Before: before, Step: fx.Steps[i]})
 		}
 	}
 	return rows, nil

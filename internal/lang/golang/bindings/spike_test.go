@@ -21,15 +21,15 @@ func TestBindingsOfTheSpike(t *testing.T) {
 	lib := func(name string) string {
 		return "package " + name + "\n\nconst K = 2\n\ntype T struct{ N int }\n\nfunc (t T) Val() int { return t.N }\n\nfunc F(n int) int { return n }\n"
 	}
-	goodF, badF := from(m+"good", "F", "x"), from(m+"bad", "F", "x")
-	goodK, badK := from(m+"good", "K", "x"), from(m+"bad", "K", "x")
-	goodT, badT := from(m+"good", "T", "x"), from(m+"bad", "T", "x")
-	onlyTesting := from("testing", "T", "testing")
+	goodF, badF := from(m+"good", "x.F"), from(m+"bad", "x.F")
+	goodK, badK := from(m+"good", "x.K"), from(m+"bad", "x.K")
+	goodT, badT := from(m+"good", "x.T"), from(m+"bad", "x.T")
+	onlyTesting := from("testing", "testing.T")
 	testF := func(path string) string {
-		return fmt.Sprintf("[{F %[1]s} {T testing} {testing testing} {x %[1]s}]", m+path)
+		return fmt.Sprintf("[{testing.T testing} {x.F %s}]", m+path)
 	}
 	testFoo := func(name, path string) string {
-		return fmt.Sprintf("[{F %[1]s} {T testing} {%[2]s %[1]s} {testing testing}]", m+path, name)
+		return fmt.Sprintf("[{%s.F %s} {testing.T testing}]", name, m+path)
 	}
 	shadowed := func(f, typ string) decls {
 		return decls{"box.Recv": typ, "Param": typ, "Self": f, "VarT": typ, "IfInit": f, "Lit": typ, "Rng": typ}
@@ -47,7 +47,7 @@ func TestBindingsOfTheSpike(t *testing.T) {
 		{"type alias", "ty/a.go", "package ty\n\n" + x + "type t = x.T\n", "good", "bad",
 			decls{"t": goodT}, decls{"t": badT}},
 		{"unnamed /v2 to /v3", "ver/a.go", "package ver\n\nimport \"" + m + "lib/v2\"\n\nfunc Do() int { return lib.F(2) }\n", "lib/v2", "lib/v3",
-			decls{"Do": from(m+"lib/v2", "F", "lib")}, decls{"Do": from(m+"lib/v3", "F", "lib")}},
+			decls{"Do": from(m+"lib/v2", "lib.F")}, decls{"Do": from(m+"lib/v3", "lib.F")}},
 		{"dot import", "dot/a.go", "package dot\n\nimport . \"" + m + "good\"\n\nfunc Do() int { return F(2) }\n", "good", "bad",
 			decls{"Do": from(m+"good", "F")}, decls{"Do": from(m+"bad", "F")}},
 		{"in the test", "tst/a_test.go", "package tst\n\n" + testX + testIt, "good", "bad",
@@ -65,23 +65,23 @@ func TestBindingsOfTheSpike(t *testing.T) {
 		{"test file var", "tvar/a_test.go", "package tvar\n\n" + testX + "var want = x.F(2)\n\nfunc TestIt(t *testing.T) { _ = want }\n", "good", "bad",
 			decls{"want": goodF, "TestIt": onlyTesting}, decls{"want": badF, "TestIt": onlyTesting}},
 		{"one of two functions", "two/a.go", "package two\n\nimport (\n\tx \"" + m + "good\"\n\ty \"" + m + "good\"\n)\n\n" + do + "\nfunc Other() int { return y.F(2) }\n", "y \"" + m + "good", "y \"" + m + "bad",
-			decls{"Do": goodF, "Other": from(m+"good", "F", "y")}, decls{"Do": goodF, "Other": from(m+"bad", "F", "y")}},
+			decls{"Do": goodF, "Other": from(m+"good", "y.F")}, decls{"Do": goodF, "Other": from(m+"bad", "y.F")}},
 		{"unnamed, same last element", "ub/a.go", "package ub\n\nimport \"" + m + "good\"\n\nfunc Do() int { return good.F(2) }\n", "good\"", "alt/good\"",
-			decls{"Do": from(m+"good", "F", "good")}, decls{"Do": from(m+"alt/good", "F", "good")}},
+			decls{"Do": from(m+"good", "good.F")}, decls{"Do": from(m+"alt/good", "good.F")}},
 		{"embedded type", "emb/a.go", "package emb\n\n" + x + "type S struct{ x.T }\n", "good", "bad",
 			decls{"S": goodT}, decls{"S": badT}},
 		{"two names swapped", "sw/a.go", "package sw\n\nimport (\n\tx \"" + m + "good\"\n\ty \"" + m + "bad\"\n)\n\nfunc Do() int { return x.F(2) + 0*y.K }\n", "x \"" + m + "good\"\n\ty", "y \"" + m + "good\"\n\tx",
-			decls{"Do": fmt.Sprintf("[{F %[1]sgood} {K %[1]sbad} {x %[1]sgood} {y %[1]sbad}]", m)}, decls{"Do": fmt.Sprintf("[{F %[1]sbad} {K %[1]sgood} {x %[1]sbad} {y %[1]sgood}]", m)}},
+			decls{"Do": fmt.Sprintf("[{x.F %[1]sgood} {y.K %[1]sbad}]", m)}, decls{"Do": fmt.Sprintf("[{x.F %[1]sbad} {y.K %[1]sgood}]", m)}},
 		{"used before a variable hides it", "shd/a.go", "package shd\n\n" + x + "type box struct{ F func(int) int }\n\nfunc Do() int {\n\tk := x.K\n\tx := box{F: func(n int) int { return n * k }}\n\treturn x.F(2)\n}\n", "good", "bad",
 			decls{"Do": goodK}, decls{"Do": badK}},
 		{"external test package", "ext/a_test.go", "package ext_test\n\n" + testX + testIt, "good", "bad",
 			decls{"TestIt": testF("good")}, decls{"TestIt": testF("bad")}},
 		{"control: to an equal package", "eq/a.go", "package eq\n\n" + x + do, "good", "same",
-			decls{"Do": goodF}, decls{"Do": from(m+"same", "F", "x")}},
+			decls{"Do": goodF}, decls{"Do": from(m+"same", "x.F")}},
 		{"control: same path, new name", "ctl/a.go", "package ctl\n\n" + x + do + "\nfunc Other() int { return 4 }\n", x, x + "import y \"" + m + "bad\"\n\nfunc New() int { return y.K }\n\n",
-			decls{"Do": goodF}, decls{"Do": goodF, "New": from(m+"bad", "K", "y")}},
+			decls{"Do": goodF}, decls{"Do": goodF, "New": from(m+"bad", "y.K")}},
 		{"pkg name is not the last element", "nb/a.go", "package nb\n\nimport (\n\t\"" + m + "nb/q/foo\"\n\t\"" + m + "nb/r/v2\"\n)\n\nfunc Do() int { return foo.F(2) }\n\nfunc Other() int { return qfoo.F(1) }\n", "nb/r/v2", "nb/r/v3",
-			decls{"Do": from(m+"nb/r/v2", "F", "foo"), "Other": from(m+"nb/q/foo", "F", "qfoo")}, decls{"Do": from(m+"nb/r/v3", "F", "foo"), "Other": from(m+"nb/q/foo", "F", "qfoo")}},
+			decls{"Do": from(m+"nb/r/v2", "foo.F"), "Other": from(m+"nb/q/foo", "qfoo.F")}, decls{"Do": from(m+"nb/r/v3", "foo.F"), "Other": from(m+"nb/q/foo", "qfoo.F")}},
 		{"same, in a test file", "nbt/a_test.go", "package nbt\n\nimport (\n\t\"testing\"\n\n\t\"" + m + "nb/q/foo\"\n\t\"" + m + "nb/r/v2\"\n)\n\nfunc TestIt(t *testing.T) { foo.F(2) }\n\nfunc TestOther(t *testing.T) { qfoo.F(1) }\n", "nb/r/v2", "nb/r/v3",
 			decls{"TestIt": testFoo("foo", "nb/r/v2"), "TestOther": testFoo("qfoo", "nb/q/foo")}, decls{"TestIt": testFoo("foo", "nb/r/v3"), "TestOther": testFoo("qfoo", "nb/q/foo")}},
 		{"type switch guard named as import", "tsw/a.go", "package tsw\n\n" + x + "func Sw(v any) int {\n\tswitch x := v.(type) {\n\tcase x.T:\n\t\treturn x.Val()\n\t}\n\treturn 0\n}\n", "good", "bad",
@@ -96,7 +96,7 @@ func TestBindingsOfTheSpike(t *testing.T) {
 			"func Rng() int {\n\tn := 0\n\tfor _, x := range []x.T{{N: 1}} {\n\t\tn += x.Val()\n\t}\n\treturn n\n}\n", "good", "bad",
 			shadowed(goodF, goodT), shadowed(badF, badT)},
 		{"new import edge, init order", "ord/a/a.go", "package a\n\nimport \"" + m + "ord/reg\"\n\nvar Snap = reg.Val\n", "import \"" + m + "ord/reg\"", "import (\n\t_ \"" + m + "ord/b\"\n\t\"" + m + "ord/reg\"\n)",
-			decls{"Snap": from(m+"ord/reg", "Val", "reg")}, decls{"Snap": from(m+"ord/reg", "Val", "reg")}},
+			decls{"Snap": from(m+"ord/reg", "reg.Val")}, decls{"Snap": from(m+"ord/reg", "reg.Val")}},
 		{"const feeds a var for its effect", "cs/a.go", "package cs\n\n" + x + "const k = x.K\n\nvar _ = set(k)\n\nfunc set(n int) bool { return true }\n", "good", "bad",
 			decls{"k": goodK}, decls{"k": badK}},
 		{"alias type, registered by a var", "rg/a.go", "package rg\n\n" + x + "type t = x.T\n\nvar _ = add(t{N: 2})\n\nfunc add(v any) bool { return true }\n", "good", "bad",
@@ -152,13 +152,13 @@ func TestBindingsOfTheSpike(t *testing.T) {
 }
 
 // Not from the spike: an import with a new name and the same path changes the
-// binding of its name, and keeps the binding of the name behind it.
+// name of the binding, as the code writes it, and keeps its path.
 func TestBindingsOfAnImportWithANewName(t *testing.T) {
 	src := "package a\n\nimport x \"m/good\"\n\nfunc Do() int { return x.F() }\n"
 	for name, file := range map[string]string{"x": src, "y": strings.ReplaceAll(src, "x", "y")} {
 		found, err := bindings(module(t, map[string]string{"go.mod": gomod, "good/good.go": good, "a/a.go": file}))
 
-		want := map[string]string{"Do": from("m/good", "F", name)}
+		want := map[string]string{"Do": from("m/good", name+".F")}
 		if got := texts(found)["a/a.go"]; err != nil || !reflect.DeepEqual(got, want) {
 			t.Errorf("import %s: got %v (%v), want %v", name, got, err, want)
 		}
@@ -174,7 +174,7 @@ func TestNoBindingOfAParameterNamedAsTheImport(t *testing.T) {
 		"a/a.go":       "package a\n\nimport x \"m/good\"\n\nfunc P(x int) int { return x }\n\nfunc Do() int { return x.F() }\n",
 	}))
 
-	want := map[string]string{"Do": from("m/good", "F", "x")}
+	want := map[string]string{"Do": from("m/good", "x.F")}
 	if got := texts(found)["a/a.go"]; err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}

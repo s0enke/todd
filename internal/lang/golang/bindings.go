@@ -1,8 +1,10 @@
 package golang
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
+	"errors"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -26,9 +28,12 @@ func (Go) BindingsCommand() *lang.Analysis {
 }
 
 // ParseBindings reads the answer of the helper. The helper prints nothing
-// when it has none, which is an error here.
+// when it has none, which is an error here, as null is.
 func (Go) ParseBindings(stdout []byte) (lang.Bindings, error) {
 	var found lang.Bindings
 	err := json.Unmarshal(stdout, &found)
+	if found == nil {
+		err = cmp.Or(err, errors.New("the bindings are null"))
+	}
 	return found, err
 }
