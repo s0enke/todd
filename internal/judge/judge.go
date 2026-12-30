@@ -15,6 +15,7 @@ type Verdict struct {
 	Cause   string `json:"cause"`
 	Reason  string `json:"reason,omitempty"`
 	After   string `json:"after,omitempty"` // an allow's test result after the edit: result or result/cause (#173)
+	Start   string `json:"start,omitempty"` // the result of the start that the check made, as After; "" if it made none (#1700)
 }
 
 func Allow(cause string) Verdict { return Verdict{Verdict: "allow", Cause: cause} }
@@ -22,11 +23,31 @@ func Allow(cause string) Verdict { return Verdict{Verdict: "allow", Cause: cause
 // Allowed is an allow whose tests ended in after.
 func Allowed(cause string, after State) Verdict {
 	v := Allow(cause)
-	v.After = after.Result.String()
-	if after.Cause != "" {
-		v.After += "/" + after.Cause
+	v.After = after.Word()
+	return v
+}
+
+// Word is the test result of s as the verdict says it: result or result/cause.
+func (s State) Word() string {
+	if s.Cause != "" {
+		return s.Result.String() + "/" + s.Cause
+	}
+	return s.Result.String()
+}
+
+// WithStart is v as the verdict of a check that made a start with the result
+// start ("": it made none).
+func (v Verdict) WithStart(start string) Verdict {
+	v.Start = start
+	if start != "" && v.Verdict == "deny" { // the hint of an allow says it with StartLine
+		v.Reason += "\n" + StartLine(start)
 	}
 	return v
+}
+
+// StartLine tells the agent that todd made a start, with its result.
+func StartLine(start string) string {
+	return "todd made a start: it had not seen the code on disk, so it ran the tests before it judged this edit. Result of the start: " + start + "."
 }
 
 func Denied(cause, reason string) Verdict {

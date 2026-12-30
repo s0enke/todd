@@ -24,13 +24,19 @@ type wiredMaps struct {
 }
 
 func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
-	shadow, problem := ShadowWith(w.vcs, q.Root, q.Files, VendorOf(w.l)...)
+	a, _ := MapOf(w.vcs, w.l, w.c, q)
+	return a
+}
+
+// MapOf is the answer of Maps(vcs, l, c) to q, with the tree that its run
+// read: a start saves the map of its own run (#1700).
+func MapOf(vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA, covcache.Tree) {
+	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
 	if problem != "" {
-		return testrun.MapA{Problem: problem}
+		return testrun.MapA{Problem: problem}, covcache.Tree{}
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	a, _ := mapIn(w.vcs, w.l, w.c, shadow, q)
-	return a
+	return mapIn(vcs, l, c, shadow, q)
 }
 
 // mapIn answers q in shadow, a copy of q's tree that no test ran in yet and

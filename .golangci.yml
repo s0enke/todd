@@ -32,9 +32,6 @@ linters:
         path: ^internal/base/lastgreenfile\.go$
         source: 'at, _ := cycle\.Rev\(rev\)\.File\(vcs, root, file\)'
       - linters: [gocritic]
-        path: ^internal/base/mapfile\.go$
-        source: 'now, _ := covcache\.Scan\(vcs, root, l\)'
-      - linters: [gocritic]
         path: ^internal/check/check\.go$
         source: '_ = copyIgnored\(vcs, l, root, dir\)' # #1995
       - linters: [gocritic]

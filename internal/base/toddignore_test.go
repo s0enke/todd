@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -36,7 +37,7 @@ func TestRecordWriteSkipsToddignored(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root, repo := vcstest.Committed(t, map[string]string{".toddignore": "notes/old.toy\n", "calc.toy": add, "notes/old.toy": sub})
 
-	moved(repo, toy.Toy{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
+	moved(repo, toy.Toy{}, runner.Config{}, root, "calc.toy", add, judge.Verdict{Verdict: "allow", After: lang.Green.String()}, true)
 
 	r, ok := Load(root)
 	if _, recorded := r.Files["notes/old.toy"]; !ok || recorded {

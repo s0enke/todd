@@ -51,6 +51,10 @@ type Config struct {
 	// tree of todd's first check (Q86, #560), not Base. An edit's check;
 	// checkpoints keep Base (#562).
 	T0 bool
+	// Read are the listed files of the root with their content, as an
+	// edit's check read them at its start (Q157): the check saves nothing
+	// of a tree with other files. Nil outside an edit's check.
+	Read map[string]string
 	// UnitTimeout is the test runner's own timeout for a run of units; 0
 	// = TestTimeout (#396).
 	UnitTimeout time.Duration

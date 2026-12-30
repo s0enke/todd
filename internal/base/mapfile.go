@@ -28,9 +28,10 @@ const mapFile = "last-green-map.json"
 // deps of that tree (Q66, #559). The nearest map may be of another tree;
 // Recorded does not check it, as a map not written would leave an older
 // one: a reader that judges a file by the map checks its version
-// (MapAgainst, covcache.Tree.Holds, #1331). It returns v.
+// (MapAgainst, covcache.Tree.Holds, #1331). Of a tree that is not the one
+// the check read (Same) it writes nothing. It returns v.
 func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
-	if !moved(vcs, l, root, file, content, v, true) {
+	if !moved(vcs, l, c, root, file, content, v, true) {
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
@@ -42,13 +43,14 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 }
 
 // TestEdited writes the record of root's tree, with file set to content,
-// after v, a test edit's verdict: an allowed green one moves the record
-// there while no production file differs from it (Next, Q86, #559). The
-// map beside the record stays: the latest map may be of another tree, and
-// an older map, of its own tree, only finds more stale units (and whole
-// packages for a test edit's helpers), never fewer. It returns v.
-func TestEdited(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Verdict) judge.Verdict {
-	moved(vcs, l, root, file, content, v, false)
+// after v, a test edit's verdict in a check with c: an allowed green one
+// moves the record there while no production file differs from it (Next,
+// Q86, #559). The map beside the record stays: the latest map may be of
+// another tree, and an older map, of its own tree, only finds more stale
+// units (and whole packages for a test edit's helpers), never fewer. Of a
+// tree that the check may not save (Same) it writes nothing. It returns v.
+func TestEdited(vcs vcs.VCS, l Classifier, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+	moved(vcs, l, c, root, file, content, v, false)
 	return v
 }
 
@@ -56,18 +58,8 @@ func TestEdited(vcs vcs.VCS, l Classifier, root, file, content string, v judge.V
 // test edit's verdict, and writes nothing (#1579). It asks Next alone: what
 // the record keeps from HEAD (atHead) does not decide a move (#1624).
 func TestEditMoves(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Verdict) bool {
-	_, _, moves := nextTree(vcs, l, root, file, content, v, false)
+	_, moves := nextOf(l, root, DiskFiles(vcs, l, root), file, content, v, false)
 	return moves
-}
-
-// nextTree is nextRecord before atHead, with the files of root's tree it
-// was taken from (path -> content): what TestEditMoves and moved share.
-func nextTree(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Verdict, judged bool) (Record, map[string]string, bool) {
-	files := onDisk(vcs, root, vendorOf(l)...)
-	files[filepath.ToSlash(filepath.Clean(file))] = content
-	r, _ := Load(root)
-	next, moves := Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
-	return next, files, moves
 }
 
 // LastGreenMapped writes, beside the record, the coverage map of root's
@@ -134,10 +126,10 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 // the map is the tree's.
 // A run with a problem or a failed unit leaves the step a test edit
 // (TestEdited), as does a step that is no allowed green end, which runs
-// nothing.
+// nothing. Of a tree that the check may not save (Same) it writes nothing.
 func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict, cov lang.CoverageMap, changed map[string]string) judge.Verdict {
 	if v.Verdict != "allow" || v.After != lang.Green.String() {
-		return TestEdited(vcs, l, root, file, content, v)
+		return TestEdited(vcs, l, c, root, file, content, v)
 	}
 	m, _ := Map(l, c, root)
 	var read []lang.Unit
@@ -148,15 +140,14 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	files := map[string]string{file: content}
 	q := testrun.MapQ{Root: root, Files: files, Also: read}
-	a := runner.Maps(vcs, l, c).Map(q)
+	a, now := runner.MapOf(vcs, l, c, q) // now: the tree of this run, with the edit
 	ran, problem := a.Ran, a.Problem
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
-		return TestEdited(vcs, l, root, file, content, v)
+		return TestEdited(vcs, l, c, root, file, content, v)
 	}
-	moved(vcs, l, root, file, content, v, true) // an allowed green judged step: it moves
-	now, _ := covcache.Scan(vcs, root, l)       // an unreadable file: missing, of no version the record has, so no removal moves this map
-	tests, _ := l.Tests([]byte(content))
-	now.Tests[filepath.ToSlash(filepath.Clean(file))] = covcache.TestFile{Tests: tests}
+	if !moved(vcs, l, c, root, file, content, v, true) { // an allowed green judged step: it moves, but of another tree than the one on disk (Q157)
+		return v
+	}
 	fresh := map[lang.UnitID]bool{}
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
@@ -198,25 +189,36 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 
 // moved writes the record of root's tree, with file set to content, if the
 // step of v (judged: its gate judged every production change since the
-// record) moves it, and says whether it did.
-func moved(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Verdict, judged bool) bool {
-	next, moves := nextRecord(vcs, l, root, file, content, v, judged)
-	if moves {
-		next.Base = vcs.UpstreamBase(root)
-		_ = Save(root, next) // not saved: the next check is a first run
+// record) moves it, and says whether it tried: also true if the write fails,
+// and the old record is then still there. The record is of the files
+// that the check with c read (c.Read; nil: those on disk), and it stays
+// unless the check may save that tree (Same, Q157). A record that moves
+// names HEAD's commit and keeps what HEAD does not have (atHead, #1624).
+func moved(vcs vcs.VCS, l Classifier, c runner.Config, root, file, content string, v judge.Verdict, judged bool) bool {
+	files := maps.Clone(c.Read)
+	if files == nil {
+		files = DiskFiles(vcs, l, root)
 	}
-	return moves
+	next, moves := nextOf(l, root, files, file, content, v, judged)
+	if !moves {
+		return false
+	}
+	next = atHead(vcs, root, next, files)
+	next.Base = vcs.UpstreamBase(root)
+	if !Same(vcs, l, c, root) { // asked last: the work above takes time too
+		return false
+	}
+	_ = Save(root, next) // not saved: the next check is a first run
+	return true
 }
 
-// nextRecord is the record of root's tree, with file set to content, after
-// the step of v, and whether that step moves it. A record that moves names
-// HEAD's commit and keeps what HEAD does not have (atHead, #1624).
-func nextRecord(vcs vcs.VCS, l Classifier, root, file, content string, v judge.Verdict, judged bool) (Record, bool) {
-	next, files, moves := nextTree(vcs, l, root, file, content, v, judged)
-	if moves {
-		next = atHead(vcs, root, next, files)
-	}
-	return next, moves
+// nextOf sets file to content in files, those of root's tree (path ->
+// content), and is the record of them after the step of v, and whether that
+// step moves it: what TestEditMoves and moved share.
+func nextOf(l Classifier, root string, files map[string]string, file, content string, v judge.Verdict, judged bool) (Record, bool) {
+	files[filepath.ToSlash(filepath.Clean(file))] = content
+	r, _ := Load(root)
+	return Next(l, r, files, Step{Allowed: v.Verdict == "allow", Green: v.After == lang.Green.String(), Judged: judged})
 }
 
 // onDisk are root's listed files with their content (path -> content).
@@ -241,7 +243,7 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 	defer func() { _ = os.RemoveAll(shadow) }()
 	stdout, exit, timedOut, err := c.List(shadow, l.DepsCommand())
 	d, perr := l.ParseDeps(stdout)
-	if err != nil || exit != 0 || timedOut || perr != nil {
+	if err != nil || exit != 0 || timedOut || perr != nil || !Same(vcs, l, c, root) { // the copy may be of another tree than the one read (Q157)
 		return nil, nil
 	}
 	t, ok := l.(lang.TestPackager)
