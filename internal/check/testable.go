@@ -19,10 +19,11 @@ import (
 // changed since the last green, and the base it judges them against (#2201,
 // Q158). A file that the project's tests cannot run once file is set to
 // content is left out. One that they could not run at the last green, and now
-// can, is all new: the base has no such file. A file joins the build only by
-// an edit outside its functions, so only such a file asks for the listing of
-// the last green. A problem if a tree can't be copied or its listing fails
-// (Q104).
+// can, is all new: the base has no such file. An edit of a file brings it into
+// the build only when it changes the file outside its functions, so only such
+// a file asks for the listing of the last green. A file that joins by the edit
+// of another file is not seen (#2244). A problem if a tree can't be copied or
+// its listing fails (Q104).
 func gated(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, since cycle.Base, files map[string]string) (map[string]string, cycle.Base, string) {
 	dir, problem := runner.ShadowWith(vcs, root, map[string]string{file: content}, runner.VendorOf(l)...)
 	if problem != "" {
