@@ -1,0 +1,49 @@
+# a and b register a name each when they initialize. The test of p asks only
+# whether the names are there, so the order that swaps breaks no test.
+base: pair
+files:
+  reg/reg.go: |
+    package reg
+
+    var Names []string
+  a/a.go: |
+    package a
+
+    import "example.com/pair/reg"
+
+    func init() { reg.Names = append(reg.Names, "a") }
+  b/b.go: |
+    package b
+
+    import "example.com/pair/reg"
+
+    func init() { reg.Names = append(reg.Names, "b") }
+  p/p.go: |
+    package p
+
+    import (
+    	_ "example.com/pair/a"
+    	_ "example.com/pair/b"
+    )
+  p/p_test.go: |
+    package p
+
+    import (
+    	"slices"
+    	"testing"
+
+    	"example.com/pair/reg"
+    )
+
+    func TestRegistered(t *testing.T) {
+    	if !slices.Contains(reg.Names, "a") || !slices.Contains(reg.Names, "b") {
+    		t.Fatalf("got %q, want a and b", reg.Names)
+    	}
+    }
+steps:
+  - file: p/p.go
+    old: "\t_ \"example.com/pair/b\"\n"
+    new: "\t_ \"example.com/pair/b\"\n\t_ \"example.com/pair/reg\"\n"
+  - file: a/a.go
+    old: "import \"example.com/pair/reg\"\n"
+    new: "import (\n\t_ \"example.com/pair/b\"\n\t\"example.com/pair/reg\"\n)\n"
