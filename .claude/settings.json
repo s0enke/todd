@@ -2,7 +2,8 @@
   "env": {
     "TODD_EXEC": "docker compose -p todd-shadow run --rm -T -e GOFLAGS=-tags=php php",
     "TODD_TEST_TIMEOUT": "15m",
-    "TODD_DEADLINE": "29m"
+    "TODD_DEADLINE": "29m",
+    "TODD_MUTANTS": "off"
   },
   "hooks": {
     "PreToolUse": [

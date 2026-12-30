@@ -14,7 +14,9 @@ a test fails on an assertion. Docs, config and test files are not gated.
    them identical). It sets
    `TODD_EXEC=docker compose -p todd-shadow run --rm -T -e GOFLAGS=-tags=php php`.
    So tests run in the compose `php` service (Go plus a pinned Codeception), with the
-   `php` build tag: the guard also runs the PHP corpus (#313). No plugin install:
+   `php` build tag: the guard also runs the PHP corpus (#313). It also sets
+   `TODD_MUTANTS=off`: the guard of this repo runs no mutant (Q163), and the CI
+   job `mutants` checks the changed production lines of a PR. No plugin install:
    hook changes apply on the next Claude start.
 
 ## Daily work
@@ -50,8 +52,9 @@ it from red to green. Three shapes need care:
 - Removing a feature: one edit that only deletes whole lines, then delete the
   tests that went red. Delete what only the feature used in that same edit.
   A leftover, such as an append to a variable nothing reads any more, keeps
-  a mutant that only the old tests detect, and todd denies deleting them as
-  test-weakened. If the leftover shares a line with code that stays (`var
+  a mutant that only the old tests detect. With mutants on, todd denies
+  deleting them as test-weakened. The guard of this repo runs no mutant, so
+  look for leftovers yourself. If the leftover shares a line with code that stays (`var
   tests, all []string`), first split it onto its own line in a refactor on
   green (#1236).
 
