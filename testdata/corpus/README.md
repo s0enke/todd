@@ -57,9 +57,10 @@ added helper is other. Each adapter's contract suite checks it with the
 adapter's own answer (lang.Additive; one without it skips the field). The
 take-back of a red test reads it (Q117), so a wrong nothing is a false
 allow and a wrong other a false block.
-Optional binding (#2228): whether a declaration of the step's file binds to
-other packages in the tree after the step than in the tree before it: changed
-or kept. It compares the declarations that have bindings in both trees. All
+Optional binding (#2228): whether a declaration of the step's file has other
+bindings in the tree after the step than in the tree before it: changed or
+kept. A binding is a name as the code writes it, with its package, so another
+name of the same package is changed too. It compares the declarations that have bindings in both trees. All
 changes of a bash step count, and those of a denied step too. If there is no
 declaration to compare, neither value fits. A declaration without bindings has
 no entry, so the check does not see its first or its last binding. Each
