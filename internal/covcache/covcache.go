@@ -360,7 +360,7 @@ func staleAnd(c Cache, now Tree, root string, standing func([]lang.Line) (map[la
 		}
 	}
 	for _, u := range relinked {
-		if u.Test != "" { // it ran the code of a relinked package, which itself is in whole
+		if !whole[u.Package] { // it ran the code of a relinked package, which itself is in whole
 			add(u, "by_link")
 		}
 	}

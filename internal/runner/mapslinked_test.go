@@ -64,7 +64,7 @@ func TestMapsListsWhatTheTreeLinks(t *testing.T) {
 		{"other links", works, []string{".", "side"}, nil, []string{"every", "whole"}},
 		{"no package graph", works, nil, lang.ErrNoPackageGraph, []string{"every"}},
 		{"a list that does not parse", works, nil, errors.New("no list"), []string{"every", "every"}},
-		{"a list that exits 1", []string{"false"}, []string{"."}, nil, []string{"every", "every"}},
+		{"a list that prints and exits 1", []string{"sh", "-c", "echo x; exit 1"}, []string{"."}, nil, []string{"every", "every"}},
 		{"a list that cannot start", []string{"/no/such/command"}, []string{"."}, nil, []string{"every", "every"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -43,9 +43,9 @@ func TestCoverageMapCache(t *testing.T) {
 			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, tc.files)
 
 			got := records(t, c.Metrics)
-			onlyListed := len(got) == 1 && fmt.Sprintf("%q", got[0]["argv"]) == fmt.Sprintf("%q", l.DepsCommand())
-			if onlyListed == tc.runs {
-				t.Errorf("log %v; want more than one package listing: %v", got, tc.runs)
+			listed := len(got) > 0 && fmt.Sprintf("%q", got[0]["argv"]) == fmt.Sprintf("%q", l.DepsCommand())
+			if !listed || len(got) > 1 != tc.runs {
+				t.Errorf("log %v; want the package listing first, and more after it: %v", got, tc.runs)
 			}
 			if (problem != "") != tc.problem || !tc.problem && len(m.Units) == 0 {
 				t.Errorf("map %v, problem %q; want a problem: %v", m.Units, problem, tc.problem)

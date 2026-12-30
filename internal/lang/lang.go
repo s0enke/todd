@@ -614,7 +614,8 @@ type Language interface {
 	// hand: only relative to the project's root in the same output.
 	DepsCommand() []string
 	// ParseDeps reads its stdout: each package of the project -> the
-	// packages its tests build with, itself included.
+	// packages its tests build with, itself included. A language without a
+	// package graph gives ErrNoPackageGraph (#2229).
 	ParseDeps(stdout []byte) (map[string][]string, error)
 	// PackagesOf reads DepsCommand's stdout: each of files, relative to the
 	// project root, that the project's tests can run -> its package, as a

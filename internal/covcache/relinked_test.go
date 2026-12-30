@@ -85,6 +85,9 @@ func TestStaleLinked(t *testing.T) {
 			n.Files["app/a_test.go"] = "2"
 			n.Tests["app/a_test.go"] = TestFile{NonTests: "n", Tests: map[string]string{"TestA": "a", "TestNew": "new"}}
 		}, more, []string{"m/cli:TestRunsApp", "m/app:"}, map[string]int{"by_link": 1, "whole_pkgs": 1}, false},
+		{"other links, and the package of the program's test runs whole", func(n *Tree) {
+			n.Files["cli/data.txt"] = "new"
+		}, more, []string{"m/app:", "m/cli:"}, map[string]int{"whole_pkgs": 2}, false},
 		{"no package graph", func(*Tree) {}, nil, []string{}, map[string]int{}, false},
 		{"another environment", func(n *Tree) { n.Environment = "go2" }, more, []string{}, nil, true},
 	} {
