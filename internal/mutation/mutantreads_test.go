@@ -399,7 +399,7 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 	seen := 0
 	for i, reads := range []map[string]*lang.Reads{first, second, second} {
 		made := []string{}
-		l := sparingReads{sparing{caught: map[int]string{3: "test_add", 6: "test_sub"}, cut: "never", runs: &made}, reads}
+		l := cannedReads{sparingReads{sparing{caught: map[int]string{3: "test_add", 6: "test_sub"}, cut: "never", runs: &made}, reads}}
 		ran := map[string][]int{"test_add": {2, 3}, "test_sub": {6}}
 		files := map[string]string{}
 		if i > 0 {
