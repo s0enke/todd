@@ -19,7 +19,7 @@ func TestStepHintMutantsOffOfATestingHelper(t *testing.T) {
 		{"from green", judge.Allowed("refactor", green).Unmutated(false), "todd allow · tests now: GREEN (mutants off: not checked if this edit weakens a test)"},
 		{"the end of a cycle", judge.Allowed("red", green).Unmutated(false), "todd allow · tests now: GREEN (the failing test passes: cycle closed; mutants off: not checked if this edit weakens a test)"},
 		{"mutants on, an added test", judge.AddedTests([]lang.Mutant{{}}), "todd allow · tests now: GREEN (test-added)"},
-		{"the end of a cycle, no reason",judge.Allowed("red", green), "todd allow · tests now: GREEN (the failing test passes: cycle closed)"},
+		{"the end of a cycle, no reason", judge.Allowed("red", green), "todd allow · tests now: GREEN (the failing test passes: cycle closed)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if got := stepHint(lang.Production, c.v); got != c.want {
