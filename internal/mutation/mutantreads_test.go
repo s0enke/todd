@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // recordsBut are the reads of the mutants of report, as l parses it: reads
@@ -385,7 +386,7 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 	t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 	// toy runs the tests from the root.
 	tests := strings.Replace(spareTests, "./calc.toy", "./calc/calc.toy", 1)
-	root := fixture.Committed(t, map[string]string{
+	root, repo := vcstest.Committed(t, map[string]string{
 		"calc/calc.toy": spareCalc, "calc/calc_test.toy": tests, "other/other.toy": "one() {\n\techo 1\n}\n",
 	})
 	c := runner.LoadConfig()
@@ -417,7 +418,7 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add", "sub"}}}
-		if _, problem := PassOneMappedBy(git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(repo, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 		all := answerLines(t, c.Metrics)
