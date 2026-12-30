@@ -51,8 +51,8 @@ func TestCheckpointWithoutAFileOfTheBaseNeverAllows(t *testing.T) {
 	} {
 		for _, staged := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/staged=%v", name, staged), func(t *testing.T) {
-				neverAllows(t, changes, staged, func(at int, asked *int, about *string) vcs.VCS {
-					return unreadAt{git.Adapter{}, at, asked, about}
+				neverAllowsInMemory(t, changes, staged, func(port vcs.VCS, at int, asked *int, about *string) vcs.VCS {
+					return unreadAt{port, at, asked, about}
 				})
 			})
 		}
