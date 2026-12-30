@@ -11,6 +11,11 @@ x-go: &go
   # A leak of process ids ends its own container: the Docker VM has about
   # 128,000 for all of them (#1853). Threads count too.
   pids_limit: 16384
+  # Temp files in memory: on the disk of the Docker VM, test runs that write
+  # there at the same time wait for each other (#2255). exec: Go runs its
+  # test binaries from /tmp, and a tmpfs is noexec by default.
+  tmpfs:
+    - /tmp:exec
   working_dir: /w
   volumes:
     - .:/w
