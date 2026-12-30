@@ -158,6 +158,30 @@ func TestBindingsOfTests(t *testing.T) {
 	}
 }
 
+// A package that ./... leaves out has bindings too when a test imports it: the
+// tests run its code (Q158).
+func TestBindingsOfAPackageBelowTestdata(t *testing.T) {
+	root := module(t, map[string]string{
+		"go.mod":                    gomod,
+		"good/good.go":              good,
+		"a/testdata/fake/fake.go":   "package fake\n\nimport x \"m/good\"\n\nfunc Fake() int { return x.F() }\n",
+		"a/testdata/unused/none.go": "package unused\n\nimport x \"m/good\"\n\nfunc None() int { return x.F() }\n",
+		"a/a_test.go":               "package a\n\nimport (\n\t\"testing\"\n\n\t\"m/a/testdata/fake\"\n)\n\nfunc TestA(t *testing.T) { fake.Fake() }\n",
+	})
+
+	found, err := bindings(root)
+
+	got := texts(found)
+	want := map[string]map[string]string{
+		"good/good.go":            {},
+		"a/testdata/fake/fake.go": {"Fake": from("m/good", "F", "x")},
+		"a/a_test.go":             {"TestA": "[{Fake m/a/testdata/fake} {T testing} {fake m/a/testdata/fake} {testing testing}]"},
+	}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v (%v), want %v", got, err, want)
+	}
+}
+
 // The helper answers under the GOFLAGS of todd's coverage map run: its own
 // load drops -cover, under which go fails to build a test main (#1634), and
 // keeps the other flags: the file of the kept -tags has bindings too.
@@ -220,6 +244,14 @@ func TestNoBindingsWithoutAPackageList(t *testing.T) {
 				t.Errorf("got %v, want an error", got)
 			}
 		})
+	}
+}
+
+// A module without a package gives an error too: go list exits with 0 there and
+// names no package.
+func TestNoBindingsWithoutAPackage(t *testing.T) {
+	if got, err := bindings(module(t, map[string]string{"go.mod": gomod})); err == nil {
+		t.Errorf("got %v, want an error", got)
 	}
 }
 

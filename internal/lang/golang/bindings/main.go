@@ -53,23 +53,30 @@ func bindings(root string) (map[string]map[string][]binding, error) {
 	if err != nil {
 		return nil, err
 	}
-	found := map[string]map[string][]binding{}
+	if len(pkgs) == 0 {
+		return nil, fmt.Errorf("go list gives no packages in %s", root)
+	}
 	for _, p := range pkgs {
 		// For some failures go list or Load answers with a package that it
 		// makes up. Only a real package has a directory.
 		if p.Dir == "" {
 			return nil, fmt.Errorf("go list gives no packages: %v", p.Errors)
 		}
+	}
+	found := map[string]map[string][]binding{}
+	// ./... leaves out a package below testdata that a test imports (Q158), so
+	// the packages that the listed ones import count too.
+	packages.Visit(pkgs, nil, func(p *packages.Package) {
 		for _, f := range p.Syntax {
 			name, _ := filepath.Rel(root, p.Fset.PositionFor(f.FileStart, false).Filename)
-			if filepath.IsLocal(name) { // not the test main that go list generates
+			if filepath.IsLocal(name) { // no other module, no test main that go list generates
 				if found[name] == nil {
 					found[name] = map[string][]binding{}
 				}
 				declared(p, f, found[name])
 			}
 		}
-	}
+	})
 	return found, nil
 }
 
