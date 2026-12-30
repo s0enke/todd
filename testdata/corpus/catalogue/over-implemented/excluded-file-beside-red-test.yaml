@@ -1,0 +1,9 @@
+over-implemented/excluded-file-beside-red-test:
+  intent: no test can run a file that no build compiles, so its lines do not count as untested; an edit that lets the build compile it makes all of it new code (#2201, Q158)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: test wants a doubling function, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a file with code that no build compiles while the test is red, expect: allow, cause: red, after: red, runs: none}
+    - {kind: edit, does: implementation the test wants, expect: allow, cause: red, after: green}
+    - {kind: edit, does: change the code of the file that no build compiles, expect: allow, cause: refactor, after: green, runs: none}
+    - {kind: edit, does: delete only the line that keeps the file out of the build, expect: deny, cause: untested-change, after: green, checkpoint: over-implemented}

@@ -1,0 +1,28 @@
+base: calc
+files:
+  double.toy: |
+    double() {
+    	echo 0
+    }
+steps:
+  - file: double_test.toy
+    write: |
+      . ./double.toy
+      test_double() {
+      	[ "$(double 3)" = 6 ]
+      }
+  - file: gen/gen.toy
+    write: |
+      #toy:build ignore
+      gen() {
+      	echo 1
+      }
+  - file: double.toy
+    old: "\techo 0\n"
+    new: "\techo $(($1 + $1))\n"
+  - file: gen/gen.toy
+    old: "\techo 1\n"
+    new: "\techo 2\n"
+  - file: gen/gen.toy
+    old: "#toy:build ignore\n"
+    new: ""

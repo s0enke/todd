@@ -59,14 +59,17 @@ func gate(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file strin
 // runs, and no mutant of it survives. green: the tests passed before, a
 // refactor.
 func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	since := base.For(vcs, l, root, c)
-	// Only the packages with changed lines are mutated (Q33, Q61), on those
-	// lines only in diff mode (Q76).
-	scope := cycle.ScopeOfFiles(vcs, l, root, since, files)
 	// The tests run with file set to content: a test edit's file is no
 	// production file (#1147).
 	tree := maps.Clone(files)
 	tree[file] = content
+	files, since, problem := gated(vcs, l, c, root, file, content, base.For(vcs, l, root, c), files)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	// Only the packages with changed lines are mutated (Q33, Q61), on those
+	// lines only in diff mode (Q76).
+	scope := cycle.ScopeOfFiles(vcs, l, root, since, files)
 	// A changed statement no test runs needs no mutant to tell (#260); an
 	// embedded file may run as a copy coverage cannot see.
 	cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, tree)

@@ -1,0 +1,13 @@
+base: calc
+files:
+  gen/gen.go: |
+    //go:build ignore
+
+    package gen
+
+    func Gen() int { return 1 }
+steps:
+  - file: gen/doc.go
+    write: |
+      // Package gen writes the tables.
+      package gen
