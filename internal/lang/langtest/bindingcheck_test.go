@@ -2,6 +2,7 @@ package langtest
 
 import (
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -18,11 +19,16 @@ type binder struct {
 	argv  []string
 }
 
+var errNoAnswer = errors.New("no answer")
+
 func (b binder) BindingsCommand() *lang.Analysis {
 	return &lang.Analysis{Files: b.files, Argv: b.argv}
 }
 
 func (binder) ParseBindings(stdout []byte) (found lang.Bindings, err error) {
+	if len(stdout) == 0 {
+		return nil, errNoAnswer
+	}
 	err = json.Unmarshal(stdout, &found)
 	return found, err
 }
@@ -34,6 +40,7 @@ func (binder) ParseBindings(stdout []byte) (found lang.Bindings, err error) {
 func TestCheckBinding(t *testing.T) {
 	const do, old, other = `"Do":[{"Name":"x.F","Path":"good"}]`, `"Old":[{"Name":"x.K","Path":"good"}]`, `"Other":[{"Name":"x.F","Path":"mid"}]`
 	const inCalc = `{"calc.json":{"Do":[{"Name":"x.F","Path":`
+	const inMore = `"more.json":{"Do":[{"Name":"x.F","Path":`
 	toBad := corpus.Change{File: "calc.json", Old: inCalc + `"good"`, New: inCalc + `"bad"`}
 	toMid := corpus.Change{File: "calc.json", Old: inCalc + `"good"`, New: inCalc + `"mid"`}
 	added := corpus.Change{File: "calc.json", Old: old, New: old + "," + other}
@@ -41,7 +48,7 @@ func TestCheckBinding(t *testing.T) {
 	bash := added
 	bash.More = &toBad
 	replaced := corpus.Change{File: "calc.json", Old: do + "," + old, New: other}
-	elsewhere := corpus.Change{File: "calc.json", Old: `"more.json":{` + do, New: `"more.json":{` + other}
+	elsewhere := corpus.Change{File: "calc.json", Old: inMore + `"good"`, New: inMore + `"mid"`}
 	asks := binder{files: map[string][]byte{"ask/ask.sh": []byte(`cat "$ASKED"`)}, argv: []string{"sh", "ask/ask.sh"}}
 	runs := func(script string) binder { return binder{argv: []string{"sh", "-c", script}} }
 	for _, tc := range []struct {
@@ -65,8 +72,8 @@ func TestCheckBinding(t *testing.T) {
 		{"the files of the command can't be written", binder{files: map[string][]byte{"calc.json/ask.sh": nil}, argv: []string{"cat", "calc.json"}}, nil, added, "kept", "s/step2: binding: the tree: "},
 		{"the command fails after output", runs("cat calc.json; exit 1"), nil, added, "kept", "s/step2: binding: the command: exit 1"},
 		{"the command can't start", binder{argv: []string{"./no-such-program"}}, nil, added, "kept", "s/step2: binding: the command: "},
-		{"no answer for the tree before", runs(`grep -q Other calc.json && cat calc.json || true`), nil, added, "kept", "s/step2: binding: unexpected end of JSON input"},
-		{"no answer for the tree after", runs(`grep -q Other calc.json || cat calc.json`), nil, added, "kept", "s/step2: binding: unexpected end of JSON input"},
+		{"no answer for the tree before", runs(`grep -q Other calc.json && cat calc.json || true`), nil, added, "kept", "s/step2: binding: " + errNoAnswer.Error()},
+		{"no answer for the tree after", runs(`grep -q Other calc.json || cat calc.json`), nil, added, "kept", "s/step2: binding: " + errNoAnswer.Error()},
 		{"an adapter without the fact", toy.Toy{}, nil, added, "changed", ""},
 		{"no field", runs("exit 1"), nil, added, "", ""},
 	} {

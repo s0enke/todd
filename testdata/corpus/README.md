@@ -57,6 +57,14 @@ added helper is other. Each adapter's contract suite checks it with the
 adapter's own answer (lang.Additive; one without it skips the field). The
 take-back of a red test reads it (Q117), so a wrong nothing is a false
 allow and a wrong other a false block.
+Optional binding (#2228): whether a declaration of the step's file binds to
+other packages in the tree after the step than in the tree before it: changed
+or kept. It compares the declarations that have bindings in both trees. All
+changes of a bash step count, and those of a denied step too. If there is no
+declaration to compare, neither value fits. A declaration without bindings has
+no entry, so the check does not see its first or its last binding. Each
+adapter's contract suite checks it with the adapter's own answer (lang.Binder;
+one without it skips the field). No code of the core reads the fact yet.
 Optional caught (#2133): whether a mutation report names the test that
 caught each caught mutant. The report is that of the package with the file
 of the step. It is made in the tree after the step, against all tests of the

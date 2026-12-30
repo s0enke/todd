@@ -8,6 +8,7 @@ import (
 // A vendored file has an entry as the files of the module have one: the tests
 // can run its code. The standard library, which it imports, has none.
 func TestBindingsOfAVendoredPackage(t *testing.T) {
+	t.Setenv("GOFLAGS", "-mod=vendor")
 	found, err := bindings(module(t, map[string]string{
 		"go.mod":                        gomod + "\nrequire example.com/dep v1.0.0\n",
 		"vendor/modules.txt":            "# example.com/dep v1.0.0\n## explicit; go 1.24\nexample.com/dep\n",

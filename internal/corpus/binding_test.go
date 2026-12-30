@@ -3,39 +3,44 @@ package corpus
 import (
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 )
 
-// A step may state whether it changes the bindings of the code of its file
-// (#2228): changed or kept. Any other value is an error, so a typo never
-// passes as a check that checks nothing; without the field there is none.
+// A binding fact is changed or kept (#2228).
+func TestBindingValues(t *testing.T) {
+	for _, want := range []Binding{"changed", "kept"} {
+		var got Binding
+		if err := yaml.Unmarshal([]byte(want), &got); err != nil || got != want {
+			t.Errorf("got %q (%v), want %q", got, err, want)
+		}
+	}
+}
+
+// Any other value is an error, so a typo never passes as a check that checks
+// nothing (#2228).
+func TestBindingTypo(t *testing.T) {
+	var got Binding
+
+	err := yaml.Unmarshal([]byte("keptt"), &got)
+
+	if want := `line 1: binding: "keptt", want changed or kept`; err == nil || !strings.Contains(err.Error(), want) {
+		t.Errorf("got %q (%v), want an error with %s", got, err, want)
+	}
+}
+
+// The field binding of a step in the catalogue reaches the step; a step
+// without it has no fact to check (#2228).
 func TestCatalogueBinding(t *testing.T) {
-	step := "a:\n  intent: one\n  steps:\n    - {kind: edit, expect: allow, cause: red, after: green%s}\n"
-	for _, c := range []struct {
-		name, field, want, err string
-	}{
-		{"changed", ", binding: changed", "changed", ""},
-		{"kept", ", binding: kept", "kept", ""},
-		{"none", "", "", ""},
-		{"a typo", ", binding: keptt", "", `line 4: binding: "keptt", want changed or kept`},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			dir := t.TempDir()
-			put(t, dir, map[string]string{"catalogue.yaml": strings.Replace(step, "%s", c.field, 1)})
+	dir := t.TempDir()
+	put(t, dir, map[string]string{"catalogue.yaml": "a:\n  steps:\n    - {kind: edit, binding: kept}\n    - {kind: edit}\n"})
 
-			catalogue, _, err := Catalogue(dir)
+	catalogue, _, err := Catalogue(dir)
 
-			if c.err != "" {
-				if err == nil || !strings.Contains(err.Error(), c.err) {
-					t.Errorf("err %v, want one naming %s", err, c.err)
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("err %v, want binding %q", err, c.want)
-			}
-			if got := string(catalogue["a"].Steps[0].Binding); got != c.want {
-				t.Errorf("binding %q, want %q", got, c.want)
-			}
-		})
+	if err != nil || len(catalogue["a"].Steps) != 2 {
+		t.Fatalf("got %+v (%v), want two steps", catalogue, err)
+	}
+	if steps := catalogue["a"].Steps; steps[0].Binding != "kept" || steps[1].Binding != "" {
+		t.Errorf("got %q and %q, want kept and none", steps[0].Binding, steps[1].Binding)
 	}
 }
