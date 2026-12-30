@@ -106,9 +106,15 @@ func TestStaleBindings(t *testing.T) {
 		}, []string{}, false},
 		{"another binding of a test", nil, func(n *Tree) {
 			n.Files["a/a_test.go"] = "2"
-			n.Tests["a/a_test.go"] = boundTests("m/bad")
 			n.Bindings["a/a_test.go"]["TestDo"] = []lang.Binding{{Name: "y.Check", Path: "m/bad"}}
 		}, []string{"m/a:TestDo"}, false},
+		{"a blank import of a test file that links another package, equal bindings", nil, func(n *Tree) {
+			n.Files["a/a_test.go"] = "2"
+			f := boundTests("m/good")
+			f.NonTests = "imports m/good and m/hook"
+			f.Decls = append(f.Decls, lang.Decl{Kind: "import", Source: `_ "m/hook"`, Import: "m/hook"})
+			n.Tests["a/a_test.go"] = f
+		}, []string{"m/a:"}, false},
 		{"another binding of a test's helper", nil, func(n *Tree) {
 			n.Files["a/a_test.go"] = "2"
 			n.Tests["a/a_test.go"] = boundTests("m/bad")

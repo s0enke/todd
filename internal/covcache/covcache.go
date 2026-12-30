@@ -455,13 +455,14 @@ func addWhole(now Tree, whole map[string]bool, c Cache, add func(u lang.Unit, ca
 func unseenLines(c Cache, now Tree, root string) []lang.Line {
 	var lines []lang.Line
 	for _, p := range c.Map.Unseen {
-		if now.Files[p] != c.Tree.Files[p] {
+		bound := len(rebound(c.Tree, now, p)) > 0 // every line then, also with the same content (#2231)
+		if bound || now.Files[p] != c.Tree.Files[p] {
 			src, _ := os.ReadFile(filepath.Join(root, p)) // Scan just read it; a gone file has no lines
 			in := unseenChanged(c.Tree, now, p)
 			n := 0
 			for range strings.Lines(string(src)) {
 				n++
-				if in(n) {
+				if bound || in(n) {
 					lines = append(lines, lang.Line{File: p, Line: n})
 				}
 			}
@@ -614,7 +615,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 		is, ok2 := now.Shapes[p]
 		// asked of an unchanged file too: a name of a dot import may come from
 		// another package now (#2231)
-		if ok && ok2 {
+		if ok || ok2 {
 			changed = bindingChanges(c, p, now, dirs, changed)
 		} else {
 			testBindingChanges(c, p, now, tests, whole)
@@ -656,7 +657,26 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			changed = shapeChanges(c, p, now, was, is, dirs, whole, consts, types, changed)
 		}
 	}
+	for p := range paths { // after the loop: shapeChanges sets the lines of a dir
+		reboundLines(c, now, p, consts, types)
+	}
 	return whole, dirs, changed, tests, consts, types, false
+}
+
+// reboundLines adds the lines, in now, of the consts and the types of the
+// file p whose bindings changed (#2231): the units covering them re-run
+// (Q115).
+func reboundLines(c Cache, now Tree, p string, consts, types map[string][]lang.Line) {
+	for _, d := range rebound(c.Tree, now, p) {
+		for _, decl := range now.declsOf(d.now, d.key) {
+			if lines, ok := map[string]map[string][]lang.Line{"const": consts, "type": types}[decl.Kind]; ok {
+				dir := path.Dir(d.now)
+				for n := decl.Lines[0]; n <= decl.Lines[1]; n++ {
+					lines[dir] = append(lines[dir], lang.Line{File: d.now, Line: n})
+				}
+			}
+		}
+	}
 }
 
 // preLayout says whether a function of was has no Layout where the same
@@ -684,7 +704,7 @@ func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld 
 	wt, ok := c.Tree.Tests[p]
 	nt, parsed := now.Tests[p]
 	wd, nd := wt.Decls, nt.Decls
-	if knownBindings(c.Tree, now, p) || maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports act through its bindings (#2231), or link nothing new (#731)
+	if maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports link nothing new (#731): they act through its bindings (#2231)
 		wd, nd = withoutImports(wd), withoutImports(nd)
 	}
 	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
