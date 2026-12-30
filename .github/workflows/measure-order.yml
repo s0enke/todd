@@ -4,6 +4,8 @@ name: measure-order
 on:
   push:
     branches: [2233-the-start-says-red-when-a-new-import-changes-the-order-of-initialization]
+permissions:
+  contents: read
 jobs:
   measure:
     runs-on: ubuntu-latest
@@ -20,13 +22,14 @@ jobs:
             echo "test packages: $(wc -w <<< "$pkgs")"
             ms() { date +%s%3N; }
             all() {
-              begin=$(ms); failed=0; slowest=0
+              begin=$(ms); failed=0; slowest=0; builds=0
               for p in $pkgs; do
                 one=$(ms)
+                builds=$((builds+1))
                 go run -trimpath ./.todd-initorder/main.go -- "$p" > /tmp/order || { echo "no order: $p"; failed=$((failed+1)); }
                 took=$(($(ms)-one)); if [ $took -gt $slowest ]; then slowest=$took; fi
               done
-              echo "RESULT $1: $(($(ms)-begin)) ms, slowest package $slowest ms, no order $failed"
+              echo "RESULT $1: $(($(ms)-begin)) ms, builds $builds, slowest package $slowest ms, no order $failed"
             }
             export GOCACHE=/tmp/cold
             all "cold cache"
