@@ -44,9 +44,9 @@ func TestBindingsCommand(t *testing.T) {
 // ParseBindings reads the answer of the helper: by file and declaration, the
 // names and the packages that they come from. No output is an error.
 func TestParseBindings(t *testing.T) {
-	want := lang.Bindings{"a.go": {"Do": {{Name: "F", Path: "m/good"}, {Name: "x", Path: "m/good"}}}, "good/good.go": {}}
+	want := lang.Bindings{"a.go": {"Do": {{Name: "x.F", Path: "m/good"}, {Name: "x.K", Path: "m/good"}}}, "good/good.go": {}}
 
-	got, err := Go{}.ParseBindings([]byte(`{"a.go":{"Do":[{"Name":"F","Path":"m/good"},{"Name":"x","Path":"m/good"}]},"good/good.go":{}}` + "\n"))
+	got, err := Go{}.ParseBindings([]byte(`{"a.go":{"Do":[{"Name":"x.F","Path":"m/good"},{"Name":"x.K","Path":"m/good"}]},"good/good.go":{}}` + "\n"))
 
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)

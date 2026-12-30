@@ -80,10 +80,10 @@ func Rows(language string, ids []string) ([]Row, error) {
 // with Want: equal, or alike by Same when it is set. Then it checks the
 // row's Mutants, if any (checkMutants), its reach and built facts
 // (checkListing), its calls fact (checkCalls), its runs fact (checkRuns), its
-// layout fact (checkLayout), its changed fact (checkChanged), its beside fact (checkBeside) and its
-// caught fact (checkCaught). Those facts are about
-// the tree after the step, a denied step's too (layout, changed and beside:
-// against the tree before it); after keeps its meaning, the tree as the catalogue leaves
+// layout fact (checkLayout), its changed fact (checkChanged), its beside fact (checkBeside), its
+// binding fact (checkBinding) and its caught fact (checkCaught). Those facts are about
+// the tree after the step, a denied step's too (layout, changed, beside and
+// binding: against the tree before it); after keeps its meaning, the tree as the catalogue leaves
 // it, which a denied step does not change. Last, its package fact
 // (checkPackage), in that tree.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
@@ -122,6 +122,9 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 		return err
 	}
 	if err := r.checkBeside(l, dir); err != nil {
+		return err
+	}
+	if err := r.checkBinding(l, dir, env); err != nil {
 		return err
 	}
 	if err := r.checkCaught(l, dir, env); err != nil {

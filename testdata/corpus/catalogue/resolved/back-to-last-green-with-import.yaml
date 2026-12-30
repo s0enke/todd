@@ -8,4 +8,4 @@ resolved/back-to-last-green-with-import:
     - {kind: edit, does: add a test that calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: edit, does: stub returns a literal, expect: allow, cause: amber, after: red}
     - {kind: edit, does: real implementation, expect: allow, cause: red, after: red}
-    - {kind: edit, does: take the wrong test and its import back, expect: allow, cause: red, after: green, beside: nothing}
+    - {kind: edit, does: take the wrong test and its import back, expect: allow, cause: red, after: green, beside: nothing, binding: kept}
