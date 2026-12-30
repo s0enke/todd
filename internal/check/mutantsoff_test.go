@@ -25,6 +25,7 @@ const (
 func mutantsConfig(t *testing.T, mutants string) runner.Config {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	return runner.ConfigFrom([]string{
 		"TODD_TEST_TIMEOUT=60s",
 		"TODD_METRICS=" + filepath.Join(t.TempDir(), "metrics.jsonl"),
@@ -32,15 +33,23 @@ func mutantsConfig(t *testing.T, mutants string) runner.Config {
 	})
 }
 
-// mutantRuns says whether the metrics of c have a run of toy's mutation tool
-// or a mutant run of pass two.
+// mutantRuns says whether the metrics of c have a run of pass one or a
+// mutant run of pass two.
 func mutantRuns(t *testing.T, c runner.Config) bool {
 	t.Helper()
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return strings.Contains(string(b), ".todd-toy-mutation") || strings.Contains(string(b), `"pass 2 mutant"`)
+	ran := false
+	for line := range strings.Lines(string(b)) {
+		var rec struct{ Msg string }
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			t.Fatal(err)
+		}
+		ran = ran || rec.Msg == "pass 1 run" || rec.Msg == "pass 2 mutant"
+	}
+	return ran
 }
 
 // With TODD_MUTANTS=off a production edit runs no mutant (#2260): the tests
