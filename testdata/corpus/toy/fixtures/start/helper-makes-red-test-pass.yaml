@@ -1,0 +1,17 @@
+base: calc
+files:
+  fake/fake.toy: |
+    #toy:testing
+    fake_sum() {
+    	echo 0
+    }
+steps:
+  - file: fake/fake_test.toy
+    write: |
+      . ./fake/fake.toy
+      test_fake_sum() {
+      	[ "$(fake_sum 2 3)" = 5 ] || { echo "want 5"; return 1; }
+      }
+  - file: fake/fake.toy
+    old: "\techo 0\n"
+    new: "\techo $(($1 + $2))\n"

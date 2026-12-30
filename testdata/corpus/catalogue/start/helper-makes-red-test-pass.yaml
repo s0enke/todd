@@ -1,0 +1,7 @@
+start/helper-makes-red-test-pass:
+  intent: with a stale record, a new red test in a testing helper package and then the helper edit that makes it pass; after the start only the test is new, so the helper edit is a refactor (the case of 2026-12-25, #1642, #1700)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: new test file in the helper package that fails on a stub, expect: allow, cause: red, after: red, start: yes}
+    - {kind: edit, does: implement the stub in the helper, expect: allow, cause: refactor, after: green, start: no}

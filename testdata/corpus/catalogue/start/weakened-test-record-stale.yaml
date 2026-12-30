@@ -1,0 +1,8 @@
+start/weakened-test-record-stale:
+  intent: after a start, a passing test is protected as on a record of the tree; a deny keeps the seen tree, so todd makes no second start for the way out (#1700)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: gut a passing test, expect: deny, cause: test-weakened, after: green, start: yes}
+    - {kind: edit, does: delete a passing test, expect: deny, cause: test-weakened, after: green, start: no}
+    - {kind: edit, does: change the test and keep its check, expect: allow, cause: refactor, after: green, start: no}

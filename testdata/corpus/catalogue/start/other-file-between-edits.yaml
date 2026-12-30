@@ -1,0 +1,8 @@
+start/other-file-between-edits:
+  intent: a file that is not code is no part of the seen tree, so an edit of it brings no start, and the next code edit brings none (#1700)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: change a test and keep its check, expect: allow, cause: refactor, after: green, start: yes}
+    - {kind: edit, does: change a file that is not code, expect: allow, cause: other, after: green, says: none, start: no}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: no}
