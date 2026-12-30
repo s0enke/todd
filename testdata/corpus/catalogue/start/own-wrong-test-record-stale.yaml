@@ -4,4 +4,4 @@ start/own-wrong-test-record-stale:
   record: stale
   steps:
     - {kind: edit, does: add a test that expects the wrong value, expect: allow, cause: red, after: red}
-    - {kind: edit, does: correct the test's expected value, expect: allow, cause: refactor, after: green, pending: "#1700"} # deny test-passes until todd makes a start
+    - {kind: edit, does: correct the test's expected value, expect: allow, cause: refactor, after: green}

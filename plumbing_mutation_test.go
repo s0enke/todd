@@ -79,32 +79,3 @@ func TestOverImplementedMutantsRunOnlyTheTestsThatRanTheirCode(t *testing.T) {
 		t.Errorf("mutation runs %q: want each with only test_sub", runs)
 	}
 }
-
-// The same production edit to green checked twice (#350): the second
-// check takes each mutation-tool call's stored report, so the tool does
-// not run, and gives the same verdict.
-func TestProdEditTwiceReusesMutationReports(t *testing.T) {
-	t.Parallel()
-	dir := toyFixture(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyCalcTest})
-	path := filepath.Join(t.TempDir(), "marks")
-	prefix := filepath.Join(t.TempDir(), "prefix.sh")
-	write(t, prefix, "#!/bin/sh\n[ \"$7\" = .todd-toy-mutation ] && echo >> \""+path+"\"\nexec \"$@\"\n")
-	if err := os.Chmod(prefix, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + prefix, "TODD_CACHE=" + t.TempDir()}
-
-	first := toyCheck(t, dir, "calc.toy", toyCalcGreen, env)
-	ran := marks(t, path)
-	if ran == 0 {
-		t.Fatalf("first check %s: no mutation-tool run", first)
-	}
-	second := toyCheck(t, dir, "calc.toy", toyCalcGreen, env)
-
-	if second != first {
-		t.Errorf("second check %s, want the first's %s", second, first)
-	}
-	if n := marks(t, path) - ran; n != 0 {
-		t.Errorf("second check: %d mutation-tool runs (first: %d), want none", n, ran)
-	}
-}

@@ -147,15 +147,16 @@ func TestCorpusIntegrity(t *testing.T) {
 // skipped: there a checkpoint denies the red itself, unless the step is
 // the over-implemented one that turns it green. A commit step gets no
 // verdict, so none is judged; the replay commits as the step does, and
-// later steps are judged against the HEAD it made (#1640).
+// later steps are judged against the HEAD it made (#1640). An allowed step
+// with a checkpoint cause is replayed too: the checkpoint denies its tree
+// (#1700).
 func TestCheckpointCorpus(t *testing.T) {
 	catalogue, _ := readCatalogue(t)
 	l := toy.Toy{}
 	for _, id := range toyScenarios(t) {
 		sc := catalogue[id]
 		for i, step := range sc.Steps {
-			if step.Expect != "deny" || step.Pending != "" || !slices.Contains(corpus.CheckpointCauses, step.Cause) ||
-				step.Cause != "over-implemented" && step.After != "green" {
+			if !step.Replayed() {
 				continue
 			}
 			want := step.Cause
@@ -194,13 +195,12 @@ func TestCheckpointCorpus(t *testing.T) {
 	}
 }
 
+// allowedToGreen says whether the edit check and the checkpoint allow each
+// step of sc, and it ends green.
 func allowedToGreen(sc corpus.Scenario) bool {
-	for _, step := range sc.Steps {
-		if step.Expect != "allow" || step.Pending != "" {
-			return false
-		}
-	}
-	return sc.Steps[len(sc.Steps)-1].After == "green"
+	return !slices.ContainsFunc(sc.Steps, func(step corpus.Step) bool {
+		return step.Expect != "allow" || step.Pending != "" || step.Checkpoint != ""
+	}) && sc.Steps[len(sc.Steps)-1].After == "green"
 }
 
 // replay writes the first n steps into dir, following the catalogue's

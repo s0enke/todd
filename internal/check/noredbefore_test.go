@@ -51,7 +51,8 @@ func (zeroTests) Parse([]byte) (lang.Result, string) { return lang.Amber, "zero-
 
 // A production edit on a tree whose tests find none is denied at once
 // (Q60): nothing runs after the runs of the tree before it. The tree is
-// dirty, so there is no map of HEAD to build.
+// dirty, so there is no map of HEAD to build. The rule belongs to the
+// judgement of the edit, below the start (#1700).
 func TestCheckEditNoRedBeforeRunsNothingMore(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	add := "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n"
@@ -67,7 +68,7 @@ func TestCheckEditNoRedBeforeRunsNothingMore(t *testing.T) {
 	state, _ := result.BeforeOf(git.Adapter{}, l, c, root, nil)
 	before := runs()
 
-	got := checkEdit(git.Adapter{}, l, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n")
+	got := judgeCode(git.Adapter{}, l, c, root, "calc.go", add+"\nfunc Sub(a, b int) int { return a - b }\n", lang.Production)
 
 	if got.Verdict != "deny" || got.Cause != "amber/zero-tests" || state.Cause != "zero-tests" || runs() != before {
 		t.Errorf("got %+v after its runs, want deny amber/zero-tests after the %d runs of the tree before", got, before)

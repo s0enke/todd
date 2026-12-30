@@ -29,6 +29,7 @@ func TestTestPassesNamesTheWayBackToHead(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), calc+"sub() {\n\techo $(($1 - $2))\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(green, "= 5", "= 9", 1))
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 

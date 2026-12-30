@@ -71,7 +71,9 @@ type Step struct {
 	Start *bool
 	// Checkpoint is a deny step's cause from the checkpoint (check-tree
 	// against HEAD) where it differs from Cause (#1575): one of
-	// CheckpointCauses. Empty: the checkpoint gives Cause.
+	// CheckpointCauses. On an allowed step it is test-passes: the checkpoint
+	// denies the tree that the edit check allows (#1700). Empty: the
+	// checkpoint gives Cause.
 	Checkpoint string
 }
 
@@ -299,15 +301,20 @@ func (sc Scenario) validate(id string) error {
 		if (s.Kind == "commit" || s.Kind == "outside") && (s.Expect+s.Cause+s.After != "" || s.Start != nil) {
 			return fmt.Errorf("%s: step %d: %s: want no expect, cause, after or start, it gets no verdict", id, i+1, s.Kind)
 		}
-		if s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || !slices.Contains(CheckpointCauses, s.Checkpoint)) {
-			return fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v", id, i+1, s.Checkpoint, CheckpointCauses)
+		if s.Checkpoint != "" && (!s.Replayed() || s.Checkpoint == s.Cause || s.Expect == "deny" && !slices.Contains(CheckpointCauses, s.Checkpoint)) {
+			return fmt.Errorf("%s: step %d: checkpoint %q: want a deny step's checkpoint cause other than its cause, one of %v, or test-passes on an allowed step that ends green", id, i+1, s.Checkpoint, CheckpointCauses)
 		}
 	}
 	return nil
 }
 
-// Replayed says whether the checkpoint replays the step (#276).
+// Replayed says whether the checkpoint replays the step (#276): a deny step
+// of a checkpoint cause, or an allowed step that the checkpoint denies with
+// test-passes, as it knows no start (#1700).
 func (s Step) Replayed() bool {
+	if s.Expect == "allow" {
+		return s.Checkpoint == "test-passes" && s.Pending == "" && s.After == "green"
+	}
 	return s.Expect == "deny" && s.Pending == "" && slices.Contains(CheckpointCauses, s.Cause) &&
 		(s.Cause == "over-implemented" || s.After == "green")
 }

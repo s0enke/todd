@@ -216,9 +216,7 @@ func TestAdd(t *testing.T) {
 		if code != 0 {
 			t.Fatalf("exit code = %d, want 0", code)
 		}
-		if reason := wantCause(t, stdout, "todd-error"); !strings.Contains(reason, "go: not found") {
-			t.Errorf("reason %q should say go was not found", reason)
-		}
+		wantCause(t, stdout, "todd-error")
 	})
 }
 

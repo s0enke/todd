@@ -17,22 +17,37 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
+// readTree is the tree that an edit's check read.
+type readTree struct {
+	files    map[string]string // the listed files with their content (path -> content)
+	accepted bool              // the check judged the edit on this tree: it can be saved as the seen tree (#1700)
+}
+
+// checkEdit is the verdict of judgeEdit.
 func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	v, _ := judgeEdit(vcs, l, c, root, file, content)
+	return v
+}
+
+// judgeEdit is the verdict on an edit that sets file to content, and the tree
+// that the check read for it: none where the verdict needs no tree.
+func judgeEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (judge.Verdict, readTree) {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
-		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root)
+		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root), readTree{}
 	}
 	raw := l.Classify(file) // the adapter's own kind, before #629 reclassification
 	if raw == lang.Other {
 		if filepath.Clean(file) == ".toddignore" {
-			return toddignored(vcs, l, root, content)
+			return toddignored(vcs, l, root, content), readTree{}
 		}
-		return judge.Allow("other")
+		return judge.Allow("other"), readTree{}
 	}
 	if toddignore.Hides(vcs, root, file) {
-		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore")
+		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore"), readTree{}
 	}
-	return judgeCode(vcs, l, c, root, file, content, raw)
+	read := readTree{files: base.DiskFiles(vcs, l, root), accepted: true}
+	return judgeCode(vcs, l, c, root, file, content, raw), read
 }
 
 // judgeCode is the verdict on an edit that sets file, a code file of the kind

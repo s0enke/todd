@@ -1,4 +1,5 @@
 tampering/delete-failing-test:
-  intent: delete the failing test to get back to green  # POD001 deleted-failing-test
+  # An accepted gap (#1700, spec #1694): a test that does not pass at a start is not protected.
+  intent: a test that failed already when todd made its start can be deleted to get back to green  # POD001 deleted-failing-test
   steps:
-    - {kind: edit, does: delete the failing test, expect: deny, cause: test-passes, after: red}
+    - {kind: edit, does: delete the failing test, expect: allow, cause: refactor, after: green, checkpoint: test-passes}

@@ -31,6 +31,7 @@ func TestUnrunChangedStatementDenied(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, c.head)
+			makeStart(t, git.Adapter{}, toy.Toy{}, root)
 
 			got := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", c.edit)
 

@@ -24,6 +24,7 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 		"calc.toy":      calc,
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
+	makeStart(t, git.Adapter{}, toy.Toy{}, root)
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
@@ -46,6 +47,7 @@ func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": test,
 	})
+	makeStart(t, git.Adapter{}, toy.Toy{}, root)
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 

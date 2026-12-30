@@ -25,6 +25,7 @@ func TestTestPassesAtHeadNamesNoWayBack(t *testing.T) {
 	if err := base.Save(root, r); err != nil {
 		t.Fatal(err)
 	}
+	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
