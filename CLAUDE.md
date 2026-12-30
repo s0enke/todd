@@ -48,6 +48,15 @@
   may land outside the guard; run `go test ./...` once afterwards and name the tool
   and script in the commit. Recipes for moves in several steps, and
   the tools' limits: [docs/agents/refactor-recipes.md](docs/agents/refactor-recipes.md).
+- **Git resolves a merge conflict.** Resolve a file that git lists as unmerged
+  (`git ls-files --unmerged`) with git, not with a hand edit: the guard can
+  deny the hand edit as `amber-passes`. Each git command is allowed for this.
+  Run it as one plain command: the hook judges a redirect into a code file. The
+  output may land outside the guard, on the same terms as the output of rf and
+  gopls: run `go test ./...` once after the rebase or merge ends, and name the
+  command in the commit or in the PR. Recipe:
+  [docs/agents/refactor-recipes.md](docs/agents/refactor-recipes.md#resolve-a-merge-conflict).
+  The change of the guard is #360 (Q160).
 - **No suite run of your own before a PR.** For guarded edits, the guard's
   verdicts and CI are the evidence: open the PR without `go test ./...` or
   `make test`. A targeted run to diagnose is fine: one test or one scenario
@@ -55,8 +64,8 @@
   is to replace this rule (#1512). CI runs the suite anyway, on GitHub-hosted runners (open-source minutes, not the
   guard host), so an early or draft PR is the way to get a full run. A local suite run
   costs time, loads the machine the guard runs on, and blocks guarded edits
-  meanwhile. Only output that landed outside the guard (rf/gopls, above)
-  gets its one `go test ./...`.
+  meanwhile. Only output that landed outside the guard (rf/gopls and
+  git in a merge conflict, above) gets its one `go test ./...`.
 - **No new pass-2 mutants.** Every step, prefactors included, leaves no mutant
   of its new code for pass 2: the allow hint lists the mutants that needed
   pass 2. If one is yours, add a unit test in its own package that kills it in
