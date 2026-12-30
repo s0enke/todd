@@ -272,8 +272,44 @@ func StaleThrough(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 // package re-runs as before (Q66). stale holds each unit once, in its
 // first place (#1964).
 func StaleWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, all bool) {
-	stale, by, _, all = staleIn(c, now, root, standing, conversions)
+	return StaleLinked(c, now, root, standing, conversions, nil)
+}
+
+// StaleLinked is StaleWith with the units that Relinked gives for listed
+// (#2229): a relinked package counts under whole_pkgs, and a unit of another
+// package that ran its code under by_link. A nil listed is a language
+// without a package graph: it relinks nothing.
+func StaleLinked(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), listed map[string][]string) (stale []lang.Unit, by map[string]int, all bool) {
+	stale, by, _, all = staleAnd(c, now, root, standing, conversions, Relinked(c, listed))
 	return stale, by, all
+}
+
+// Relinked are the units of c that run again because of what their tests
+// link: each package whose set of linked packages in listed (the adapter's
+// ParseDeps of the tree now) differs from the set that c knows, its tests
+// whole, and the units that ran its code (a program run as a child, #194).
+// A package whose links c does not know counts as one with another set. The
+// map refresh and the choice of the affected tests both ask it (Q66, #2229).
+func Relinked(c Cache, listed map[string][]string) []lang.Unit {
+	var units []lang.Unit
+	for _, pkg := range slices.Sorted(maps.Keys(listed)) {
+		if known, ok := c.Deps[pkg]; !ok || !slices.Equal(set(listed[pkg]), set(known)) {
+			units = append(append(units, lang.Unit{Package: pkg}), ranCodeOf(c.Map, pkg)...)
+		}
+	}
+	return outsideWhole(once(units))
+}
+
+// ranCodeOf are the units of m that ran code of pkg: a test may run it as a
+// child, outside the import graph (#194).
+func ranCodeOf(m lang.CoverageMap, pkg string) []lang.Unit {
+	var units []lang.Unit
+	for _, u := range m.Units {
+		if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return path.Dir(b.File) == m.Packages[pkg] }) {
+			units = append(units, u)
+		}
+	}
+	return units
 }
 
 // missingTables are the top-level tests of the data sets c notes as missing
@@ -286,13 +322,20 @@ func missingTables(c Cache, now Tree) []lang.Unit {
 	return Forget(lang.CoverageMap{Units: tables}, Gone(c, now)).Units
 }
 
-// staleIn is StaleWith with the package dirs changed in a way the map
-// cannot answer (ADR 0007, Q66): those changed outside function bodies,
-// and those whose changed consts or types got no answer.
-func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error)) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
+// staleAnd is StaleWith with the units relinked, which Relinked gives, and
+// with the package dirs changed in a way the map cannot answer (ADR 0007,
+// Q66): those changed outside function bodies, and those whose changed
+// consts or types got no answer.
+func staleAnd(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), relinked []lang.Unit) (stale []lang.Unit, by map[string]int, dirs map[string]bool, all bool) {
 	whole, dirs, changed, tests, consts, types, all := changes(c, now)
 	if all || c.Tree.Environment != now.Environment || c.Tree.Children != now.Children {
 		return nil, nil, nil, true
+	}
+	links := map[string]bool{} // the packages that relinked runs whole
+	for _, u := range relinked {
+		if u.Test == "" {
+			links[u.Package], whole[u.Package] = true, true
+		}
 	}
 	users := constUsers(c, now, consts, standing, dirs)
 	typed, converts := typeUsers(c, now, types, standing, conversions, dirs)
@@ -301,6 +344,9 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 	known, reads := map[lang.UnitID]bool{}, Rereads(c, now)
 	tables := slices.DeleteFunc(missingTables(c, now), func(t lang.Unit) bool { return whole[t.Package] })
 	add := func(u lang.Unit, cause string) {
+		if u.Test != "" && links[u.Package] {
+			return // its package runs whole (#473)
+		}
 		if test := (lang.UnitID{u.Package, lang.TopTest(u.Test)}); test[1] != u.Test && (tests[test] || reads[test]) {
 			return // a data set: its test re-runs it, changed (#156) or for what it read (#1528)
 		}
@@ -311,6 +357,11 @@ func staleIn(c Cache, now Tree, root string, standing func([]lang.Line) (map[lan
 			seen[k] = true
 			by[cause]++
 			stale = append(stale, u) // once: each reader compares it with the whole map (#1964)
+		}
+	}
+	for _, u := range relinked {
+		if u.Test != "" { // it ran the code of a relinked package, which itself is in whole
+			add(u, "by_link")
 		}
 	}
 	for _, u := range c.Map.Units {
@@ -806,7 +857,7 @@ func AffectedWith(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 		return nil
 	}
 	c.Map = Forget(c.Map, Gone(c, now))
-	stale, _, dirs, all := staleIn(c, now, root, standing, conversions)
+	stale, _, dirs, all := staleAnd(c, now, root, standing, conversions, nil) // Relinked's below, if the tree is listed at all
 	if all {
 		return nil
 	}
@@ -828,19 +879,14 @@ func AffectedWith(c Cache, now Tree, root string, standing func([]lang.Line) (ma
 	links := func(deps []string) bool {
 		return slices.ContainsFunc(deps, func(d string) bool { return slices.Contains(fallback, d) })
 	}
+	stale = append(stale, Relinked(c, listed)...)
 	for _, pkg := range slices.Sorted(maps.Keys(listed)) {
-		relinked := !slices.Equal(set(listed[pkg]), set(c.Deps[pkg])) // links other packages than at HEAD (Q66)
-		if !relinked && !links(listed[pkg]) {
+		if !links(listed[pkg]) {
 			continue
 		}
 		stale = append(stale, lang.Unit{Package: pkg})
-		if !relinked && !links(build[pkg]) {
-			continue
-		}
-		for _, u := range c.Map.Units { // a test may run it as a child, outside the import graph (#194)
-			if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return path.Dir(b.File) == c.Map.Packages[pkg] }) {
-				stale = append(stale, u)
-			}
+		if links(build[pkg]) {
+			stale = append(stale, ranCodeOf(c.Map, pkg)...)
 		}
 	}
 	return outsideWhole(once(stale))
