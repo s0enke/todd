@@ -657,7 +657,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 			changed = shapeChanges(c, p, now, was, is, dirs, whole, consts, types, changed)
 		}
 	}
-	for p := range paths { // after the loop: shapeChanges sets the lines of a dir
+	for _, p := range slices.Sorted(maps.Keys(paths)) { // after the loop: shapeChanges sets the lines of a dir
 		reboundLines(c, now, p, consts, types)
 	}
 	return whole, dirs, changed, tests, consts, types, false

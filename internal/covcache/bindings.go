@@ -23,9 +23,10 @@ type reboundDecl struct{ key, was, now string }
 // uses another package. No entry is the empty set of bindings. A declaration
 // that moved to another file of its dir is one that both trees have. One that
 // only one tree has is changed code already; one that neither tree names, as
-// an init of a test file, counts. None if a tree has no bindings.
+// an init of a test file, counts. None if now has no bindings; if only was
+// has none, preBindings has rebuilt the map already.
 func rebound(was, now Tree, p string) []reboundDecl {
-	if was.Bindings == nil || now.Bindings == nil {
+	if now.Bindings == nil {
 		return nil
 	}
 	keys := map[string]bool{}
