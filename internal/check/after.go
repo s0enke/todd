@@ -41,7 +41,8 @@ func judgeAfter(vcs vcs.VCS, before judge.State, after judge.State, l lang.Langu
 	v := gateOf(vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
-	if v.Verdict == "allow" {
+	// Mutants judge them, so nothing does with mutants off (#2260).
+	if v.Verdict == "allow" && !c.MutantsOff {
 		if w := refactor.ChangedTestsSince(vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
@@ -56,8 +57,8 @@ func gate(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file strin
 
 // gateOf is the cycle-end gate (Q57) on files, the production changed since
 // the last green, after the edit of file to content: every changed line
-// runs, and no mutant of it survives. green: the tests passed before, a
-// refactor.
+// runs, and no mutant of it survives (with mutants off, #2260, none runs).
+// green: the tests passed before, a refactor.
 func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
 	// The tests run with file set to content: a test edit's file is no
 	// production file (#1147).
@@ -83,14 +84,17 @@ func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file str
 	if len(unrun) > 0 {
 		return judge.Unrun(green, unrun)
 	}
-	// Where the adapter has a diff mode, it mutates only the changed lines,
-	// not the functions holding them (#361, ADR 0010).
-	dl, mutated := cycle.Diffing(vcs, l, root, since, files)
-	mutated[file] = content
-	sel := mutation.BoundSelection(runner.Maps(vcs, l, c), dl, c, root, tree, mutation.SelectionFacts{File: file, Content: content})
-	left, problem := mutation.SurvivorsBy(vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
+	var left []lang.Mutant
+	if !c.MutantsOff {
+		// Where the adapter has a diff mode, it mutates only the changed lines,
+		// not the functions holding them (#361, ADR 0010).
+		dl, mutated := cycle.Diffing(vcs, l, root, since, files)
+		mutated[file] = content
+		sel := mutation.BoundSelection(runner.Maps(vcs, l, c), dl, c, root, tree, mutation.SelectionFacts{File: file, Content: content})
+		left, problem = mutation.SurvivorsBy(vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
+		if problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
 	}
 	// The gate judged every production change since the last green: its
 	// allow may move the record there.

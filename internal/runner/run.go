@@ -27,8 +27,11 @@ type Config struct {
 	// (#1090), by default since #1093; TODD_PASS_ONE=wrapper selects the
 	// mutation tool's own run.
 	PassOne bool
-	// Bad names each TODD_* time setting that is no duration; a check
-	// denies at its start (#523).
+	// MutantsOff switches the mutant runs of a check off (TODD_MUTANTS=off,
+	// #2260); they are on by default.
+	MutantsOff bool
+	// Bad names each TODD_* time setting that is no duration, and a
+	// TODD_MUTANTS that is not on or off; a check denies at its start (#523).
 	Bad error
 	// Outcomes is the check's outcome cache; nil outside one.
 	Outcomes *OutcomeCache
@@ -123,6 +126,7 @@ func LoadConfig() Config {
 		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
 		"TODD_CACHE=" + os.Getenv("TODD_CACHE"),
 		"TODD_PASS_ONE=" + os.Getenv("TODD_PASS_ONE"),
+		"TODD_MUTANTS=" + os.Getenv("TODD_MUTANTS"),
 	})
 }
 
@@ -148,6 +152,11 @@ func ConfigFrom(kvs []string) Config {
 			c.Cache = v
 		case "TODD_PASS_ONE":
 			c.PassOne = v != "wrapper"
+		case "TODD_MUTANTS":
+			c.MutantsOff = v == "off"
+			if v != "" && v != "on" && v != "off" {
+				c.Bad = errors.Join(c.Bad, fmt.Errorf("%s: %q is not on or off", k, v))
+			}
 		default:
 			c.Env = append(c.Env, kv)
 		}

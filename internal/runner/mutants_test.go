@@ -1,0 +1,41 @@
+package runner
+
+import (
+	"strings"
+	"testing"
+)
+
+// TODD_MUTANTS switches the mutant runs of a check off (#2260). They are on
+// by default. Another value keeps them on and is noted in Bad, so each check
+// denies it.
+func TestConfigFromMutants(t *testing.T) {
+	for _, tc := range []struct {
+		value    string
+		off, bad bool
+	}{
+		{"", false, false},
+		{"on", false, false},
+		{"off", true, false},
+		{"of", false, true},
+	} {
+		c := ConfigFrom([]string{"TODD_MUTANTS=" + tc.value})
+		if c.MutantsOff != tc.off || (c.Bad != nil) != tc.bad || len(c.Env) != 0 {
+			t.Errorf("%q: got off %v, bad %v, env %v, want off %v, bad %v, no env", tc.value, c.MutantsOff, c.Bad, c.Env, tc.off, tc.bad)
+		}
+		if tc.bad && c.Bad != nil && (!strings.Contains(c.Bad.Error(), "TODD_MUTANTS") || !strings.Contains(c.Bad.Error(), `"of"`)) {
+			t.Errorf("%q: got %q, want it to name the setting and the value", tc.value, c.Bad)
+		}
+	}
+	if ConfigFrom(nil).MutantsOff {
+		t.Error("no setting: got mutants off, want on")
+	}
+}
+
+// The process env gives the setting too.
+func TestLoadConfigMutants(t *testing.T) {
+	t.Setenv("TODD_MUTANTS", "off")
+
+	if !LoadConfig().MutantsOff {
+		t.Error("got mutants on, want off")
+	}
+}
