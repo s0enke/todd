@@ -331,12 +331,7 @@ func staleAnd(c Cache, now Tree, root string, standing func([]lang.Line) (map[la
 	if all || c.Tree.Environment != now.Environment || c.Tree.Children != now.Children {
 		return nil, nil, nil, true
 	}
-	links := map[string]bool{} // the packages that relinked runs whole
-	for _, u := range relinked {
-		if u.Test == "" {
-			links[u.Package], whole[u.Package] = true, true
-		}
-	}
+	links := runWhole(relinked, whole)
 	users := constUsers(c, now, consts, standing, dirs)
 	typed, converts := typeUsers(c, now, types, standing, conversions, dirs)
 	by = map[string]int{}
@@ -378,16 +373,7 @@ func staleAnd(c Cache, now Tree, root string, standing func([]lang.Line) (map[la
 			add(u, "by_read")
 		}
 	}
-	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
-		if !known[t] {
-			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
-		}
-	}
-	for t := range reads { // one with data sets
-		if !whole[t[0]] {
-			add(lang.Unit{Package: t[0], Test: t[1]}, "by_read")
-		}
-	}
+	addTestsAndReads(tests, known, add, reads, whole)
 	lines := unseenLines(c, now, root)
 	covering, _, err := CoveringTests(c.Map, lines, standing)
 	if err != nil {
@@ -407,6 +393,39 @@ func staleAnd(c Cache, now Tree, root string, standing func([]lang.Line) (map[la
 	for _, t := range tables {
 		add(t, "by_missing")
 	}
+	addWhole(now, whole, c, add)
+	return stale, by, dirs, false
+}
+
+// runWhole puts the packages that relinked runs whole into whole, and returns
+// them.
+func runWhole(relinked []lang.Unit, whole map[string]bool) map[string]bool {
+	links := map[string]bool{} // the packages that relinked runs whole
+	for _, u := range relinked {
+		if u.Test == "" {
+			links[u.Package], whole[u.Package] = true, true
+		}
+	}
+	return links
+}
+
+// addTestsAndReads adds the changed tests that the map has no unit of, and
+// the tests that read a changed file.
+func addTestsAndReads(tests map[lang.UnitID]bool, known map[lang.UnitID]bool, add func(u lang.Unit, cause string), reads map[lang.UnitID]bool, whole map[string]bool) {
+	for t := range tests { // a new test, or one with data sets: no unit of its name (#156)
+		if !known[t] {
+			add(lang.Unit{Package: t[0], Test: t[1]}, "by_test")
+		}
+	}
+	for t := range reads { // one with data sets
+		if !whole[t[0]] {
+			add(lang.Unit{Package: t[0], Test: t[1]}, "by_read")
+		}
+	}
+}
+
+// addWhole adds each package of whole that the tree still has.
+func addWhole(now Tree, whole map[string]bool, c Cache, add func(u lang.Unit, cause string)) {
 	have := map[string]bool{} // each file now, and each dir with one: a package's place (a PHP class's is its file, #286)
 	for p := range now.Files {
 		have[p], have[path.Dir(p)] = true, true
@@ -417,7 +436,6 @@ func staleAnd(c Cache, now Tree, root string, standing func([]lang.Line) (map[la
 		}
 		add(lang.Unit{Package: pkg}, "whole_pkgs")
 	}
-	return stale, by, dirs, false
 }
 
 // unseenLines are the lines StaleWith asks standing for of each changed
