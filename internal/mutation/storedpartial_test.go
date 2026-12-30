@@ -241,9 +241,9 @@ func TestOnlyTheMutantsThatNeedItRun(t *testing.T) {
 			[]string{}, []int{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			runs, survivors, _ := spareRuns(t, tc.first, tc.second)
-			if !slices.Equal(runs[1], tc.runs) || !slices.Equal(survivors[1], tc.survivors) {
-				t.Errorf("second pass: runs %q, survivors on lines %v; want %q, %v", runs[1], survivors[1], tc.runs, tc.survivors)
+			runs, survivors := cannedSpareRuns(t, tc.first, tc.second)
+			if !slices.Equal(runs, tc.runs) || !slices.Equal(survivors, tc.survivors) {
+				t.Errorf("second pass: runs %q, survivors on lines %v; want %q, %v", runs, survivors, tc.runs, tc.survivors)
 			}
 		})
 	}
