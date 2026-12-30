@@ -1,11 +1,13 @@
 package contract
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -52,7 +54,8 @@ func TestAHelperEditAfterAStartIsARefactor(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			dir := fixture.Committed(t, files)
-			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
+			t.Cleanup(func() { covcache.Drop(dir) }) // the record is in the user's cache: a parallel test cannot set HOME
+			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 			l := golang.Go{}
 			other := base.DiskFiles(git.Adapter{}, l, dir)
 			other["calc.go"] += "\n"
