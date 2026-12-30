@@ -19,7 +19,7 @@ import (
 // prefix (lang.Parser) parses from root, once for all its files (#305).
 func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
-		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
+		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds(), "mutants_off", c.MutantsOff)
 	}(time.Now())
 	port := watch(vcs, root)
 	vcs = port

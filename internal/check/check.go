@@ -29,7 +29,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 			lookups, took := c.Outcomes.Lookups()
 			c.LogLine("store lookups", "lookups", lookups, "ms", took.Milliseconds()) // the key's cost (#1591)
 		}
-		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds())
+		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds(), "mutants_off", c.MutantsOff)
 	}(time.Now())
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")
