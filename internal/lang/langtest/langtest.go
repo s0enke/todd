@@ -36,6 +36,7 @@ type Row struct {
 	Changed corpus.Changed              // the step's changed fact (#1582); "": none to check
 	Beside  corpus.Beside               // the step's beside fact (#1957); "": none to check
 	Binding corpus.Binding              // the step's binding fact (#2228); "": none to check
+	Order   corpus.Order                // the step's order fact (#2230); "": none to check
 	Caught  corpus.Caught               // the step's caught fact (#2133); "": none to check
 	Calls   corpus.Calls                // the step's calls fact (#2069); nil: none to check
 	Runs    string                      // the step's runs fact (#2201); "": none to check
@@ -69,7 +70,7 @@ func Rows(language string, ids []string) ([]Row, error) {
 			if step.Kind == "outside" { // no check judged it (#1425)
 				continue
 			}
-			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Package: step.Package, Changed: step.Changed, Beside: step.Beside, Binding: step.Binding, Caught: step.Caught, Calls: step.Calls, Runs: step.Runs, Before: before, Step: fx.Steps[i]})
+			rows = append(rows, Row{Name: fmt.Sprintf("%s/step%d", id, i+1), Want: step.After, Files: files, Changes: slices.Clone(changes), Mutants: step.Mutants, Reach: step.Reach, Built: step.Built, Layout: step.Layout, Package: step.Package, Changed: step.Changed, Beside: step.Beside, Binding: step.Binding, Order: step.Order, Caught: step.Caught, Calls: step.Calls, Runs: step.Runs, Before: before, Step: fx.Steps[i]})
 		}
 	}
 	return rows, nil
@@ -81,9 +82,9 @@ func Rows(language string, ids []string) ([]Row, error) {
 // row's Mutants, if any (checkMutants), its reach and built facts
 // (checkListing), its calls fact (checkCalls), its runs fact (checkRuns), its
 // layout fact (checkLayout), its changed fact (checkChanged), its beside fact (checkBeside), its
-// binding fact (checkBinding) and its caught fact (checkCaught). Those facts are about
-// the tree after the step, a denied step's too (layout, changed, beside and
-// binding: against the tree before it); after keeps its meaning, the tree as the catalogue leaves
+// binding fact (checkBinding), its order fact (checkOrder) and its caught fact (checkCaught). Those facts are about
+// the tree after the step, a denied step's too (layout, changed, beside, binding
+// and order: against the tree before it); after keeps its meaning, the tree as the catalogue leaves
 // it, which a denied step does not change. Last, its package fact
 // (checkPackage), in that tree.
 func (r Row) Check(l lang.Language, dir string, env []string) error {
@@ -125,6 +126,9 @@ func (r Row) Check(l lang.Language, dir string, env []string) error {
 		return err
 	}
 	if err := r.checkBinding(l, dir, env); err != nil {
+		return err
+	}
+	if err := r.checkOrder(l, dir, env); err != nil {
 		return err
 	}
 	if err := r.checkCaught(l, dir, env); err != nil {
