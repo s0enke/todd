@@ -6,7 +6,7 @@ INSTALL_DIR ?= $(HOME)/.local/bin
 # event stream goes to that file and only the failed tests' output to the
 # log (cmd/failedtests, #937); stderr (build errors) stays in the log, and
 # go test's exit code is the recipe's.
-GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; while :; do echo tmp $$(df -B1 --output=used /tmp | tail -1); grep -E "^(anon|shmem) " /sys/fs/cgroup/memory.stat; sleep 1; done > /dev/shm/use & m=$$!; go test -json $(1) >> "$$GOTEST_JSON"; s=$$?; kill $$m; echo "MEASURE 2255, peaks of $$(grep -c ^tmp /dev/shm/use) samples, in bytes:"; for k in tmp anon shmem; do grep "^$$k " /dev/shm/use | sort -k2n | tail -1; done; echo memory.peak $$(cat /sys/fs/cgroup/memory.peak); df -h /tmp; go run ./cmd/failedtests < "$$GOTEST_JSON"; exit $$s'
+GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; go test -json $(1) >> "$$GOTEST_JSON"; s=$$?; go run ./cmd/failedtests < "$$GOTEST_JSON"; exit $$s'
 
 .PHONY: test corpus corpus-php lint vuln refactor-tools mutants check install install-if-stale volume
 # The packages make test runs; each of CI's two test jobs sets its own (#1546).
