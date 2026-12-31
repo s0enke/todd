@@ -40,7 +40,7 @@ func (r Result) String() string {
 // is a path in the shadow copy that the runner removes before it writes
 // Files, so nothing of the project is left there (#1481); only
 // runner.Conversions and runner.Bindings read it. Stdin is what the command reads on stdin
-// (Q148); only runner.Standing passes it.
+// (Q148); each run of an analysis but runner.Bindings passes it.
 type Analysis struct {
 	Fresh string
 	Files map[string][]byte

@@ -413,6 +413,7 @@ func CoverageOf(shadow string, a *lang.Analysis, c Config, l lang.Language) (err
 	if err := WriteFiles(shadow, a.Files); err != nil {
 		return err, false, nil, lang.CoverageMap{}, nil
 	}
+	c.Stdin = a.Stdin
 	ran, err := c.RunTests(shadow, c.TestTimeout, a.Argv)
 	if ran.TimedOut && ran.AtDeadline {
 		return nil, true, ErrAtDeadline, lang.CoverageMap{}, nil

@@ -39,6 +39,7 @@ func Standing(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 	}
 }
 
+// runAnalysis runs a's command in shadow, with a's Stdin on its stdin (Q148).
 func runAnalysis(c Config, a *lang.Analysis, shadow string) ([]byte, int, bool, error) {
 	e := c.Exec
 	e.Stdin = a.Stdin
