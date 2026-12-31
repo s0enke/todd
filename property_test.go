@@ -56,10 +56,11 @@ func TestProperty(t *testing.T) {
 	}
 	starts := calcFixtures(t)
 	t.Logf("%d steps in the pool, %d fixtures to start from", len(pool), len(starts))
-	var ofTree, ofRecord, reused atomic.Int64
+	var played, ofTree, ofRecord, reused atomic.Int64
 	t.Cleanup(func() { // after the parallel seeds
-		t.Logf("compared %d maps of the tree, %d maps with their record, %d answers under the reach's key", ofTree.Load(), ofRecord.Load(), reused.Load())
-		if len(seeds) >= len(propertySeeds) && (ofTree.Load() == 0 || ofRecord.Load() == 0 || reused.Load() == 0) {
+		t.Logf("%d stories compared %d maps of the tree, %d maps with their record, %d answers under the reach's key", played.Load(), ofTree.Load(), ofRecord.Load(), reused.Load())
+		// -run may choose some of the seeds, which need not compare each
+		if played.Load() >= int64(len(propertySeeds)) && (ofTree.Load() == 0 || ofRecord.Load() == 0 || reused.Load() == 0) {
 			t.Error("the stories compared nothing for one of these")
 		}
 	})
@@ -82,6 +83,7 @@ func TestProperty(t *testing.T) {
 				report(s.play(t, property.Pick(r, s.root, pool)))
 				report(s.broken(t))
 			}
+			played.Add(1)
 			hits := reachHits(t, s.metrics)
 			ofTree.Add(s.ofTree)
 			ofRecord.Add(s.ofRecord)
@@ -307,7 +309,9 @@ func (s *story) play(t *testing.T, m property.Move) (found []string) {
 	content := applyChange(t, s.root, m.Change)
 	clone, c := s.fromScratch(t)
 	want := check.Check(gitAdapter, s.l, c, clone, m.Change.File, content)
-	got := check.Check(gitAdapter, s.l, s.config(s.root, s.cache), s.root, m.Change.File, content)
+	kept := s.config(s.root, s.cache)
+	kept.Metrics = "" // the hits that broken compares only
+	got := check.Check(gitAdapter, s.l, kept, s.root, m.Change.File, content)
 	t.Logf("verdict: %s", verdictWord(got))
 	if verdictWord(got) != verdictWord(want) {
 		found = append(found, fmt.Sprintf("(c) %s: got %s, from scratch %s", s.told(), verdictWord(got), verdictWord(want)))
@@ -351,7 +355,7 @@ func (s *story) broken(t *testing.T) (found []string) {
 		return found
 	}
 	a, now := runner.MapOf(gitAdapter, s.l, c, testrun.MapQ{Root: clone})
-	if a.Cause != "" {
+	if a.Cause == "compile-error" {
 		return found
 	}
 	if a.Problem != "" {
