@@ -78,13 +78,18 @@ func TestOfRunsTheHelperOnceForTwoAddedTests(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne, c.Cache, c.Metrics = true, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	for _, added := range []string{
-		"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n",
-		"test_other() {\n\t[ \"$(double 4)\" = 8 ]\n}\n",
+	ofDouble := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", ID: "calc.toy:2", Diff: "@@ -2 +2 @@\n-\techo $(($1 * 2))\n+:\n"}
+
+	for _, step := range []struct {
+		added string
+		want  []lang.Mutant
+	}{
+		{"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n", []lang.Mutant{ofDouble}},
+		{"test_other() {\n\tdouble 4\n}\n", nil}, // checks nothing: the store has the old tests' answers, not test_twice's kill
 	} {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		if kills, problem := Of(git.Adapter{}, l, c, root, "calc_test.toy", old+added); problem != "" || len(kills) != 1 {
-			t.Errorf("%s: kills %v, problem %q; want the mutant of double", added, kills, problem)
+		if kills, problem := Of(git.Adapter{}, l, c, root, "calc_test.toy", old+step.added); problem != "" || !slices.Equal(kills, step.want) {
+			t.Errorf("%s: kills %v, problem %q; want %v", step.added, kills, problem, step.want)
 		}
 	}
 
