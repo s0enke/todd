@@ -314,11 +314,16 @@ func affectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string)
 	}
 }
 
-// mapTree is shadow's tree as a coverage map of root sees it: its files
-// and what its tests run in (#967, #1786), as a coverage run records them.
+// mapTree is shadow's tree as a coverage map of root sees it: its files, the
+// bindings of its code (#2232) and what its tests run in (#967, #1786), as a
+// coverage run records them.
 func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (covcache.Tree, error) {
 	now, err := covcache.Scan(vcs, shadow, l)
 	now.Environment = runner.MapEnvironment(l, c, root) // another environment's map is stale
+	if err != nil {
+		return now, err
+	}
+	now.Bindings, err = runner.Bindings(vcs, l, c, shadow, nil) // shadow holds the edit
 	return now, err
 }
 
@@ -359,8 +364,11 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := base.Map(l, c, root)            // none: StaleThrough says all
-	now, _ := mapTree(vcs, l, c, root, shadow) // ShadowWith just read each file of it
+	head, _ := base.Map(l, c, root) // none: StaleThrough says all
+	now, err := mapTree(vcs, l, c, root, shadow)
+	if err != nil { // of the bindings (Q168): ShadowWith just read each file of the tree
+		return s, "todd could not read the bindings of the code (" + err.Error() + ")"
+	}
 	head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
 	// an unseen file through standing lines (#920)
 	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
