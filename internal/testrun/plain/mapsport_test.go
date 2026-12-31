@@ -34,7 +34,7 @@ func (ranBoth) Units(string, map[string]string, []lang.Unit) testrun.MapA {
 // the units it ran.
 func TestPlainMapsRunsWhatItIsAsked(t *testing.T) {
 	t.Parallel()
-	p := runner.PlainMaps{L: toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, C: runner.LoadConfig(), Dir: t.TempDir()}
+	p := Maps{L: toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, C: runner.LoadConfig(), Dir: t.TempDir()}
 	for _, tc := range []struct {
 		name string
 		only []lang.Unit
@@ -56,7 +56,7 @@ func TestPlainMapsRunsWhatItIsAsked(t *testing.T) {
 func TestPlainMapsOfABrokenBuildIsAProblem(t *testing.T) {
 	t.Parallel()
 
-	a := runner.PlainMaps{L: brokenBuild{}, C: runner.LoadConfig(), Dir: t.TempDir()}.Units("", nil, nil)
+	a := Maps{L: brokenBuild{}, C: runner.LoadConfig(), Dir: t.TempDir()}.Units("", nil, nil)
 
 	if !strings.Contains(a.Problem, "calc.toy") || a.TimedOut || a.Ran != nil || a.Map.Units != nil {
 		t.Errorf("got %+v, want only a problem that names calc.toy", a)
@@ -71,7 +71,7 @@ func TestPlainMapsKilledAtTimeoutIsAProblem(t *testing.T) {
 	c.TestTimeout = time.Second
 	c.After = toytest.FireNow // the limit fires at once (#1081)
 
-	a := runner.PlainMaps{L: toytest.EmptyOnTimeout{}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
+	a := Maps{L: toytest.EmptyOnTimeout{}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 
 	if !a.TimedOut || a.Problem == "" {
 		t.Errorf("got %+v, want a timeout and a problem", a)
@@ -89,7 +89,7 @@ func TestPassesStoredKeepsOnlyPasses(t *testing.T) {
 
 	files := map[string]string{"calc.toy": "edited\n"}
 
-	a := runner.PassesStored{ranBoth{}, git.Adapter{}, c}.Units(root, files, nil)
+	a := PassesStored{Inner: ranBoth{}, VCS: git.Adapter{}, C: c}.Units(root, files, nil)
 
 	c.Outcomes = &runner.OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
 	stored := runner.CacheOf(git.Adapter{}, c)

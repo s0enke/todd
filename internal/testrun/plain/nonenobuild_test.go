@@ -13,7 +13,7 @@ import (
 func TestPlainMapsOfNoUnitThatDoesNotBuild(t *testing.T) {
 	t.Parallel()
 
-	a := runner.PlainMaps{toytest.UnitsBy{Script: "echo build-failed a.toy"}, runner.ConfigFrom(nil), t.TempDir()}.Units("", nil, []lang.Unit{})
+	a := Maps{L: toytest.UnitsBy{Script: "echo build-failed a.toy"}, C: runner.ConfigFrom(nil), Dir: t.TempDir()}.Units("", nil, []lang.Unit{})
 
 	if a.TimedOut || a.Problem == "" || a.Cause != "compile-error" {
 		t.Errorf("got %+v, want a problem with the cause compile-error", a)

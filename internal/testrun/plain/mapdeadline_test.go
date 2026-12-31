@@ -15,7 +15,7 @@ func TestPlainMapsOfARunThatEndsBeforeTheDeadline(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Until = 10*time.Minute, time.Now().Add(5*time.Minute)
 
-	a := runner.PlainMaps{L: coverageBy{argv: []string{"echo", "pass test_add"}}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
+	a := Maps{L: coverageBy{argv: []string{"echo", "pass test_add"}}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 
 	if a.Problem != "" || a.TimedOut || len(a.Ran) != 1 {
 		t.Errorf("got %+v, want one unit and no problem", a)
@@ -37,7 +37,7 @@ func TestPlainMapsCauseOfARunStoppedAtTheDeadline(t *testing.T) {
 		c := runner.LoadConfig()
 		c.TestTimeout, c.Until, c.After = 10*time.Minute, tc.until, toytest.FireNow
 
-		a := runner.PlainMaps{L: coverageBy{argv: []string{"sleep", "60"}}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
+		a := Maps{L: coverageBy{argv: []string{"sleep", "60"}}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 
 		if a.Cause != tc.cause || !a.TimedOut || a.Problem == "" {
 			t.Errorf("%s: got %+v, want timed out with a problem and cause %q", tc.name, a, tc.cause)

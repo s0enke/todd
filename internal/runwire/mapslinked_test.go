@@ -101,7 +101,7 @@ func TestLinkedOfAListKilledAtTheTimeout(t *testing.T) {
 	c.TestTimeout = time.Second
 	c.After = toytest.FireNow // the limit fires at once (#1081)
 
-	if links, ok := Linked(linking{list: []string{"sleep", "60"}, links: []string{"."}}, c, t.TempDir()); links != nil || ok {
+	if links, ok := linked(linking{list: []string{"sleep", "60"}, links: []string{"."}}, c, t.TempDir()); links != nil || ok {
 		t.Errorf("got %v, %v; want no links of a list that failed", links, ok)
 	}
 }

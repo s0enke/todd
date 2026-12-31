@@ -18,7 +18,7 @@ func TestUnseenMapsAsksForTheUnitsOnce(t *testing.T) {
 	l := toytest.TellsUnseen{Limit: new(time.Duration), Only: new([]lang.Unit)}
 	add := lang.Unit{Package: ".", Test: "test_add"}
 
-	runner.UnseenMaps{runner.PlainMaps{l, c, t.TempDir()}, l}.Units("", nil, []lang.Unit{add, add})
+	UnseenMaps{Maps: Maps{L: l, C: c, Dir: t.TempDir()}, B: l}.Units("", nil, []lang.Unit{add, add})
 
 	if *l.Limit != c.TestTimeout || !slices.Equal(toytest.NamesOf(*l.Only), []string{"test_add"}) {
 		t.Errorf("asked with limit %v for %v, want %v and test_add once", *l.Limit, *l.Only, c.TestTimeout)

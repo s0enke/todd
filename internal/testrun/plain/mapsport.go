@@ -1,27 +1,28 @@
-package runner
+package plain
 
 import (
 	"errors"
 	"fmt"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// PlainMaps is the coverage run with nothing kept: each unit asked for runs
+// Maps is the coverage run with nothing kept: each unit asked for runs
 // alone with coverage in dir, a shadow copy of the tree. dir already is the
 // question's root with its files set (mapIn's caller makes it), so Units
 // reads neither.
-type PlainMaps struct {
+type Maps struct {
 	L   lang.Language
-	C   Config
+	C   runner.Config
 	Dir string
 }
 
-func (p PlainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testrun.MapA {
-	werr, timedOut, err, cov, perr := CoverageUnits(p.L, p.C, only, p.Dir)
+func (p Maps) Units(_ string, _ map[string]string, only []lang.Unit) testrun.MapA {
+	werr, timedOut, err, cov, perr := runner.CoverageUnits(p.L, p.C, only, p.Dir)
 	return answerOf(werr, err, perr, timedOut, only, cov)
 }
 
@@ -30,7 +31,7 @@ func answerOf(werr error, err error, perr error, timedOut bool, only []lang.Unit
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		cause := ""
 		switch {
-		case errors.Is(err, ErrAtDeadline): // no fact about the tree
+		case errors.Is(err, runner.ErrAtDeadline): // no fact about the tree
 		case timedOut && only != nil && len(only) == 0: // nor this: no test ran (#2065)
 		case timedOut:
 			cause = "timeout"
@@ -47,7 +48,7 @@ func answerOf(werr error, err error, perr error, timedOut bool, only []lang.Unit
 type PassesStored struct {
 	Inner cached.Runs
 	VCS   vcs.VCS
-	C     Config
+	C     runner.Config
 }
 
 func (p PassesStored) Units(root string, files map[string]string, only []lang.Unit) testrun.MapA {
@@ -58,6 +59,6 @@ func (p PassesStored) Units(root string, files map[string]string, only []lang.Un
 			passed[lang.UnitID{u.Package, u.Test}] = true
 		}
 	}
-	CacheOf(p.VCS, p.C).Put(testrun.UnitsQ{Root: root, Files: files}, testrun.UnitsA{Results: passed})
+	runner.CacheOf(p.VCS, p.C).Put(testrun.UnitsQ{Root: root, Files: files}, testrun.UnitsA{Results: passed})
 	return a
 }

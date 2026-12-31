@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/testrun/plain"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -45,12 +46,12 @@ func MapOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 		return testrun.MapA{Problem: problem}, covermap.Tree{}
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	return MapIn(kept, vcs, l, c, shadow, q)
+	return mapIn(kept, vcs, l, c, shadow, q)
 }
 
-// MapIn answers q in shadow, a copy of q's tree that no test ran in yet and
+// mapIn answers q in shadow, a copy of q's tree that no test ran in yet and
 // that the caller removes. now is the tree it scanned there.
-func MapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covermap.Tree) {
+func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covermap.Tree) {
 	now, unread := staleness.Scan(vcs, shadow, l)
 	now.Environment = runner.MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
 	// Asked before the map: a problem of its Scan can end as an amber cause
@@ -62,15 +63,15 @@ func MapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 	now.Bindings = bindings
 	check := runner.CacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // cached.Maps logs the hits
-	plain := runner.PlainMaps{L: l, C: c, Dir: shadow}
-	var inner cached.Runs = plain
+	run := plain.Maps{L: l, C: c, Dir: shadow}
+	var inner cached.Runs = run
 	if b, ok := l.(lang.UnseenBuilder); ok && q.Unseen {
-		inner = runner.UnseenMaps{PlainMaps: plain, B: b}
+		inner = plain.UnseenMaps{Maps: run, B: b}
 	}
 	built := func() {} // removes the copy that the orders were built in
 	defer func() { built() }()
 	a = cached.Maps{
-		Inner: runner.PassesStored{Inner: inner, VCS: vcs, C: c},
+		Inner: plain.PassesStored{Inner: inner, VCS: vcs, C: c},
 		Kept:  kept,
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
@@ -82,7 +83,7 @@ func MapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 			}
 			s := cached.Scanned{
 				Now: now, Dir: shadow, Standing: runner.Standing(vcs, l, c, q.Root, q.Files), Conversions: runner.Conversions(vcs, l, c, q.Root, q.Files),
-				Deps: func() (map[string][]string, bool) { return Linked(l, c, shadow) },
+				Deps: func() (map[string][]string, bool) { return linked(l, c, shadow) },
 			}
 			e, edges := l.(lang.ImportEdger)
 			o, orders := l.(lang.InitOrderer)
@@ -90,8 +91,8 @@ func MapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 				if c.Listings == nil {
 					c.Listings = &runner.Listings{} // Deps and Edges read one listing
 				}
-				s.Edges = func() (map[string]string, bool) { return ImportEdges(l, e, c, shadow) }
-				s.Order, built = InitOrders(vcs, l, o, c, q)
+				s.Edges = func() (map[string]string, bool) { return importEdges(l, e, c, shadow) }
+				s.Order, built = initOrders(vcs, l, o, c, q)
 			}
 			return s, ""
 		},
@@ -101,9 +102,9 @@ func MapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 	return a, now
 }
 
-// ImportEdges is e's hash of the imports for each package with tests of the
+// importEdges is e's hash of the imports for each package with tests of the
 // tree in dir (#2233), not ok if the tree cannot be listed.
-func ImportEdges(l lang.Language, e lang.ImportEdger, c runner.Config, dir string) (edges map[string]string, ok bool) {
+func importEdges(l lang.Language, e lang.ImportEdger, c runner.Config, dir string) (edges map[string]string, ok bool) {
 	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
 	edges, perr := e.ParseImportEdges(stdout)
 	if err != nil || exit != 0 || timedOut || perr != nil {
@@ -112,11 +113,11 @@ func ImportEdges(l lang.Language, e lang.ImportEdger, c runner.Config, dir strin
 	return edges, true
 }
 
-// InitOrders gives order, o's order of initialization of the tests of a package
+// initOrders gives order, o's order of initialization of the tests of a package
 // in q's tree (#2233), nil if there is none to read. All orders are built in
 // one copy, made for the first of them: the tests run in another one, without
 // the files of the command. done removes the copy.
-func InitOrders(vcs vcs.VCS, l lang.Language, o lang.InitOrderer, c runner.Config, q testrun.MapQ) (order func(pkg string) []string, done func()) {
+func initOrders(vcs vcs.VCS, l lang.Language, o lang.InitOrderer, c runner.Config, q testrun.MapQ) (order func(pkg string) []string, done func()) {
 	shadow := ""
 	order = func(pkg string) []string {
 		if shadow == "" {
@@ -139,10 +140,10 @@ func InitOrders(vcs vcs.VCS, l lang.Language, o lang.InitOrderer, c runner.Confi
 	return order, func() { _ = os.RemoveAll(shadow) }
 }
 
-// Linked are the packages that the tests of each package of the tree in dir
+// linked are the packages that the tests of each package of the tree in dir
 // link (Q66). They are nil, and ok, for a language without a package graph;
 // not ok if the tree cannot be listed.
-func Linked(l lang.Language, c runner.Config, dir string) (links map[string][]string, ok bool) {
+func linked(l lang.Language, c runner.Config, dir string) (links map[string][]string, ok bool) {
 	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
 	links, perr := l.ParseDeps(stdout)
 	if errors.Is(perr, lang.ErrNoPackageGraph) {
@@ -164,6 +165,6 @@ func Linked(l lang.Language, c runner.Config, dir string) (links map[string][]st
 // (#1767). The "coverage map" line's ms is this call's time, without the
 // making of the copy, its scan and the load of its bindings (#2234).
 func CoverageRunIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covermap.Tree, ran []lang.Unit, timedOut bool, problem string) {
-	a, now := MapIn(kept, vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
+	a, now := mapIn(kept, vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
 	return a.Map, now, a.Ran, a.TimedOut, a.Problem
 }
