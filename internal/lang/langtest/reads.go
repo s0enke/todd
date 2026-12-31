@@ -56,35 +56,50 @@ func (r Row) checkReads(l lang.Language, dir string, env []string) error {
 			}
 		}
 		b, removed, err := readsReport(l, e, dir, pkg)
-		detected, err1 := l.ParseMutation(b)
-		survivors, err2 := l.ParseSurvivors(b)
-		if err := errors.Join(err, err1, err2); err != nil {
+		mutants, parseErr := ranMutants(l, b, removed)
+		if err := errors.Join(err, parseErr); err != nil {
 			return fail(" of %q: %v", pkg, err)
 		}
-		mutants := slices.Concat(survivors, detected)
 		if len(mutants) == 0 {
 			return fail(" of %q: no mutant", pkg)
 		}
 		reads, fresh := mr.MutantReads(b), map[string]bool{}
 		for _, mutant := range mutants {
-			if removed[mutant.ID] {
-				continue
-			}
 			read := reads[mutant.ID]
 			if read == nil || read.All {
 				return fail(" of %q: no record of the mutant %s", pkg, mutant.ID)
 			}
-			for _, name := range namesOf(read) {
-				if !tests[name] {
-					fresh[name] = true
-				}
-			}
+			addFresh(read, tests, fresh)
 		}
 		if got, want := slices.Sorted(maps.Keys(fresh)), slices.Sorted(slices.Values(r.Reads[pkg])); !slices.Equal(got, want) {
 			return fail(" of %q: %v, want %v", pkg, got, want)
 		}
 	}
 	return nil
+}
+
+// ranMutants is the mutants of the report b that ran the tests: the survivors,
+// the detected and the unconfirmed ones, without those that the type check removed.
+func ranMutants(l lang.Language, b []byte, removed map[string]bool) ([]lang.Mutant, error) {
+	detected, err1 := l.ParseMutation(b)
+	survivors, err2 := l.ParseSurvivors(b)
+	var unconfirmed []lang.Mutant
+	var err3 error
+	if u, ok := l.(lang.Unconfirmer); ok {
+		unconfirmed, err3 = u.ParseUnconfirmed(b)
+	}
+	mutants := slices.DeleteFunc(slices.Concat(survivors, detected, unconfirmed), func(m lang.Mutant) bool { return removed[m.ID] })
+	parseErr := errors.Join(err1, err2, err3)
+	return mutants, parseErr
+}
+
+// addFresh adds to fresh each name of read that is not in tests.
+func addFresh(read *lang.Reads, tests map[string]bool, fresh map[string]bool) {
+	for _, name := range namesOf(read) {
+		if !tests[name] {
+			fresh[name] = true
+		}
+	}
 }
 
 // readsReport is the report that tells what the mutants of pkg read in dir: of
