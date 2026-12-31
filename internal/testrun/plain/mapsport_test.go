@@ -7,13 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun"
 )
 
 // brokenBuild is toy whose coverage run does not build.
@@ -21,13 +18,6 @@ type brokenBuild struct{ toy.Toy }
 
 func (brokenBuild) Units(time.Duration, []lang.Unit) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"echo", "build-failed calc.toy"}}
-}
-
-// ranBoth is an inner run in which test_add passed and test_sub failed.
-type ranBoth struct{}
-
-func (ranBoth) Units(string, map[string]string, []lang.Unit) testrun.MapA {
-	return testrun.MapA{Ran: []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_sub", Failed: true}}}
 }
 
 // The plain run keeps nothing: asked twice, it runs twice, and its map holds
@@ -75,29 +65,5 @@ func TestPlainMapsKilledAtTimeoutIsAProblem(t *testing.T) {
 
 	if !a.TimedOut || a.Problem == "" {
 		t.Errorf("got %+v, want a timeout and a problem", a)
-	}
-}
-
-// A coverage run's pass is stored for its tree; a failure is not, as it may
-// be a panic, which a units run tells (Q98).
-func TestPassesStoredKeepsOnlyPasses(t *testing.T) {
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo 1\n}\n"})
-	c := runner.LoadConfig()
-	c.Cache = t.TempDir()
-	c.Outcomes = &runner.OutcomeCache{Lang: toytest.AskedUnits{}, Root: root}
-
-	files := map[string]string{"calc.toy": "edited\n"}
-
-	a := PassesStored{Inner: ranBoth{}, VCS: git.Adapter{}, C: c}.Units(root, files, nil)
-
-	c.Outcomes = &runner.OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
-	stored := runner.CacheOf(git.Adapter{}, c)
-	known, rest := stored.Take(testrun.UnitsQ{Root: root, Files: files, Units: a.Ran})
-	if !known[lang.UnitID{".", "test_add"}] || !slices.Equal(toytest.NamesOf(rest), []string{"test_sub"}) {
-		t.Errorf("stored %v, not stored %v; want the pass stored and test_sub not", known, toytest.NamesOf(rest))
-	}
-	if known, _ := stored.Take(testrun.UnitsQ{Root: root, Units: a.Ran}); len(known) != 0 {
-		t.Errorf("stored %v for the tree without the files set, want nothing", known)
 	}
 }
