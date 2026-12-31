@@ -35,8 +35,8 @@ func saves(root string, cs ...covermap.Taken) error {
 }
 
 // The maps of the last trees are kept (#763): Nearest gives the one of the
-// tree closest to now, so after a denied edit nothing runs again; Load
-// the latest. The oldest goes beyond three; a tree saved again is one map.
+// tree closest to now, so after a denied edit nothing runs again; Latest
+// the one saved last. The oldest goes beyond three; a tree saved again is one map.
 // Without an index, the map older versions kept is the only one.
 func TestMapSet(t *testing.T) {
 	a, b, c, d := treeOf("a"), treeOf("b"), treeOf("c"), treeOf("d")

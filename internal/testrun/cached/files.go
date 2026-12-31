@@ -66,6 +66,8 @@ func saveIn(root, index, prefix string, c covermap.Taken) error {
 // Files is the store of the coverage maps in the project's cache dir.
 type Files struct{}
 
+// Nearest may take any kept map, because each is of its own tree: the nearest
+// leaves the fewest units to run again.
 func (Files) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
 		return cmp.Compare(covermap.Differing(a.Files, now.Files), covermap.Differing(b.Files, now.Files))
