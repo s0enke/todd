@@ -48,7 +48,7 @@ func TestStateRunsTheReadersOfAChangedDataFile(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "data/in.txt"), "5\n")
 
-	s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 	units := map[lang.UnitID]bool{{".", "test_edited"}: true, {".", "test_reader"}: false}
 	dirty := map[lang.UnitID]bool{{".", "test_edited"}: true}

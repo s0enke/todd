@@ -42,7 +42,7 @@ func greenAt(t *testing.T, files map[string]string) (root string) {
 
 // checked is the verdict on the edit of file to content.
 func checked(l lang.Language, root, file, content string) judge.Verdict {
-	return Check(git.Adapter{}, l, runner.LoadConfig(), root, file, content)
+	return Check(runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, file, content)
 }
 
 // The edit that makes a red test pass is allowed while a file that no build

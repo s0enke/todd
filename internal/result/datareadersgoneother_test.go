@@ -49,7 +49,7 @@ func TestStateAsksForThePackageOfAReaderGoneSinceTheMap(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "p/data/in.txt"), "5\n")
 	var runs [][]lang.Unit
 
-	s, problem := State(git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"p/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"p/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 	asked := map[lang.UnitID]bool{}
 	for _, run := range runs {

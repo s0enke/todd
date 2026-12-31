@@ -32,7 +32,7 @@ func TestCheckTreeOfWithoutTheListEndsThere(t *testing.T) {
 	root := t.TempDir()
 	project, revs := vcstest.State{Tracked: []string{"a.toy"}}.Memory(t, root)
 
-	got := CheckTreeOf(listsNothing{project, t}, toy.Toy{}, runner.Config{}, root, revs.Head, revs.Head)
+	got := CheckTreeOf(runner.Kept, listsNothing{project, t}, toy.Toy{}, runner.Config{}, root, revs.Head, revs.Head)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "fatal: a lock") {
 		t.Errorf("got %s %q (%s), want todd-error with git's message", got.Verdict, got.Cause, got.Reason)

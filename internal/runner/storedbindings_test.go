@@ -63,7 +63,7 @@ func TestBindingsTakesThoseOfTheKeptMap(t *testing.T) {
 		calc  string
 		loads int // with the one of the map
 	}{{"edited\n", 1}, {"another\n", 2}} {
-		got, err := Bindings(git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc})
+		got, err := Bindings(Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc})
 
 		if err != nil || !reflect.DeepEqual(got, bound(tc.calc)) {
 			t.Errorf("%q: got %v, error %v; want %v", tc.calc, got, err, bound(tc.calc))

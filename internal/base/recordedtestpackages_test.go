@@ -47,7 +47,7 @@ func TestRecordedTestPackages(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			Recorded(repo, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
+			Recorded(runner.Kept, repo, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			m, _ := runner.Kept.LastGreen(root)
 			if !slices.Equal(m.TestPackages, tc.want) {

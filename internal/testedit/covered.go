@@ -18,7 +18,7 @@ import (
 // only other packages' code (#484), or nil for the whole package: a new
 // file, an edit to more than its tests (helpers other tests may use), or no
 // tests in it, or a deleted file (#1222).
-func Covered(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg, file, content string) (funcs []string, problem string) {
+func Covered(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg, file, content string) (funcs []string, problem string) {
 	old, err := os.ReadFile(filepath.Join(root, file))
 	if errors.Is(err, os.ErrNotExist) || content == runner.Removed {
 		return nil, ""
@@ -45,7 +45,7 @@ func Covered(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg, file, con
 		}
 	}
 	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
-		cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, nil)
+		cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil)
 		if problem != "" {
 			return nil, problem
 		}

@@ -88,7 +88,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 				tc.setup(t, root)
 			}
 
-			got, problem := LastGreenTestPackages(repo, tc.l, tc.l, runner.LoadConfig(), root)
+			got, problem := LastGreenTestPackages(runner.Kept, repo, tc.l, tc.l, runner.LoadConfig(), root)
 
 			if !slices.Equal(got, tc.want) || (tc.problem == "") != (problem == "") || !strings.Contains(problem, tc.problem) {
 				t.Errorf("got %q, problem %q; want %q, a problem with %q", got, problem, tc.want, tc.problem)

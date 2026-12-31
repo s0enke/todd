@@ -71,7 +71,7 @@ func TestProductionEditWithMutantsOnAndOff(t *testing.T) {
 				c := mutantsConfig(t, mutants)
 				root := fixture.Committed(t, map[string]string{"calc.toy": tc.calc, "calc_test.toy": tc.tests})
 
-				v := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", tc.edit)
+				v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", tc.edit)
 
 				if got := v.Verdict + " " + v.Cause; got != want {
 					t.Errorf("got %s (%s), want %s", got, v.Reason, want)
@@ -103,7 +103,7 @@ func TestMutantsOffJudgesNoTestsChangedSinceTheLastGreen(t *testing.T) {
 	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	edit := strings.Replace(offAdd, "$1 + $2", "$2 + $1", 1) + sub
 
-	v := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", edit)
+	v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", edit)
 
 	if v.Verdict != "allow" || v.Cause != "refactor" || mutantRuns(t, c) {
 		t.Errorf("got %+v, mutant runs %v, want allow refactor without one", v, mutantRuns(t, c))
@@ -119,7 +119,7 @@ func TestCheckpointWithMutantsOff(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": offAdd, "calc_test.toy": offTestAdd})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), offAddMore)
 
-	v := CheckTree(git.Adapter{}, toy.Toy{}, c, root, "HEAD")
+	v := CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD")
 
 	if v.Verdict != "allow" || v.Cause != "refactor" || mutantRuns(t, c) {
 		t.Errorf("got %+v, mutant runs %v, want allow refactor without one", v, mutantRuns(t, c))
@@ -130,8 +130,8 @@ func TestCheckpointWithMutantsOff(t *testing.T) {
 func TestMetricsSayMutantsOff(t *testing.T) {
 	for mutants, want := range map[string]bool{"": false, "on": false, "off": true} {
 		for msg, run := range map[string]func(runner.Config){
-			"check":      func(c runner.Config) { Check(git.Adapter{}, nil, c, t.TempDir(), "calc.toy", "") },
-			"checkpoint": func(c runner.Config) { CheckTree(git.Adapter{}, nil, c, t.TempDir(), "HEAD") },
+			"check":      func(c runner.Config) { Check(runner.Kept, git.Adapter{}, nil, c, t.TempDir(), "calc.toy", "") },
+			"checkpoint": func(c runner.Config) { CheckTree(runner.Kept, git.Adapter{}, nil, c, t.TempDir(), "HEAD") },
 		} {
 			c := mutantsConfig(t, mutants)
 			run(c)
@@ -153,8 +153,8 @@ func TestBadMutantsDenied(t *testing.T) {
 	c := mutantsConfig(t, "of")
 	root := fixture.Committed(t, map[string]string{"calc.toy": offAdd, "calc_test.toy": offTestAdd})
 
-	edit := Check(git.Adapter{}, toy.Toy{}, c, root, "notes.txt", "")
-	checkpoint := CheckTree(git.Adapter{}, toy.Toy{}, c, root, "HEAD")
+	edit := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "notes.txt", "")
+	checkpoint := CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD")
 
 	for _, v := range []struct{ verdict, cause, reason string }{
 		{edit.Verdict, edit.Cause, edit.Reason},

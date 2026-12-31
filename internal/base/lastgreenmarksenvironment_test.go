@@ -37,7 +37,7 @@ func TestLastGreenTestPackagesInEnvironment(t *testing.T) {
 			}
 			l := toolchained{version: "1"}
 
-			got, problem := LastGreenTestPackages(repo, l, l, c, root)
+			got, problem := LastGreenTestPackages(runner.Kept, repo, l, l, c, root)
 
 			if !slices.Equal(got, tc.want) || problem != "" {
 				t.Errorf("got %q, problem %q; want %q", got, problem, tc.want)

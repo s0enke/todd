@@ -27,7 +27,7 @@ func TestCheckTreeOfChangedTreeKeepsIgnoredFiles(t *testing.T) {
 		t.Fatalf("git commit: %v\n%s", err, out)
 	}
 
-	got := CheckTreeOf(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD^", "HEAD")
+	got := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD^", "HEAD")
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)
@@ -68,12 +68,12 @@ func TestCheckRedOnGreenTreeJudgesTheEditsState(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = 10 * time.Second
 	c.Base = "HEAD"
-	before, problem := result.State(git.Adapter{}, toy.Toy{}, c, root, nil, false)
+	before, problem := result.State(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, nil, false)
 	if problem != "" || before.Result != lang.Green {
 		t.Fatalf("before: %+v %q, want green", before, problem)
 	}
 
-	got := checkRed(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before)
+	got := checkRed(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before)
 
 	if got.Verdict != "deny" || got.Cause != "refactor-breaks-tests" {
 		t.Errorf("got %s %q (%s), want deny refactor-breaks-tests", got.Verdict, got.Cause, got.Reason)

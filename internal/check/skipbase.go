@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -19,7 +20,7 @@ import (
 // skipped its affected run writes it, unless there is one; an allowed step
 // that ran them is denied for a test broken since the skip base, or drops it
 // (#606, Q119).
-func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
+func sinceSkipBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State, skipped bool, v judge.Verdict) judge.Verdict {
 	if skipped {
 		if err := base.Skipped(vcs, l, root); err != nil {
 			return judge.Denied("todd-error", "todd could not write the skip base, the tree before this step ("+err.Error()+")")
@@ -29,7 +30,7 @@ func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 	if v.Verdict != "allow" {
 		return v
 	}
-	if broke, ok := brokenSinceSkipBase(vcs, l, c, root, files, after); ok {
+	if broke, ok := brokenSinceSkipBase(kept, vcs, l, c, root, files, after); ok {
 		return broke
 	}
 	if v = sure(vcs, v); v.Verdict != "allow" {
@@ -46,7 +47,7 @@ func sinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 // is false when none broke. An edit's check with no map of the last green
 // that finds none broken, but left out a failing test that may be another
 // package's than the changed one, has no verdict (#1422).
-func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
+func brokenSinceSkipBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, after judge.State) (v judge.Verdict, ok bool) {
 	sb, ok := base.SkipBase(root)
 	if !ok {
 		return v, false
@@ -57,11 +58,11 @@ func brokenSinceSkipBase(vcs vcs.VCS, l lang.Language, c runner.Config, root str
 	}
 	slices.Sort(edited)
 	edited = slices.Compact(edited)
-	base.EnsureMap(vcs, l, c, root)
-	m, mapped := base.Map(l, c, root) // none: a changed test's package is unknown
-	noMap := ""                       // why an edit's check has none
+	base.EnsureMap(kept, vcs, l, c, root)
+	m, mapped := base.Map(kept, l, c, root) // none: a changed test's package is unknown
+	noMap := ""                             // why an edit's check has none
 	if c.T0 && !mapped {
-		noMap = cmp.Or(base.LastGreenMapped(vcs, l, c, root), "todd could not write the coverage map")
+		noMap = cmp.Or(base.LastGreenMapped(kept, vcs, l, c, root), "todd could not write the coverage map")
 	}
 	if !slices.Contains(slices.Collect(maps.Values(after.Units)), false) {
 		return v, false // none to judge: the language's command can cost a run (#1917)

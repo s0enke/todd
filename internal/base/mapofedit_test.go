@@ -25,7 +25,7 @@ func TestMapReadsHeadsForACommitOnly(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			if m, ok := Map(l, c, root); ok == edit {
+			if m, ok := Map(runner.Kept, l, c, root); ok == edit {
 				t.Errorf("got the map (%v) of units %v, want HEAD's: %v", ok, m.Map.Units, !edit)
 			}
 		})

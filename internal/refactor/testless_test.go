@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // compiling is toy with a pass-one helper. In its check (#2130) each listed
@@ -61,7 +62,7 @@ func TestOfDeletedTestOfAPackageWithoutTestsOfItsOwn(t *testing.T) {
 			cfg := headConfig()
 			cfg.PassOne = true
 
-			got := OfGated(git.Adapter{}, compiling{}, cfg, root, "e2e/e2e_test.toy", ". ./calc.toy\n", judge.State{Result: lang.Green}, nil)
+			got := OfGated(runner.Kept, git.Adapter{}, compiling{}, cfg, root, "e2e/e2e_test.toy", ". ./calc.toy\n", judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %s %q (%s), want %s %q", got.Verdict, got.Cause, got.Reason, c.verdict, c.cause)

@@ -106,7 +106,7 @@ func TestMapsRunsInItsOwnCopy(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_all() {\n\t:\n}\n",
 	})
 	log := filepath.Join(t.TempDir(), "log")
-	m := Maps(git.Adapter{}, passesAsked{log: log}, LoadConfig())
+	m := Maps(Kept, git.Adapter{}, passesAsked{log: log}, LoadConfig())
 	q := testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": "edited\n"}}
 
 	first, again := m.Map(q), m.Map(q)
@@ -131,7 +131,7 @@ func TestMapsOfNoTreeIsAProblem(t *testing.T) {
 	none := filepath.Join(t.TempDir(), "none")
 	l, c := passesAsked{log: filepath.Join(t.TempDir(), "log")}, LoadConfig()
 
-	if a := Maps(git.Adapter{}, l, c).Map(testrun.MapQ{Root: none}); !strings.Contains(a.Problem, "could not copy the project") {
+	if a := Maps(Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: none}); !strings.Contains(a.Problem, "could not copy the project") {
 		t.Errorf("no tree: got %+v, want the copy's problem", a)
 	}
 	if a, _ := mapIn(Kept, git.Adapter{}, l, c, none, testrun.MapQ{Root: t.TempDir()}); !strings.Contains(a.Problem, "could not read the shadow copy") {

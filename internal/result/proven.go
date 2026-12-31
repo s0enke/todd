@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -15,7 +16,7 @@ import (
 // complete run leaves a proven map of that copy's tree, whatever its results
 // (#1767, Q140); the log says whether, or why not, and how many data sets
 // the map notes as missing (#2060).
-func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, ch choice) (ran []lang.Unit, timedOut bool, problem string) {
+func chosenRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, ch choice) (ran []lang.Unit, timedOut bool, problem string) {
 	gate, why := "open", ""
 	var list func() ([]byte, int, bool, error)
 	if !ch.wide {
@@ -23,7 +24,7 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	} else {
 		list = c.Listing(ch.dir, l.DepsCommand()) // before the run, which may leave files in the copy (#1834)
 	}
-	m, now, ran, timedOut, problem := runner.CoverageRunIn(vcs, l, c, root, ch.dir, files, ch.units, ch.units == nil)
+	m, now, ran, timedOut, problem := runner.CoverageRunIn(kept, vcs, l, c, root, ch.dir, files, ch.units, ch.units == nil)
 	switch {
 	case list == nil:
 	case timedOut:
@@ -39,7 +40,7 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 			break
 		}
 		ch.missing = missing
-		why = saveProven(l, list, root, now, ch, ran, m)
+		why = saveProven(kept, l, list, root, now, ch, ran, m)
 	}
 	c.LogLine("proven map", "gate", gate, "asked", covermap.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why, "missing", len(ch.missing))
 	return ran, timedOut, problem
@@ -105,7 +106,7 @@ func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[st
 // lists: the results of ran, which m has too, and the chosen map's for the
 // units not affected, with ch's missing data sets noted. It says why it could
 // not, "" if it did.
-func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covermap.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
+func saveProven(kept testrun.KeptMaps, l lang.Language, list func() ([]byte, int, bool, error), root string, now covermap.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
 	stdout, exit, timedOut, err := list()
 	deps, testPackages := depsListed(l, func() ([]byte, int, bool, error) { return stdout, exit, timedOut, err })
 	if deps == nil {
@@ -128,7 +129,7 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 		m = covermap.Merge(staleness.Moved(covermap.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
 	edges, orders := provenEdges(ch, now, hashes, whole)
-	if runner.Kept.SaveProven(root, covermap.Taken{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
+	if kept.SaveProven(root, covermap.Taken{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
 		return "write"
 	}
 	return ""

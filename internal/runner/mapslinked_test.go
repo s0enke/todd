@@ -79,7 +79,7 @@ func TestMapsListsWhatTheTreeLinks(t *testing.T) {
 			first := linking{log: log, list: works, links: []string{"."}}
 			second := linking{log: log, list: tc.list, links: tc.links, err: tc.err}
 
-			a, b := Maps(git.Adapter{}, first, LoadConfig()).Map(q), Maps(git.Adapter{}, second, LoadConfig()).Map(q)
+			a, b := Maps(Kept, git.Adapter{}, first, LoadConfig()).Map(q), Maps(Kept, git.Adapter{}, second, LoadConfig()).Map(q)
 
 			if a.Problem != "" || b.Problem != "" {
 				t.Fatalf("problems %q and %q, want none", a.Problem, b.Problem)

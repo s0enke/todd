@@ -39,7 +39,7 @@ func TestStartOfAPulledFileThatDoesNotParse(t *testing.T) {
 	} {
 		fixture.WriteFile(t, filepath.Join(root, "src/Pulled.php"), step.pulled)
 
-		s, started, problem := start.Before(git.Adapter{}, l, c, root)
+		s, started, problem := start.Before(runner.Kept, git.Adapter{}, l, c, root)
 
 		if !started || problem != "" || s.Result != lang.Green {
 			t.Errorf("%s: got %v %q, started %v, problem %q; want a start, green", step.name, s.Result, s.Cause, started, problem)

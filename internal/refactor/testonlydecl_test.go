@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A test edit in a package without production code is judged on the
@@ -24,7 +25,7 @@ func TestTestOnlyRefactorJudgesDeclarations(t *testing.T) {
 	answered := 0
 	var named []string
 
-	got := OfGated(git.Adapter{}, declared{answered: &answered, named: &named}, headConfig(), root, "e2e/add_test.toy", e2e(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Kept, git.Adapter{}, declared{answered: &answered, named: &named}, headConfig(), root, "e2e/add_test.toy", e2e(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:1") {
 		t.Errorf("got %s %q (%s), want deny test-weakened on calc.toy:1", got.Verdict, got.Cause, got.Reason)

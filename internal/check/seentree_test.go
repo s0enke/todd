@@ -52,7 +52,7 @@ func TestDeniedEditIsNotInTheSeenTree(t *testing.T) {
 		{"break the test that passes", "calc.toy", "add() {\n\techo 0\n}\n", "deny", "breaks-passing-test"},
 		{"correct the test", "calc_test.toy", seenTests + "test_own() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n", "allow", "refactor"},
 	} {
-		got := Check(port, toy.Toy{}, runner.LoadConfig(), root, step.file, step.content)
+		got := Check(runner.Kept, port, toy.Toy{}, runner.LoadConfig(), root, step.file, step.content)
 
 		if got.Verdict != step.verdict || got.Cause != step.cause || got.Start != "" {
 			t.Errorf("%s: got %s %q with start %q (%s), want %s %q with no start", step.does, got.Verdict, got.Cause, got.Start, got.Reason, step.verdict, step.cause)
@@ -83,7 +83,7 @@ func TestFileChangedDuringACheckIsNotSaved(t *testing.T) {
 	// Only the disk: the check may read the repo of port at the same time.
 	l := meanwhile{change: func() { fixture.WriteFile(t, filepath.Join(root, "other.toy"), seenOther+"\n") }}
 
-	got := Check(port, l, runner.LoadConfig(), root, "calc.toy", edit)
+	got := Check(runner.Kept, port, l, runner.LoadConfig(), root, "calc.toy", edit)
 
 	if got.Verdict != "allow" || got.Start != "" {
 		t.Errorf("got %s %q with start %q (%s), want an allow with no start", got.Verdict, got.Cause, got.Start, got.Reason)
@@ -93,7 +93,7 @@ func TestFileChangedDuringACheckIsNotSaved(t *testing.T) {
 	}
 	putFile(t, port, root, "other.toy", seenOther+"\n")
 	putFile(t, port, root, "calc.toy", edit)
-	if got := Check(port, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", seenCalc); got.Start != "green" {
+	if got := Check(runner.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", seenCalc); got.Start != "green" {
 		t.Errorf("the next check: %s %q with start %q (%s), want start green", got.Verdict, got.Cause, got.Start, got.Reason)
 	}
 }

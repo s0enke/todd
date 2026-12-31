@@ -21,7 +21,9 @@ var Kept testrun.KeptMaps = cached.Files{}
 // Maps is the test run port's coverage map as todd wires it (#1597): the
 // caching adapter over the one that stores each run's passes over the plain
 // run, each question in its own shadow copy.
-func Maps(vcs vcs.VCS, l lang.Language, c Config) testrun.Maps { return wiredMaps{Kept, vcs, l, c} }
+func Maps(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config) testrun.Maps {
+	return wiredMaps{kept, vcs, l, c}
+}
 
 type wiredMaps struct {
 	kept testrun.KeptMaps
@@ -213,7 +215,7 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 // now is the tree it scanned in shadow: ran's results are of that tree
 // (#1767). The "coverage map" line's ms is this call's time, without the
 // making of the copy, its scan and the load of its bindings (#2234).
-func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covermap.Tree, ran []lang.Unit, timedOut bool, problem string) {
-	a, now := mapIn(Kept, vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
+func CoverageRunIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covermap.Tree, ran []lang.Unit, timedOut bool, problem string) {
+	a, now := mapIn(kept, vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
 	return a.Map, now, a.Ran, a.TimedOut, a.Problem
 }

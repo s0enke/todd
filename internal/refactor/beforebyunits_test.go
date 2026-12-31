@@ -105,7 +105,7 @@ func TestBeforeResultTakesUnitResults(t *testing.T) {
 			before := runs(t, k.log)
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // the next check, same tree
 
-			r, cause, problem := beforeResult(git.Adapter{}, l, c, root, ".")
+			r, cause, problem := beforeResult(runner.Kept, git.Adapter{}, l, c, root, ".")
 
 			ran := runs(t, k.log)[len(before):]
 			if !slices.Equal(ran, tc.runs) || r != tc.result || cause != "" || problem != "" {

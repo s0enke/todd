@@ -46,9 +46,9 @@ func TestLastGreenMappedKeepsAFileADirectoryReplaced(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "data.txt", "f"), "f\n")
 	repo.Paths = append(repo.Paths, "data.txt/f")
 
-	problem := LastGreenMapped(repo, depsOf{argv: []string{"sh", "-c", "cat data.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runner.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat data.txt || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem == "" && !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"d\n"}}) {
 		t.Errorf("no problem, map's deps %v; want a problem or data.txt as at the last green", m.Deps)
 	}
@@ -66,9 +66,9 @@ func TestLastGreenMappedKeepsADirectorySymlink(t *testing.T) {
 	}
 	repo.Paths = append(repo.Paths, "link")
 
-	problem := LastGreenMapped(repo, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runner.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"f\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, the link kept", problem, m.Deps)
 	}

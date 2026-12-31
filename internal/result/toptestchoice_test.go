@@ -49,7 +49,7 @@ func TestChooseAsksAProvenMapForWholeTests(t *testing.T) {
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 			conf.Listings = &runner.Listings{}
 
-			ch, problem := choose(git.Adapter{}, pinned{toolchain: "ours", log: log}, conf, root, map[string]string{"calc.toy": toySwap})
+			ch, problem := choose(runner.Kept, git.Adapter{}, pinned{toolchain: "ours", log: log}, conf, root, map[string]string{"calc.toy": toySwap})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
 
 			if problem != "" {

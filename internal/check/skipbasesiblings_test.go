@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // allUnits is toy whose units run gives every test's result, as a Go
@@ -48,7 +49,7 @@ func TestSkipBaseNamesOnlyTheFailingUnits(t *testing.T) {
 			}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_add"}: false, {".", "test_other"}: true}}
 
-			v, ok := brokenSinceSkipBase(git.Adapter{}, allUnits{}, skipBaseConfig(), root, tc.edit, after)
+			v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, allUnits{}, skipBaseConfig(), root, tc.edit, after)
 
 			if tc.want == "" {
 				if ok {

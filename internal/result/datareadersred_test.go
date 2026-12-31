@@ -45,7 +45,7 @@ func TestStateRunsNoReaderBesideARedTestEdit(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "runs")
 	l := toyCanned{dirty: toyRed, units: toyBroken, all: toyGreen, log: log}
 
-	s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 3 ]\n}\n"}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 3 ]\n}\n"}, false)
 
 	if got := runs(t, log); problem != "" || s.Result != lang.Red || !slices.Equal(got, []string{"dirty"}) {
 		t.Errorf("got %v %q, runs %v; want red from the dirty run alone", s.Result, problem, got)

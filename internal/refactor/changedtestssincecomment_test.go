@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // commentedTests is toy whose test_sub has its file's comment "# why" in its
@@ -42,7 +43,7 @@ func TestChangedTestsSinceAsksTheDiffForTheTests(t *testing.T) {
 			conf := headConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := ChangedTestsSince(git.Adapter{}, commentedTests{}, conf, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
+			got := ChangedTestsSince(runner.Kept, git.Adapter{}, commentedTests{}, conf, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
 
 			b, err := os.ReadFile(conf.Metrics)
 			if err != nil {

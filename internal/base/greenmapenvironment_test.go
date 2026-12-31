@@ -30,7 +30,7 @@ func TestMapAgainstInEnvironment(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			g := MapAgainst(toolchained{Toy: toy.Toy{}, version: "1"}, c, root, Record{})
+			g := MapAgainst(runner.Kept, toolchained{Toy: toy.Toy{}, version: "1"}, c, root, Record{})
 
 			if _, problem := g.Moved(vcstest.Memory{T: t, Top: root, NoRepo: true}); g.Held() != tc.held || problem != tc.problem {
 				t.Errorf("held %v, problem %q; want %v, %q", g.Held(), problem, tc.held, tc.problem)

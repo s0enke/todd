@@ -47,8 +47,8 @@ func TestRerunLostTakesNoStoredRun(t *testing.T) {
 	cfg.Cache, cfg.Outcomes = t.TempDir(), &runner.OutcomeCache{Lang: k, Root: root}
 	missed, was := map[lang.Mutant]bool{toyAdd: true}, map[lang.Mutant]bool{toyAdd: true}
 
-	first, _ := rerunLost(git.Adapter{}, k, cfg, root, ".", missed, was)
-	next, _ := rerunLost(git.Adapter{}, k, cfg, root, ".", missed, was)
+	first, _ := rerunLost(runner.Kept, git.Adapter{}, k, cfg, root, ".", missed, was)
+	next, _ := rerunLost(runner.Kept, git.Adapter{}, k, cfg, root, ".", missed, was)
 
 	if !first[toyAdd] || next[toyAdd] {
 		t.Errorf("kept %v, then %v; want toyAdd by chance, then not", first, next)
@@ -68,7 +68,7 @@ func TestTestOnlyRefactorCaughtByChanceBefore(t *testing.T) {
 	cfg.TestTimeout = 10 * time.Second
 	cfg.Base = "HEAD"
 
-	got := OfGated(git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Kept, git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor: the catch before the edit was by chance", got.Verdict, got.Cause, got.Reason)

@@ -49,7 +49,7 @@ func TestStateRunsTheReadersOfADataFileInNoPackage(t *testing.T) {
 
 	var runs [][]lang.Unit
 
-	s, problem := State(git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 	units := map[lang.UnitID]bool{{"q", "test_edited"}: true, {"p", "test_reader"}: false}
 	if problem != "" || s.Result != lang.Red || !maps.Equal(s.Units, units) {

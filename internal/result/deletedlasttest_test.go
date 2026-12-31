@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The only test file of the project is deleted on disk before a production
@@ -26,14 +27,14 @@ func TestStateAfterTheLastTestFileIsDeleted(t *testing.T) {
 				file:       ". ./calc.toy\ntest_zero() {\n\t[ \"$(add 0 0)\" = 0 ]\n}\n",
 			})
 			base.Of(git.Adapter{}, toy.Toy{}, root)
-			if s, problem := BeforeOf(git.Adapter{}, toy.Toy{}, config(), root, nil); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %+v, problem %q", s, problem)
 			}
 			if err := os.Remove(filepath.Join(root, file)); err != nil {
 				t.Fatal(err)
 			}
 
-			s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"calc.toy": toySwap}, affected)
+			s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"calc.toy": toySwap}, affected)
 
 			if problem != "" || s.Result != lang.Amber || s.Cause != "zero-tests" {
 				t.Errorf("got %v %q, problem %q; want amber zero-tests", s.Result, s.Cause, problem)

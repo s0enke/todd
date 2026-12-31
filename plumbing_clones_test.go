@@ -47,7 +47,7 @@ exec "$@"
 			t.Fatal(err)
 		}
 		c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + prefix, "TODD_CACHE=" + cache})
-		b, err := json.Marshal(check.Check(gitAdapter, storedToy{}, c, root, "calc.toy", toyCalcGreen))
+		b, err := json.Marshal(check.Check(runner.Kept, gitAdapter, storedToy{}, c, root, "calc.toy", toyCalcGreen))
 		if err != nil {
 			t.Fatal(err)
 		}

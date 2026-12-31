@@ -123,9 +123,9 @@ func stepInMemory(t *testing.T, changes map[string]string, staged bool) (root st
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	return root, byPath{memory}, func(v vcs.VCS) judge.Verdict {
 		if staged {
-			return CheckTreeOf(v, toy.Toy{}, c, root, "HEAD", revs.Earlier)
+			return CheckTreeOf(runner.Kept, v, toy.Toy{}, c, root, "HEAD", revs.Earlier)
 		}
-		return CheckTree(v, toy.Toy{}, c, root, "HEAD")
+		return CheckTree(runner.Kept, v, toy.Toy{}, c, root, "HEAD")
 	}
 }
 
@@ -152,11 +152,11 @@ func stepOf(t *testing.T, changes map[string]string, staged bool) (root string, 
 	}
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	if !staged {
-		return root, func(v vcs.VCS) judge.Verdict { return CheckTree(v, toy.Toy{}, c, root, "HEAD") }
+		return root, func(v vcs.VCS) judge.Verdict { return CheckTree(runner.Kept, v, toy.Toy{}, c, root, "HEAD") }
 	}
 	fixture.Git(t, root, "add", ".")
 	tree := fixture.Git(t, root, "write-tree")
-	return root, func(v vcs.VCS) judge.Verdict { return CheckTreeOf(v, toy.Toy{}, c, root, "HEAD", tree) }
+	return root, func(v vcs.VCS) judge.Verdict { return CheckTreeOf(runner.Kept, v, toy.Toy{}, c, root, "HEAD", tree) }
 }
 
 // wantWithoutAList wants of got, the verdict when question at of git failed, a

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -24,7 +25,7 @@ import (
 // removal the tests it broke. Red dirty tests are red only once the
 // coverage run gave its results too: a red with a broken test unknown
 // would allow a removal that broke it.
-func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
+func AfterGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
@@ -37,7 +38,7 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	// Those that pass plainly at the base count (#1514); a problem there is
 	// the check's problem.
 	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
-		m, _ := base.Map(l, c, root) // none: every failure counts
+		m, _ := base.Map(kept, l, c, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, files), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
 	var dirtyRan map[lang.UnitID]bool
@@ -52,13 +53,13 @@ func AfterGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		return s, ""
 	}
 	runs := []judge.Run{{Result: s.Result, Cause: s.Cause}}
-	ch, problem := choose(vcs, l, c, root, files)
+	ch, problem := choose(kept, vcs, l, c, root, files)
 	if problem != "" {
 		return s, problem
 	}
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 	units := ch.units
-	ran, timedOut, failed := chosenRun(vcs, l, c, root, files, ch)
+	ran, timedOut, failed := chosenRun(kept, vcs, l, c, root, files, ch)
 	switch {
 	case timedOut:
 		runs = append(runs, judge.Run{Result: lang.Amber, Cause: "timeout"})

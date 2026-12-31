@@ -64,7 +64,7 @@ func TestChangedTestsSinceFindsTheTestsOfAHelperByItsOldLines(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "helper_test.toy"), tt.after)
 
-			got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content)
+			got := ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content)
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, tt.want) {
 				t.Errorf("got %+v, want test-weakened naming %s", got, tt.want)

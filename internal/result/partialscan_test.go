@@ -46,7 +46,7 @@ func TestStateOfAnImportBesideAFileThatDoesNotParse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": "import=bad\n" + helpersFile}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": "import=bad\n" + helpersFile}, false)
 
 	if want := map[lang.UnitID]bool{{".", "test_two"}: true, {".", "test_four"}: true}; problem != "" || !maps.Equal(s.Units, want) {
 		t.Errorf("got %v %v, problem %q; want the units %v", s.Result, s.Units, problem, want)

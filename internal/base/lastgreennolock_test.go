@@ -32,7 +32,7 @@ func TestLastGreenMappedWithoutTheLockIsTheMapOfItsRun(t *testing.T) {
 	t.Cleanup(func() { runner.Kept = was })
 	runner.Kept = keptNoLock{was}
 
-	if problem := LastGreenMapped(repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
+	if problem := LastGreenMapped(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
 		t.Fatal(problem)
 	}
 

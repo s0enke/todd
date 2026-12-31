@@ -31,14 +31,14 @@ func TestStoreHitsAreLogged(t *testing.T) {
 	report := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
 		k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		if _, problem := SetBy(git.Adapter{}, k, plainSelection(k, c, root), c, k.ParseSurvivors, root, ".", files, []string{"add"}); problem != "" {
+		if _, problem := SetBy(runner.Kept, git.Adapter{}, k, plainSelection(k, c, root), c, k.ParseSurvivors, root, ".", files, []string{"add"}); problem != "" {
 			t.Fatal(problem)
 		}
 	}
 	passOne := func(t *testing.T, c runner.Config, root, log string, files map[string]string) {
 		k := mapped{killed: map[string][]lang.Mutant{"add": nil, "sub": {sub}}, escaped: map[string][]lang.Mutant{"add": {add}}, log: log}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		if _, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(k, c, root), c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(runner.Kept, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(k, c, root), c, root, files, func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 	}

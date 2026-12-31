@@ -42,7 +42,7 @@ func TestStateTakesAPackageWithoutTestsForAChangedDataFile(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "e/data/in.txt"), "5\n")
 
-	s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 	units := map[lang.UnitID]bool{{"q", "test_edited"}: true}
 	if problem != "" || s.Result != lang.Green || s.Cause != "" || !maps.Equal(s.Units, units) {

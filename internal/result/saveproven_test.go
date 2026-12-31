@@ -23,7 +23,7 @@ func TestSaveProvenCarriesNoUnitTheRunWasAskedFor(t *testing.T) {
 	ch := choice{units: []lang.Unit{{Package: ".", Test: "test_tab"}, {Package: "other"}}, from: from}
 	list := func() ([]byte, int, bool, error) { return nil, 0, false, nil }
 
-	why := saveProven(toy.Toy{}, list, root, covermap.Tree{}, ch, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
+	why := saveProven(runner.Kept, toy.Toy{}, list, root, covermap.Tree{}, ch, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
 
 	proven := runner.Kept.Proven(root)
 	if why != "" || len(proven) != 1 {

@@ -34,7 +34,7 @@ func BindingsOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, r
 
 // Bindings are the bindings of root's tree with files set (#2231), nil if l
 // knows none: those that a kept map of root has for it, else a load.
-func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) (lang.Bindings, error) {
+func Bindings(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) (lang.Bindings, error) {
 	b, ok := l.(lang.Binder)
 	if !ok {
 		return nil, nil
@@ -46,7 +46,7 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 	defer func() { _ = os.RemoveAll(shadow) }()
 	if now, err := staleness.Scan(vcs, shadow, l); err == nil {
 		now.Environment = MapEnvironment(l, c, root)
-		if keptMap, _ := Kept.Of(root, now); keptMap.Tree.Bindings != nil {
+		if keptMap, _ := kept.Of(root, now); keptMap.Tree.Bindings != nil {
 			return keptMap.Tree.Bindings, nil
 		}
 	}

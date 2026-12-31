@@ -80,9 +80,9 @@ func stepWithAnIgnoredFile(t *testing.T, staged bool) (root string, step func(vc
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n")
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	if !staged {
-		return root, func(v vcs.VCS) judge.Verdict { return CheckTree(v, toy.Toy{}, c, root, "HEAD") }
+		return root, func(v vcs.VCS) judge.Verdict { return CheckTree(runner.Kept, v, toy.Toy{}, c, root, "HEAD") }
 	}
 	fixture.Git(t, root, "add", ".")
 	tree := fixture.Git(t, root, "write-tree")
-	return root, func(v vcs.VCS) judge.Verdict { return CheckTreeOf(v, toy.Toy{}, c, root, "HEAD", tree) }
+	return root, func(v vcs.VCS) judge.Verdict { return CheckTreeOf(runner.Kept, v, toy.Toy{}, c, root, "HEAD", tree) }
 }

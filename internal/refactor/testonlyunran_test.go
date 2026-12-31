@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // toyAsked is toyScripted that keeps the lines of each question for the
@@ -42,7 +43,7 @@ func TestOfTestOnlyPackageDropsMissedMutantsItsTestsNeverRan(t *testing.T) {
 		return slices.Contains(lines, lang.Line{File: "calc.toy", Line: 3}) && slices.Contains(lines, lang.Line{File: "calc.toy", Line: 6})
 	}
 
-	v := OfGated(git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
+	v := OfGated(runner.Kept, git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
 
 	if got := runs(t, k.log); v.Cause != "refactor" || !slices.Contains(got, "units+test_e2e") || slices.ContainsFunc(asked, both) {
 		t.Errorf("verdict %+v, runs %v, questions %v; want refactor, a run of test_e2e for sub, no question for lines 3 and 6", v, got, asked)

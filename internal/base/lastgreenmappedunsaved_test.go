@@ -14,7 +14,7 @@ func TestLastGreenMappedSaysTheMapIsNotSaved(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 	fillKept(t)
 
-	if problem := LastGreenMapped(repo, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
+	if problem := LastGreenMapped(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
 		t.Errorf("problem %q, want one that says the map is not saved", problem)
 	}
 }

@@ -29,7 +29,7 @@ func TestLoosenedConstCheckIsWeakened(t *testing.T) {
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
 	c.Base = "HEAD"
 
-	got := refactor.OfGated(git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", test("n > 10"), judge.State{Result: lang.Green}, nil)
+	got := refactor.OfGated(runner.Kept, git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", test("n > 10"), judge.State{Result: lang.Green}, nil)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened", got.Verdict, got.Cause, got.Reason)

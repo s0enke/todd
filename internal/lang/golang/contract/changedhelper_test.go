@@ -38,7 +38,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			root := fixture.Committed(t, files)
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 			c.Base = "HEAD"
-			cov, problem := testrun.UnitsMap(runner.Maps(git.Adapter{}, golang.Go{}, c), root, nil)
+			cov, problem := testrun.UnitsMap(runner.Maps(runner.Kept, git.Adapter{}, golang.Go{}, c), root, nil)
 			if problem != "" {
 				t.Fatal(problem)
 			}
@@ -58,7 +58,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "check_test.go"), tt.after)
 
-			got := refactor.ChangedTestsSince(git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1))
+			got := refactor.ChangedTestsSince(runner.Kept, git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1))
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.go:") {
 				t.Errorf("got %+v, want test-weakened naming calc.go", got)

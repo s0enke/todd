@@ -71,5 +71,5 @@ func judgedWithMovedTest(t *testing.T, moved string) judge.Verdict {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
-	return lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, every)
+	return lastGreenRunBy(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, every)
 }

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -40,8 +41,8 @@ type GreenMap struct {
 
 // MapAgainst is root's map of the last green for a check with c (Map),
 // to check against since.
-func MapAgainst(l lang.Language, c runner.Config, root string, since cycle.Base) GreenMap {
-	m, ok := Map(l, c, root)
+func MapAgainst(kept testrun.KeptMaps, l lang.Language, c runner.Config, root string, since cycle.Base) GreenMap {
+	m, ok := Map(kept, l, c, root)
 	return GreenMap{Taken: m, held: ok, l: l, root: root, since: since}
 }
 
@@ -51,16 +52,16 @@ func MapAgainst(l lang.Language, c runner.Config, root string, since cycle.Base)
 // nothing: Held says so. A file that is behind also after the run (a test
 // file that is a link, or one whose content no source gives) leaves the
 // map as the run gave it.
-func MapInStep(vcs vcs.VCS, l lang.Language, c runner.Config, root string, since cycle.Base) (GreenMap, string) {
-	m := MapAgainst(l, c, root, since)
+func MapInStep(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, since cycle.Base) (GreenMap, string) {
+	m := MapAgainst(kept, l, c, root, since)
 	behind := m.Behind()
 	if behind == "" {
 		return m, ""
 	}
 	start := time.Now()
-	problem := LastGreenMapped(vcs, l, c, root)
+	problem := LastGreenMapped(kept, vcs, l, c, root)
 	c.LogLine("last green map behind", "file", behind, "ms", time.Since(start).Milliseconds()) // the condition's cost (#1197)
-	return MapAgainst(l, c, root, since), problem
+	return MapAgainst(kept, l, c, root, since), problem
 }
 
 // Held says whether there is a map.

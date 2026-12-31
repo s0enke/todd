@@ -40,7 +40,7 @@ func TestCheckTreeRunsTheFingerprintOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := CheckTree(git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	got := CheckTree(runner.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 	runs, _ := os.ReadFile(l.log)
 	if n := strings.Count(string(runs), "run"); n != 1 || got.Cause != "refactor" {

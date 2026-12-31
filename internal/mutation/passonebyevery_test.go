@@ -27,7 +27,7 @@ func TestPassOneByEveryTestRuns(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, c, root, nil, SelectionFacts{})
 
-	PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
+	PassOneBy(runner.Kept, git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	if _, err := os.Stat(ran); err != nil {
 		t.Errorf("no test ran: %v", err)

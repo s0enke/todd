@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/start"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -25,7 +26,7 @@ import (
 // timeout lets the edit through unjudged (#82). A deny of the file's
 // content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
 // The final verdict decides the seen tree (#1700).
-func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
+func Check(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		if c.Outcomes != nil { // the check got as far as its outcome cache
 			lookups, took := c.Outcomes.Lookups()
@@ -52,7 +53,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 	}
 	edit := make(chan answer, 1)
 	go func() {
-		v, read := judgeEdit(vcs, l, c, root, file, content)
+		v, read := judgeEdit(kept, vcs, l, c, root, file, content)
 		edit <- answer{v, read}
 	}()
 	var a answer
@@ -123,7 +124,7 @@ func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, cont
 // (git write-tree), against base (#280): in a temp dir that git writes
 // tree's files into (#978). The project at root and its repo are never
 // changed.
-func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
+func CheckTreeOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
 	port := watch(vcs, root)
 	port.base = base
 	vcs = port
@@ -151,13 +152,13 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	defer cachedir.Drop(dir)                // the cache is keyed by the root, new each time
 	_ = copyIgnored(vcs, l, root, dir)      // a file not copied is missing for the tests
 	// The map of HEAD is the project's, not the temp dir's: built once.
-	if head, ok := runner.Kept.Head(root); ok {
-		_ = runner.Kept.SaveHead(dir, head)
+	if head, ok := kept.Head(root); ok {
+		_ = kept.SaveHead(dir, head)
 	}
-	v := CheckTree(view, l, runner.WithProject(vcs, c, root), dir, "HEAD")
+	v := CheckTree(kept, view, l, runner.WithProject(vcs, c, root), dir, "HEAD")
 	// After a failure of git the map can be of a copy without the ignored files.
-	if head, ok := runner.Kept.Head(dir); ok && port.first.Load() == nil {
-		_ = runner.Kept.SaveHead(root, head)
+	if head, ok := kept.Head(dir); ok && port.first.Load() == nil {
+		_ = kept.SaveHead(root, head)
 	}
 	return v
 }
@@ -172,7 +173,7 @@ func unlisted(err error) judge.Verdict {
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
-func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
+func testsSinceBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, err := cycle.Rev(c.Base).Listed(vcs, root)
 	if err != nil {
@@ -193,13 +194,13 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	defer done()
 	// The map of the base is the one headMap built of it (#562): the
 	// latest map of the base's copy, so its tests do not map it again.
-	if head, ok := runner.Kept.Head(root); ok {
-		_ = runner.Kept.Save(base, head)
+	if head, ok := kept.Head(root); ok {
+		_ = kept.Save(base, head)
 	}
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		foldersAbove(root, base, f)
-		if verdict = checkTest(vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
+		if verdict = checkTest(kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
 		// ponytail: the copy is ours; a failed write leaves the base's
@@ -268,8 +269,8 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 // in a copy of HEAD with no git (#562), as on a clean tree. A problem leaves it out:
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
-func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
-	if _, ok := runner.Kept.Head(root); ok {
+func headMap(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
+	if _, ok := kept.Head(root); ok {
 		return
 	}
 	// The copy holds the files git ignores (.env, caches), as the tree a
@@ -280,9 +281,9 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	}
 	defer done()
 	c.Checkpoint = nil // it keeps root's toolchain fingerprint; the copy has its own (#1833)
-	_, _ = result.HeadMap(vcs, l, c, base)
-	if head, ok := runner.Kept.Head(base); ok {
-		_ = runner.Kept.SaveHead(root, head)
+	_, _ = result.HeadMap(kept, vcs, l, c, base)
+	if head, ok := kept.Head(base); ok {
+		_ = kept.SaveHead(root, head)
 	}
 }
 
@@ -348,13 +349,13 @@ func moveBeside(from, to string) error {
 // check after it lists this tree (#2201, Q104). ponytail: a new production
 // file is emptied, not removed; an empty file that builds reads as absent,
 // one that does not is red, as a test of missing code is.
-func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (green bool, problem string) {
+func baseGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) (green bool, problem string) {
 	base := map[string]string{}
 	for f := range cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production) {
 		head, _ := vcs.File(root, c.Base, f) // a new file: none
 		base[f] = string(head)
 	}
-	s, problem := result.State(vcs, l, c, root, base, false)
+	s, problem := result.State(kept, vcs, l, c, root, base, false)
 	return s.Result == lang.Green, problem
 }
 
@@ -362,7 +363,7 @@ func baseGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (gree
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	files := map[string]string{file: content}
 	var after judge.State
@@ -373,9 +374,9 @@ func checkRed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		// A build the edit fails that stops a test building which passed
 		// before (Q67) is denied at the dirty run: no affected run can undo
 		// it (#1132).
-		after, problem = result.StateUnless(vcs, l, c, root, files, func(s judge.State) bool {
+		after, problem = result.StateUnless(kept, vcs, l, c, root, files, func(s judge.State) bool {
 			var o judge.Outcome
-			o, before = transitionReran(vcs, l, c, root, lang.Production, before, removalSoFar(vcs, l, c, root, file, content, s))
+			o, before = transitionReran(kept, vcs, l, c, root, lang.Production, before, removalSoFar(kept, vcs, l, c, root, file, content, s))
 			broke = o.Verdict
 			return broke.Cause == "breaks-build"
 		})
@@ -383,12 +384,12 @@ func checkRed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		// On an amber tree, whatever made it amber, a dirty run that does
 		// not build ends the check (#606): a test broken meanwhile is found
 		// at the next step that builds.
-		after, problem = result.StateUnless(vcs, l, c, root, files, func(judge.State) bool {
+		after, problem = result.StateUnless(kept, vcs, l, c, root, files, func(judge.State) bool {
 			skipped = true
 			return true
 		})
 	} else {
-		after, problem = result.State(vcs, l, c, root, files, !green)
+		after, problem = result.State(kept, vcs, l, c, root, files, !green)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -397,10 +398,10 @@ func checkRed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return broke
 	}
 	if skipped { // the rerun of the tree before waits for the skip base (Q119)
-		return sinceSkipBase(vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
+		return sinceSkipBase(kept, vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
-	after = removalSoFar(vcs, l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceSkipBase(vcs, l, c, root, files, after, false, judgeAfter(vcs, before, after, l, c, root, file, content, green))
+	after = removalSoFar(kept, vcs, l, c, root, file, content, after) // a removal goes on (#1003)
+	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, judgeAfter(kept, vcs, before, after, l, c, root, file, content, green))
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

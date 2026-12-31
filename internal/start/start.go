@@ -39,7 +39,7 @@ const seenFile = "seen-tree.json"
 // bindings (#2231), a coverage run of no unit that timed out, or a plain run
 // that saw no test, as when it did not take place or was stopped, is a problem
 // and no start: nothing is written.
-func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge.State, started bool, problem string) {
+func Before(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge.State, started bool, problem string) {
 	begin := time.Now()
 	if c.Read == nil {
 		c.Read = base.DiskFiles(vcs, l, root)
@@ -64,7 +64,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		}
 		cause = "unseen tree"
 	}
-	a, tree := runner.MapOf(runner.Kept, vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
+	a, tree := runner.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
 	s, ran := stateOf(a), len(a.Ran)
 	if a.Problem != "" && a.Cause == "" {
 		if a.TimedOut || a.Unbound {
@@ -79,10 +79,10 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	var own *covermap.Taken // nil: the run gave no map
 	if a.Problem == "" {
 		own = &covermap.Taken{Tree: tree, Map: a.Map}
-		keptMap, _ := runner.Kept.Of(root, tree)
+		keptMap, _ := kept.Of(root, tree)
 		own.Edges, own.Orders = keptMap.Edges, keptMap.Orders // the run kept them with its map (#2233)
 	}
-	saved := base.SaveStart(vcs, l, c, root, c.Read, own)
+	saved := base.SaveStart(kept, vcs, l, c, root, c.Read, own)
 	if saved { // else an older record may be there: the next check starts again
 		_ = cachedir.Write(root, seenFile, now) // not saved: the record is of this tree too
 	}

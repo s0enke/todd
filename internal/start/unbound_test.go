@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -27,7 +28,7 @@ func TestBeforeOfATreeWithoutBindingsRunsNoTest(t *testing.T) {
 	before := keptOf(root)
 	l := unbound{unmapped{cov: []string{"false"}, plain: []string{"echo", "pass test_add"}, runs: new([]string)}}
 
-	got, started, problem := Before(repo, l, c, root)
+	got, started, problem := Before(runner.Kept, repo, l, c, root)
 
 	if started || !strings.Contains(problem, "bindings") || !reflect.DeepEqual(got, judge.State{}) {
 		t.Errorf("got %+v, started %v, problem %q; want only the problem of the bindings", got, started, problem)

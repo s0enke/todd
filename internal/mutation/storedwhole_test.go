@@ -84,7 +84,7 @@ func TestWithTheHelperOffTheFunctionRunsWhole(t *testing.T) {
 	} {
 		fixture.WriteFile(t, k.report, p.report)
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		left, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, plainSelection(k, c, root), c, root, map[string]string{"calc_test.toy": p.tests}, func(lang.Mutant) bool { return true })
+		left, problem := PassOneMappedBy(runner.Kept, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, plainSelection(k, c, root), c, root, map[string]string{"calc_test.toy": p.tests}, func(lang.Mutant) bool { return true })
 		if problem != "" {
 			t.Fatal(problem)
 		}

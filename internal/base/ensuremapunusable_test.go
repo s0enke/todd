@@ -30,9 +30,9 @@ func TestEnsureMapReplacesAMapMapDoesNotTake(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			EnsureMap(repo, l, c, root)
+			EnsureMap(runner.Kept, repo, l, c, root)
 
-			if m, ok := Map(l, c, root); !ok || len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_add" {
+			if m, ok := Map(runner.Kept, l, c, root); !ok || len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_add" {
 				t.Errorf("got the map (%v) of units %v, want the base's test_add", ok, m.Map.Units)
 			}
 		})

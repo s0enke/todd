@@ -67,7 +67,7 @@ func TestPassOneMappedByKeepsTheFinishedFunctionsOfACutRun(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add", "mul", "sub"}}}
 
 	for range 2 {
-		_, problem := PassOneMappedBy(git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+		_, problem := PassOneMappedBy(runner.Kept, git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 		if !strings.Contains(problem, "cut") {
 			t.Fatalf("problem %q; want the rerun's", problem)
 		}

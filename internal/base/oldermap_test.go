@@ -28,7 +28,7 @@ func TestSaveStartRemovesTheOlderMapFirst(t *testing.T) {
 	own := mapWith("test_own", add)
 	during := true // stays true if nothing lists the deps
 
-	saved := SaveStart(repo, asksOlder{listsWhile{script: "true"}, root, &during}, runner.LoadConfig(), root, disk, &own)
+	saved := SaveStart(runner.Kept, repo, asksOlder{listsWhile{script: "true"}, root, &during}, runner.LoadConfig(), root, disk, &own)
 
 	if m, ok := runner.Kept.LastGreen(root); !older || during || !saved || ok {
 		t.Errorf("an older map %v, during the listing %v, saved %v, then the map %v (%v); want an older map, none during the listing, a saved record and no map", older, during, saved, m, ok)

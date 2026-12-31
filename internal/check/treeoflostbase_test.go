@@ -29,7 +29,7 @@ func TestCheckTreeOfNotesALostBase(t *testing.T) {
 	fixture.Git(t, root, "add", ".")
 	tree := fixture.Git(t, root, "write-tree")
 
-	got := CheckTreeOf(lostFiles{}, vendoredToy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=false"}), root, base, tree)
+	got := CheckTreeOf(runner.Kept, lostFiles{}, vendoredToy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=false"}), root, base, tree)
 
 	want := "git could not read deps.lock at the base (" + vcs.ErrNoCommit.Error() + "): run the same step again; if it ends here again, fix what git names"
 	if got.Verdict != "deny" || got.Cause != "todd-error" || got.Reason != want {

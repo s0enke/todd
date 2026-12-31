@@ -46,7 +46,7 @@ func TestCoverageRunInGivesItsTree(t *testing.T) {
 		{"no map yet", []string{"test_add"}},
 		{"nothing stale", nil},
 	} {
-		m, tree, ran, timedOut, problem := CoverageRunIn(git.Adapter{}, l, c, root, shadow, files, nil, false)
+		m, tree, ran, timedOut, problem := CoverageRunIn(Kept, git.Adapter{}, l, c, root, shadow, files, nil, false)
 		var names []string
 		for _, u := range ran {
 			names = append(names, u.Test)

@@ -25,7 +25,7 @@ func TestRemovalEndedRunMarksTheTreesTestPackages(t *testing.T) {
 	repo := feeRepo(t, root)
 	repo.Paths = append(repo.Paths, "tool/tool.toy")
 
-	RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	saved, _ := runner.Kept.LastGreen(root)
 	if slices.Contains(saved.TestPackages, "helper") || !slices.Contains(saved.TestPackages, "tool") {

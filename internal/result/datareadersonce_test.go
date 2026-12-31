@@ -41,7 +41,7 @@ func TestStateRunsADirtyReaderOnce(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "data/in.txt"), "5\n")
 	var runs [][]lang.Unit
 
-	s, problem := State(git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"reader_test.toy": "test_reader() {\n\t[ \"$(cat data/in.txt)\" = 5 ]\n}\n"}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"reader_test.toy": "test_reader() {\n\t[ \"$(cat data/in.txt)\" = 5 ]\n}\n"}, false)
 
 	if problem != "" || s.Result != lang.Green || len(runs) != 0 {
 		t.Errorf("got %v, units runs %v, %q; want green from the dirty run alone", s.Result, runs, problem)

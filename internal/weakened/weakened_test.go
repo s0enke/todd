@@ -143,7 +143,7 @@ func TestOf(t *testing.T) {
 			}
 			k.list = map[string]string{"": toyListed(toyAdd, toySub), "bad": toyListed(toyBad)}[k.list]
 
-			touched, cands, lost, problem := OfLost(git.Adapter{}, k, cfg, root, "calc_test.toy", c.content, judge.State{Result: lang.Red, Units: c.after})
+			touched, cands, lost, problem := OfLost(runner.Kept, git.Adapter{}, k, cfg, root, "calc_test.toy", c.content, judge.State{Result: lang.Red, Units: c.after})
 
 			slices.Sort(touched)
 			ran := runs(t, log)

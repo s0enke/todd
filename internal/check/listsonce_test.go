@@ -60,7 +60,7 @@ func TestCheckpointListsEachTreeOnce(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), swapped)
 	l := treeLogged{log: filepath.Join(t.TempDir(), "listings")}
 
-	if v := CheckTree(git.Adapter{}, l, runner.LoadConfig(), root, "HEAD"); v.Verdict != "allow" || v.Cause != "refactor" {
+	if v := CheckTree(runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "HEAD"); v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Fatalf("got %+v, want allow refactor", v)
 	}
 
@@ -111,14 +111,14 @@ func TestEditCheckListsTheJudgedTreeOnce(t *testing.T) {
 			l := treeLogged{log: filepath.Join(t.TempDir(), "listings")}
 
 			for _, e := range tc.edits {
-				v := Check(git.Adapter{}, l, runner.LoadConfig(), root, e.file, e.content)
+				v := Check(runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, e.file, e.content)
 				if v.Verdict != "allow" || e.cause != "" && v.Cause != e.cause {
 					t.Fatalf("%s: got %+v, want allow %s", e.file, v, e.cause)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)
 			}
 
-			if m, ok := base.Map(toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); !ok || m.Deps == nil || len(m.TestPackages) != 1 {
+			if m, ok := base.Map(runner.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); !ok || m.Deps == nil || len(m.TestPackages) != 1 {
 				t.Errorf("map %v with deps %v and test packages %q, want the helper's", ok, m.Deps, m.TestPackages)
 			}
 			if n := l.listed(tc.judged...); n != 1 {

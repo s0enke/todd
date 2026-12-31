@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/start"
 	"github.com/s0enke/todd/internal/testedit"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -26,7 +27,7 @@ type readTree struct {
 
 // checkEdit is the verdict of judgeEdit.
 func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	v, _ := judgeEdit(vcs, l, c, root, file, content)
+	v, _ := judgeEdit(runner.Kept, vcs, l, c, root, file, content)
 	return v
 }
 
@@ -34,7 +35,7 @@ func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 // that the check read for it: none where the verdict needs no tree. On a tree
 // that todd has not seen it first makes a start (#1700), also before an allow
 // that runs no test: else that allow would mark the tree as seen.
-func judgeEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (judge.Verdict, readTree) {
+func judgeEdit(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (judge.Verdict, readTree) {
 	c.LogLine("check start", "file", file, "root", root) // before any tool runs: which file is under check (#891)
 	if !filepath.IsLocal(file) {
 		return judge.Denied("todd-error", "the file "+file+" is not inside the project "+root), readTree{}
@@ -50,11 +51,11 @@ func judgeEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore"), readTree{}
 	}
 	c.Read = base.DiskFiles(vcs, l, root)
-	s, started, problem := start.Before(vcs, l, c, root)
+	s, started, problem := start.Before(kept, vcs, l, c, root)
 	if problem != "" { // no run took place: the tree stays unseen (Q152)
 		return judge.Denied("todd-error", problem), readTree{}
 	}
-	v := judgeCode(vcs, l, c, root, file, content, raw)
+	v := judgeCode(kept, vcs, l, c, root, file, content, raw)
 	if started {
 		v.Start = s.Word()
 	}
@@ -64,7 +65,7 @@ func judgeEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 // judgeCode is the verdict on an edit that sets file, a code file of the kind
 // raw by its name, to content. The early allows run no test, or only the ones
 // that they need. A test edit and a production edit then have their own gates.
-func judgeCode(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, raw lang.Kind) judge.Verdict {
+func judgeCode(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, raw lang.Kind) judge.Verdict {
 	if cycle.CodeUnchangedBy(l, root, file, content) {
 		return judge.Allow("code-unchanged")
 	}
@@ -82,19 +83,19 @@ func judgeCode(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 	// A testing helper's code is test code (#629) where the judged tree's
 	// listing and the last green's own tree both mark its dir (#1684).
 	l, problem := judgedKinds(vcs, l, c, root, map[string]string{file: content}, func() ([]string, string) {
-		return base.LastGreenTestPackages(vcs, l, l.(lang.TestPackager), c, root)
+		return base.LastGreenTestPackages(kept, vcs, l, l.(lang.TestPackager), c, root)
 	})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	if l.Classify(file) == lang.Test {
-		v := checkTest(vcs, l, c, root, file, content)
+		v := checkTest(kept, vcs, l, c, root, file, content)
 		if raw == lang.Production && v.Cause == "test-passes" { // a testing helper: a way out that needs no commit (Q135)
 			v.Reason += ". A testing helper is test code (Q104), so no red test earns its change: take the red test back, and any production code no test runs with it, change the helper while the tests are green, then add the test again (#1684)"
 		}
 		return v
 	}
-	before, problem := result.BeforeOf(vcs, l, c, root, map[string]string{file: content})
+	before, problem := result.BeforeOf(kept, vcs, l, c, root, map[string]string{file: content})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -102,19 +103,19 @@ func judgeCode(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		return o.Verdict
 	}
 	if before.Result == lang.Green { // one run for the verdict and the map (Q91, #548)
-		after, problem := result.AfterGreen(vcs, l, c, root, map[string]string{file: content})
+		after, problem := result.AfterGreen(kept, vcs, l, c, root, map[string]string{file: content})
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
 		// A removal (#1000): the last green's map says which tests ran
 		// the lines the edit deletes. A new file has none to delete.
-		m, _ := base.Map(l, c, root)
+		m, _ := base.Map(kept, l, c, root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		v := judgeAfter(vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		v := judgeAfter(kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
 		base.Checked(root) // a green tree ends the skip base (#606)
-		return sinceSkipBase(vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
+		return sinceSkipBase(kept, vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
 	}
-	return checkRed(vcs, l, c, root, file, content, before)
+	return checkRed(kept, vcs, l, c, root, file, content, before)
 }
 
 // toddignored guards an edit to .toddignore. Since #1082 the base honors it,

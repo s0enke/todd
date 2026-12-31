@@ -32,7 +32,7 @@ func TestOfTestOnlySinceTheRecord(t *testing.T) {
 	cfg.TestTimeout = 10 * time.Second
 	cfg.Base = "HEAD"
 
-	got := OfGated(git.Adapter{}, k, cfg, root, "calc_test.toy", toyTests+"test_more() {\n\t:\n}\n", judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Kept, git.Adapter{}, k, cfg, root, "calc_test.toy", toyTests+"test_more() {\n\t:\n}\n", judge.State{Result: lang.Green}, nil)
 
 	if ran := runs(t, k.log); got.Verdict != "allow" || got.Cause != "refactor" || !slices.Equal(ran, []string{"named+test_add+test_sub"}) {
 		t.Errorf("got %s %q (%s), runs %v; want allow refactor, runs [named+test_add+test_sub]", got.Verdict, got.Cause, got.Reason, ran)

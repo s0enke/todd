@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The deny for tests broken since the skip base names the first
@@ -37,7 +38,7 @@ func TestBrokenSinceSkipBaseLimitsNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, after)
+	v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, after)
 
 	names := strings.Join(listed, ", ") + " and 2 more"
 	want := names + " passed before the edits to calc.toy: if intended, change " + names + " first so it expects the new behaviour"

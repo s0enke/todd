@@ -33,7 +33,7 @@ func TestChooseListsOnceIfTheListingFails(t *testing.T) {
 	conf := config()
 	conf.Listings = &runner.Listings{}
 
-	ch, problem := choose(git.Adapter{}, noListing{pinned{toolchain: "ours", log: log}}, conf, root, map[string]string{"calc.toy": toySwap})
+	ch, problem := choose(runner.Kept, git.Adapter{}, noListing{pinned{toolchain: "ours", log: log}}, conf, root, map[string]string{"calc.toy": toySwap})
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 
 	if problem != "" || len(ch.units) != 2 || ch.from.Map.Units[0].Test != "green" {
@@ -68,7 +68,7 @@ func TestChooseTakesTheChecksListing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ch, problem := choose(git.Adapter{}, l, conf, root, edit)
+	ch, problem := choose(runner.Kept, git.Adapter{}, l, conf, root, edit)
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 
 	if problem != "" {

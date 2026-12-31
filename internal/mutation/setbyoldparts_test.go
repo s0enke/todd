@@ -33,7 +33,7 @@ func TestSetByOldPartsMissByKey(t *testing.T) {
 		}, nil) // an old part that ran none
 	}
 
-	survived, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
+	survived, problem := SetBy(runner.Kept, git.Adapter{}, l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
 
 	if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "V"}) {
 		t.Errorf("survived %q, problem %q; want A, B, C, V, the old parts not reused", got, problem)

@@ -20,7 +20,7 @@ func TestLoadsOfACheck(t *testing.T) {
 		calc  string
 		loads int
 	}{{"one\n", 1}, {"one\n", 1}, {"two\n", 2}} {
-		if _, err := Bindings(git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc}); err != nil {
+		if _, err := Bindings(Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc}); err != nil {
 			t.Fatal(err)
 		}
 

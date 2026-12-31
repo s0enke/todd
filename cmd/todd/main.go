@@ -40,9 +40,9 @@ func main() {
 		l, _ := languageAt(".")
 		var v judge.Verdict
 		if len(os.Args) == 4 { // a tree-ish, e.g. the staged tree (#280)
-			v = check.CheckTreeOf(vcsPort(), l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
+			v = check.CheckTreeOf(runner.Kept, vcsPort(), l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
 		} else {
-			v = check.CheckTree(vcsPort(), l, runner.LoadConfig(), ".", os.Args[2])
+			v = check.CheckTree(runner.Kept, vcsPort(), l, runner.LoadConfig(), ".", os.Args[2])
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
@@ -56,7 +56,7 @@ func main() {
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
 	case "hook post":
-		hookPost(vcsPort())
+		hookPost(runner.Kept, vcsPort())
 		return
 	case "hook stop":
 		return // no rules yet: allow
@@ -73,7 +73,7 @@ type checker func(vcs.VCS, lang.Language, runner.Config, string, string, string)
 
 // wiredCheck is check.Check as a checker, on the kept maps of the Configurator.
 func wiredCheck(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	return check.Check(vcs, l, c, root, file, content)
+	return check.Check(runner.Kept, vcs, l, c, root, file, content)
 }
 
 func hookPre(checkEdit checker, vcs vcs.VCS) bool {

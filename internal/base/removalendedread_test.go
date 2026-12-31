@@ -35,7 +35,7 @@ func TestRemovalEndedRunSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			}
 			v := judge.Allowed("refactor", judge.State{Result: lang.Green})
 
-			got := RemovalEndedRun(repo, toy.Toy{}, c, root, "fee_test.toy", feeEnd, v, cov, map[string]string{"fee.toy": feeRemoved})
+			got := RemovalEndedRun(runner.Kept, repo, toy.Toy{}, c, root, "fee_test.toy", feeEnd, v, cov, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
 			saved, _ := runner.Kept.LastGreen(root)

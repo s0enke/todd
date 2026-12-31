@@ -34,8 +34,8 @@ func TestLastGreenMappedRunsOncePerCheck(t *testing.T) {
 	for check := 1; check <= 2; check++ {
 		c := runner.ForEdit(repo, runner.LoadConfig(), l, root)
 
-		EnsureMap(repo, l, c, root)
-		problem := LastGreenMapped(repo, l, c, root)
+		EnsureMap(runner.Kept, repo, l, c, root)
+		problem := LastGreenMapped(runner.Kept, repo, l, c, root)
 
 		b, _ := os.ReadFile(l.log) // none: no run
 		if runs := strings.Count(string(b), "run"); problem == "" || runs != check {

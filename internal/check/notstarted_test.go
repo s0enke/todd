@@ -33,8 +33,8 @@ func TestCheckWithoutAStartLeavesTheTreeUnseen(t *testing.T) {
 				c.ExecPrefix = tc.prefix
 			}
 
-			first := Check(port, toy.Toy{}, c, root, tc.file, tc.content)
-			next := Check(port, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", wrong)
+			first := Check(runner.Kept, port, toy.Toy{}, c, root, tc.file, tc.content)
+			next := Check(runner.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", wrong)
 
 			if first.Verdict != "deny" || first.Cause != tc.cause || first.Start != "" {
 				t.Errorf("got %s %q with start %q (%s), want deny %q with no start", first.Verdict, first.Cause, first.Start, first.Reason, tc.cause)

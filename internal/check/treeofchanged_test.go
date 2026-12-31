@@ -26,7 +26,7 @@ func TestCheckTreeOfDeniesAWeakenedTestBesideAFileWithOtherLineEndings(t *testin
 		t.Fatalf("the tree changes %q, want calc_test.toy only", got)
 	}
 
-	got := CheckTreeOf(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
+	got := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened", got.Verdict, got.Cause, got.Reason)
@@ -46,7 +46,7 @@ func TestCheckTreeOfJudgesACopiedFileTheTreeDoesNotIgnore(t *testing.T) {
 		"gen.toy":    "gen() {\n\techo untested\n}\n",
 	})
 
-	got := CheckTreeOf(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
+	got := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
 
 	if got.Verdict != "deny" || !strings.Contains(got.Reason, "gen.toy") {
 		t.Errorf("got %s %q (%s), want a deny that names gen.toy", got.Verdict, got.Cause, got.Reason)

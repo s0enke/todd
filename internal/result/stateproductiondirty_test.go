@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A production edit beside a changed test_add in . leaves sub's
@@ -16,7 +17,7 @@ func TestStateProductionEditLeavesOtherPackagesDirtyFailureOut(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := StateUnless(git.Adapter{}, toy.Toy{}, c, root, map[string]string{
+	s, problem := StateUnless(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{
 		"calc.toy":      toyCalc + "\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n",
 	}, nil)

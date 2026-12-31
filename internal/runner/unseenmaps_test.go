@@ -52,7 +52,7 @@ func TestMapsAsksForTheUnseenTreesCommand(t *testing.T) {
 			conf := LoadConfig()
 			conf.Cache = t.TempDir()
 
-			a := Maps(git.Adapter{}, c.l, conf).Map(testrun.MapQ{Root: root, Unseen: c.unseen})
+			a := Maps(Kept, git.Adapter{}, c.l, conf).Map(testrun.MapQ{Root: root, Unseen: c.unseen})
 
 			if a.Cause != c.cause || (a.Problem != "") != (c.cause != "") {
 				t.Errorf("got %+v, want cause %q", a, c.cause)

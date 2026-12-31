@@ -39,7 +39,7 @@ func TestSkipBaseRunsNothingWithNothingToAsk(t *testing.T) {
 			files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
 			log := filepath.Join(t.TempDir(), "runs")
 
-			v, ok := brokenSinceSkipBase(git.Adapter{}, runsLogged{log: log}, skipBaseConfig(), root, files, judge.State{Result: lang.Red, Units: units})
+			v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, runsLogged{log: log}, skipBaseConfig(), root, files, judge.State{Result: lang.Red, Units: units})
 
 			runs, _ := os.ReadFile(log) // no run: no file
 			if ok || len(runs) > 0 {

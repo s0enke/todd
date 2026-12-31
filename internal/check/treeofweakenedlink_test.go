@@ -32,7 +32,7 @@ func TestCheckTreeOfDeniesAWeakenedTestOnTheBasesLinks(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null;" + reads,
 	})
 
-	got := CheckTreeOf(git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
+	got := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened", got.Verdict, got.Cause, got.Reason)

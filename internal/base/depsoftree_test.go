@@ -38,7 +38,7 @@ func TestDepsOfATreeThatChangedAreNotKept(t *testing.T) {
 		}
 		own := mapWith("test_own", add)
 
-		saved := SaveStart(repo, l, c, root, disk, &own)
+		saved := SaveStart(runner.Kept, repo, l, c, root, disk, &own)
 
 		if m, ok := runner.Kept.LastGreen(root); !saved || !ok || (m.Deps == nil) != changes {
 			t.Errorf("the tree changes: %v: saved %v, map %v (%v); want the map, with deps only of an unchanged tree", changes, saved, m, ok)

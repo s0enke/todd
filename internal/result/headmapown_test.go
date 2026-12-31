@@ -34,7 +34,7 @@ func TestHeadMapIsTheMapOfItsRun(t *testing.T) {
 	t.Cleanup(func() { runner.Kept = was })
 	runner.Kept = keptByAnother{was}
 
-	if _, timedOut := HeadMap(git.Adapter{}, toyCanned{cov: toyCovMap, log: log}, config(), root); timedOut {
+	if _, timedOut := HeadMap(runner.Kept, git.Adapter{}, toyCanned{cov: toyCovMap, log: log}, config(), root); timedOut {
 		t.Fatal("the run timed out")
 	}
 

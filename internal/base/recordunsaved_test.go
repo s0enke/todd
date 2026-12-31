@@ -33,7 +33,7 @@ func TestRecordedKeepsTheMapOfARecordThatDidNotMove(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	Recorded(repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+	Recorded(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 	if m, ok := runner.Kept.LastGreen(root); !ok || !slices.Equal(m.TestPackages, []string{"own"}) {
 		t.Errorf("the map %+v (%v) is beside the record, want the one that was there", m, ok)

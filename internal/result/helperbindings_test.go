@@ -64,7 +64,7 @@ func TestStateSeesTheBindingsOfAHelper(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
+			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
 
 			if !strings.HasPrefix(problem, tc.problem) || (problem == "") != (tc.problem == "") {
 				t.Errorf("problem %q, want %q", problem, tc.problem)

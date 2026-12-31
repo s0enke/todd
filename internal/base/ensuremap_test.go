@@ -50,9 +50,9 @@ func TestEnsureMapMapsTheBasesTree(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($1 + $2))\n}\n") // a removal goes on
 
-			EnsureMap(repo, l, c, root)
+			EnsureMap(runner.Kept, repo, l, c, root)
 
-			m, ok := Map(l, c, root)
+			m, ok := Map(runner.Kept, l, c, root)
 			ran := map[string]bool{}
 			for _, u := range m.Map.Units {
 				ran[u.Test] = len(u.Ran) > 0
@@ -75,9 +75,9 @@ func TestEnsureMapKeepsTheBasesMap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	EnsureMap(repo, l, c, root)
+	EnsureMap(runner.Kept, repo, l, c, root)
 
-	if m, _ := Map(l, c, root); len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_own" {
+	if m, _ := Map(runner.Kept, l, c, root); len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_own" {
 		t.Errorf("got the units %v, want the map's own test_own", m.Map.Units)
 	}
 }
@@ -92,7 +92,7 @@ func TestEnsureMapWritesNoneForACommit(t *testing.T) {
 	c := runner.ForEdit(repo, runner.LoadConfig(), toy.Toy{}, root)
 	c.T0 = false
 
-	EnsureMap(repo, toy.Toy{}, c, root)
+	EnsureMap(runner.Kept, repo, toy.Toy{}, c, root)
 
 	if m, ok := runner.Kept.LastGreen(root); ok {
 		t.Errorf("got the map %+v, want none", m)

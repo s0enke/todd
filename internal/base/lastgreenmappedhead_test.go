@@ -29,9 +29,9 @@ func TestLastGreenMappedSetsBackAFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "3\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(repo, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runner.Kept, repo, dataDeps{}, runner.LoadConfig(), root)
 
-	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"2\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, a.txt as at the last green, 2", problem, m.Deps)
 	}

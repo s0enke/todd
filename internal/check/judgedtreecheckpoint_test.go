@@ -41,7 +41,7 @@ func TestCheckpointTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "fixture/fixture.toy"), seed+"three() {\n\techo 3\n}\n")
 			l := treeListed{testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}}
 
-			got := CheckTree(git.Adapter{}, l, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", got)

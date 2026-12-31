@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // unbuiltBranch is line 3 of calc.toy, which no mutant can remove: the file
@@ -59,7 +60,7 @@ func TestOfRemovedCallOfALineWhoseMutantDoesNotBuild(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 
-	got := OfGated(git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tsign 5\n}\n", judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Kept, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tsign 5\n}\n", judge.State{Result: lang.Green}, nil)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)

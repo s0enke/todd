@@ -70,7 +70,7 @@ func TestStateRunsNoUnnamedPackage(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, l := besideUnbuilt(t, nil, green)
 
-			s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"calc_test.toy": c.edit}, false)
+			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc_test.toy": c.edit}, false)
 
 			if problem != "" || s.Result != c.want || slices.ContainsFunc(*l.asked, ofGen) {
 				t.Errorf("got %v %q %q, ran %v; want %v and no run of gen", s.Result, s.Cause, problem, *l.asked, c.want)
@@ -79,7 +79,7 @@ func TestStateRunsNoUnnamedPackage(t *testing.T) {
 		t.Run(c.name+", the listing fails", func(t *testing.T) {
 			root, l := besideUnbuilt(t, errors.New("no JSON"), green)
 
-			_, problem := State(git.Adapter{}, l, config(), root, map[string]string{"calc_test.toy": c.edit}, false)
+			_, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc_test.toy": c.edit}, false)
 
 			if !strings.Contains(problem, "no JSON") || len(*l.asked) != 0 {
 				t.Errorf("problem %q, ran %v; want the message of the listing and no run", problem, *l.asked)
@@ -103,7 +103,7 @@ func TestChooseHasNoUnnamedPackage(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, l := besideUnbuilt(t, nil, wide, c.proven...)
 
-			ch, problem := choose(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
+			ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
 
 			if problem != "" || ch.units == nil || slices.ContainsFunc(ch.units, ofGen) {
@@ -137,7 +137,7 @@ func TestChooseEndsIfTheListingFails(t *testing.T) {
 			tmp := t.TempDir()
 			t.Setenv("TMPDIR", tmp)
 
-			ch, problem := choose(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
+			ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
 
 			if !strings.Contains(problem, "no JSON") || ch.dir != "" {
 				t.Errorf("dir %q, problem %q; want no dir and the message of the listing", ch.dir, problem)

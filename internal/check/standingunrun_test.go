@@ -49,7 +49,7 @@ func TestUnrunChangedDeclarationDenied(t *testing.T) {
 			root := fixture.Committed(t, head)
 			makeStart(t, git.Adapter{}, c.l, root)
 
-			got := Check(git.Adapter{}, c.l, runner.LoadConfig(), root, "calc.toy", edit)
+			got := Check(runner.Kept, git.Adapter{}, c.l, runner.LoadConfig(), root, "calc.toy", edit)
 
 			if string(got.Verdict) != c.verdict || got.Cause != c.cause || c.reason != "" && got.Reason != c.reason {
 				t.Errorf("got %+v, want %s %s %q", got, c.verdict, c.cause, c.reason)

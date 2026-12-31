@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A test edit after which no mutant is missed is a refactor step without a
@@ -22,7 +23,7 @@ func TestOfNothingMissedWithoutAMap(t *testing.T) {
 	base.Of(git.Adapter{}, toyScripted{}, root) // T0 (#560)
 	k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived"), mapFails: true, log: filepath.Join(t.TempDir(), "runs")}
 
-	got := OfGated(git.Adapter{}, k, headConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Kept, git.Adapter{}, k, headConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
 	ran := runs(t, k.log)
 	maps := len(slices.DeleteFunc(slices.Clone(ran), func(r string) bool { return r != "map" }))

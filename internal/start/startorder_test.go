@@ -42,13 +42,13 @@ func TestBeforeSavesTheOrderOfItsOwnRun(t *testing.T) {
 	c := ownCache(t)
 	root, repo := vcstest.Committed(t, calc(add))
 	l := ordered{scripted{script: "echo ran calc.toy 2; echo pass test_add"}, "1"}
-	_, first, _ := Before(repo, l, c, root)
+	_, first, _ := Before(runner.Kept, repo, l, c, root)
 	if err := os.WriteFile(filepath.Join(root, "calc.toy"), []byte(sub), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	l.hash = "2"
 
-	_, second, problem := Before(repo, l, c, root)
+	_, second, problem := Before(runner.Kept, repo, l, c, root)
 
 	got, _ := runner.Kept.LastGreen(root)
 	wantEdges, wantOrders := map[string]string{".": "2"}, map[string][]string{".": {"dep"}}

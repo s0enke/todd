@@ -41,7 +41,7 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	units, _ := unitsAffected(git.Adapter{}, l, config(), root, shadow)
+	units, _ := unitsAffected(runner.Kept, git.Adapter{}, l, config(), root, shadow)
 
 	if units == nil || len(units) != 0 {
 		t.Errorf("got %v (all: %v), want none", units, units == nil)

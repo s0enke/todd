@@ -79,7 +79,7 @@ func TestDeclarationsTakePassOne(t *testing.T) {
 			var named []string
 			l := declaredPassOne{declared: declared{answered: &answered, named: &named}, report: row.report, removed: row.removed}
 
-			got := OfGated(git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
+			got := OfGated(runner.Kept, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %s %q (%s), want allow \"refactor\": pass one caught the declaration's mutant", got.Verdict, got.Cause, got.Reason)
