@@ -942,6 +942,8 @@ func logProgress(c runner.Config, pkg, path string) {
 	}
 }
 
+// logProgressLine logs rec as a "pass 1 progress" line of pkg, with the
+// fields of rec in the order of their names.
 func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
 	args := []any{"package", pkg}
 	for _, k := range slices.Sorted(maps.Keys(rec)) {
@@ -999,7 +1001,7 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		}
 	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
-	ran, err := c.RunLimited(shadow, c.MutationTimeout, argv)
+	ran, err := runMutator(c, mutator, shadow, pkg, argv)
 	if pm, ok := mutator.(progressMutation); ok {
 		logProgress(c, pkg, filepath.Join(shadow, pm.ProgressFile()))
 	}

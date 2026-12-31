@@ -207,6 +207,10 @@ _Avoid_: runner, wrapper, container command
 A temporary copy of the project root in which todd runs tests and mutants, so the project itself never changes. It holds what a run can see; files listed in `.toddignore` are left out.
 _Avoid_: sandbox, temp dir, scratch copy
 
+**Stream event**:
+One line that the pass-one helper writes on its stdout while it runs: a JSON object with one key, which names the kind of the event (`verdict`, `progress` or `report`). todd reads each event when it arrives (Q148).
+_Avoid_: message, progress line (that is one kind only)
+
 **.toddignore**:
 A file in the project root that lists, in `.gitignore` syntax, files todd ignores completely, tracked or not: no shadow copy, no stored-outcome key, no coverage map. Independent of `.gitignore`.
 _Avoid_: todd's gitignore, exclude list

@@ -218,8 +218,12 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/readlog.go"}, ".todd-passone/report.json"
 }
 
-// ProgressFile is where the helper writes its progress lines as it runs
-// (#1344); todd logs them after the run, whether it ended or was cut off.
+// StreamsEvents says that the helper's stdout carries stream events (#1807):
+// its progress (#1344), which todd logs while the helper runs.
+func (passOne) StreamsEvents() {}
+
+// ProgressFile is where the helper wrote its progress lines before they were
+// stream events (#1807). It writes no such file now; #1812 removes the method.
 func (passOne) ProgressFile() string {
 	return ".todd-passone/progress.jsonl"
 }
