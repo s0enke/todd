@@ -276,7 +276,7 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/s0enke/todd/internal/testrun/cached$
-              desc: only the wiring and the plain adapter name the caching adapter and its file store; ask the test run port (testrun.Maps, testrun.Results, testrun.KeptMaps)
+              desc: only the Configurator, the wiring and the plain adapter name the caching adapter and its file store; ask the test run port (testrun.Maps, testrun.Results, testrun.KeptMaps)
         run-plain:
           files:
             - $all
