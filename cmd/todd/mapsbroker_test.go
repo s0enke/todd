@@ -3,7 +3,7 @@ package main
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
@@ -11,7 +11,7 @@ import (
 // core gets for the kept maps (#1728): the store of the project (#2081).
 func TestMapsBrokerIsTheRealChainOverTheKeptMaps(t *testing.T) {
 	kept := cached.Files{Project: "a project"}
-	want := runner.WiredBroker{Kept: kept}
+	want := runwire.WiredBroker{Kept: kept}
 	if got := mapsBroker(kept); got != want {
 		t.Errorf("the Configurator gives the core %#v, want %#v", got, want)
 	}
