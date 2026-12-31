@@ -28,8 +28,9 @@ func (toyAsked) ParseStanding([]byte) (map[lang.Line]lang.Stand, error) { return
 
 // A test edit in a package without production code judges only the missed
 // mutants on lines that the edited tests ran (#493): the one in sub meets
-// test_e2e before the edit, the one in add is dropped. A mutant that is not
-// dropped shows as a question for its line alone, as no test ran that line.
+// test_e2e before the edit, the one in add is dropped. If it is not dropped,
+// no test ran its line, so the run asks what stands for the lines of both
+// mutants. The search for declarations never asks for the line in sub.
 func TestOfTestOnlyPackageDropsMissedMutantsItsTestsNeverRan(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "e2e/e2e_test.toy": toyE2E})
@@ -37,21 +38,23 @@ func TestOfTestOnlyPackageDropsMissedMutantsItsTestsNeverRan(t *testing.T) {
 	const cov = "ran calc.toy 2\nran calc.toy 4\nran calc.toy 5\nran calc.toy 6\nran calc.toy 7\ntook 1000\npass test_e2e e2e\n"
 	var asked [][]lang.Line
 	k := toyAsked{toyScripted{named: toyGreen, cov: cov, after: toyReport("survived", toyAdd, toySub), log: filepath.Join(t.TempDir(), "runs")}, &asked}
-	unran := func(lines []lang.Line) bool { return slices.Equal(lines, []lang.Line{{File: "calc.toy", Line: 3}}) }
+	both := func(lines []lang.Line) bool { // of the mutants
+		return slices.Contains(lines, lang.Line{File: "calc.toy", Line: 3}) && slices.Contains(lines, lang.Line{File: "calc.toy", Line: 6})
+	}
 
 	v := OfGated(git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
 
-	if got := runs(t, k.log); v.Cause != "refactor" || !slices.Contains(got, "units+test_e2e") || slices.ContainsFunc(asked, unran) {
-		t.Errorf("verdict %+v, runs %v, questions %v; want refactor, a run of test_e2e for sub, no question for line 3 alone", v, got, asked)
+	if got := runs(t, k.log); v.Cause != "refactor" || !slices.Contains(got, "units+test_e2e") || slices.ContainsFunc(asked, both) {
+		t.Errorf("verdict %+v, runs %v, questions %v; want refactor, a run of test_e2e for sub, no question for lines 3 and 6", v, got, asked)
 	}
 
-	// The control: the mutant in add, judged on this map, asks that question.
+	// The control: with both mutants, the run on this map asks that question.
 	before, err := k.ParseUnits([]byte(cov))
 	if err != nil {
 		t.Fatal(err)
 	}
 	asked = nil
-	if _, _, problem := mutation.DetectedIn(git.Adapter{}, k, headConfig(), root, nil, []lang.Mutant{toyAdd}, before); problem != "" || !slices.ContainsFunc(asked, unran) {
-		t.Errorf("problem %q, questions %v; want a question for line 3 alone", problem, asked)
+	if _, _, problem := mutation.DetectedIn(git.Adapter{}, k, headConfig(), root, map[string]string{}, []lang.Mutant{toyAdd, toySub}, before); problem != "" || !slices.ContainsFunc(asked, both) {
+		t.Errorf("problem %q, questions %v; want a question for lines 3 and 6", problem, asked)
 	}
 }
