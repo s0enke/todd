@@ -30,11 +30,8 @@ func (keptByAnother) Of(_ string, now covermap.Tree) (covermap.Taken, bool) {
 func TestHeadMapIsTheMapOfItsRun(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	was := runner.Kept
-	t.Cleanup(func() { runner.Kept = was })
-	runner.Kept = keptByAnother{was}
 
-	if _, timedOut := HeadMap(runner.Kept, git.Adapter{}, toyCanned{cov: toyCovMap, log: log}, config(), root); timedOut {
+	if _, timedOut := HeadMap(keptByAnother{runner.Kept}, git.Adapter{}, toyCanned{cov: toyCovMap, log: log}, config(), root); timedOut {
 		t.Fatal("the run timed out")
 	}
 
