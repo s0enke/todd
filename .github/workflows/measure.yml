@@ -1,0 +1,22 @@
+# Temporary (#2234): measures the edit check of main and of the branch on one
+# runner. Reverted before the review.
+name: measure
+on:
+  pull_request:
+env:
+  COMPOSE_PROJECT_NAME: todd-ci
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # the merge commit of the PR and its parents
+      - run: |
+          git worktree add -q measure-main HEAD^1
+          make volume
+          docker compose run --quiet-pull --rm -T go bash .github/measure.sh
+      - run: |
+          jq -c '[.side, .case, .check.ms, .check.verdict, .check.cause, .check.bindings_loads, .check.bindings_ms]' measure-out/checks.jsonl
+          jq -s -r 'group_by([.case, .side])[] | (map(.check.ms) | sort) as $ms | ($ms | length) as $n
+            | "\(.[0].case) | \(.[0].side) | n \($n) | median \((($ms[($n - 1) / 2 | floor] + $ms[$n / 2 | floor]) / 2)) ms | span \($ms[0]) to \($ms[-1]) ms | loads \(map(.check.bindings_loads) | unique) | load ms \(map(.check.bindings_ms) | sort) | verdicts \(map(.check.verdict + " " + .check.cause) | unique)"' measure-out/checks.jsonl
