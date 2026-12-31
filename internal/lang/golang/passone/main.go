@@ -38,10 +38,6 @@ type mutant struct {
 	CPULimitMs int64 `json:"cpu_limit_ms"`
 	// Pkg is the mutant's own package, when it is not the tested one (#1148).
 	Pkg string `json:"pkg,omitempty"`
-	// ChildRuns are the -run patterns of its tests that reach it through a
-	// child process (#1740), which Runs leaves out: they run in the copy of
-	// the tree. With them, an empty Runs is no test.
-	ChildRuns []string `json:"child_runs"`
 	// idleCutMs is when a run of it is asked for the idle cut (#1918): its
 	// planned wall limit, set by the queue when it widens LimitMs. Zero: never.
 	idleCutMs int64
@@ -165,13 +161,6 @@ type runner struct {
 	// (#2068); a mutant without a record is absent. Nil records none.
 	reads    func() map[string]*reads
 	switched func(m mutant, pkg string) string
-	// tree makes the copy of the tree with the switched sources on its disk
-	// (#1740), for the tests of plan's mutants that reach them through a child
-	// process, and runs those tests there with no mutant; a non-empty return
-	// is why the copy is of no use. child runs those tests of one switched
-	// mutant in it.
-	tree  func(plan []mutant, pkg string) (problem string)
-	child func(m mutant, pkg string) string
 	// progress takes each progress line of the run as it goes (#1344), so
 	// a run cut off midway still shows where its time went; nil takes none.
 	// split is the build and test ms of the mutants' runs so far.
@@ -317,44 +306,14 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 			rr.progress(map[string]any{"event": "build", "switched": len(switched), "own": len(buildPlan) - len(switched), "failed": buildFailed, "ms": buildMs})
 		}
 	}
-	// The copy of the tree (#1740), for the switched mutants a test reaches
-	// through a child process. One that is not in it, or a copy that is of no
-	// use, tells nothing of the child: errored, so todd runs the mutant itself.
-	var treePlan []mutant
-	inTree := map[int]bool{}
-	for _, m := range buildPlan {
-		if !buildFailed && switched[m.N] && len(m.ChildRuns) != 0 {
-			treePlan = append(treePlan, m)
-			inTree[m.N] = true
-		}
-	}
-	if treePlan != nil && rr.tree(treePlan, pkg) != "" {
-		inTree = nil
-	}
-	// withChild is m's verdict from its in-process tests, by inProcess, and,
-	// when they miss it, from those that reach it through a child process.
-	withChild := func(m mutant, inProcess func(m mutant, e entry, pkg string) string) string {
-		if len(m.ChildRuns) == 0 {
-			return inProcess(m, byID[m.ID], pkg)
-		}
-		if len(m.Runs) != 0 {
-			if v := inProcess(m, byID[m.ID], pkg); v != "escaped" {
-				return v
-			}
-		}
-		if !inTree[m.N] {
-			return "errored"
-		}
-		return rr.child(m, pkg)
-	}
 	runMutant := func(m mutant) string {
 		if removed[m.N] {
 			return "skipped"
 		}
 		if !buildFailed && switched[m.N] {
-			return withChild(m, func(m mutant, _ entry, pkg string) string { return rr.switched(m, pkg) })
+			return rr.switched(m, pkg)
 		}
-		return withChild(m, rr.mutant)
+		return rr.mutant(m, byID[m.ID], pkg)
 	}
 	// ran is the progress line of event for m, which ran under its wall limit
 	// (#1499).
@@ -410,7 +369,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 			continue
 		}
 		reruns++
-		if v := withChild(plan[i], rr.mutant); v == "timedout" {
+		if v := rr.mutant(plan[i], byID[plan[i].ID], pkg); v == "timedout" {
 			verdicts[i] = "killed"
 		} else {
 			verdicts[i] = v
@@ -484,44 +443,27 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	return rep, ""
 }
 
-// runBin runs bin in dir under the limit with env added to its environment,
+// runBinTo runs bin in dir under the limit with env added to its environment,
 // killing the whole process group if the limit passes, and reads the outcome
 // from the process's final state: a binary that never starts is the zero
-// outcome.
-func runBin(dir string, limit time.Duration, env []string, bin string, args ...string) outcome {
-	return runBinCPU(dir, limit, 0, env, bin, args...)
-}
-
-// runBinCPU is runBin with a CPU limit as well (#1047), unless cpu is zero:
-// sh sets it with ulimit -t, rounded up to whole seconds, then execs the
-// binary, so the process state read is the binary's own. A run the CPU limit
-// ended was signaled before the wall limit, with the kernel's count of its
-// CPU time (user + sys) at the budget: that is cpuLimited, a spin at any
-// load. A signal below the budget (the OOM killer) stays a plain signal, and
-// so does a ulimit that fails, as sh then kills itself before the binary
-// runs.
-func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
-	o, _ := runBinUsed(dir, limit, cpu, env, bin, args...)
-	return o
-}
-
-// runBinUsed is runBinCPU with the run's CPU time (user + sys) as well
-// (#1499). It counts the binary and the children it reaped: a child that a
-// limit's kill ended, or that outlived the binary, is not in it.
-func runBinUsed(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) (o outcome, used time.Duration) {
-	return runBinIdle(dir, limit, 0, cpu, nil, env, bin, args...)
-}
-
-// runBinIdle is runBinUsed with the idle cut (#1918), unless idleAt is zero:
-// when idleAt ends, it takes the CPU time of the run's process from reading,
-// and an idle run ends there.
-func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid int) (time.Duration, bool), env []string, bin string, args ...string) (o outcome, used time.Duration) {
-	return runBinTo(nil, dir, limit, idleAt, cpu, reading, env, bin, args...)
-}
-
-// runBinTo is runBinIdle with the binary's standard output in out, unless out
-// is nil (#2134). It is a file, as a child process that outlives the binary
-// would hold a pipe open.
+// outcome. The binary's standard output goes to out, unless out is nil
+// (#2134). It is a file, as a child process that outlives the binary would
+// hold a pipe open.
+//
+// The run has a CPU limit as well (#1047), unless cpu is zero: sh sets it with
+// ulimit -t, rounded up to whole seconds, then execs the binary, so the
+// process state read is the binary's own. A run the CPU limit ended was
+// signaled before the wall limit, with the kernel's count of its CPU time
+// (user + sys) at the budget: that is cpuLimited, a spin at any load. A signal
+// below the budget (the OOM killer) stays a plain signal, and so does a ulimit
+// that fails, as sh then kills itself before the binary runs.
+//
+// The idle cut (#1918), unless idleAt is zero: when idleAt ends, it takes the
+// CPU time of the run's process from reading, and an idle run ends there.
+//
+// used is the run's CPU time (user + sys, #1499). It counts the binary and the
+// children it reaped: a child that a limit's kill ended, or that outlived the
+// binary, is not in it.
 func runBinTo(out *os.File, dir string, limit, idleAt, cpu time.Duration, reading func(pid int) (time.Duration, bool), env []string, bin string, args ...string) (o outcome, used time.Duration) {
 	var budget time.Duration
 	if cpu != 0 {
@@ -875,7 +817,7 @@ func realRunner(root string) runner {
 			}
 			out := filepath.Join(root, ".todd-passone", "bin", n)
 			start := time.Now()
-			problem, own := log().build("", pkg, overlay, out)
+			problem, own := log().build(pkg, overlay, out)
 			timed(&buildMs, start)
 			if own {
 				return "untold" // it tells nothing of the mutant
@@ -906,7 +848,7 @@ func realRunner(root string) runner {
 		},
 		oneBuildOutput: func(plan []mutant, pkg string) (map[int]fallbackKind, string) {
 			fell, out, k := oneBuildViewed(root, pkg, plan, func(overlay, out string) string {
-				problem, _ := log().build("", pkg, overlay, out) // each problem gives every mutant a build of its own
+				problem, _ := log().build(pkg, overlay, out) // each problem gives every mutant a build of its own
 				return problem
 			}, timedVet(countedVet(func(overlay string) map[string][]vetFinding {
 				return vetFindings(pkg, overlay)
@@ -920,19 +862,6 @@ func realRunner(root string) runner {
 		reads: func() map[string]*reads { // asked once no run goes
 			maps.DeleteFunc(records, func(_ string, r *reads) bool { return r == nil })
 			return records
-		},
-		tree: func(plan []mutant, pkg string) string {
-			problem, line := childTree(log(), root, treeOf(root), treeOf(root)+".test", pkg, plan)
-			line["event"], line["mutants"], line["problem"] = "tree", len(plan), problem
-			logProgress(root, line)
-			return problem
-		},
-		child: func(m mutant, pkg string) string {
-			m.Runs = m.ChildRuns
-			start := time.Now()
-			v := switchedRun(filepath.Join(treeOf(root), pkg), treeOf(root)+".test", m, cpuRun(m, metered(m)))
-			timed(&testMs, start)
-			return v
 		},
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")

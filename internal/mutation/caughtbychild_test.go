@@ -10,9 +10,8 @@ import (
 )
 
 // A retry finds the helper's report of a test with lines run by a child
-// process (#2018, #1972): Caught asks no mutant by a child, a report where
-// every mutant is killed or escaped is stored, and its key is the same for a
-// test with and without such lines.
+// process (#2018, #1972): a report where every mutant is killed or escaped is
+// stored, and its key is the same for a test with and without such lines.
 func TestCaughtByChild(t *testing.T) {
 	root := caughtInRoot(t)
 	c := caughtStoreConfig(t)
@@ -31,17 +30,11 @@ func TestCaughtByChild(t *testing.T) {
 	if len(*l.runs) != 1 {
 		t.Errorf("%d helper runs; want 1, the later checks' from the store", len(*l.runs))
 	}
-	for _, m := range (*l.runs)[0].Mutants {
-		if len(m.ByChild) != 0 {
-			t.Errorf("%s by child %v; want none", m.Mutant.ID, m.ByChild)
-		}
-	}
 }
 
-// The key of Caught's stored report has no part for the tests that reach a
-// mutant through a child process (#2018).
-func TestCaughtCommandByChild(t *testing.T) {
-	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: lang.Mutant{ID: "m1"}, Tests: []string{"b", "a"}, ByChild: []string{"b"}}}}
+// The key of Caught's stored report names each mutant with its tests in order.
+func TestCaughtCommand(t *testing.T) {
+	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: lang.Mutant{ID: "m1"}, Tests: []string{"b", "a"}}}}
 
 	got := caughtCommand(newCaughtPassOne(""), "pkg", run)(nil)
 

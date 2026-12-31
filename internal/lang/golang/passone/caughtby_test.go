@@ -15,26 +15,20 @@ import (
 )
 
 // failing is a root whose one build prints out, a test binary's output in the
-// test2json mode, and then runs the shell lines end. The copy of the tree has
-// the same binary.
+// test2json mode, and then runs the shell lines end.
 func failing(t *testing.T, out, end string) string {
 	t.Helper()
 	root := t.TempDir()
 	path := filepath.Join(root, ".todd-passone", "out")
-	script := "#!/bin/sh\n/bin/cat '" + path + "'\n" + end + "\n"
 	for name, content := range map[string]string{
 		"calc/calc.go":               "package calc\n",
 		".todd-passone/out":          out,
-		".todd-passone/bin/onebuild": script,
-		".todd-passone/tree.test":    script,
-		".todd-passone/tree/calc/x":  "",
+		".todd-passone/bin/onebuild": "#!/bin/sh\n/bin/cat '" + path + "'\n" + end + "\n",
 	} {
 		fixture.WriteFile(t, filepath.Join(root, name), content)
 	}
-	for _, bin := range []string{"bin/onebuild", "tree.test"} {
-		if err := os.Chmod(filepath.Join(root, ".todd-passone", bin), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	if err := os.Chmod(filepath.Join(root, ".todd-passone", "bin", "onebuild"), 0o755); err != nil {
+		t.Fatal(err)
 	}
 	return root
 }
@@ -71,16 +65,15 @@ func TestCaughtBy(t *testing.T) {
 			rr := realRunner(failing(t, tc.out, tc.end))
 			want := map[string]string{}
 			if tc.want != "" {
-				want["one"], want["child"] = tc.want, tc.want
+				want["one"] = tc.want
 			}
 			limit := int64(60000)
 			if tc.verdict == "timedout" {
 				limit = 2000
 			}
-			one := rr.switched(mutant{N: 1, ID: "one", LimitMs: limit, Runs: []string{"^(TestA)$"}}, "calc")
-			child := rr.child(mutant{N: 2, ID: "child", LimitMs: limit, ChildRuns: []string{"^(TestA)$"}}, "calc")
-			if got := rr.caughtBy(); one != tc.verdict || child != tc.verdict || !maps.Equal(got, want) {
-				t.Errorf("%s in the one build, %s in the copy of the tree, caught by %v; want %s, %v", one, child, got, tc.verdict, want)
+			v := rr.switched(mutant{N: 1, ID: "one", LimitMs: limit, Runs: []string{"^(TestA)$"}}, "calc")
+			if got := rr.caughtBy(); v != tc.verdict || !maps.Equal(got, want) {
+				t.Errorf("%s, caught by %v; want %s, %v", v, got, tc.verdict, want)
 			}
 		})
 	}

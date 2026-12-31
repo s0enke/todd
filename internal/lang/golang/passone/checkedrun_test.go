@@ -10,8 +10,6 @@ import (
 )
 
 // No test command comes before the first mutant (#1790).
-// The plan has no child tests: those still run once with no mutant, in the
-// copy of the tree (#1740).
 // The fake go command logs each `go test` that runs tests, and builds a test
 // binary that logs its own run and fails.
 func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {

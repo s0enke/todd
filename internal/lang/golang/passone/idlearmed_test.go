@@ -22,7 +22,6 @@ func TestRunArmsTheIdleCut(t *testing.T) {
 		"own build, then the helper's own rerun": {"", mutant{N: 1, ID: "a", LimitMs: 12000, CPULimitMs: 30000}, []armed{{"own", 48000, 12000}, {"own", 12000, 0}}},
 		"own build, deferred to todd's rerun":    {"defer", mutant{N: 1, ID: "a", LimitMs: 12000, CPULimitMs: 30000}, []armed{{"own", 48000, 12000}}},
 		"switched":                               {"defer", mutant{N: 2, ID: "b", LimitMs: 12000, CPULimitMs: 30000}, []armed{{"switched", 48000, 12000}}},
-		"in the copy of the tree":                {"defer", mutant{N: 2, ID: "b", LimitMs: 12000, CPULimitMs: 30000, ChildRuns: []string{"^(TestX)$"}}, []armed{{"child", 48000, 12000}}},
 		"todd's rerun alone":                     {"alone", mutant{N: 1, ID: "a", LimitMs: 12000, CPULimitMs: 30000}, []armed{{"own", 12000, 0}}},
 		"no CPU limit":                           {"defer", mutant{N: 1, ID: "a", LimitMs: 12000}, []armed{{"own", 12000, 0}}},
 	} {
@@ -36,10 +35,8 @@ func TestRunArmsTheIdleCut(t *testing.T) {
 				oneBuildKinds: func([]mutant, string) (map[int]fallbackKind, bool) {
 					return map[int]fallbackKind{1: "own"}, false
 				},
-				tree:     func([]mutant, string) string { return "" },
 				mutant:   func(m mutant, _ entry, _ string) string { return ran("own", m) },
 				switched: func(m mutant, _ string) string { return ran("switched", m) },
-				child:    func(m mutant, _ string) string { return ran("child", m) },
 				reruns:   tc.reruns,
 			}
 
