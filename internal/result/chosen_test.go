@@ -67,7 +67,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
 		t.Errorf("log %+v, want %+v", got, want)
 	}
-	proven := provenIn(root)
+	proven := runner.Kept.Proven(root)
 	if len(proven) != 2 {
 		t.Fatalf("%d proven maps, want the one chosen and the new one", len(proven))
 	}

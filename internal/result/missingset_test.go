@@ -186,7 +186,7 @@ func TestProvenMapNotesTheMissingDataSets(t *testing.T) {
 
 			_, _, _ = coverageRun(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, c.units)
 
-			proven := provenIn(root)
+			proven := runner.Kept.Proven(root)
 			if len(proven) != min(len(c.want), 1) {
 				t.Fatalf("%d proven maps, want one: %v", len(proven), c.want != nil)
 			}
