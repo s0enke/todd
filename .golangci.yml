@@ -73,7 +73,8 @@ linters:
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only
-  # cmd/todd wires an adapter in. Tests are exempt.
+  # cmd/todd wires an adapter in. An adapter's tests may import fixture too (rule
+  # adapter-tests, #2206); the tests of other packages are exempt.
   settings:
     depguard:
       rules:
@@ -89,6 +90,20 @@ linters:
               desc: an adapter imports only the Language port (internal/lang) and its own packages
           allow:
             - github.com/s0enke/todd/internal/lang
+        adapter-tests:
+          list-mode: lax
+          files:
+            # both patterns: the second one alone misses a test directly in an
+            # adapter's folder
+            - "**/internal/lang/*/*_test.go"
+            - "**/internal/lang/*/**/*_test.go"
+            - "!**/internal/lang/langtest/**"
+          deny:
+            - pkg: github.com/s0enke/todd/
+              desc: an adapter's test knows only the Language port, its own packages and fixture (Q100, Q118)
+          allow:
+            - github.com/s0enke/todd/internal/lang
+            - github.com/s0enke/todd/internal/fixture
         wiring:
           files:
             - $all

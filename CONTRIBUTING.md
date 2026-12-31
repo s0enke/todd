@@ -69,7 +69,7 @@ why.
 | plumbing | `check`'s wiring, one test per path | in-process `check.Check` on toy | `plumbing_test.go` | [Q70](docs/decisions.md) |
 | scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | root `corpus_test.go` | [Q100](docs/decisions.md), [Q127](docs/decisions.md) |
 | property | stored state against a from-scratch run, random edit sequences | in-process on toy, from the catalogue | `property_test.go`, planned (#1388) | Q129 (planned) |
-| contract | a language adapter's facts per catalogue step | the adapter's real tools (toy's, Go's, PHP's), per step | `internal/lang/langtest`, called from each adapter's contract tests | [Q100](docs/decisions.md), [Q128](docs/decisions.md) |
+| contract | a language adapter's facts per catalogue step, no verdicts (verdicts run on toy) | the adapter's real tools (toy's, Go's, PHP's), per step; of todd it imports only `internal/lang`, the packages under it and `internal/fixture` (lint) | `internal/lang/langtest`, called from each adapter's contract tests | [Q100](docs/decisions.md), [Q118](docs/decisions.md), [Q128](docs/decisions.md) |
 | unit | one package's logic | fakes, no tools; the Bracket's store's (`internal/git`) use real git in a temp repo, since git computes the snapshots (#1468) | the package of the code it pins | [Q70](docs/decisions.md) |
 
 Which kind pins which bug:
