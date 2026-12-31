@@ -10,7 +10,8 @@ import (
 	"time"
 )
 
-// Listings keeps a check's dependency listings (List, #1834).
+// Listings keeps a check's dependency listings (List, #1834), and counts its
+// loads of the type checker (Loads, #2234).
 type Listings struct {
 	mu   sync.Mutex        // held while a listing runs: the next one may be the same
 	kept map[string][]byte // by listed tree and command
