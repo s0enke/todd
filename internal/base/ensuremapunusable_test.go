@@ -25,7 +25,7 @@ func TestEnsureMapReplacesAMapMapDoesNotTake(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"})
-			l, c := toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root)
+			l, c := toy.Toy{}, runner.ForEdit(repo, runner.LoadConfig(), toy.Toy{}, root)
 			old := covermap.Taken{Tree: tree(runner.MapEnvironment(l, c, root)), Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_old"}}}}
 			if err := covcache.Write(root, mapFile, old); err != nil {
 				t.Fatal(err)

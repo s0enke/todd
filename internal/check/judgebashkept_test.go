@@ -63,7 +63,7 @@ func TestJudgeBashOfTwoFilesKeptMapsTheTree(t *testing.T) {
 	s := keptBashRun(t, files, func(root string) {
 		// A run of the green tree before the call, as in the corpus: its
 		// map is the nearest one when the call's tree has none.
-		if _, _, _, problem := runner.Tests(toy.Toy{}, runner.WithRoot(runner.LoadConfig(), root), root, nil); problem != "" {
+		if _, _, _, problem := runner.Tests(toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root, nil); problem != "" {
 			t.Fatal(problem)
 		}
 		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo \"$(($1 + $2))\"\n}\n")
@@ -76,7 +76,7 @@ func TestJudgeBashOfTwoFilesKeptMapsTheTree(t *testing.T) {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, allow refactor, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
 	}
 	r, _ := base.Load(s.Root)
-	m, ok := base.Map(toy.Toy{}, runner.WithRoot(runner.LoadConfig(), s.Root), s.Root)
+	m, ok := base.Map(toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), s.Root), s.Root)
 	for _, f := range []string{"calc.toy", "sub.toy"} {
 		if !ok || m.Tree.Files[f] != r.Files[f] {
 			t.Errorf("the map's %s is %q, want the record's %q (map found: %v)", f, m.Tree.Files[f], r.Files[f], ok)

@@ -77,6 +77,8 @@ todd never assumes a toolchain on the host. Set `TODD_EXEC` to a command prefix,
 
     TODD_EXEC='docker compose -p myproject-todd run --rm -T -v "$TODD_ROOT/vendor:/app/vendor:ro" php'
 
+Clones and worktrees of one repository share stored results. A file that the exec prefix mounts, and that `.toddignore` lists or that lies outside the project root, does not keep two copies apart: both copies must mount the same content.
+
 Coverage: todd uses pcov when the container's php has it loaded, and turns it on only for its coverage runs (`-d pcov.enabled=1`), so `pcov.enabled=0` in the image is fine. Without pcov it uses Xdebug (`XDEBUG_MODE=coverage`).
 
 A checkpoint whose `composer.lock` differs from its base is skipped (allow, cause `skipped`), because the mounted `vendor/` may not match the new lock.

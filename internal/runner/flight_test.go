@@ -6,13 +6,14 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // Each edit check has its own coverage map questions in flight (#2067): two
 // checks in one process never share an answer.
 func TestForEditKeepsQuestionsInFlightPerCheck(t *testing.T) {
-	one := ForEdit(Config{}, toy.Toy{}, "proj")
-	two := ForEdit(one, toy.Toy{}, "proj")
+	one := ForEdit(vcstest.Memory{NoRepo: true}, Config{}, toy.Toy{}, "proj")
+	two := ForEdit(vcstest.Memory{NoRepo: true}, one, toy.Toy{}, "proj")
 
 	if one.Flight == nil || two.Flight == nil || one.Flight == two.Flight {
 		t.Errorf("flights %p and %p, want two of their own", one.Flight, two.Flight)

@@ -19,8 +19,8 @@ func TestMapReadsHeadsForACommitOnly(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
-			root, _ := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
-			l, c := toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root)
+			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
+			l, c := toy.Toy{}, runner.ForEdit(repo, runner.LoadConfig(), toy.Toy{}, root)
 			c.T0 = edit
 			if err := covcache.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
 				t.Fatal(err)

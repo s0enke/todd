@@ -34,7 +34,7 @@ func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 		t.Fatal(problem)
 	}
 	head, _ := covcache.Load(root)
-	head.Tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.WithRoot(c, root), root) // the checks'
+	head.Tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.WithProject(git.Adapter{}, c, root), root) // the checks'
 	if err := covcache.Write(root, "last-green-map.json", head); err != nil {
 		t.Fatal(err)
 	}

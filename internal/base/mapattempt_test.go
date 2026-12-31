@@ -32,7 +32,7 @@ func TestLastGreenMappedRunsOncePerCheck(t *testing.T) {
 	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	l := countedUnmappable{log: filepath.Join(t.TempDir(), "runs.log")}
 	for check := 1; check <= 2; check++ {
-		c := runner.ForEdit(runner.LoadConfig(), l, root)
+		c := runner.ForEdit(repo, runner.LoadConfig(), l, root)
 
 		EnsureMap(repo, l, c, root)
 		problem := LastGreenMapped(repo, l, c, root)

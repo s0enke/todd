@@ -26,6 +26,12 @@ type VCS interface {
 	// Head is the commit of the HEAD of the repo that holds root; ""
 	// without a commit or a repo.
 	Head(root string) string
+	// Project names the project that root is a copy of: two clones or
+	// worktrees of one repo give the same name, two roots in one repo two
+	// names. A shallow clone may give another name than a full one, as its
+	// history ends at other commits: it then shares nothing (#239). ""
+	// without a commit or a repo.
+	Project(root string) string
 	// Blobs are the content at the commit rev of names, relative to root
 	// (path -> content), as git stores it; a name with no file there is
 	// not in it. None without rev or a repo.

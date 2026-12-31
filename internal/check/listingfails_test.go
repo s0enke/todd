@@ -23,7 +23,7 @@ func TestEditCheckWhoseListingFailsIsAToddError(t *testing.T) {
 	})
 	l := failingListing{}
 
-	got := checkEdit(git.Adapter{}, l, runner.ForEdit(runner.LoadConfig(), l, root), root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := checkEdit(git.Adapter{}, l, runner.ForEdit(git.Adapter{}, runner.LoadConfig(), l, root), root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "dependency listing") {
 		t.Errorf("got %+v, want deny todd-error naming the dependency listing", got)

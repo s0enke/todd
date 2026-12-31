@@ -114,7 +114,7 @@ func treeRecorded(v vcs.VCS, l lang.Language, cfg runner.Config, root string, c 
 	if b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(path))); err == nil {
 		content = string(b)
 	}
-	cfg = runner.WithRoot(cfg, root)
+	cfg = runner.WithProject(v, cfg, root)
 	base.Recorded(v, l, cfg, root, path, content, judge.Allowed(cause, judge.State{Result: lang.Green}))
 	_ = base.LastGreenMapped(v, l, cfg, root)
 }

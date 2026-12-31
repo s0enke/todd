@@ -40,7 +40,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 	if c.Bad != nil {
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
-	c = runner.ForEdit(c, l, root)
+	c = runner.ForEdit(vcs, c, l, root)
 	after := c.After
 	if after == nil {
 		after = time.After
@@ -154,7 +154,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 	if head, ok := covcache.LoadHead(root); ok {
 		_ = covcache.SaveHead(dir, head)
 	}
-	v := CheckTree(view, l, runner.WithRoot(c, root), dir, "HEAD")
+	v := CheckTree(view, l, runner.WithProject(vcs, c, root), dir, "HEAD")
 	// After a failure of git the map can be of a copy without the ignored files.
 	if head, ok := covcache.LoadHead(dir); ok && port.first.Load() == nil {
 		_ = covcache.SaveHead(root, head)

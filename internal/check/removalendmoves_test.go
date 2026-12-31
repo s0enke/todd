@@ -29,7 +29,7 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 	if err := base.Save(root, last); err != nil {
 		t.Fatal(err)
 	}
-	c := runner.WithRoot(runner.LoadConfig(), root)
+	c := runner.WithProject(git.Adapter{}, runner.LoadConfig(), root)
 	removed := "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\n"
 	if v := Check(git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
 		t.Fatalf("deletion: got %+v, want allow removal", v)
