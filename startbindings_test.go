@@ -1,4 +1,4 @@
-package contract
+package todd_test
 
 import (
 	"encoding/json"
@@ -10,8 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
-	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
+	committed "github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -76,16 +75,16 @@ func TestStartAfterAnImportSwap(t *testing.T) {
 			t.Parallel()
 			files := swapped("good")
 			files["calc/links.go"] = tc.links
-			root := fixture.Committed(t, files)
+			root := committed.Committed(t, files)
 			t.Cleanup(func() { covcache.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
 			log := filepath.Join(t.TempDir(), "metrics")
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + log, "GOFLAGS="})
-			if s, started, problem := start.Before(git.Adapter{}, golang.Go{}, c, root); !started || problem != "" || s.Result != lang.Green {
+			if s, started, problem := start.Before(gitAdapter, golang.Go{}, c, root); !started || problem != "" || s.Result != lang.Green {
 				t.Fatalf("before the swap: got %v %q, started %v, problem %q; want a start, green", s.Result, s.Cause, started, problem)
 			}
-			fixture.WriteFile(t, filepath.Join(root, "calc/calc.go"), swapped("bad")["calc/calc.go"])
+			committed.WriteFile(t, filepath.Join(root, "calc/calc.go"), swapped("bad")["calc/calc.go"])
 
-			s, started, problem := start.Before(git.Adapter{}, golang.Go{}, c, root)
+			s, started, problem := start.Before(gitAdapter, golang.Go{}, c, root)
 
 			if !started || problem != "" || s.Result != lang.Red {
 				t.Errorf("got %v %q, started %v, problem %q; want a start, red", s.Result, s.Cause, started, problem)
@@ -105,7 +104,7 @@ func TestEditBesideABrokenGoMod(t *testing.T) {
 	files := swapped("good")
 	repaired := files["go.mod"]
 	files["go.mod"] += "\nrequire (\n"
-	root := fixture.Committed(t, files)
+	root := committed.Committed(t, files)
 	t.Cleanup(func() { covcache.Drop(root) }) // as above
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 	calc := files["calc/calc.go"] + "\n// A comment.\n"
@@ -114,13 +113,13 @@ func TestEditBesideABrokenGoMod(t *testing.T) {
 		{"the repair", "go.mod", repaired, "allow", "other"},
 		{"the Go file after the repair", "calc/calc.go", calc, "allow", "code-unchanged"},
 	} {
-		got := check.Check(git.Adapter{}, golang.Go{}, c, root, step.file, step.content)
+		got := check.Check(gitAdapter, golang.Go{}, c, root, step.file, step.content)
 
 		if got.Verdict != step.verdict || got.Cause != step.cause {
 			t.Errorf("%s: got %s %q (%s), want %s %q", step.name, got.Verdict, got.Cause, got.Reason, step.verdict, step.cause)
 		}
 		if got.Verdict == "allow" {
-			fixture.WriteFile(t, filepath.Join(root, step.file), step.content)
+			committed.WriteFile(t, filepath.Join(root, step.file), step.content)
 		}
 	}
 }
