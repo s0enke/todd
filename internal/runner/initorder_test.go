@@ -30,6 +30,16 @@ func TestInitOrderOfABuildThatGivesNone(t *testing.T) {
 	}
 }
 
+// A listing that exits 1 gives no hash of the imports, also if its output parses.
+func TestImportEdgesOfAListThatExitsOne(t *testing.T) {
+	t.Parallel()
+	l := hashing{linking: linking{list: []string{"false"}}, hash: "1"}
+
+	if edges, ok := importEdges(l, l, ConfigFrom(nil), t.TempDir()); edges != nil || ok {
+		t.Errorf("got %v, %v; want no hash of a list that failed", edges, ok)
+	}
+}
+
 // A listing that is killed at the test timeout gives no hash of the imports.
 func TestImportEdgesOfAListKilledAtTheTimeout(t *testing.T) {
 	t.Parallel()

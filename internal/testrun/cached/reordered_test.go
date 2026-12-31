@@ -142,6 +142,9 @@ func TestMapsRunsAReorderedPackageWhole(t *testing.T) {
 			var cached []any
 			for _, line := range log.of("coverage map") {
 				cached = append(cached, line["cached"])
+				if line["cached"] == "kept" && line["units"] != 0 {
+					t.Errorf("logged %v, want 0 units: no test ran", line)
+				}
 				var builds any
 				if len(c.asked) > 0 {
 					builds = len(c.asked)

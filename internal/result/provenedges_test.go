@@ -22,15 +22,16 @@ func (l edged) ParseImportEdges([]byte) (map[string]string, error) { return l.ha
 // all its results of the package were made with (#2233): the chosen map's if
 // the hash did not change, the hash of now if the package ran whole, and none
 // if only a part of it ran or nothing of it. The order that a run had is not known.
-// An order of another environment is not taken.
+// An order of another environment is not taken, and a package without an order
+// (unasked) gets none.
 func TestSaveProvenKeepsTheOrderOfItsResults(t *testing.T) {
 	order := []string{"dep"}
 	from := covcache.Cache{
 		Map:    lang.CoverageMap{Units: []lang.Unit{{Package: "same", Test: "test_a"}}, Packages: map[string]string{"same": "same"}},
-		Edges:  map[string]string{"same": "1", "whole": "1", "part": "1", "wholesame": "1"},
+		Edges:  map[string]string{"same": "1", "whole": "1", "part": "1", "wholesame": "1", "unasked": "1"},
 		Orders: map[string][]string{"same": order, "whole": order, "part": order, "wholesame": order},
 	}
-	l := edged{hashes: map[string]string{"same": "1", "whole": "2", "part": "2", "wholesame": "1", "new": "1"}}
+	l := edged{hashes: map[string]string{"same": "1", "whole": "2", "part": "2", "wholesame": "1", "unasked": "1", "new": "1"}}
 	for _, c := range []struct {
 		name   string
 		units  []lang.Unit
@@ -39,7 +40,7 @@ func TestSaveProvenKeepsTheOrderOfItsResults(t *testing.T) {
 		orders map[string][]string
 	}{
 		{"some units", []lang.Unit{{Package: "whole"}, {Package: "wholesame"}, {Package: "part", Test: "test_a"}}, "",
-			map[string]string{"same": "1", "whole": "2", "wholesame": "1"}, map[string][]string{"same": order, "wholesame": order}},
+			map[string]string{"same": "1", "whole": "2", "wholesame": "1", "unasked": "1"}, map[string][]string{"same": order, "wholesame": order}},
 		{"every unit", nil, "", l.hashes, map[string][]string{"same": order, "wholesame": order}},
 		{"another environment", nil, "go2", l.hashes, nil},
 	} {
