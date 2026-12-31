@@ -11,8 +11,9 @@ import "github.com/s0enke/todd/internal/covermap"
 //
 // A store of a project shares the maps of Save and of SaveProven between the
 // clones of the project (#2081): root is then the clone that asks or saves.
-// Each clone keeps its own maps of its last trees, and Latest, the map of HEAD
-// and the one of the last green are its own. A map that another clone made in
+// Each clone keeps its own maps of its last trees, but the save of another
+// clone may drop them when they are old (#2082). Latest, the map of HEAD and
+// the one of the last green are its own. A map that another clone made in
 // another environment is no answer of Nearest or NearestProven.
 type KeptMaps interface {
 	// Latest is the map that Save kept last.

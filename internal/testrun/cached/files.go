@@ -104,7 +104,9 @@ func saveIn(dir, root, index, prefix string, c covermap.Taken) (string, error) {
 			continue
 		}
 		_, err := os.Stat(e.Clone)
-		keep := !errors.Is(err, os.ErrNotExist) // a gone clone, such as a checkpoint's copy, saves no more
+		// A gone clone, such as a checkpoint's copy, saves no more. One that has
+		// not saved for days may be out of use (#2082).
+		keep := !errors.Is(err, os.ErrNotExist) && !expired(dir, e.File)
 		if e.by(clone) {
 			own++
 			keep = own <= keptMaps
@@ -210,7 +212,8 @@ func nearer(now covermap.Tree) func(a, b entry) int {
 }
 
 // Save keeps the maps of the clone's trees before c up to keptMaps and removes
-// its oldest. The maps of another clone stay until its folder is gone.
+// its oldest. The maps of another clone stay until its folder is gone or they
+// are expired.
 func (f Files) Save(root string, c covermap.Taken) error {
 	dir := f.shared(root)
 	return saving(dir, func() error {
