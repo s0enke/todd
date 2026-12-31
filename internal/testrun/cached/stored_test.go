@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -99,7 +100,7 @@ func TestMapsTakesStoredPassesOfFreshUnits(t *testing.T) {
 			run := &cannedRun{a: testrun.MapA{Map: lang.CoverageMap{Units: c.run, Packages: packages}, Ran: c.run}}
 			store := &mapList{kept: []covermap.Taken{{Tree: was, Map: lang.CoverageMap{Units: c.kept, Packages: packages}}}}
 			m, lines := asking(c.now, run, store)
-			m.Stored = func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
+			m.Take = func(q testrun.MapQ, units []lang.Unit) (map[lang.UnitID]bool, map[lang.UnitID]savedby.Clone) {
 				known := map[lang.UnitID]bool{}
 				for _, u := range units {
 					id := lang.UnitID{u.Package, u.Test}
@@ -107,7 +108,7 @@ func TestMapsTakesStoredPassesOfFreshUnits(t *testing.T) {
 						known[id] = passed
 					}
 				}
-				return known
+				return known, nil
 			}
 
 			a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Also: c.also, All: c.all})

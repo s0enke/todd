@@ -80,9 +80,9 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 	logRun := func(stored int) {
 		c.LogLine("pass 1 run", "package", pkg, "shards", 1, "stored", stored, "whole", funcs == nil, "path", "listing")
 	}
-	b, stored := oc.Report(production, command)
+	b, whose, stored := oc.ReportFrom(production, command)
 	if stored {
-		c.LogLine("store hit", "store", "report", "argv", command(nil))
+		logHit(c, "report", whose, "argv", command(nil))
 		logRun(1)
 	} else {
 		logRun(0)

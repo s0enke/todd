@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -18,26 +19,28 @@ func PackagesPassed(vcs vcs.VCS, c Config, files map[string]string, units []lang
 	check := CacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // the package pass logs its own line
 	passed = map[lang.UnitID]bool{}
-	hits := 0
+	var hits []savedby.Clone // one for each package
 	rest = slices.DeleteFunc(slices.Clone(units), func(u lang.Unit) bool {
 		if u.Test != "" {
 			return false
 		}
 		own := slices.DeleteFunc(slices.Clone(cov.Units), func(t lang.Unit) bool { return t.Package != u.Package })
-		known, _ := check.Take(testrun.UnitsQ{Root: check.Root, Files: files, Units: own})
-		found := false
+		known, whose, _ := check.TakeFrom(testrun.UnitsQ{Root: check.Root, Files: files, Units: own})
+		var passes []savedby.Clone
 		for id, ok := range known {
 			if ok {
-				passed[id], found = true, true
+				passed[id] = true
+				passes = append(passes, whose[id])
 			}
 		}
-		if found {
-			hits++
+		if len(passes) == 0 {
+			return false
 		}
-		return found
+		hits = append(hits, savedby.Joined(passes))
+		return true
 	})
-	if hits > 0 {
-		c.LogLine("store hit", "store", "package pass", "hits", hits, "runs", len(rest)) // the hit rate (#698)
+	if len(hits) > 0 {
+		c.LogLine("store hit", append([]any{"store", "package pass", "hits", len(hits), "runs", len(rest)}, savedby.Counted(hits...)...)...) // the hit rate (#698)
 	}
 	return passed, rest
 }

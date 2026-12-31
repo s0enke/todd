@@ -380,12 +380,12 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			now, known = r.tests([]string{f})
 		}
 		var a answer
-		hit := ""
+		hit := false
 		if known {
 			tests[f] = now
 			for _, s := range stores {
 				var found answer
-				b, _ := s.oc.Report(s.production, command(f))
+				b, whose, _ := s.oc.ReportFrom(s.production, command(f))
 				if json.Unmarshal(b, &found) != nil { // a miss has no bytes
 					continue
 				}
@@ -394,12 +394,13 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 				}
 				a = found
 				if a.holds(now) {
-					hit = s.key
+					hit = true
+					logHit(c, "map pass one", whose, "key", s.key, "argv", command(f)(nil))
 					break
 				}
 			}
 		}
-		if hit == "" {
+		if !hit {
 			c.LogLine("store miss", "store", "map pass one", "key", stores[0].key, "argv", command(f)(nil)) // the hit rate's other half
 			miss = append(miss, f)
 			for _, d := range a.Mutants {
@@ -418,7 +419,6 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			take(held[f])
 			continue
 		}
-		c.LogLine("store hit", "store", "map pass one", "key", hit, "argv", command(f)(nil))
 		take(a.Mutants)
 	}
 	if len(miss) > 0 {

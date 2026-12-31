@@ -304,11 +304,11 @@ func groupRuns(limitOf func([]lang.Unit) time.Duration, timed func(dir string) [
 // failed and the mutants its type check removed: the stored one of command, or
 // that of a helper run, which it stores.
 func caughtReport(oc *outcomes.Check, files map[string]string, command outcomes.Command, c runner.Config, dir string, po lang.PassOner, vcs vcs.VCS, l lang.Language, run lang.PassOneRun, root string) ([]byte, string, []lang.PassOneRemoved) {
-	b, hit := oc.Report(files, command)
+	b, whose, hit := oc.ReportFrom(files, command)
 	var problem string
 	var removed []lang.PassOneRemoved
 	if hit {
-		c.LogLine("store hit", "store", "pass one caught", "package", dir)
+		logHit(c, "pass one caught", whose, "package", dir)
 		removed = po.PassOneStats(b).TypeCheckRemovedMutants
 	} else {
 		start := time.Now()
@@ -697,11 +697,11 @@ func storedSet(oc *outcomes.Check, c runner.Config, parse func([]byte) ([]lang.M
 // storedReport reads the stored report of the run command into set; stored
 // says whether there is one.
 func storedReport(oc *outcomes.Check, c runner.Config, parse func([]byte) ([]lang.Mutant, error), files map[string]string, command outcomes.Command) (set map[lang.Mutant]bool, stored bool, problem string) {
-	b, ok := oc.Report(files, command)
+	b, whose, ok := oc.ReportFrom(files, command)
 	if !ok {
 		return nil, false, ""
 	}
-	c.LogLine("store hit", "store", "report", "argv", command(nil)) // the hit rate (#698)
+	logHit(c, "report", whose, "argv", command(nil))
 	set, problem = Parse(parse, b)
 	return set, true, problem
 }
@@ -1334,8 +1334,8 @@ func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 	for i, m := range mutants {
 		undetected[i] = map[string]bool{}
 		var ids []string
-		if b, ok := oc.Report(production, command(m)); ok && !c.Confirm {
-			c.LogLine("store hit", "store", "map pass two", "file", m.File, "mutant", m.ID)
+		if b, whose, ok := oc.ReportFrom(production, command(m)); ok && !c.Confirm {
+			logHit(c, "map pass two", whose, "file", m.File, "mutant", m.ID)
 			_ = json.Unmarshal(b, &ids) // a report todd wrote: a list of strings
 		}
 		for _, id := range ids {
@@ -1535,8 +1535,8 @@ func mutantResultHit(vcs vcs.VCS, problems []string, i int, l lang.Language, c r
 	}
 	oc := c.Outcomes.Start(vcs, c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
-	if o, ok := oc.Get(set, command); ok && !c.Confirm {
-		c.LogLine("store hit", "store", "mutant", "file", m.File, "mutant", m.ID)
+	if o, whose, ok := oc.GetFrom(set, command); ok && !c.Confirm {
+		logHit(c, "mutant", whose, "file", m.File, "mutant", m.ID)
 		return o.Result, true
 	}
 	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
