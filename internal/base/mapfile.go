@@ -99,10 +99,12 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 			files[f] = runner.Removed // new since; a directory, or a link to one, stays as on main (roborev 2086, 2092, 2098)
 		}
 	}
-	if _, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, files); problem != "" {
-		return problem
+	a, now := runner.MapOf(vcs, l, c, testrun.MapQ{Root: root, Files: files}) // now: the last green's tree
+	if a.Problem != "" {
+		return a.Problem
 	}
-	m, _ := runner.Kept.Latest(root) // the run saved it: of the last green's tree
+	kept, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233), if the store let it (#2080)
+	m := covermap.Taken{Tree: now, Map: a.Map, Edges: kept.Edges, Orders: kept.Orders}
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
 	if err := runner.Kept.SaveLastGreen(root, m); err != nil { // the map stays behind (#1197)
 		return "todd could not save the last green's map (" + err.Error() + ")"
