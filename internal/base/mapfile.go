@@ -192,9 +192,9 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 	return v
 }
 
-// boundTree is a new tree with the tests of the map m and no files yet. Its
-// bindings, if m has any, are those of now for production and of m for the
-// rest.
+// boundTree is a new tree with the tests, the environment and the children of
+// the map m, and no files yet. Its bindings, if m has any, are those of now
+// for production and of m for the rest.
 func boundTree(m covermap.Taken, l lang.Language, now covermap.Tree) covermap.Tree {
 	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
 	if m.Tree.Bindings != nil {

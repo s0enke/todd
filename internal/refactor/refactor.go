@@ -441,7 +441,7 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 }
 
 // dropUnran deletes from missed the mutants on statements that the edited
-// tests do not run.
+// tests do not run. Without a map of the tree it deletes none.
 func dropUnran(missed map[lang.Mutant]bool, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string) {
 	if len(missed) > 0 {
 		if cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil); problem == "" {
