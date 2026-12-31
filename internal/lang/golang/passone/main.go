@@ -708,12 +708,14 @@ func inputs() (config, []mutant, []entry, string) {
 	return cfg, plan, listing, ""
 }
 
-// logProgress adds line to the run's progress file under root (#1344).
-func logProgress(root string, line map[string]any) {
-	b, _ := json.Marshal(line)
-	f, _ := os.OpenFile(filepath.Join(root, ".todd-passone", "progress.jsonl"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-	_, _ = f.Write(append(b, '\n'))
-	_ = f.Close()
+// writeEvent writes v to out as a stream event of kind (#1807): one line, a
+// JSON object with kind as its one key, in one write call. A write that fails
+// goes to failed as a problem.
+func writeEvent(out io.Writer, kind string, v any, failed func(problem string)) {
+	b, _ := json.Marshal(map[string]any{kind: v})
+	if _, err := out.Write(append(b, '\n')); err != nil {
+		failed("todd: could not write a stream event: " + err.Error())
+	}
 }
 
 // realRunner wires run's steps to the toolchain: a per-mutant build from its
@@ -842,7 +844,7 @@ func realRunner(root string) runner {
 			delete(runs, n)
 			return sum.wall.Milliseconds(), sum.cpu.Milliseconds()
 		},
-		progress: func(line map[string]any) { logProgress(root, line) },
+		progress: func(line map[string]any) { writeEvent(os.Stdout, "progress", line, fail) },
 		typeCheck: func(plan []mutant, pkg string) (map[int]bool, string) {
 			return typeCheck(root, pkg, plan)
 		},
