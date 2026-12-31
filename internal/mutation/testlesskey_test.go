@@ -52,7 +52,9 @@ func TestPassOneCheckOfAPackageWithoutTestsIsStoredByItsProductionCode(t *testin
 				cfg.Outcomes = &runner.OutcomeCache{Lang: l, Root: root} // each check reads the tree again
 				s := BoundSelection(testruntest.MapOf(testlessCov()), l, cfg, root, files, SelectionFacts{})
 				targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
-				left, problem := PassOneBy(runner.Kept, git.Adapter{}, targets, l, s, cfg, root, files, func(lang.Mutant) bool { return true })
+				left, problem := PassOneBy(git.Adapter{}, targets, l, s, cfg, root, files, func(lang.Mutant) bool {
+					return true
+				})
 				if problem != "" || len(left) != 1 {
 					t.Fatalf("survivors %v, problem %q; want one survivor", left, problem)
 				}

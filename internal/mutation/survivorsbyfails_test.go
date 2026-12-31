@@ -27,7 +27,9 @@ func TestSurvivorsByGivesPassOnesProblem(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	left, problem := SurvivorsBy(runner.Kept, git.Adapter{}, l, BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool { return true })
+	left, problem := SurvivorsBy(git.Adapter{}, l, BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool {
+		return true
+	})
 
 	if problem == "" || left != nil {
 		t.Errorf("survivors %v, problem %q; want pass one's problem", left, problem)

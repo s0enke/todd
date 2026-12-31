@@ -91,7 +91,7 @@ func gateOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 		dl, mutated := cycle.Diffing(vcs, l, root, since, files)
 		mutated[file] = content
 		sel := mutation.BoundSelection(runner.Broker.For(vcs, l, c), dl, c, root, tree, mutation.SelectionFacts{File: file, Content: content})
-		left, problem = mutation.SurvivorsBy(kept, vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
+		left, problem = mutation.SurvivorsBy(vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
 		if problem != "" {
 			return judge.Denied("todd-error", problem)
 		}

@@ -58,7 +58,7 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 					}
 					return l.ParseSurvivors(b)
 				}
-				survived, problem := mutation.SetBy(runner.Kept, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(tc.cov), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, tc.funcs)
+				survived, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(tc.cov), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, tc.funcs)
 				if problem != "" {
 					t.Fatal(problem)
 				}
@@ -153,7 +153,7 @@ func TestNext(t *testing.T) {
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
 
-	detected, problem := mutation.SetBy(runner.Kept, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseMutation, root, "calc", nil, nil)
+	detected, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseMutation, root, "calc", nil, nil)
 	if problem != "" {
 		t.Fatal(problem)
 	}

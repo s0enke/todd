@@ -442,7 +442,7 @@ func (r selectionRun) none(map[string]cycle.Target) bool {
 }
 
 func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return mutation.PassOneMappedBy(r.kept, r.vcs, targets, l, r.s, c, root, after, keep)
+	return mutation.PassOneMappedBy(r.vcs, targets, l, r.s, c, root, after, keep)
 }
 
 // passingRun is the selectionRun of sel's selection. Without a target it does

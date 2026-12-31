@@ -32,7 +32,7 @@ func TestSetByRunsOnePreamble(t *testing.T) {
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 
-		survived, problem := SetBy(runner.Kept, git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs)
+		survived, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs)
 
 		if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "D"}) {
 			t.Errorf("check %d: survived %q, problem %q; want A, B, C, D", check, got, problem)
@@ -81,7 +81,7 @@ func TestSetByRunsOnePreamble(t *testing.T) {
 	} {
 		c.Outcomes = nil
 		broken := preparing{l.shardResolving, log, c2.script}
-		if _, problem := SetBy(runner.Kept, git.Adapter{}, broken, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs); !strings.HasPrefix(problem, c2.want) {
+		if _, problem := SetBy(git.Adapter{}, broken, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, funcs); !strings.HasPrefix(problem, c2.want) {
 			t.Errorf("preamble %q: problem %q, want %q…", c2.script, problem, c2.want)
 		}
 	}

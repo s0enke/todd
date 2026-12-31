@@ -38,7 +38,7 @@ func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		s := mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{})
 		set := func(parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
-			out, problem := mutation.SetBy(runner.Kept, git.Adapter{}, l, s, c, parse, root, "calc", nil, nil)
+			out, problem := mutation.SetBy(git.Adapter{}, l, s, c, parse, root, "calc", nil, nil)
 			if problem != "" {
 				t.Fatal(problem)
 			}

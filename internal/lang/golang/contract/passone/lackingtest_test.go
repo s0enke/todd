@@ -42,7 +42,7 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	survived, problem := mutation.SetBy(runner.Kept, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
+	survived, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
 
 	if problem != "" || len(survived) != 0 {
 		t.Errorf("survived %v, problem %q; want none", survived, problem)

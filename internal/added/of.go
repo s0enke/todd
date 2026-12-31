@@ -35,7 +35,9 @@ func Of(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, ro
 		// Pass one through the detection map (#660): the old tests' answers
 		// hold while only test code elsewhere changed, or code outside the
 		// reach of the package's tests (#1391).
-		was, problem = mutation.PassOneMappedBy(kept, vcs, targets, l, sel, c, root, sources, func(lang.Mutant) bool { return true })
+		was, problem = mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, sources, func(lang.Mutant) bool {
+			return true
+		})
 	}
 	if problem != "" {
 		return nil, problem

@@ -30,7 +30,7 @@ func TestPassOneBySetByMatchesTheWrapper(t *testing.T) {
 	set := func(env []string, parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
 		t.Helper()
 		c := runner.ConfigFrom(env)
-		out, problem := mutation.SetBy(runner.Kept, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, nil)
+		out, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, nil)
 		if problem != "" {
 			t.Fatal(problem)
 		}

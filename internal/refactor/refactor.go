@@ -406,7 +406,9 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	// Pass one through the detection map (#2132, Q94), under the key of the
 	// whole tree: the mutated package's tests are the edited ones.
 	targets := map[string]cycle.Target{pkg: {Funcs: funcs, Whole: funcs == nil}}
-	survived, problem := mutation.PassOneMappedBy(kept, vcs, targets, l, sel, c, root, edited, func(lang.Mutant) bool { return true })
+	survived, problem := mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, edited, func(lang.Mutant) bool {
+		return true
+	})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -477,7 +479,7 @@ func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c run
 		sel := mutation.BoundSelection(runner.Broker.For(vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}) // one map of the tree after the edit (#2127), not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
 		// tests are not the edited ones.
-		missed, problem = mutation.PassOneMappedBy(kept, vcs, targets, l, sel, c, root, after, func(m lang.Mutant) bool {
+		missed, problem = mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, after, func(m lang.Mutant) bool {
 			f := filepath.Clean(m.File)
 			return ran[f][mutation.AtStatement(l, []byte(sources[f]), m).Line]
 		})
@@ -510,7 +512,7 @@ func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c run
 			}
 			return held, problem
 		}, func(held []lang.Mutant) ([]lang.Mutant, string) {
-			return mutation.PassTwo(kept, vcs, held, l, c, root, after)
+			return mutation.PassTwo(vcs, held, l, c, root, after)
 		})
 	}
 	// A catch before the edit counts only once the unit that caught it,

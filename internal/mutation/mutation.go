@@ -432,7 +432,7 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 // call stored before does not run again; a call is stored only once its
 // report reads, so a timeout, a failure or an unreadable report runs again
 // (#350, Q74).
-func SetBy(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+func SetBy(vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
 	return setByAsking(nil, runner.Broker.For(vcs, l, c), vcs, l, s, c, parse, root, pkg, files, funcs)
 }
 
@@ -1183,19 +1183,19 @@ func Parse(parse func([]byte) ([]lang.Mutant, error), b []byte) (map[lang.Mutant
 // then the tests that ran their lines, with l. The choice wraps l for pass
 // one only; a wrapper hides l's optional interfaces, so pass 2 runs l
 // (Q80).
-func SurvivorsBy(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	left, problem := PassOneBy(kept, vcs, targets, l, s, c, root, mutated, keep)
+func SurvivorsBy(vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, root string, files, mutated map[string]string, targets map[string]cycle.Target, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+	left, problem := PassOneBy(vcs, targets, l, s, c, root, mutated, keep)
 	if problem != "" {
 		return nil, problem
 	}
-	return PassTwo(kept, vcs, left, l, c, root, files)
+	return PassTwo(vcs, left, l, c, root, files)
 }
 
 // PassTwo keeps the mutants of pass one's survivors left that the
 // project's tests do not detect either (SurvivingAllTests), with files in
 // place.
-func PassTwo(kept testrun.KeptMaps, vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
-	left, problem := SurvivingAllTests(kept, vcs, l, c, root, files, left)
+func PassTwo(vcs vcs.VCS, left []lang.Mutant, l lang.Language, c runner.Config, root string, files map[string]string) ([]lang.Mutant, string) {
+	left, problem := SurvivingAllTests(vcs, l, c, root, files, left)
 	if problem != "" {
 		return nil, "the second mutation pass failed, which should not happen as the runs before it worked: " + problem
 	}
@@ -1210,7 +1210,7 @@ func PassTwo(kept testrun.KeptMaps, vcs vcs.VCS, left []lang.Mutant, l lang.Lang
 // (#1236). Of a package that has no test, the helper also type-checks the
 // listed mutants, and those that compile survive (#2130, setByCheck); if it
 // cannot tell, the package runs as any other.
-func PassOneBy(kept testrun.KeptMaps, vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func PassOneBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
 	return passOneIn(targets, slots, keep, func(pkg string, names []string) (map[lang.Mutant]bool, string) {
 		names = slices.Sorted(slices.Values(names)) // SetBy's order, so For chooses once
@@ -1221,7 +1221,7 @@ func PassOneBy(kept testrun.KeptMaps, vcs vcs.VCS, targets map[string]cycle.Targ
 			}
 		}
 		if !s.choosesNone(pkg, names) {
-			return SetBy(kept, vcs, l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
+			return SetBy(vcs, l, s, c, s.l.ParseSurvivors, root, pkg, mutated, names)
 		}
 		ls := s.listing(l)
 		return setOf(vcs, l, func([]string) lang.Language {
@@ -1291,14 +1291,14 @@ func passOneIn(targets map[string]cycle.Target, slots *semaphore.Weighted, keep 
 // Each mutant meets only the tests that ran its statement, or a line
 // standing for it (Q102, Q105); a statement no test ran survives without a
 // run. At most GOMAXPROCS runs at a time (default: one per CPU).
-func SurvivingAllTests(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
-	left, _, problem := DetectedBy(kept, vcs, l, c, root, files, mutants)
+func SurvivingAllTests(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, string) {
+	left, _, problem := DetectedBy(vcs, l, c, root, files, mutants)
 	return left, problem
 }
 
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
-func DetectedBy(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
+func DetectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, files)
 	if problem != "" {
 		return nil, nil, problem

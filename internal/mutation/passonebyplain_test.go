@@ -36,7 +36,9 @@ func TestPassOneByRunsAPlainLanguagesOwnRun(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 
-	PassOneBy(runner.Kept, git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool { return true })
+	PassOneBy(git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool {
+		return true
+	})
 
 	if !ran {
 		t.Error("the language's own mutation run did not run")
