@@ -111,14 +111,7 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 		m, _ := base.Map(kept, l, c, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, edit), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
-	s.Result, s.Cause, s.Units = runner.DirtyRun(vcs, l, c, files, shadow, dirty)
-	s.Dirty = map[lang.UnitID]bool{}
-	for u := range s.Units {
-		s.Dirty[u] = true
-	}
-	if then != nil && s.Result != lang.Amber {
-		then()
-	}
+	s = dirtyRun(vcs, l, c, files, shadow, dirty, then)
 	var counting string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(vcs, l, root, since, files) {
 		s, problem = helpersRun(kept, vcs, l, c, root, since, files, shadow, s)
@@ -156,15 +149,7 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 			return s, problem
 		}
 	}
-	if s.Cause == "zero-tests" && len(ch.units) == 0 {
-		changed := !base.TestsSame(vcs, l, since, root) // a deleted one too
-		for f := range files {
-			changed = changed || l.Classify(f) == lang.Test
-		}
-		if changed {
-			ch.units = nil // no build has the changed tests now (#2201): all tests say whether the project has any (#277)
-		}
-	}
+	ch.units = orEveryUnit(vcs, l, root, since, files, s.Cause, ch.units)
 	units := ch.units
 	switch {
 	case units != nil && len(units) == 0:
@@ -198,6 +183,35 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 	}
 	s.Result, s.Cause = judge.Settle(runs)
 	return s, problem
+}
+
+// dirtyRun is the state after the run of the dirty tests. It calls then, if
+// not nil, unless the run ended amber.
+func dirtyRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]string, shadow string, dirty []string, then func()) (s judge.State) {
+	s.Result, s.Cause, s.Units = runner.DirtyRun(vcs, l, c, files, shadow, dirty)
+	s.Dirty = map[lang.UnitID]bool{}
+	for u := range s.Units {
+		s.Dirty[u] = true
+	}
+	if then != nil && s.Result != lang.Amber {
+		then()
+	}
+	return s
+}
+
+// orEveryUnit is units, or nil (every unit) if the dirty run found no test,
+// units is empty and a test file changed since the last green.
+func orEveryUnit(vcs vcs.VCS, l lang.Language, root string, since cycle.Base, files map[string]string, cause string, units []lang.Unit) []lang.Unit {
+	if cause == "zero-tests" && len(units) == 0 {
+		changed := !base.TestsSame(vcs, l, since, root) // a deleted one too
+		for f := range files {
+			changed = changed || l.Classify(f) == lang.Test
+		}
+		if changed {
+			return nil // no build has the changed tests now (#2201): all tests say whether the project has any (#277)
+		}
+	}
+	return units
 }
 
 // coverageResult is the result of a production edit on a red tree from its
