@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A check loads each tree at most once, and knows how many loads it made and
@@ -20,7 +21,7 @@ func TestLoadsOfACheck(t *testing.T) {
 		calc  string
 		loads int
 	}{{"one\n", 1}, {"one\n", 1}, {"two\n", 2}} {
-		if _, err := Bindings(Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc}); err != nil {
+		if _, err := Bindings(cached.Files{}, git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc}); err != nil {
 			t.Fatal(err)
 		}
 
