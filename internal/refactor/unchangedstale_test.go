@@ -8,13 +8,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A map of another version of a file than the last green's, e.g. HEAD's
@@ -36,7 +36,7 @@ func TestOfGatedWithStaleLastGreenMap(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Taken{
+	if err := cached.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash("half() {\n\techo $(($1 / 2))\n}\n" + round), "round_test.toy": hash(test)}}, // another round.toy
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 5, To: 5}}},

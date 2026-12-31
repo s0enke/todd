@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // tableToy is pinned whose coverage run prints cov and notes the units it is
@@ -127,7 +127,7 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 			for test, file := range map[string]string{"test_add": "calc.toy", "test_tab/a": "calc.toy", "test_tab/b": "calc.toy", "test_zero": "zero.toy"} {
 				green.Map.Units = append(green.Map.Units, lang.Unit{Package: ".", Test: test, Ran: []lang.Block{{File: file, From: 1, To: 3}}})
 			}
-			if err := covcache.SaveHead(root, green); err != nil {
+			if err := cached.SaveHead(root, green); err != nil {
 				t.Fatal(err)
 			}
 			conf := config()

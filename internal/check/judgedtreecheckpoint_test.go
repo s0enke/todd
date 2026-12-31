@@ -4,11 +4,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // The checkpoint takes a testing helper's kind from the listings of the tree
@@ -35,7 +35,7 @@ func TestCheckpointTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 				"fixture/fixture.toy": seed,
 			})
 			if tc.marked != nil {
-				if err := covcache.SaveHead(root, covermap.Taken{TestPackages: tc.marked}); err != nil {
+				if err := cached.SaveHead(root, covermap.Taken{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}

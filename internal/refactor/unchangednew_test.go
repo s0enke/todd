@@ -8,12 +8,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A test file that was not at the last green holds nothing that can be
@@ -43,7 +43,7 @@ func TestOfGatedLeavesNewTestFileToTheGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Taken{
+	if err := cached.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test)},
 			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},

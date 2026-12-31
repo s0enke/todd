@@ -8,13 +8,13 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -37,7 +37,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := covcache.Nearest(root, covermap.Tree{Files: r.Files}); ok {
+	if m, ok := cached.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 		_ = cachedir.Write(root, mapFile, m) // not saved: an older map stays, or with none EnsureMap builds one
 	}
@@ -108,7 +108,7 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 	if _, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, files); problem != "" {
 		return problem
 	}
-	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
+	m, _ := cached.Load(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
 	if err := cachedir.Write(root, mapFile, m); err != nil { // the map stays behind (#1197)
 		return "todd could not save the last green's map (" + err.Error() + ")"
@@ -206,7 +206,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	rerun.Units = ran
 	m.Map = covermap.Merge(covermap.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
-	edges, _ := covcache.OrderOf(root, now) // the run kept them with its map (#2233)
+	edges, _ := cached.OrderOf(root, now) // the run kept them with its map (#2233)
 	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return edges[pkg] != m.Edges[pkg] })
 	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return edges[pkg] != hash })
 	// the tree's own listing, never the old map's (#1684)
@@ -295,7 +295,7 @@ func Map(l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
 	if m, ok := ownMap(environment, root); ok || c.T0 {
 		return m, ok
 	}
-	if m, ok := covcache.LoadHead(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+	if m, ok := cached.LoadHead(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Taken{}, false

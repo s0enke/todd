@@ -5,12 +5,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -46,7 +46,7 @@ func TestEnsureMapMapsTheBasesTree(t *testing.T) {
 				}
 			}
 			if tc.head {
-				if err := covcache.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
+				if err := cached.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
 					t.Fatal(err)
 				}
 			}

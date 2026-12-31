@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
@@ -21,6 +20,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // toy's run records of the calc project.
@@ -277,7 +277,7 @@ func TestBeforeMapFailsOverOlderMap(t *testing.T) {
 // headOf says whether root has a map of HEAD, and whether with its package
 // list.
 func headOf(root string) string {
-	head, ok := covcache.LoadHead(root)
+	head, ok := cached.LoadHead(root)
 	switch {
 	case !ok:
 		return "none"
@@ -371,8 +371,8 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head, _ := covcache.LoadHead(root)
-	if err := covcache.Save(root, covermap.Taken{Tree: edited, Map: head.Map}); err != nil {
+	head, _ := cached.LoadHead(root)
+	if err := cached.Save(root, covermap.Taken{Tree: edited, Map: head.Map}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(log); err != nil {

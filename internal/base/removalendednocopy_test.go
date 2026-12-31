@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A project that cannot be copied with the end set, here because its file is
@@ -32,7 +32,7 @@ func TestRemovalEndedRunCannotCopy(t *testing.T) {
 
 	r, _ := Load(root)
 	saved, _ := cachedir.Read[covermap.Taken](root, mapFile)
-	_, latest := covcache.Load(root)
+	_, latest := cached.Load(root)
 	if got != v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest {
 		t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, no latest map", got, r, saved, latest, v)
 	}

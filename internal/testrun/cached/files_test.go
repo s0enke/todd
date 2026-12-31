@@ -1,4 +1,4 @@
-package covcache
+package cached
 
 import (
 	"errors"
@@ -23,6 +23,15 @@ func test(c covermap.Taken, ok bool) string {
 		return ""
 	}
 	return c.Map.Units[0].Test
+}
+
+func saves(root string, cs ...covermap.Taken) error {
+	for _, c := range cs {
+		if err := Save(root, c); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // The maps of the last trees are kept (#763): Nearest gives the one of the
@@ -85,15 +94,6 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 	if _, err := os.Stat(oldest); !os.IsNotExist(err) {
 		t.Errorf("the oldest map's file: %v, want gone", err)
 	}
-}
-
-func saves(root string, cs ...covermap.Taken) error {
-	for _, c := range cs {
-		if err := Save(root, c); err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 // A map that cannot be written stays out of the index: Nearest would pick

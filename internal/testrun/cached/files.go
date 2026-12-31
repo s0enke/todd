@@ -1,4 +1,4 @@
-package covcache
+package cached
 
 import (
 	"cmp"
@@ -133,3 +133,25 @@ func saveIn(root, index, prefix string, c covermap.Taken) error {
 	}
 	return cachedir.Write(root, index, idx)
 }
+
+// LoadHead reads the map of git HEAD (#194), kept apart from the latest map
+// so checks of a dirty tree compare with HEAD.
+func LoadHead(root string) (c covermap.Taken, ok bool) {
+	return cachedir.Read[covermap.Taken](root, "head-map.json")
+}
+
+// SaveHead writes c as the map of git HEAD.
+func SaveHead(root string, c covermap.Taken) error {
+	return cachedir.Write(root, "head-map.json", c)
+}
+
+// Files is the store of the coverage maps in the project's cache dir.
+type Files struct{}
+
+func (Files) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
+	return Nearest(root, now)
+}
+
+func (Files) Proven(root string) []covermap.Taken { return Proven(root) }
+
+func (Files) Save(root string, c covermap.Taken) error { return Save(root, c) }

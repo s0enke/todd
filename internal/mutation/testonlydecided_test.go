@@ -4,10 +4,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // decidedIDs is onlyIDs that gives back its marked dirs as the test
@@ -29,7 +29,7 @@ func TestPackageTestIDsTakeTheDecidedTestPackages(t *testing.T) {
 		"helper/h.toy":  "helped() {\n\techo 1\n}\n",
 		"old/o.toy":     "olded() {\n\techo 0\n}\n",
 	})
-	if err := covcache.SaveHead(root, covermap.Taken{TestPackages: []string{"old"}}); err != nil {
+	if err := cached.SaveHead(root, covermap.Taken{TestPackages: []string{"old"}}); err != nil {
 		t.Fatal(err)
 	}
 	want, err := ided{}.Shape([]byte("helped() {\n\techo 1\n}\n"))

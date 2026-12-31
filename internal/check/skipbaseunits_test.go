@@ -4,13 +4,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A changed test leaves out of the judgement only its own unit (#1207): a
@@ -41,7 +41,7 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.mapped {
-				if err := covcache.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
+				if err := cached.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
 					t.Fatal(err)
 				}
 			}

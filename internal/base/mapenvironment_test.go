@@ -4,11 +4,11 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // toolchained is toy with a toolchain whose fingerprint is version.
@@ -57,7 +57,7 @@ func TestMapInEnvironment(t *testing.T) {
 				}
 			}
 			if tc.head != "none" {
-				if err := covcache.SaveHead(root, built("TestHead", tc.head)); err != nil {
+				if err := cached.SaveHead(root, built("TestHead", tc.head)); err != nil {
 					t.Fatal(err)
 				}
 			}

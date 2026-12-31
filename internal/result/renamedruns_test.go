@@ -7,10 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // moved is pinned whose module has another name than in every map: each
@@ -38,7 +38,7 @@ func movedProject(t *testing.T, green built) (root string, l moved) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := covcache.SaveHead(root, green.in(t, root)); err != nil {
+	if err := cached.SaveHead(root, green.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "gen/gen.toy"), "gen() {\n\t:\n}\n")
@@ -80,11 +80,11 @@ func TestChooseOfARenamedModule(t *testing.T) {
 	})
 	t.Run("a proven map", func(t *testing.T) {
 		root, l := movedProject(t, wide)
-		if err := covcache.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 1, idle: 98}.in(t, root)); err != nil {
+		if err := cached.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 1, idle: 98}.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 		fixture.WriteFile(t, filepath.Join(root, "late/late.toy"), "late() {\n\t:\n}\n") // new to the proven map
-		if err := covcache.SaveHead(root, wide.in(t, root)); err != nil {                // the last green has it
+		if err := cached.SaveHead(root, wide.in(t, root)); err != nil {                  // the last green has it
 			t.Fatal(err)
 		}
 

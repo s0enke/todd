@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // asking is pinned that keeps the units of its plain runs, and whose
@@ -41,11 +41,11 @@ func besideUnbuilt(t *testing.T, err error, green built, proven ...built) (root 
 	t.Helper()
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := covcache.SaveHead(root, green.in(t, root)); err != nil {
+	if err := cached.SaveHead(root, green.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range proven {
-		if err := covcache.SaveProven(root, p.in(t, root)); err != nil {
+		if err := cached.SaveProven(root, p.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,7 +130,7 @@ func TestChooseEndsIfTheListingFails(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, l := besideUnbuilt(t, errors.New("no JSON"), wide, c.proven...)
 			if c.proven != nil {
-				if err := covcache.SaveHead(root, wide.in(t, root)); err != nil {
+				if err := cached.SaveHead(root, wide.in(t, root)); err != nil {
 					t.Fatal(err)
 				}
 			}

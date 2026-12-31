@@ -63,7 +63,7 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 	defer func() { built() }()
 	a = cached.Maps{
 		Inner: passesStored{inner, vcs, c},
-		Kept:  mapFiles{},
+		Kept:  cached.Files{},
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
 			return known

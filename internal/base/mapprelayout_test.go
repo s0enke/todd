@@ -5,11 +5,11 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // laidOutMap is a map whose tree has calc.go with the functions funcs,
@@ -50,7 +50,7 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 				}
 			}
 			if tc.head != nil {
-				if err := covcache.SaveHead(root, *tc.head); err != nil {
+				if err := cached.SaveHead(root, *tc.head); err != nil {
 					t.Fatal(err)
 				}
 			}

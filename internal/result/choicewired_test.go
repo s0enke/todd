@@ -8,11 +8,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // oursCanned is toyCanned with the toolchain of the maps the tests build.
@@ -59,10 +59,10 @@ func TestProductionEditRunsTheChoice(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if err := covcache.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 5}.in(t, root)); err != nil {
+			if err := cached.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 5}.in(t, root)); err != nil {
 				t.Fatal(err)
 			}
-			if err := covcache.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 5, failed: c.failed}.in(t, root)); err != nil {
+			if err := cached.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 5, failed: c.failed}.in(t, root)); err != nil {
 				t.Fatal(err)
 			}
 			conf := config()

@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -48,7 +48,7 @@ func startRepo(t *testing.T) (root string, repo vcstest.Memory, disk map[string]
 	if err := cachedir.Write(root, mapFile, mapWith("test_older", sub)); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.Save(root, mapWith("test_kept", add)); err != nil {
+	if err := cached.Save(root, mapWith("test_kept", add)); err != nil {
 		t.Fatal(err)
 	}
 	return root, repo, map[string]string{"calc.toy": add, "notes.md": "changed"}

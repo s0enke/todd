@@ -10,7 +10,6 @@ import (
 	"sync"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -19,6 +18,7 @@ import (
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -53,12 +53,12 @@ func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang
 	if a.TimedOut {
 		return m, true
 	}
-	if keptMap, ok := covcache.Load(root); ok && a.Problem == "" {
+	if keptMap, ok := cached.Load(root); ok && a.Problem == "" {
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
 			keptMap.Deps, keptMap.TestPackages = depsListed(l, func() ([]byte, int, bool, error) { return c.List(shadow, l.DepsCommand()) }) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
-		_ = covcache.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
+		_ = cached.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
 	}
 	return m, false
 }
