@@ -42,7 +42,7 @@ func TestExpiredIsAsTheTrim(t *testing.T) {
 			t.Fatal(err)
 		}
 		if _, kept := Open(dir).Get(old); kept == Expired(age-time.Hour) {
-			t.Errorf("an entry unused for %v: the trim kept it %v, expired %v; want one of them", age, kept, !kept)
+			t.Errorf("an entry unused for %v: the trim kept it %v, expired %v; want one of them", age, kept, kept)
 		}
 	}
 }

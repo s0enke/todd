@@ -104,8 +104,8 @@ func saveIn(dir, root, index, prefix string, c covermap.Taken) (string, error) {
 			continue
 		}
 		_, err := os.Stat(e.Clone)
-		// A gone clone, such as a checkpoint's copy, saves no more. One that has
-		// not saved for days may be out of use (#2082).
+		// A gone clone, such as a checkpoint's copy, saves no more. A map
+		// saved days ago may be of a clone that is out of use (#2082).
 		keep := !errors.Is(err, os.ErrNotExist) && !expired(dir, e.File)
 		if e.by(clone) {
 			own++

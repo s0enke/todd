@@ -9,10 +9,10 @@ import (
 )
 
 // expired says whether the map in the file name of dir was saved longer ago
-// than the age limit of the outcome store (#2082). A map without a file has no
-// age.
+// than the age limit of the outcome store (#2082); a read does not renew it. A
+// map without a file is expired too: nobody can read it.
 func expired(dir, name string) bool {
-	path, _ := cachedir.Path(dir, name) // no cache dir: "", which has no age
+	path, _ := cachedir.Path(dir, name) // no cache dir: "", which is no file
 	info, err := os.Stat(path)
-	return err == nil && outcomes.Expired(time.Since(info.ModTime()))
+	return err != nil || outcomes.Expired(time.Since(info.ModTime()))
 }

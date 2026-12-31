@@ -79,9 +79,10 @@ func TestASaveKeepsTheMapsOfAnotherCloneWithinTheLimit(t *testing.T) {
 	wantMaps(t, store, 4, "b", "a")
 }
 
-// A map of another clone whose file is gone has no age: its entry stays
+// A save that ends between the removal of a map and the write of the index
+// leaves an entry without a file. The next save of another clone removes it
 // (#2082).
-func TestASaveKeepsAnEntryWithoutAFile(t *testing.T) {
+func TestASaveRemovesAnEntryWithoutAFile(t *testing.T) {
 	store, a, b := clones(t)
 	savedBy(t, store, a, "a")
 	for _, index := range []string{"maps.json", "proven-maps.json"} {
@@ -91,7 +92,7 @@ func TestASaveKeepsAnEntryWithoutAFile(t *testing.T) {
 
 	savedBy(t, store, b, "b")
 
-	wantMaps(t, store, 2, "b", "a")
+	wantMaps(t, store, 2, "b")
 }
 
 // Without the lock of the store a save removes no expired map (#2082).
