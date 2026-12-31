@@ -60,7 +60,7 @@ func TestRemovalEndWithAMapOfAnotherEnvironmentNamesTheWayOut(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), strings.Replace(sinceCalc, "sub() {\n\techo $(($1 - $2))\n}\n", "", 1))
 	c := headConfig()
 	all := func(cov lang.CoverageMap) lastGreenRun {
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), fingerprinted{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), fingerprinted{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all)

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -43,7 +44,7 @@ func TestLastGreenRunByEditedFileWithAComment(t *testing.T) {
 	root := sinceRoot(t)
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun {
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), commentedTests{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), commentedTests{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented, none)

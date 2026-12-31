@@ -57,7 +57,7 @@ func TestLastGreenJudgesATestStrengthenedSinceTheMap(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), weak)
 	c := headConfig()
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
 	got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", other, every)

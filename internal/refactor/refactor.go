@@ -109,7 +109,7 @@ func removalStep(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, cont
 func passingRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) func(lang.CoverageMap) lastGreenRun {
 	selOf := passingSelectionOf(runner.Maps(vcs, l, c), l, c, root, map[string]string{file: content}, after)
 	return func(cov lang.CoverageMap) lastGreenRun {
-		return passingRun{sel: sync.OnceValue(func() mutation.Selection { return selOf(cov) }), vcs: vcs}
+		return passingRun{sel: sync.OnceValue(func() mutation.Selection { return selOf(cov) }), vcs: vcs, kept: runner.Kept}
 	}
 }
 
@@ -253,7 +253,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// (#1800); the runs at the last green keep the key of the whole tree.
 	targets, _ := ranByEdits(edited, judged, l, root, cov)
 	reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-	chosen := selectionRun{s: mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}), vcs: vcs}
+	chosen := selectionRun{s: mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}), vcs: vcs, kept: runner.Kept}
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
 	for _, e := range judged {
