@@ -4,11 +4,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // An edit to a testing helper's code is judged as a test edit (#629): one
@@ -22,7 +22,7 @@ func TestEditToTestPackageIsATestEdit(t *testing.T) {
 		"calc_test.toy":       ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 		"fixture/fixture.toy": seed,
 	})
-	if err := covcache.SaveHead(root, covermap.Taken{TestPackages: []string{"fixture"}}); err != nil {
+	if err := cached.SaveHead(root, covermap.Taken{TestPackages: []string{"fixture"}}); err != nil {
 		t.Fatal(err)
 	}
 	l := testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}

@@ -3,7 +3,7 @@ package base
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -27,7 +27,7 @@ func TestMapAgainstInEnvironment(t *testing.T) {
 			root := t.TempDir()
 			c := runner.LoadConfig()
 			m := covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)}}
-			if err := covcache.Write(root, mapFile, m); err != nil {
+			if err := cachedir.Write(root, mapFile, m); err != nil {
 				t.Fatal(err)
 			}
 

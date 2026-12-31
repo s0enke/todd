@@ -8,13 +8,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/start"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -148,16 +149,16 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		return unlisted(err)
 	}
 	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
-	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
+	defer cachedir.Drop(dir)                // the cache is keyed by the root, new each time
 	_ = copyIgnored(vcs, l, root, dir)      // a file not copied is missing for the tests
 	// The map of HEAD is the project's, not the temp dir's: built once.
-	if head, ok := covcache.LoadHead(root); ok {
-		_ = covcache.SaveHead(dir, head)
+	if head, ok := cached.LoadHead(root); ok {
+		_ = cached.SaveHead(dir, head)
 	}
 	v := CheckTree(view, l, runner.WithProject(vcs, c, root), dir, "HEAD")
 	// After a failure of git the map can be of a copy without the ignored files.
-	if head, ok := covcache.LoadHead(dir); ok && port.first.Load() == nil {
-		_ = covcache.SaveHead(root, head)
+	if head, ok := cached.LoadHead(dir); ok && port.first.Load() == nil {
+		_ = cached.SaveHead(root, head)
 	}
 	return v
 }
@@ -193,8 +194,8 @@ func testsSinceBase(vcs vcs.VCS, l lang.Language, c runner.Config, root string) 
 	defer done()
 	// The map of the base is the one headMap built of it (#562): the
 	// latest map of the base's copy, so its tests do not map it again.
-	if head, ok := covcache.LoadHead(root); ok {
-		_ = covcache.Save(base, head)
+	if head, ok := cached.LoadHead(root); ok {
+		_ = cached.Save(base, head)
 	}
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
@@ -258,7 +259,7 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 		_ = runner.SetFile(dir, f, runner.Removed) // one under a link of the base is not git's file there: it stays
 	}
 	return dir, func() {
-		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		cachedir.Drop(dir) // the cache is keyed by the root, new each time
 		_ = os.RemoveAll(tmp)
 	}, ""
 }
@@ -269,7 +270,7 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 // every test runs. ponytail: a map of an older HEAD stays, its stale units
 // run; #280 and #136 build one of another tree-ish.
 func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
-	if _, ok := covcache.LoadHead(root); ok {
+	if _, ok := cached.LoadHead(root); ok {
 		return
 	}
 	// The copy holds the files git ignores (.env, caches), as the tree a
@@ -281,8 +282,8 @@ func headMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	defer done()
 	c.Checkpoint = nil // it keeps root's toolchain fingerprint; the copy has its own (#1833)
 	_, _ = result.HeadMap(vcs, l, c, base)
-	if head, ok := covcache.LoadHead(base); ok {
-		_ = covcache.SaveHead(root, head)
+	if head, ok := cached.LoadHead(base); ok {
+		_ = cached.SaveHead(root, head)
 	}
 }
 

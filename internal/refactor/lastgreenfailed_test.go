@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A unit that failed at the last green confirms no kill there (#1505): it
@@ -33,7 +33,7 @@ func TestAtLastGreenOfSkipsFailed(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Taken{
+	if err := cached.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_good", Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},

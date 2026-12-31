@@ -7,12 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -44,10 +45,10 @@ func startRepo(t *testing.T) (root string, repo vcstest.Memory, disk map[string]
 	root, repo = vcstest.Committed(t, map[string]string{"calc.toy": add, "notes.md": "notes"})
 	repo.UpstreamID = "upstream"
 	fixture.WriteFile(t, filepath.Join(root, "notes.md"), "changed")
-	if err := covcache.Write(root, mapFile, mapWith("test_older", sub)); err != nil {
+	if err := cachedir.Write(root, mapFile, mapWith("test_older", sub)); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.Save(root, mapWith("test_kept", add)); err != nil {
+	if err := cached.Save(root, mapWith("test_kept", add)); err != nil {
 		t.Fatal(err)
 	}
 	return root, repo, map[string]string{"calc.toy": add, "notes.md": "changed"}
@@ -87,7 +88,7 @@ func TestSaveStart(t *testing.T) {
 			if !saved || !reflect.DeepEqual(got, want) {
 				t.Errorf("saved %v, record %v; want %v", saved, got, want)
 			}
-			if m, ok := covcache.Read[covermap.Taken](root, mapFile); ok != (tc.give != nil) || !reflect.DeepEqual(m, tc.want) {
+			if m, ok := cachedir.Read[covermap.Taken](root, mapFile); ok != (tc.give != nil) || !reflect.DeepEqual(m, tc.want) {
 				t.Errorf("map %v (%v), want %v", m, ok, tc.want)
 			}
 		})
@@ -106,7 +107,7 @@ func TestSaveStartSavesNothing(t *testing.T) {
 		{"a file changed", func(t *testing.T, root string) { fixture.WriteFile(t, filepath.Join(root, "calc.toy"), sub) }, time.Hour},
 		{"past the deadline", func(*testing.T, string) {}, -time.Second},
 		{"the record cannot be saved", func(t *testing.T, root string) {
-			path, err := covcache.Path(root, recordFile)
+			path, err := cachedir.Path(root, recordFile)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -127,7 +128,7 @@ func TestSaveStartSavesNothing(t *testing.T) {
 				if _, ok := Load(root); saved || ok {
 					t.Errorf("saved %v, record there %v; want nothing saved", saved, ok)
 				}
-				if m, ok := covcache.Read[covermap.Taken](root, mapFile); !ok || !reflect.DeepEqual(m, mapWith("test_older", sub)) {
+				if m, ok := cachedir.Read[covermap.Taken](root, mapFile); !ok || !reflect.DeepEqual(m, mapWith("test_older", sub)) {
 					t.Errorf("map %v (%v), want the one that was there", m, ok)
 				}
 			})

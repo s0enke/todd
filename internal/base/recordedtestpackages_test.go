@@ -5,11 +5,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -44,13 +45,13 @@ func TestRecordedTestPackages(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
-			if err := covcache.Save(root, covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}); err != nil {
+			if err := cached.Save(root, covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add"}}}}); err != nil {
 				t.Fatal(err)
 			}
 
 			Recorded(repo, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
 
-			m, _ := covcache.Read[covermap.Taken](root, "last-green-map.json")
+			m, _ := cachedir.Read[covermap.Taken](root, "last-green-map.json")
 			if !slices.Equal(m.TestPackages, tc.want) {
 				t.Errorf("got test packages %q, want %q", m.TestPackages, tc.want)
 			}

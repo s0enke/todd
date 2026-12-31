@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -42,7 +42,7 @@ exec "$@"
 	// the runs of tests and mutants it took.
 	judge := func(root, cache string) (verdict, runs string) {
 		t.Helper()
-		t.Cleanup(func() { covcache.Drop(root) }) // the map is in the user's cache: a parallel test cannot set HOME
+		t.Cleanup(func() { cachedir.Drop(root) }) // the map is in the user's cache: a parallel test cannot set HOME
 		if err := os.RemoveAll(log); err != nil {
 			t.Fatal(err)
 		}

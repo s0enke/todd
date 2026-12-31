@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // At the last green only the units keep keeps run a mutant (Q125, #1267):
@@ -32,7 +32,7 @@ func TestAtLastGreenOfKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := []lang.Block{{File: "keep.toy", From: 2, To: 2}}
-	if err := covcache.SaveHead(root, covermap.Taken{
+	if err := cached.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: ran},

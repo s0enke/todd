@@ -9,13 +9,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -37,7 +37,7 @@ func TestLastGreenUnreadableTestFileIsNotDeleted(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Taken{
+	if err := cached.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(round), "a_test.toy": hash(a), "b_test.toy": hash(b)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_other", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},

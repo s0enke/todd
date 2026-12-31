@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -15,7 +15,7 @@ import (
 // reader would go on with the map that is behind (#1197, roborev 4093).
 func TestLastGreenMappedSaysTheMapIsNotSaved(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
-	path, err := covcache.Path(root, mapFile)
+	path, err := cachedir.Path(root, mapFile)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -3,7 +3,7 @@ package base
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -14,7 +14,7 @@ import (
 func TestSaveStartRemovesTheOlderMapFirst(t *testing.T) {
 	root, repo, disk := startRepo(t)
 	t.Setenv("TODD_EXEC", "") // the command reads the cache of this process
-	path, err := covcache.Path(root, mapFile)
+	path, err := cachedir.Path(root, mapFile)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -22,7 +22,7 @@ func TestSaveStartRemovesTheOlderMapFirst(t *testing.T) {
 
 	saved := SaveStart(repo, listsWhile{script: "test ! -e '" + path + "'"}, runner.LoadConfig(), root, disk, &own)
 
-	if m, ok := covcache.Read[covermap.Taken](root, mapFile); !saved || !ok || m.Deps == nil {
+	if m, ok := cachedir.Read[covermap.Taken](root, mapFile); !saved || !ok || m.Deps == nil {
 		t.Errorf("saved %v, map %v (%v); want one with deps: the older map gone before them", saved, m, ok)
 	}
 }

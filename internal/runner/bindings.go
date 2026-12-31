@@ -6,10 +6,10 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -21,7 +21,7 @@ func BindingsOf(vcs vcs.VCS, l lang.Language, c Config, root, dir string, now co
 	if !ok {
 		return nil, nil
 	}
-	if kept := covcache.BindingsOf(root, now); kept != nil {
+	if kept := cached.BindingsOf(root, now); kept != nil {
 		return kept, nil
 	}
 	shadow, problem := ShadowWith(vcs, dir, nil, VendorOf(l)...)
@@ -46,7 +46,7 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 	defer func() { _ = os.RemoveAll(shadow) }()
 	if now, err := staleness.Scan(vcs, shadow, l); err == nil {
 		now.Environment = MapEnvironment(l, c, root)
-		if kept := covcache.BindingsOf(root, now); kept != nil {
+		if kept := cached.BindingsOf(root, now); kept != nil {
 			return kept, nil
 		}
 	}

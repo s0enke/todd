@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -52,7 +52,7 @@ func TestImportBackAsksOnlyAfterGreen(t *testing.T) {
 				}
 				fixture.WriteFile(t, filepath.Join(root, step[0]), step[1])
 			}
-			covcache.Remove(root, "maps.json") // a kept map has the bindings of the tree before the edit (#2234)
+			cachedir.Remove(root, "maps.json") // a kept map has the bindings of the tree before the edit (#2234)
 			asked := 0
 
 			v := checked(silentOnce{asked: &asked}, root, "calc_test.toy", ". ./calc.toy\n"+testMore)

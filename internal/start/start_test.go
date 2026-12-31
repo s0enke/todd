@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
@@ -94,7 +94,7 @@ func ownCache(t *testing.T) runner.Config {
 
 func save(t *testing.T, root, name string, v any) {
 	t.Helper()
-	if err := covcache.Write(root, name, v); err != nil {
+	if err := cachedir.Write(root, name, v); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -131,8 +131,8 @@ type kept struct {
 
 func keptOf(root string) (k kept) {
 	k.record, _ = base.Load(root)
-	k.cov, k.mapped = covcache.Read[covermap.Taken](root, "last-green-map.json")
-	k.seen, _ = covcache.Read[map[string]string](root, "seen-tree.json")
+	k.cov, k.mapped = cachedir.Read[covermap.Taken](root, "last-green-map.json")
+	k.seen, _ = cachedir.Read[map[string]string](root, "seen-tree.json")
 	return k
 }
 

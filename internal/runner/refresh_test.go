@@ -8,13 +8,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // refreshed is toy with the toolchain fingerprint toolchain, whose coverage
@@ -112,12 +112,12 @@ func TestRefreshBase(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 			root := fixture.Committed(t, map[string]string{"calc.toy": was, "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t:\n}\n"})
 			if c.kept != nil {
-				if err := covcache.Save(root, c.kept.in(t, root)); err != nil {
+				if err := cached.Save(root, c.kept.in(t, root)); err != nil {
 					t.Fatal(err)
 				}
 			}
 			for _, p := range c.proven {
-				if err := covcache.SaveProven(root, p.in(t, root)); err != nil {
+				if err := cached.SaveProven(root, p.in(t, root)); err != nil {
 					t.Fatal(err)
 				}
 			}

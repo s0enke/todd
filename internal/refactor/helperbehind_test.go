@@ -7,13 +7,13 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // weakHelper is the helper of helperBehind's test before the green test
@@ -42,7 +42,7 @@ func helperBehind(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Taken{
+	if err := cached.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{
 				"calc.toy": covermap.FileHash([]byte(sinceCalc)), "calc_test.toy": covermap.FileHash([]byte(user)),

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // loggedPrint is toy with a toolchain fingerprint that adds a line to log
@@ -37,7 +37,7 @@ func TestCheckTreeRunsTheFingerprintOnce(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(test, "= 5 ]", "-eq 5 ]", 1))
 	l := loggedPrint{log: filepath.Join(t.TempDir(), "log")}
-	if err := covcache.SaveHead(root, covermap.Taken{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
+	if err := cached.SaveHead(root, covermap.Taken{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
 		t.Fatal(err)
 	}
 

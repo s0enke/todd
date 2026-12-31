@@ -5,10 +5,10 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -55,7 +55,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	if ch.wide {
 		gate = "open"
 		fewest := greenAsks
-		for _, p := range covcache.Proven(root) {
+		for _, p := range cached.Proven(root) {
 			units, problem := runnableUnits(l, c, dir, p.Map.Packages, affected(p))
 			if problem != "" {
 				_ = os.RemoveAll(dir)

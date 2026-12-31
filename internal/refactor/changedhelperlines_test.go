@@ -6,12 +6,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A test helper that changed since the last green reaches the tests that ran
@@ -53,7 +53,7 @@ func TestChangedTestsSinceFindsTheTestsOfAHelperByItsOldLines(t *testing.T) {
 			for line := 2; line <= tt.ran; line++ {
 				helper = append(helper, lang.Block{File: "helper_test.toy", From: line, To: line})
 			}
-			if err := covcache.SaveHead(root, covermap.Taken{
+			if err := cached.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: hashes, Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}}},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_add", Ran: append([]lang.Block{{File: "calc.toy", From: 2, To: 2}}, helper...)},

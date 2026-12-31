@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
@@ -22,7 +22,7 @@ func TestOfAfterLostRecordIsNewT0(t *testing.T) {
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.Write(root, recordFile, "lost"); err != nil { // no record parses from it
+	if err := cachedir.Write(root, recordFile, "lost"); err != nil { // no record parses from it
 		t.Fatal(err)
 	}
 

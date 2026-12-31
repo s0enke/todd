@@ -5,7 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -13,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -34,12 +34,12 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 	if a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
-	kept, ok := covcache.Load(root)
+	kept, ok := cached.Load(root)
 	if !ok {
 		t.Fatal("the port kept no map")
 	}
 	kept.Map.Units = slices.DeleteFunc(kept.Map.Units, func(u lang.Unit) bool { return u.Test == "TestNew" })
-	if err := covcache.Save(root, kept); err != nil {
+	if err := cached.Save(root, kept); err != nil {
 		t.Fatal(err)
 	}
 

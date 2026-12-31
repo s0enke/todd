@@ -7,12 +7,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // On the way back to the last green, too, only the edited tests say
@@ -38,7 +38,7 @@ func TestUnchangedSinceAsksOnlyEditedTests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Taken{
+	if err := cached.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(b)},
 			Tests: map[string]covermap.TestFile{"a_test.toy": {Tests: tests}},

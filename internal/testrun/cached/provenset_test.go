@@ -1,10 +1,11 @@
-package covcache
+package cached
 
 import (
 	"os"
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -19,10 +20,10 @@ func provenOf(h string) covermap.Taken {
 // lists, newest first; "" for one that cannot be read.
 func provenTests(root string) []string {
 	var tests []string
-	idx, _ := Read[[]entry](root, "proven-maps.json")
+	idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
 	for _, e := range idx {
 		name := ""
-		if c, ok := Read[covermap.Taken](root, e.File); ok {
+		if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok {
 			name = c.Map.Units[0].Test
 		}
 		tests = append(tests, name)
@@ -54,7 +55,7 @@ func TestSaveProven(t *testing.T) {
 			}
 			for i, h := range tc.trees {
 				if tc.index != "" && i == len(tc.trees)-1 {
-					if err := Write(root, "proven-maps.json", tc.index); err != nil {
+					if err := cachedir.Write(root, "proven-maps.json", tc.index); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -85,11 +86,11 @@ func TestSaveProvenRemovesTheOldest(t *testing.T) {
 	if err := SaveProven(root, provenOf("a")); err != nil {
 		t.Fatal(err)
 	}
-	idx, _ := Read[[]entry](root, "proven-maps.json")
+	idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
 	if len(idx) != 1 {
 		t.Fatalf("%d proven maps, want 1", len(idx))
 	}
-	oldest, _ := file(root, idx[0].File)
+	oldest, _ := cachedir.Path(root, idx[0].File)
 
 	for _, h := range []string{"b", "c", "d"} {
 		if err := SaveProven(root, provenOf(h)); err != nil {

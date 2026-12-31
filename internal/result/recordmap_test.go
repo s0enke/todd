@@ -7,13 +7,14 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // With a coverage map beside the record of the last green, that map, not
@@ -28,10 +29,10 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 		if err := os.Remove(log); err != nil {
 			t.Fatal(err)
 		}
-		head, _ := covcache.LoadHead(root) // test_add ran calc.toy
+		head, _ := cached.LoadHead(root) // test_add ran calc.toy
 		record := head
 		record.Map.Units = []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}}}
-		if err := covcache.Write(root, "last-green-map.json", record); err != nil {
+		if err := cachedir.Write(root, "last-green-map.json", record); err != nil {
 			t.Fatal(err)
 		}
 
@@ -52,8 +53,8 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			name, helpers string
 			save          func(covermap.Taken) error
 		}{
-			{"HEAD's", helpersFile, func(c covermap.Taken) error { return covcache.SaveHead(root, c) }},
-			{"the record's", helpersThree, func(c covermap.Taken) error { return covcache.Write(root, "last-green-map.json", c) }},
+			{"HEAD's", helpersFile, func(c covermap.Taken) error { return cached.SaveHead(root, c) }},
+			{"the record's", helpersThree, func(c covermap.Taken) error { return cachedir.Write(root, "last-green-map.json", c) }},
 		} {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)

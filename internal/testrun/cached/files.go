@@ -1,4 +1,4 @@
-package covcache
+package cached
 
 import (
 	"cmp"
@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -17,12 +18,12 @@ import (
 const keptMaps = 3
 
 // index lists the kept maps, newest first, with their trees' file hashes,
-// so Nearest picks one without reading every map. legacy is the one map
-// older versions kept: without an index, it is the only one.
-const (
-	index  = "maps.json"
-	legacy = "coverage-map.json"
-)
+// so Nearest picks one without reading every map.
+const index = "maps.json"
+
+// legacy is the one map older versions kept: without an index, it is the
+// only one.
+const legacy = "coverage-map.json"
 
 // entry is a kept map: its file in the cache dir and its tree's files.
 type entry struct {
@@ -32,7 +33,7 @@ type entry struct {
 
 // entries are the kept maps of the project at root, newest first.
 func entries(root string) []entry {
-	if idx, ok := Read[[]entry](root, index); ok {
+	if idx, ok := cachedir.Read[[]entry](root, index); ok {
 		return idx
 	}
 	return []entry{{File: legacy}}
@@ -41,7 +42,7 @@ func entries(root string) []entry {
 // Load reads the latest map of the project at root; ok is false if there
 // is none or it cannot be read.
 func Load(root string) (c covermap.Taken, ok bool) {
-	return Read[covermap.Taken](root, entries(root)[0].File)
+	return cachedir.Read[covermap.Taken](root, entries(root)[0].File)
 }
 
 // Nearest reads the kept map whose tree differs from now in the fewest
@@ -51,7 +52,7 @@ func Nearest(root string, now covermap.Tree) (c covermap.Taken, ok bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
 		return cmp.Compare(covermap.Differing(a.Files, now.Files), covermap.Differing(b.Files, now.Files))
 	})
-	return Read[covermap.Taken](root, best.File)
+	return cachedir.Read[covermap.Taken](root, best.File)
 }
 
 // OrderOf is the hash of the imports and the order of initialization of each
@@ -73,7 +74,7 @@ func BindingsOf(root string, now covermap.Tree) lang.Bindings {
 		if covermap.Differing(e.Files, now.Files) > 0 {
 			continue // its map is not read
 		}
-		if c, _ := Read[covermap.Taken](root, e.File); c.Tree.Environment == now.Environment {
+		if c, _ := cachedir.Read[covermap.Taken](root, e.File); c.Tree.Environment == now.Environment {
 			return c.Tree.Bindings
 		}
 	}
@@ -99,9 +100,9 @@ func SaveProven(root string, c covermap.Taken) error {
 // Proven reads the proven maps of the project at root, newest first,
 // without those it cannot read (#1768).
 func Proven(root string) (proven []covermap.Taken) {
-	idx, _ := Read[[]entry](root, "proven-maps.json")
+	idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
 	for _, e := range idx {
-		if c, ok := Read[covermap.Taken](root, e.File); ok {
+		if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok {
 			proven = append(proven, c)
 		}
 	}
@@ -114,21 +115,43 @@ func saveIn(root, index, prefix string, c covermap.Taken) error {
 	b, _ := json.Marshal(c.Tree.Files) // sorted keys: one name per tree
 	sum := sha256.Sum256(b)
 	name := prefix + hex.EncodeToString(sum[:]) + ".json"
-	if err := Write(root, name, c); err != nil {
+	if err := cachedir.Write(root, name, c); err != nil {
 		return err
 	}
 	idx := []entry{{File: name, Files: c.Tree.Files}}
-	was, _ := Read[[]entry](root, index) // older versions' map stays out: Nearest no longer reads it
+	was, _ := cachedir.Read[[]entry](root, index) // older versions' map stays out: Nearest no longer reads it
 	for _, e := range was {
 		switch {
 		case e.File == name:
 		case len(idx) < keptMaps:
 			idx = append(idx, e)
 		default:
-			if path, err := file(root, e.File); err == nil {
+			if path, err := cachedir.Path(root, e.File); err == nil {
 				_ = os.Remove(path)
 			}
 		}
 	}
-	return Write(root, index, idx)
+	return cachedir.Write(root, index, idx)
 }
+
+// LoadHead reads the map of git HEAD (#194), kept apart from the latest map
+// so checks of a dirty tree compare with HEAD.
+func LoadHead(root string) (c covermap.Taken, ok bool) {
+	return cachedir.Read[covermap.Taken](root, "head-map.json")
+}
+
+// SaveHead writes c as the map of git HEAD.
+func SaveHead(root string, c covermap.Taken) error {
+	return cachedir.Write(root, "head-map.json", c)
+}
+
+// Files is the store of the coverage maps in the project's cache dir.
+type Files struct{}
+
+func (Files) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
+	return Nearest(root, now)
+}
+
+func (Files) Proven(root string) []covermap.Taken { return Proven(root) }
+
+func (Files) Save(root string, c covermap.Taken) error { return Save(root, c) }

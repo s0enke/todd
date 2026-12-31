@@ -7,12 +7,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // sinceStrengthened is sinceTests with a check added to test_sub.
@@ -23,7 +24,7 @@ const sinceStrengthened = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\
 func behindRoot(t *testing.T) string {
 	t.Helper()
 	root := sinceRoot(t)
-	m, _ := covcache.LoadHead(root)
+	m, _ := cached.LoadHead(root)
 	source := []byte(strings.Replace(sinceTests, "sub 3 2", "sub 2 1", 1))
 	older, err := toy.Toy{}.Tests(source)
 	if err != nil {
@@ -31,7 +32,7 @@ func behindRoot(t *testing.T) string {
 	}
 	m.Tree.Files["calc_test.toy"] = covermap.FileHash(source)
 	m.Tree.Tests["calc_test.toy"] = covermap.TestFile{Tests: older}
-	if err := covcache.SaveHead(root, m); err != nil {
+	if err := cached.SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -49,7 +50,7 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	m, _ := covcache.Read[covermap.Taken](root, "last-green-map.json")
+	m, _ := cachedir.Read[covermap.Taken](root, "last-green-map.json")
 	if want, _ := (toy.Toy{}).Tests([]byte(sinceTests)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("last green's map holds %v, want the record's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
 	}
@@ -66,7 +67,7 @@ func TestChangedTestsSinceMapsNothingWithAMapInStep(t *testing.T) {
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	if m, ok := covcache.Read[covermap.Taken](root, "last-green-map.json"); ok {
+	if m, ok := cachedir.Read[covermap.Taken](root, "last-green-map.json"); ok {
 		t.Errorf("last green's map written: %+v, want none", m)
 	}
 }

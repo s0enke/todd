@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/covcache"
 	committed "github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -16,7 +16,7 @@ import (
 func TestFirstTestOfAModuleWithoutAPackage(t *testing.T) {
 	t.Parallel()
 	root := committed.Committed(t, map[string]string{"go.mod": "module example.com/m\n\ngo 1.24\n"})
-	t.Cleanup(func() { covcache.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
+	t.Cleanup(func() { cachedir.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
 	got := check.Check(gitAdapter, golang.Go{}, c, root, "calc_test.go", "package m\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n")

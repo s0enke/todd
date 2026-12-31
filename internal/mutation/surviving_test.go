@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -207,8 +207,8 @@ func (failingTool) Mutation(string, []string) ([]string, string) {
 // check, alone (#230, Q68): when it detects the mutant again, no other
 // covering unit runs; when it does not, the hint costs one run, then the
 // others run, and the store keeps the new detector. test_a runs add but
-// detects nothing; test_b detects the mutant. The plan and the store are
-// unit-tested in covcache; this is their wiring.
+// detects nothing; test_b detects the mutant. The plan is unit-tested in
+// covermap and the store in cachedir; this is their wiring.
 func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 	t.Parallel()
 	weak := func(test string) string {
@@ -258,7 +258,7 @@ func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 	if want := [][]string{{"test_b"}, {"test_a"}}; !slices.EqualFunc(wrongHint, want, slices.Equal) {
 		t.Errorf("check with a wrong hint ran %v, want %v: the hint, then the others", wrongHint, want)
 	}
-	if got, want := covcache.LoadKillers(root)[m.ID], (lang.UnitID{".", "test_a"}); got != want {
+	if got, want := cachedir.LoadKillers(root)[m.ID], (lang.UnitID{".", "test_a"}); got != want {
 		t.Errorf("killer %v, want %v, the new detector", got, want)
 	}
 }

@@ -6,13 +6,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A new import lands with no check, as from a merge: a imports b, which the
@@ -35,11 +36,11 @@ func TestTheStartIsRedAfterAnImportThatChangesTheOrder(t *testing.T) {
 		"p/p_test.go":    "package p\n\nimport \"testing\"\n\nfunc TestSnap(t *testing.T) {\n\tif Snap() != 0 {\n\t\tt.Fatal(\"want 0\")\n\t}\n}\n",
 		"other/other.go": "package other\n\n// Two has no test yet.\nfunc Two() int { return 1 }\n",
 	})
-	t.Cleanup(func() { covcache.Drop(dir) }) // the record is in the user's cache: a parallel test cannot set HOME
+	t.Cleanup(func() { cachedir.Drop(dir) }) // the record is in the user's cache: a parallel test cannot set HOME
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
 	before := check.Check(git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
-	kept, _ := covcache.Load(dir)
+	kept, _ := cached.Load(dir)
 	if passed := slices.ContainsFunc(kept.Map.Units, func(u lang.Unit) bool { return u.Test == "TestSnap" && !u.Failed }); !passed || kept.Edges["example.com/m/p"] == "" {
 		t.Fatalf("the first check kept the units %v and the hashes %v, want TestSnap as passed and a hash for p: without them the second check runs all tests", kept.Map.Units, kept.Edges)
 	}

@@ -9,13 +9,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // pinned is toy with the toolchain fingerprint toolchain, whose package
@@ -102,8 +103,8 @@ func TestChoose(t *testing.T) {
 		return &built{name: "green", calc: toyCalc, toolchain: ours, ran: ran, idle: 99 - ran}
 	}
 	damageNewest := func(t *testing.T, root string) {
-		idx, _ := covcache.Read[[]struct{ File string }](root, "proven-maps.json")
-		if err := covcache.Write(root, idx[0].File, "no map"); err != nil {
+		idx, _ := cachedir.Read[[]struct{ File string }](root, "proven-maps.json")
+		if err := cachedir.Write(root, idx[0].File, "no map"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -185,12 +186,12 @@ func TestChoose(t *testing.T) {
 func saveMaps(t *testing.T, root string, green *built, proven []built) {
 	t.Helper()
 	if green != nil {
-		if err := covcache.SaveHead(root, green.in(t, root)); err != nil {
+		if err := cached.SaveHead(root, green.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, p := range proven {
-		if err := covcache.SaveProven(root, p.in(t, root)); err != nil {
+		if err := cached.SaveProven(root, p.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 	}

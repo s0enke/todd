@@ -5,7 +5,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -32,7 +32,7 @@ func TestPackagesIn(l lang.Language, t lang.TestPackager, c runner.Config, dir s
 // of one listing of the base's tree (Of: the record, else T0). HEAD's map
 // is no source. A problem if the tree can't be copied or the listing fails.
 func LastGreenTestPackages(vcs vcs.VCS, l lang.Language, t lang.TestPackager, c runner.Config, root string) ([]string, string) {
-	if m, ok := covcache.Read[covermap.Taken](root, mapFile); ok && m.Deps != nil && m.Tree.Environment == runner.MapEnvironment(l, c, root) { // deps nil: its listing failed (deps)
+	if m, ok := cachedir.Read[covermap.Taken](root, mapFile); ok && m.Deps != nil && m.Tree.Environment == runner.MapEnvironment(l, c, root) { // deps nil: its listing failed (deps)
 		return m.TestPackages, ""
 	}
 	dir, problem := Tree(vcs, root, Of(vcs, l, root))

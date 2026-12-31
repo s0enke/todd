@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -101,14 +101,14 @@ func TestBaseCopyBelowTheRepoTop(t *testing.T) {
 		if got, err := os.ReadDir(dir); len(got) != want || err != nil {
 			t.Errorf("%s: the copy holds %v, %v; want %d files", root, got, err, want)
 		}
-		if err := covcache.SaveKillers(dir, map[string]lang.UnitID{"m": {}}); err != nil {
+		if err := cachedir.SaveKillers(dir, map[string]lang.UnitID{"m": {}}); err != nil {
 			t.Fatal(err)
 		}
 		done()
 		if left, _ := os.ReadDir(tmp); len(left) != 0 {
 			t.Errorf("%s: done leaves %v", root, left)
 		}
-		if left := covcache.LoadKillers(dir); len(left) != 0 {
+		if left := cachedir.LoadKillers(dir); len(left) != 0 {
 			t.Errorf("%s: done leaves the cache %v", root, left)
 		}
 	}

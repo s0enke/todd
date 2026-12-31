@@ -5,9 +5,9 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // noListing is pinned whose package listing notes "deps" in log and fails.
@@ -23,11 +23,11 @@ func (k noListing) DepsCommand() []string {
 func TestChooseListsOnceIfTheListingFails(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := covcache.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
+	if err := cached.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []built{{name: "a", calc: "X=1\n" + toySwap, toolchain: "ours"}, {name: "b", calc: "X=2\n" + toySwap, toolchain: "ours"}} {
-		if err := covcache.SaveProven(root, p.in(t, root)); err != nil {
+		if err := cached.SaveProven(root, p.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -51,10 +51,10 @@ func TestChooseTakesTheChecksListing(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
 	l := pinned{toolchain: "ours", log: log}
-	if err := covcache.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
+	if err := cached.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveProven(root, built{name: "a", calc: "X=1\n" + toySwap, toolchain: "ours", idle: 2}.in(t, root)); err != nil {
+	if err := cached.SaveProven(root, built{name: "a", calc: "X=1\n" + toySwap, toolchain: "ours", idle: 2}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	conf := config()
