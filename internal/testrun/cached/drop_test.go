@@ -13,17 +13,17 @@ func TestDrop(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	root, other := t.TempDir(), t.TempDir()
 	for _, r := range []string{root, other} {
-		if err := Save(r, covermap.Taken{}); err != nil {
+		if err := (Files{}).Save(r, covermap.Taken{}); err != nil {
 			t.Fatal(err)
 		}
 	}
 
 	cachedir.Drop(root)
 
-	if _, ok := Load(root); ok {
+	if _, ok := (Files{}).Latest(root); ok {
 		t.Error("the dropped project's cache is still there")
 	}
-	if _, ok := Load(other); !ok {
+	if _, ok := (Files{}).Latest(other); !ok {
 		t.Error("the other project's cache is gone")
 	}
 }

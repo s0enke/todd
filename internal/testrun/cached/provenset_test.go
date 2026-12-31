@@ -50,7 +50,7 @@ func TestSaveProven(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir()) // macOS: UserCacheDir ignores XDG_CACHE_HOME
 			root := t.TempDir()
-			if err := Save(root, provenOf("kept")); err != nil {
+			if err := (Files{}).Save(root, provenOf("kept")); err != nil {
 				t.Fatal(err)
 			}
 			for i, h := range tc.trees {
@@ -59,7 +59,7 @@ func TestSaveProven(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if err := SaveProven(root, provenOf(h)); err != nil {
+				if err := (Files{}).SaveProven(root, provenOf(h)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -67,7 +67,7 @@ func TestSaveProven(t *testing.T) {
 			if got := provenTests(root); !slices.Equal(got, tc.want) {
 				t.Errorf("proven maps %q, want %q", got, tc.want)
 			}
-			if kept, ok := Load(root); !ok || kept.Map.Units[0].Test != "Testkept" {
+			if kept, ok := (Files{}).Latest(root); !ok || kept.Map.Units[0].Test != "Testkept" {
 				t.Errorf("the kept map: %v, %v; want it unchanged", kept.Map.Units, ok)
 			}
 		})
@@ -80,10 +80,10 @@ func TestSaveProvenRemovesTheOldest(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	root := t.TempDir()
-	if err := Save(root, provenOf("a")); err != nil {
+	if err := (Files{}).Save(root, provenOf("a")); err != nil {
 		t.Fatal(err)
 	}
-	if err := SaveProven(root, provenOf("a")); err != nil {
+	if err := (Files{}).SaveProven(root, provenOf("a")); err != nil {
 		t.Fatal(err)
 	}
 	idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
@@ -93,7 +93,7 @@ func TestSaveProvenRemovesTheOldest(t *testing.T) {
 	oldest, _ := cachedir.Path(root, idx[0].File)
 
 	for _, h := range []string{"b", "c", "d"} {
-		if err := SaveProven(root, provenOf(h)); err != nil {
+		if err := (Files{}).SaveProven(root, provenOf(h)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -101,7 +101,7 @@ func TestSaveProvenRemovesTheOldest(t *testing.T) {
 	if _, err := os.Stat(oldest); !os.IsNotExist(err) {
 		t.Errorf("the oldest proven map's file: %v, want gone", err)
 	}
-	if _, ok := Load(root); !ok {
+	if _, ok := (Files{}).Latest(root); !ok {
 		t.Error("the kept map of the same tree is gone")
 	}
 }
