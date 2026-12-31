@@ -6,12 +6,13 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
-// On a real listing a package whose code imports testing is test code (#629),
-// also if it has tests of its own. Once a production file imports it, it is
-// production code.
-func TestTestHelperOnARealListing(t *testing.T) {
+// From a real listing the adapter reads that a package whose code imports
+// testing is a testing helper (#629), also if it has tests of its own. Once
+// a production file imports it, it is production code.
+func TestTestingHelperOnARealListing(t *testing.T) {
 	t.Parallel()
 	const add = "func Add(a, b int) int { return a + b }\n"
 	for _, c := range []struct {
@@ -31,11 +32,16 @@ func TestTestHelperOnARealListing(t *testing.T) {
 				"fixture/fixture.go":      "package fixture\n\nimport \"testing\"\n\nfunc Two(testing.TB) int { return 2 }\n",
 				"fixture/fixture_test.go": "package fixture\n\nimport \"testing\"\n\nfunc TestTwo(t *testing.T) {\n\tif Two(t) != 2 {\n\t\tt.Fatal(\"want 2\")\n\t}\n}\n",
 			})
+			r := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "GOFLAGS="})
+			listing, exit, timedOut, err := r.Run(dir, r.TestTimeout, golang.Go{}.DepsCommand())
+			if err != nil || timedOut || exit != 0 {
+				t.Fatalf("listing: exit %d, timed out %v, %v\n%s", exit, timedOut, err, listing)
+			}
 
-			got, err := golang.Go{}.ParseTestPackages(unseenRun(t, dir, golang.Go{}.DepsCommand()))
+			got, err := golang.Go{}.ParseTestPackages(listing)
 
 			if err != nil || !slices.Equal(got, c.want) {
-				t.Errorf("test packages %q, %v; want %q", got, err, c.want)
+				t.Errorf("testing helpers %q, %v; want %q", got, err, c.want)
 			}
 		})
 	}

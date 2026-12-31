@@ -47,16 +47,12 @@ func absModule() map[string]string {
 }
 
 // The mutants of mutago are at lines that the coverage of go test counts
-// (#493): the line of a mutant, at the start of its statement, tells which
-// tests ran it.
+// (#493): the line of a mutant tells which tests ran it. Both lines here
+// start a statement; TestStatementLines pins the way from a later line.
 func TestMutantLinesAreCoverageLines(t *testing.T) {
 	t.Parallel()
 	files := absModule()
 	mutants := listed(t, ".", files)
-	stmts, err := golang.Go{}.StatementLines([]byte(files["calc.go"]))
-	if err != nil {
-		t.Fatal(err)
-	}
 	dir := t.TempDir()
 	fixture.WriteFile(t, filepath.Join(dir, "go.mod"), "module example.com/calc\n\ngo 1.24\n")
 	fixture.WriteFiles(t, dir, files)
@@ -79,9 +75,6 @@ func TestMutantLinesAreCoverageLines(t *testing.T) {
 			continue
 		}
 		line := mutants[i].Line
-		if s, ok := stmts[line]; ok {
-			line = s
-		}
 		var ran []string
 		for _, u := range m.Units {
 			if slices.ContainsFunc(u.Ran, func(b lang.Block) bool {
@@ -122,9 +115,10 @@ func TestMutantIDsOutliveATestEdit(t *testing.T) {
 	}
 }
 
-// Mutago also lists a mutant that leaves a variable without a use, and so
-// does not compile. TestTheAdapterReadsACheckOnlyRunOfItsFiles of package
-// passone has these two mutants as a listing written by hand.
+// Mutago also lists a mutant that leaves a variable without a use: ok in the
+// first one. Go does not compile such code; this test does not build it.
+// TestTheAdapterReadsACheckOnlyRunOfItsFiles of package passone has these
+// two mutants as a listing written by hand.
 func TestMutagoListsAMutantThatDoesNotCompile(t *testing.T) {
 	t.Parallel()
 	const src = "package a\n\nfunc Add(x, y int) int {\n\tok := false\n\tif x > 0 {\n\t\tok = true\n\t}\n\tif ok || y > 0 {\n\t\treturn x + y\n\t}\n\treturn 0\n}\n"
