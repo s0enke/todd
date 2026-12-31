@@ -83,6 +83,8 @@ func TestAStoreHitOfAMutationRunSaysWhoseItIs(t *testing.T) {
 	} {
 		for whose, count := range map[string]string{"its own": "own 1, other <nil>", "another clone's": "own <nil>, other 1"} {
 			t.Run(tc.name+", "+whose, func(t *testing.T) {
+				t.Setenv("XDG_CACHE_HOME", t.TempDir()) // the killers go to the user cache
+				t.Setenv("HOME", t.TempDir())           // macOS: os.UserCacheDir does not read XDG_CACHE_HOME
 				first := fixture.Committed(t, tc.files)
 				asking := first
 				if whose != "its own" {

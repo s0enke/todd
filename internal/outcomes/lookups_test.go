@@ -17,7 +17,7 @@ func TestCheckCountsLookups(t *testing.T) {
 	mutant := map[string]string{"a.go": "package a // mutant\n"}
 	c.Get(mutant, goTestAll)
 	c.Get(nil, goTestAll)
-	c.Report(mutant, goTestAll)
+	c.ReportFrom(mutant, goTestAll)
 	c.Put(mutant, goTestAll, Outcome{})
 	c.PutReport(mutant, goTestAll, nil)
 

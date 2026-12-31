@@ -52,7 +52,7 @@ func TestStartKeepsReportsForTheNextCheck(t *testing.T) {
 	report := []byte("{\"Killed\": [{\"ID\": \"1a2b\"}]}\n\x00\xff")
 	outcomes.Start(dir, adapter{}, base, toolchain("go1.26.6")).PutReport(edited, mutago, report)
 
-	got, ok := outcomes.Start(dir, adapter{}, base, toolchain("go1.26.6")).Report(edited, mutago)
+	got, _, ok := outcomes.Start(dir, adapter{}, base, toolchain("go1.26.6")).ReportFrom(edited, mutago)
 
 	if !ok || !bytes.Equal(got, report) {
 		t.Errorf("got %q (hit %v), want %q", got, ok, report)
@@ -110,7 +110,7 @@ func TestStartOff(t *testing.T) {
 				t.Error("want a miss")
 			}
 			s.PutReport(edited, mutago, []byte("{}"))
-			if _, ok := s.Report(edited, mutago); ok {
+			if _, _, ok := s.ReportFrom(edited, mutago); ok {
 				t.Error("report: want a miss")
 			}
 		})
