@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // flipperBy is flipper with the command argv.
@@ -22,7 +23,7 @@ func (f flipperBy) FlipCommand(string, map[string][]string) *lang.Analysis {
 func TestFlipOfACommandWithoutAnAnswer(t *testing.T) {
 	t.Parallel()
 	cut := ConfigFrom(nil)
-	cut.After = fireNow // the limit fires at once
+	cut.After = toytest.FireNow // the limit fires at once
 	for name, run := range map[string]struct {
 		c    Config
 		argv []string
