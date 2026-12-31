@@ -443,44 +443,27 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 	return rep, ""
 }
 
-// runBin runs bin in dir under the limit with env added to its environment,
+// runBinTo runs bin in dir under the limit with env added to its environment,
 // killing the whole process group if the limit passes, and reads the outcome
 // from the process's final state: a binary that never starts is the zero
-// outcome.
-func runBin(dir string, limit time.Duration, env []string, bin string, args ...string) outcome {
-	return runBinCPU(dir, limit, 0, env, bin, args...)
-}
-
-// runBinCPU is runBin with a CPU limit as well (#1047), unless cpu is zero:
-// sh sets it with ulimit -t, rounded up to whole seconds, then execs the
-// binary, so the process state read is the binary's own. A run the CPU limit
-// ended was signaled before the wall limit, with the kernel's count of its
-// CPU time (user + sys) at the budget: that is cpuLimited, a spin at any
-// load. A signal below the budget (the OOM killer) stays a plain signal, and
-// so does a ulimit that fails, as sh then kills itself before the binary
-// runs.
-func runBinCPU(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) outcome {
-	o, _ := runBinUsed(dir, limit, cpu, env, bin, args...)
-	return o
-}
-
-// runBinUsed is runBinCPU with the run's CPU time (user + sys) as well
-// (#1499). It counts the binary and the children it reaped: a child that a
-// limit's kill ended, or that outlived the binary, is not in it.
-func runBinUsed(dir string, limit, cpu time.Duration, env []string, bin string, args ...string) (o outcome, used time.Duration) {
-	return runBinIdle(dir, limit, 0, cpu, nil, env, bin, args...)
-}
-
-// runBinIdle is runBinUsed with the idle cut (#1918), unless idleAt is zero:
-// when idleAt ends, it takes the CPU time of the run's process from reading,
-// and an idle run ends there.
-func runBinIdle(dir string, limit, idleAt, cpu time.Duration, reading func(pid int) (time.Duration, bool), env []string, bin string, args ...string) (o outcome, used time.Duration) {
-	return runBinTo(nil, dir, limit, idleAt, cpu, reading, env, bin, args...)
-}
-
-// runBinTo is runBinIdle with the binary's standard output in out, unless out
-// is nil (#2134). It is a file, as a child process that outlives the binary
-// would hold a pipe open.
+// outcome. The binary's standard output goes to out, unless out is nil
+// (#2134). It is a file, as a child process that outlives the binary would
+// hold a pipe open.
+//
+// The run has a CPU limit as well (#1047), unless cpu is zero: sh sets it with
+// ulimit -t, rounded up to whole seconds, then execs the binary, so the
+// process state read is the binary's own. A run the CPU limit ended was
+// signaled before the wall limit, with the kernel's count of its CPU time
+// (user + sys) at the budget: that is cpuLimited, a spin at any load. A signal
+// below the budget (the OOM killer) stays a plain signal, and so does a ulimit
+// that fails, as sh then kills itself before the binary runs.
+//
+// The idle cut (#1918), unless idleAt is zero: when idleAt ends, it takes the
+// CPU time of the run's process from reading, and an idle run ends there.
+//
+// used is the run's CPU time (user + sys, #1499). It counts the binary and the
+// children it reaped: a child that a limit's kill ended, or that outlived the
+// binary, is not in it.
 func runBinTo(out *os.File, dir string, limit, idleAt, cpu time.Duration, reading func(pid int) (time.Duration, bool), env []string, bin string, args ...string) (o outcome, used time.Duration) {
 	var budget time.Duration
 	if cpu != 0 {
