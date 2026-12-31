@@ -153,20 +153,7 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
-	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
-	if m.Tree.Bindings != nil {
-		tree.Bindings = lang.Bindings{}
-		for f, b := range m.Tree.Bindings {
-			if l.Classify(f) != lang.Production {
-				tree.Bindings[f] = maps.Clone(b)
-			}
-		}
-		for f, b := range now.Bindings {
-			if l.Classify(f) == lang.Production {
-				tree.Bindings[f] = b
-			}
-		}
-	}
+	tree := boundTree(m, l, now)
 	for f, tf := range now.Tests {
 		pkg, _ := covermap.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {
@@ -191,16 +178,7 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 			}
 		}
 	}
-	for f, h := range m.Tree.Files {
-		if l.Classify(f) != lang.Production {
-			tree.Files[f] = h
-		}
-	}
-	for f, h := range now.Files {
-		if l.Classify(f) == lang.Production {
-			tree.Files[f], tree.Shapes[f], tree.Decls[f] = h, now.Shapes[f], now.Decls[f]
-		}
-	}
+	takeFiles(m, l, tree, now)
 	rerun := cov
 	rerun.Units = ran
 	m.Map = covermap.Merge(covermap.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
@@ -212,6 +190,42 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 	_ = kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
 	return v
+}
+
+// boundTree is a new tree with the tests of the map m and no files yet. Its
+// bindings, if m has any, are those of now for production and of m for the
+// rest.
+func boundTree(m covermap.Taken, l lang.Language, now covermap.Tree) covermap.Tree {
+	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
+	if m.Tree.Bindings != nil {
+		tree.Bindings = lang.Bindings{}
+		for f, b := range m.Tree.Bindings {
+			if l.Classify(f) != lang.Production {
+				tree.Bindings[f] = maps.Clone(b)
+			}
+		}
+		for f, b := range now.Bindings {
+			if l.Classify(f) == lang.Production {
+				tree.Bindings[f] = b
+			}
+		}
+	}
+	return tree
+}
+
+// takeFiles adds to tree the production files of now and the other files of
+// the map m.
+func takeFiles(m covermap.Taken, l lang.Language, tree covermap.Tree, now covermap.Tree) {
+	for f, h := range m.Tree.Files {
+		if l.Classify(f) != lang.Production {
+			tree.Files[f] = h
+		}
+	}
+	for f, h := range now.Files {
+		if l.Classify(f) == lang.Production {
+			tree.Files[f], tree.Shapes[f], tree.Decls[f] = h, now.Shapes[f], now.Decls[f]
+		}
+	}
 }
 
 // moved writes the record of root's tree, with file set to content, if the
