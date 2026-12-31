@@ -20,7 +20,7 @@ func DiskFiles(vcs vcs.VCS, l Classifier, root string) map[string]string {
 // the map there goes, as it is of an older tree. It says whether the record is
 // saved: of a tree that the check may not save (Same, Q157), and if the
 // record cannot be saved, it writes nothing.
-func SaveStart(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, m *covermap.Cache) (saved bool) {
+func SaveStart(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, m *covermap.Taken) (saved bool) {
 	r, _ := Next(l, Record{}, files, Step{})
 	r = atHead(vcs, root, r, files)
 	r.Base = vcs.UpstreamBase(root)

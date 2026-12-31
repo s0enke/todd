@@ -27,7 +27,7 @@ func TestStaleWithMarksOnlyTheUnansweredPackage(t *testing.T) {
 		}
 	}
 	ran := func(file string, line int) []lang.Block { return []lang.Block{{File: file, From: line, To: line}} }
-	was := covermap.Cache{
+	was := covermap.Taken{
 		Tree: tree("h1", "const limit = 1", "type T struct{ A int }"),
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "limits", Test: "TestUser", Ran: ran("limits/l.go", 6)},

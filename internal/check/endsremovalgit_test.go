@@ -35,7 +35,7 @@ func TestEndsRemovalWithAChangeGitMade(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := covcache.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"fee.toy": hash(fee), "other.toy": hash(other)}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_fee", Ran: []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 6, To: 6}}},

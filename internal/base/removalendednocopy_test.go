@@ -30,7 +30,7 @@ func TestRemovalEndedRunCannotCopy(t *testing.T) {
 	got := RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
-	saved, _ := covcache.Read[covermap.Cache](root, mapFile)
+	saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 	_, latest := covcache.Load(root)
 	if got != v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest {
 		t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, no latest map", got, r, saved, latest, v)

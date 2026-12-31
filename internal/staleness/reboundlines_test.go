@@ -23,7 +23,7 @@ func TestStaleReboundLinesInOrder(t *testing.T) {
 		}
 		return n
 	}
-	kept := covermap.Cache{Tree: tree("m/good"), Map: lang.CoverageMap{Packages: map[string]string{"m/a": "a", "m/b": "b"}}}
+	kept := covermap.Taken{Tree: tree("m/good"), Map: lang.CoverageMap{Packages: map[string]string{"m/a": "a", "m/b": "b"}}}
 	stands := map[lang.Line]lang.Stand{}
 	var want []string
 	for i, f := range files {

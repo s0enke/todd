@@ -22,7 +22,7 @@ type Reorder struct {
 // gives the order of a package, nil for none: it costs a build, so only a
 // package whose hash changed is asked. A package with another set of linked
 // packages is left out: Relinked runs its tests.
-func Reordered(c covermap.Cache, listed map[string][]string, edges map[string]string, order func(pkg string) []string) Reorder {
+func Reordered(c covermap.Taken, listed map[string][]string, edges map[string]string, order func(pkg string) []string) Reorder {
 	r := Reorder{Orders: map[string][]string{}, Unknown: map[string]string{}}
 	for _, pkg := range slices.Sorted(maps.Keys(edges)) {
 		if known, ok := c.Deps[pkg]; !ok || !slices.Equal(set(listed[pkg]), set(known)) {

@@ -48,8 +48,8 @@ type TestFile struct {
 	Decls    []lang.Decl       // NonTests split, if the adapter can (Q90)
 }
 
-// Cache is a coverage map and the tree it was built from.
-type Cache struct {
+// Taken is a coverage map and the tree it was built from.
+type Taken struct {
 	Tree Tree
 	Map  lang.CoverageMap
 	Deps map[string][]string // the adapter's ParseDeps of Tree (Q66); none on a kept map from before #2229

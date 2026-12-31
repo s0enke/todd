@@ -57,7 +57,7 @@ func TestAfterGreenOfATableAskedForWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 	head.Environment = runner.MapEnvironment(l, config(), root)
-	if err := covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_tab", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 3}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

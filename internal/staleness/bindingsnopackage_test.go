@@ -17,7 +17,7 @@ func TestStaleBindingsOfAFileInNoPackage(t *testing.T) {
 			Bindings: lang.Bindings{"b/b_test.go": {"TestB": {{Name: "F", Path: path}}}},
 		}
 	}
-	kept := covermap.Cache{Tree: tree("m/good"), Map: lang.CoverageMap{Packages: map[string]string{"m/a": "a"}, Units: []lang.Unit{{Package: "m/a", Test: "TestA"}}}}
+	kept := covermap.Taken{Tree: tree("m/good"), Map: lang.CoverageMap{Packages: map[string]string{"m/a": "a"}, Units: []lang.Unit{{Package: "m/a", Test: "TestA"}}}}
 
 	stale, all := StaleThrough(kept, tree("m/bad"), "", nil)
 

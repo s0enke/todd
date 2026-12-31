@@ -38,7 +38,7 @@ func TestMapTreeTakesTheBindingsOfTheKeptMap(t *testing.T) {
 	}
 	kept.Environment = runner.MapEnvironment(l, config(), root)
 	kept.Bindings = lang.Bindings{"calc.toy": {"add": {{Name: "x.F", Path: "good"}}}}
-	if err := covcache.Save(root, covermap.Cache{Tree: kept}); err != nil {
+	if err := covcache.Save(root, covermap.Taken{Tree: kept}); err != nil {
 		t.Fatal(err)
 	}
 

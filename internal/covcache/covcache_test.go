@@ -13,8 +13,8 @@ import (
 
 // savedCalc is the map that the store's tests save: calc.go with Sub (lines
 // 7-9), and TestSub, which ran it.
-func savedCalc() covermap.Cache {
-	return covermap.Cache{
+func savedCalc() covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{
 			Files:  map[string]string{"calc.go": "h1", "README": "r1"},
 			Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{"Sub": {Body: "sub1", From: 7, To: 9}}}},

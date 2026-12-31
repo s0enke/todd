@@ -31,7 +31,7 @@ import (
 //     map stays and is checked against T0; refactor's unchangedSince asks
 //     Stale only with a record.
 type GreenMap struct {
-	covermap.Cache
+	covermap.Taken
 	held  bool // there is a map
 	l     lang.Language
 	root  string
@@ -42,7 +42,7 @@ type GreenMap struct {
 // to check against since.
 func MapAgainst(l lang.Language, c runner.Config, root string, since cycle.Base) GreenMap {
 	m, ok := Map(l, c, root)
-	return GreenMap{Cache: m, held: ok, l: l, root: root, since: since}
+	return GreenMap{Taken: m, held: ok, l: l, root: root, since: since}
 }
 
 // MapInStep is MapAgainst for a reader that judges tests by the map: a map

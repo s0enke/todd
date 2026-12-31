@@ -45,12 +45,12 @@ func Remove(root, name string) {
 
 // LoadHead reads the map of git HEAD (#194), kept apart from the latest map
 // so checks of a dirty tree compare with HEAD.
-func LoadHead(root string) (c covermap.Cache, ok bool) {
-	return Read[covermap.Cache](root, "head-map.json")
+func LoadHead(root string) (c covermap.Taken, ok bool) {
+	return Read[covermap.Taken](root, "head-map.json")
 }
 
 // SaveHead writes c as the map of git HEAD.
-func SaveHead(root string, c covermap.Cache) error {
+func SaveHead(root string, c covermap.Taken) error {
 	return Write(root, "head-map.json", c)
 }
 

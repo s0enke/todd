@@ -118,20 +118,20 @@ func (w was) save(t *testing.T, root string) {
 	if w.seen != nil {
 		save(t, root, "seen-tree.json", w.seen.code().hashes())
 	}
-	save(t, root, "last-green-map.json", covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}})
+	save(t, root, "last-green-map.json", covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}})
 }
 
 // kept is what the cache dir holds of a root.
 type kept struct {
 	record base.Record
-	cov    covermap.Cache
+	cov    covermap.Taken
 	mapped bool
 	seen   map[string]string
 }
 
 func keptOf(root string) (k kept) {
 	k.record, _ = base.Load(root)
-	k.cov, k.mapped = covcache.Read[covermap.Cache](root, "last-green-map.json")
+	k.cov, k.mapped = covcache.Read[covermap.Taken](root, "last-green-map.json")
 	k.seen, _ = covcache.Read[map[string]string](root, "seen-tree.json")
 	return k
 }

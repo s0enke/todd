@@ -10,7 +10,7 @@ import (
 // A new file in a dir both trees have changes the listing of that dir alone:
 // a unit that lists the dir above does not re-run (#1528).
 func TestStaleReadsNotOfTheListingAbove(t *testing.T) {
-	was := covermap.Cache{
+	was := covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"p/p.s": "h", "q/q.s": "h", "p/testdata/a": "h"}},
 		Map: lang.CoverageMap{
 			Packages: map[string]string{"m/p": "p", "m/q": "q"},

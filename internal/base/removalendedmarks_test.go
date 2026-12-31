@@ -29,7 +29,7 @@ func TestRemovalEndedRunMarksTheTreesTestPackages(t *testing.T) {
 
 	RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
-	saved, _ := covcache.Read[covermap.Cache](root, mapFile)
+	saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 	if slices.Contains(saved.TestPackages, "helper") || !slices.Contains(saved.TestPackages, "tool") {
 		t.Errorf("map's test packages %v, want the tree's: tool, not helper", saved.TestPackages)
 	}

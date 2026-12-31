@@ -13,7 +13,7 @@ import (
 // constTrees are a map whose calc.go and other.go declare was, by file,
 // and the tree now with them declaring is: both files changed outside
 // their functions.
-func constTrees(was, is map[string][]lang.Decl) (covermap.Cache, covermap.Tree) {
+func constTrees(was, is map[string][]lang.Decl) (covermap.Taken, covermap.Tree) {
 	c := keptOfCalc()
 	c.Tree.Files["other.go"] = "o1"
 	c.Tree.Shapes["other.go"] = lang.Shape{Skeleton: "o1"}

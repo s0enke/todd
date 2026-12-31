@@ -93,13 +93,13 @@ func TestLastGreenMappedWithoutAFile(t *testing.T) {
 	if want := "git could not read other.toy at the last green (fatal: a lock): run the same step again. If it ends here again, todd has no map of the last green"; problem != want {
 		t.Errorf("problem %q, want %q", problem, want)
 	}
-	if m, ok := covcache.Read[covermap.Cache](root, mapFile); ok {
+	if m, ok := covcache.Read[covermap.Taken](root, mapFile); ok {
 		t.Errorf("got the map %+v, want none", m)
 	}
 	if problem := LastGreenMapped(port, toy.Toy{}, c, root); problem != "" {
 		t.Fatalf("the second call: problem %q, want none", problem)
 	}
-	if m, _ := covcache.Read[covermap.Cache](root, mapFile); !m.Tree.Holds("other.toy", []byte("other() {\n\techo 1\n}\n")) {
+	if m, _ := covcache.Read[covermap.Taken](root, mapFile); !m.Tree.Holds("other.toy", []byte("other() {\n\techo 1\n}\n")) {
 		t.Error("the second call: the map is not of other.toy at the last green")
 	}
 }

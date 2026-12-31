@@ -16,7 +16,7 @@ import (
 // so (#1768, Q140).
 type choice struct {
 	units     []lang.Unit    // the affected units: empty for none, nil for all
-	from      covermap.Cache // the map they are affected against: the other units' results are its own
+	from      covermap.Taken // the map they are affected against: the other units' results are its own
 	lastGreen int            // how many units the last green's map has
 	wide      bool           // the gate is open
 	dir       string         // a copy of the project with the edit that no test ran in; the caller removes it

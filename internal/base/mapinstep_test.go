@@ -60,7 +60,7 @@ func TestGreenMapBehindNeedsAMapAndARecord(t *testing.T) {
 func saveOlderTestMap(t *testing.T, root string) {
 	t.Helper()
 	r, _ := Load(root)
-	m := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{
+	m := covermap.Taken{Tree: covermap.Tree{Files: map[string]string{
 		"calc.toy": r.Files["calc.toy"], "calc_test.toy": covermap.FileHash([]byte("# older\n")),
 	}}}
 	if err := covcache.Write(root, mapFile, m); err != nil {
@@ -106,7 +106,7 @@ func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 func TestMapInStepRunsNothingInStep(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 	r, _ := Load(root)
-	if err := covcache.Write(root, mapFile, covermap.Cache{Tree: covermap.Tree{Files: r.Files}}); err != nil {
+	if err := covcache.Write(root, mapFile, covermap.Taken{Tree: covermap.Tree{Files: r.Files}}); err != nil {
 		t.Fatal(err)
 	}
 	c := runner.LoadConfig()

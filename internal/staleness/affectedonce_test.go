@@ -30,7 +30,7 @@ func TestAffectedWithEachUnitOnce(t *testing.T) {
 	}
 
 	type input struct {
-		c           covermap.Cache
+		c           covermap.Taken
 		now         covermap.Tree
 		root        string
 		standing    func([]lang.Line) (map[lang.Line]lang.Stand, error)
@@ -62,7 +62,7 @@ func TestAffectedWithEachUnitOnce(t *testing.T) {
 			return in
 		}, []string{"calc:TestSub"}, map[string]int{"by_decl": 1}},
 		{"two unseen lines", func() input {
-			c := covermap.Cache{
+			c := covermap.Taken{
 				Tree: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
 				Map: lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."},
 					Units: []lang.Unit{{Package: "calc", Test: "TestA", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}}},

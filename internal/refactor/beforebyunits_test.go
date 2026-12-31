@@ -97,7 +97,7 @@ func TestBeforeResultTakesUnitResults(t *testing.T) {
 			c := headConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-			m := covermap.Cache{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Packages: tc.packages}}
+			m := covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Packages: tc.packages}}
 			if err := covcache.SaveHead(root, m); err != nil {
 				t.Fatal(err)
 			}

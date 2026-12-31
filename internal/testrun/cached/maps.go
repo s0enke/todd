@@ -143,21 +143,21 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	all := q.All
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
-	var kept covermap.Cache // not read if all
+	var kept covermap.Taken // not read if all
 	var taken map[lang.UnitID]bool
 	var links map[string][]string // what the packages of the tree link (Q66)
 	listed := true
 	if s.Deps != nil {
 		links, listed = s.Deps()
 	}
-	now := covermap.Cache{Tree: s.Now, Deps: links} // the map to keep
+	now := covermap.Taken{Tree: s.Now, Deps: links} // the map to keep
 	if s.Edges != nil && listed {
 		now.Edges, listed = s.Edges()
 	}
 	asked := &orders{ask: s.Order}
 	if !all {
 		var stale leftStale
-		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covermap.Cache) (left leftStale) {
+		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covermap.Taken) (left leftStale) {
 			if !listed {
 				return leftStale{every: true}
 			}

@@ -20,9 +20,9 @@ func TestCoverageMapLineCountsReaders(t *testing.T) {
 	reader := ran("TestAdd", 1)
 	reader.Read = &lang.Reads{Files: []string{"p/testdata/in.txt"}}
 	quiet := lang.Unit{Package: "q", Test: "TestOld", Read: &lang.Reads{}}
-	before := covermap.Cache{Tree: tree("old"), Map: lang.CoverageMap{Units: []lang.Unit{reader, quiet}, Packages: packages}}
+	before := covermap.Taken{Tree: tree("old"), Map: lang.CoverageMap{Units: []lang.Unit{reader, quiet}, Packages: packages}}
 	run := &cannedRun{a: testrun.MapA{Map: before.Map}}
-	m, _ := asking(tree("new"), run, &mapList{kept: []covermap.Cache{before}})
+	m, _ := asking(tree("new"), run, &mapList{kept: []covermap.Taken{before}})
 	var line []any
 	m.Log = func(msg string, args ...any) {
 		if msg == "coverage map" {

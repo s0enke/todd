@@ -34,7 +34,7 @@ func TestStateAsksForThePackageOfAReaderGoneSinceTheMap(t *testing.T) {
 	root := fixture.Committed(t, files)
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+		err = covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units: []lang.Unit{
 				{Package: "p", Test: "test_edited", Read: &lang.Reads{}},
 				{Package: "p", Test: "test_reader", Read: &lang.Reads{Files: []string{"p/data/in.txt"}}},

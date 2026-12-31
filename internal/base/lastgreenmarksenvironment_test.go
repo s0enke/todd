@@ -28,7 +28,7 @@ func TestLastGreenTestPackagesInEnvironment(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "helper/h.toy": helper})
 			c := runner.LoadConfig()
-			m := covermap.Cache{
+			m := covermap.Taken{
 				Tree:         covermap.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)},
 				Deps:         map[string][]string{".": {"."}},
 				TestPackages: []string{"helper"},

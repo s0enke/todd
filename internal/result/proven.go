@@ -129,7 +129,7 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 		m = covermap.Merge(staleness.Moved(covermap.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
 	edges, orders := provenEdges(ch, now, hashes, whole)
-	if covcache.SaveProven(root, covermap.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
+	if covcache.SaveProven(root, covermap.Taken{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
 		return "write"
 	}
 	return ""

@@ -53,7 +53,7 @@ func TestChangedTestsSinceFindsTheTestsOfAHelperByItsOldLines(t *testing.T) {
 			for line := 2; line <= tt.ran; line++ {
 				helper = append(helper, lang.Block{File: "helper_test.toy", From: line, To: line})
 			}
-			if err := covcache.SaveHead(root, covermap.Cache{
+			if err := covcache.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: hashes, Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}}},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_add", Ran: append([]lang.Block{{File: "calc.toy", From: 2, To: 2}}, helper...)},

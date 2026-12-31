@@ -11,8 +11,8 @@ import (
 
 // linkedMap is a kept map of three packages: app links core, and a test of
 // cli ran app's code as a child (#194).
-func linkedMap() covermap.Cache {
-	return covermap.Cache{
+func linkedMap() covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"app/a.go": "1", "app/a_test.go": "1", "core/c.go": "1", "cli/m.go": "1"},
 			Tests: map[string]covermap.TestFile{"app/a_test.go": {NonTests: "n", Tests: map[string]string{"TestA": "a"}}},
@@ -42,19 +42,19 @@ func unitNames(units []lang.Unit) []string {
 func TestRelinked(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		known  func(*covermap.Cache)
+		known  func(*covermap.Taken)
 		listed map[string][]string
 		want   []string
 	}{
-		{"the same set, in another order and with a repeat", func(*covermap.Cache) {},
+		{"the same set, in another order and with a repeat", func(*covermap.Taken) {},
 			map[string][]string{"m/app": {"m/core", "m/app", "m/core"}, "m/core": {"m/core"}, "m/cli": {"m/cli"}}, []string{}},
-		{"one more package", func(*covermap.Cache) {},
+		{"one more package", func(*covermap.Taken) {},
 			map[string][]string{"m/app": {"m/app", "m/core", "m/side"}, "m/core": {"m/core"}, "m/cli": {"m/cli"}}, []string{"m/app:", "m/cli:TestRunsApp"}},
-		{"one package less", func(*covermap.Cache) {},
+		{"one package less", func(*covermap.Taken) {},
 			map[string][]string{"m/app": {"m/app"}, "m/core": {"m/core"}, "m/cli": {"m/cli"}}, []string{"m/app:", "m/cli:TestRunsApp"}},
-		{"a package that the map does not know, without links", func(c *covermap.Cache) { delete(c.Deps, "m/core") },
+		{"a package that the map does not know, without links", func(c *covermap.Taken) { delete(c.Deps, "m/core") },
 			map[string][]string{"m/app": {"m/app", "m/core"}, "m/core": nil, "m/cli": {"m/cli"}}, []string{"m/core:"}},
-		{"a map that does not know its links", func(c *covermap.Cache) { c.Deps = nil },
+		{"a map that does not know its links", func(c *covermap.Taken) { c.Deps = nil },
 			linkedMap().Deps, []string{"m/app:", "m/cli:", "m/core:"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -289,7 +289,7 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 // tree. A check with a commit as its base (#562) then has HEAD's (#194). A
 // map is none if another environment than the check's built it
 // (runner.MapEnvironment, #1833), as is one from before Layout (#1648).
-func Map(l lang.Language, c runner.Config, root string) (covermap.Cache, bool) {
+func Map(l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
 	environment := runner.MapEnvironment(l, c, root)
 	if m, ok := ownMap(environment, root); ok || c.T0 {
 		return m, ok
@@ -297,16 +297,16 @@ func Map(l lang.Language, c runner.Config, root string) (covermap.Cache, bool) {
 	if m, ok := covcache.LoadHead(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
-	return covermap.Cache{}, false
+	return covermap.Taken{}, false
 }
 
 // ownMap is the map beside the last green, if environment built it (#1833)
 // and it is not from before Layout (#1648).
-func ownMap(environment, root string) (covermap.Cache, bool) {
-	if m, ok := covcache.Read[covermap.Cache](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+func ownMap(environment, root string) (covermap.Taken, bool) {
+	if m, ok := covcache.Read[covermap.Taken](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
-	return covermap.Cache{}, false
+	return covermap.Taken{}, false
 }
 
 // EnsureMap builds the map of the last green for an edit's check (c.T0)

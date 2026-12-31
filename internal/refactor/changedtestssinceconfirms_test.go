@@ -44,7 +44,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := covcache.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"keep.toy": hash(keep), "other.toy": hash(other), "keep_test.toy": hash(test)},
 			Tests: map[string]covermap.TestFile{"keep_test.toy": {Tests: tests}},

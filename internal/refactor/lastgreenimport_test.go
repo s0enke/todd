@@ -41,7 +41,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := covcache.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"calc.go": hash(calc), "calc_test.go": hash(test)}, Environment: runner.MapEnvironment(golang.Go{}, headConfig(), root)},
 		Map: lang.CoverageMap{Packages: map[string]string{"calc": "."}, Units: []lang.Unit{
 			{Package: "calc", Test: "TestDouble", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},

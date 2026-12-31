@@ -32,7 +32,7 @@ func TestStateTakesAPackageWithoutTestsForAChangedDataFile(t *testing.T) {
 	}
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+		err = covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units:    []lang.Unit{{Package: "q", Test: "test_edited", Read: &lang.Reads{}}},
 			Packages: map[string]string{"e": "e", "q": "q"},
 		}})

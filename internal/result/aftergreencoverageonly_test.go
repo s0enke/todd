@@ -32,7 +32,7 @@ func saveFailedLastGreen(t *testing.T, root, file, content string) {
 	t.Helper()
 	sum := sha256.Sum256([]byte(content))
 	ran := []lang.Block{{File: file, From: 1, To: 3}}
-	err := covcache.Write(root, "last-green-map.json", covermap.Cache{
+	err := covcache.Write(root, "last-green-map.json", covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{file: hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Failed: true, Ran: ran}}},
 	})

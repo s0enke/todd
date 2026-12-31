@@ -25,7 +25,7 @@ func TestLastGreenMapLacksATestOfANewFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head := covermap.Cache{
+	head := covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": covermap.FileHash([]byte(toyCalc)), "calc_test.toy": covermap.FileHash([]byte(toyTests))},
 			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: shapes}},

@@ -21,7 +21,7 @@ func TestUsersOfEachUnitOnce(t *testing.T) {
 	m := keptOfCalc().Map
 	m.Units[1].Ran = []lang.Block{{File: "calc.go", From: 8, To: 9}} // TestSub ran two lines
 
-	users, err := UsersOf(m, []lang.Line{line(11), line(12)}, standing)
+	users, err := usersOf(m, []lang.Line{line(11), line(12)}, standing)
 
 	var got []string
 	for _, u := range users {

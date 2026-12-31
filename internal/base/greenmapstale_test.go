@@ -23,7 +23,7 @@ func greenMapOf(t *testing.T, green, mapped map[string]string, units []lang.Unit
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := t.TempDir()
-	m := covermap.Cache{
+	m := covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{}, Tests: map[string]covermap.TestFile{}},
 		Map:  lang.CoverageMap{Units: units},
 	}

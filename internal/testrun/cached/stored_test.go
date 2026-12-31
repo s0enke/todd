@@ -97,7 +97,7 @@ func TestMapsTakesStoredPassesOfFreshUnits(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			run := &cannedRun{a: testrun.MapA{Map: lang.CoverageMap{Units: c.run, Packages: packages}, Ran: c.run}}
-			store := &mapList{kept: []covermap.Cache{{Tree: was, Map: lang.CoverageMap{Units: c.kept, Packages: packages}}}}
+			store := &mapList{kept: []covermap.Taken{{Tree: was, Map: lang.CoverageMap{Units: c.kept, Packages: packages}}}}
 			m, lines := asking(c.now, run, store)
 			m.Stored = func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 				known := map[lang.UnitID]bool{}

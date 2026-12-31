@@ -9,7 +9,7 @@ import (
 )
 
 // laidOut is cached() with a Layout on each function.
-func laidOut() covermap.Cache {
+func laidOut() covermap.Taken {
 	c := keptOfCalc()
 	c.Tree.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add1", Layout: "al1", From: 3, To: 5}
 	c.Tree.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub1", Layout: "sl1", From: 7, To: 9}
@@ -24,7 +24,7 @@ func laidOut() covermap.Cache {
 func TestStaleLayout(t *testing.T) {
 	for _, c := range []struct {
 		name  string
-		old   covermap.Cache
+		old   covermap.Taken
 		sub   lang.Func // Sub now
 		stale []string
 		all   bool // rebuild the map

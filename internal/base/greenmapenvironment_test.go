@@ -26,7 +26,7 @@ func TestMapAgainstInEnvironment(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			c := runner.LoadConfig()
-			m := covermap.Cache{Tree: covermap.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)}}
+			m := covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)}}
 			if err := covcache.Write(root, mapFile, m); err != nil {
 				t.Fatal(err)
 			}

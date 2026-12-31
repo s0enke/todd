@@ -83,7 +83,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			c := runner.LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-			if err := covcache.Write(root, "last-green-map.json", covermap.Cache{Tree: covermap.Tree{Environment: runner.MapEnvironment(k, c, root)}, Map: m}); err != nil {
+			if err := covcache.Write(root, "last-green-map.json", covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(k, c, root)}, Map: m}); err != nil {
 				t.Fatal(err)
 			}
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")

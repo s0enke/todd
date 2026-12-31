@@ -64,7 +64,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 			for n := range tests {
 				name = n
 			}
-			if err := covcache.SaveHead(root, covermap.Cache{
+			if err := covcache.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(tc.b)}},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_other", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},

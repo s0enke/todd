@@ -10,8 +10,8 @@ import (
 
 // setMap is a map of two tests with data sets: TestCases lists its fixtures
 // and each data set reads its own, TestOne has one data set (#1528).
-func setMap() covermap.Cache {
-	return covermap.Cache{
+func setMap() covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{
 			Files:  map[string]string{"p/p.go": "h", "p/p.s": "h", "p/testdata/a": "h", "p/testdata/b": "h", "p/one/x": "h", "q/q.s": "h", "q/testdata/z": "h", "r/r.s": "h"},
 			Shapes: map[string]lang.Shape{"p/p.go": {Funcs: map[string]lang.Func{"F": {Body: "f1", From: 1, To: 3}}}},

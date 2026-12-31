@@ -27,8 +27,8 @@ func (listsCalc) ParseDeps(stdout []byte) (map[string][]string, error) {
 }
 
 // mapWith is a map of the unit test, of the tree with calc.toy as content.
-func mapWith(test, content string) covermap.Cache {
-	return covermap.Cache{
+func mapWith(test, content string) covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"calc.toy": covermap.FileHash([]byte(content))}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
 	}
@@ -64,11 +64,11 @@ func TestSaveStart(t *testing.T) {
 	mapped.Deps = map[string][]string{"p": {add}}
 	for _, tc := range []struct {
 		name string
-		give *covermap.Cache
-		want covermap.Cache
+		give *covermap.Taken
+		want covermap.Taken
 	}{
 		{"a run with a map", &own, mapped},
-		{"a run without a map", nil, covermap.Cache{}},
+		{"a run without a map", nil, covermap.Taken{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, repo, disk := startRepo(t)
@@ -87,7 +87,7 @@ func TestSaveStart(t *testing.T) {
 			if !saved || !reflect.DeepEqual(got, want) {
 				t.Errorf("saved %v, record %v; want %v", saved, got, want)
 			}
-			if m, ok := covcache.Read[covermap.Cache](root, mapFile); ok != (tc.give != nil) || !reflect.DeepEqual(m, tc.want) {
+			if m, ok := covcache.Read[covermap.Taken](root, mapFile); ok != (tc.give != nil) || !reflect.DeepEqual(m, tc.want) {
 				t.Errorf("map %v (%v), want %v", m, ok, tc.want)
 			}
 		})
@@ -115,7 +115,7 @@ func TestSaveStartSavesNothing(t *testing.T) {
 			}
 		}, time.Hour},
 	} {
-		for _, give := range []*covermap.Cache{nil, {}} {
+		for _, give := range []*covermap.Taken{nil, {}} {
 			t.Run(tc.name, func(t *testing.T) {
 				root, repo, disk := startRepo(t)
 				c := runner.LoadConfig()
@@ -127,7 +127,7 @@ func TestSaveStartSavesNothing(t *testing.T) {
 				if _, ok := Load(root); saved || ok {
 					t.Errorf("saved %v, record there %v; want nothing saved", saved, ok)
 				}
-				if m, ok := covcache.Read[covermap.Cache](root, mapFile); !ok || !reflect.DeepEqual(m, mapWith("test_older", sub)) {
+				if m, ok := covcache.Read[covermap.Taken](root, mapFile); !ok || !reflect.DeepEqual(m, mapWith("test_older", sub)) {
 					t.Errorf("map %v (%v), want the one that was there", m, ok)
 				}
 			})

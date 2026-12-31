@@ -32,7 +32,7 @@ func TestOfWithRemovalOfTheOnlyTestLosesItsMutant(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := covcache.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: record.Files},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},

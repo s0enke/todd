@@ -23,7 +23,7 @@ func TestLastGreenMapOfAnotherVersionThanT0(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	sum := sha256.Sum256([]byte(toyCalc))
-	head := covermap.Cache{
+	head := covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(sum[:])}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}}}},
 	}

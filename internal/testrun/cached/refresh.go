@@ -18,7 +18,7 @@ type leftStale struct {
 }
 
 // size is how many units of from's map a run of s asks for.
-func (s leftStale) size(from covermap.Cache) int {
+func (s leftStale) size(from covermap.Taken) int {
 	if !s.every && len(s.units) == 0 {
 		return 0 // no units are none here, not all
 	}
@@ -30,9 +30,9 @@ func (s leftStale) size(from covermap.Cache) int {
 // keeps c as the latest map, and Proven are the proven maps, newest first
 // (Q140).
 type Store interface {
-	Nearest(root string, now covermap.Tree) (covermap.Cache, bool)
-	Save(root string, c covermap.Cache) error
-	Proven(root string) []covermap.Cache
+	Nearest(root string, now covermap.Tree) (covermap.Taken, bool)
+	Save(root string, c covermap.Taken) error
+	Proven(root string) []covermap.Taken
 }
 
 // refreshBase is the map the coverage map refresh of now starts from, and
@@ -42,7 +42,7 @@ type Store interface {
 // log says how many each map leaves and the ms from the start of the first
 // stale read to the line (#1964); nothing if the kept map leaves none.
 // Without a kept map every unit is stale and no proven map is read.
-func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Cache) leftStale) (from covermap.Cache, stale leftStale) {
+func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Taken) leftStale) (from covermap.Taken, stale leftStale) {
 	from, _ = maps.Nearest(root, now) // none yet: every unit is stale
 	start := time.Now()
 	stale = staleOf(from)

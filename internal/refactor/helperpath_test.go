@@ -181,7 +181,7 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			if err := base.Save(root, record); err != nil {
 				t.Fatal(err)
 			}
-			if err := covcache.SaveHead(root, covermap.Cache{
+			if err := covcache.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: record.Files},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					unit("test_add", 2), unit(tc.deleted[0], tc.ran),

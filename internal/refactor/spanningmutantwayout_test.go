@@ -43,7 +43,7 @@ func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := covcache.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"sign.toy": hash(sign), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(b), "c_test.toy": hash(c)},
 			Tests: map[string]covermap.TestFile{"b_test.toy": {Tests: tests}},

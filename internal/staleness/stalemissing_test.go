@@ -13,7 +13,7 @@ import (
 
 // tableMissing is a map that knows the data set TestTab/a, which ran Sub,
 // and notes TestTab/b as missing.
-func tableMissing() covermap.Cache {
+func tableMissing() covermap.Taken {
 	c := keptOfCalc()
 	c.Tree.Tests["calc_test.go"].Tests["TestTab"] = "tt1"
 	c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc", Test: "TestTab/a", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}})

@@ -47,8 +47,8 @@ func TestMapInEnvironment(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
-			built := func(test, environment string) covermap.Cache {
-				return covermap.Cache{Tree: covermap.Tree{Environment: environment}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}}}
+			built := func(test, environment string) covermap.Taken {
+				return covermap.Taken{Tree: covermap.Tree{Environment: environment}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}}}
 			}
 			if tc.last != "none" {
 				if err := covcache.Write(root, mapFile, built("TestLast", tc.last)); err != nil {

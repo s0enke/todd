@@ -14,7 +14,7 @@ import (
 // the run's result or none.
 func TestSaveProvenCarriesNoUnitTheRunWasAskedFor(t *testing.T) {
 	root, _ := toyProject(t)
-	from := covermap.Cache{Map: lang.CoverageMap{
+	from := covermap.Taken{Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_keep"}, {Package: ".", Test: "test_tab/a"}, {Package: ".", Test: "test_tab/b"}, {Package: "other", Test: "test_old"}},
 		Packages: map[string]string{".": ".", "other": "other"},
 	}}

@@ -11,8 +11,8 @@ import (
 // boundMap is a kept map whose tree has bindings (#2231): in a.go, Do calls
 // x.F, Other calls nothing of another package, and the var v is made by x.New.
 // In a_test.go, TestDo calls y.Check and the helper calls y.Help.
-func boundMap() covermap.Cache {
-	return covermap.Cache{
+func boundMap() covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"a/a.go": "1", "a/a_test.go": "1"},
 			Shapes: map[string]lang.Shape{"a/a.go": {Skeleton: "s", Imports: "x good", Funcs: map[string]lang.Func{
@@ -69,7 +69,7 @@ func TestStaleBindings(t *testing.T) {
 	both := []string{"m/a:TestDo", "m/a:TestOther"}
 	for _, c := range []struct {
 		name  string
-		kept  func(*covermap.Cache)
+		kept  func(*covermap.Taken)
 		now   func(*covermap.Tree)
 		stale []string
 		all   bool
@@ -121,12 +121,12 @@ func TestStaleBindings(t *testing.T) {
 			n.Tests["a/a_test.go"] = boundTests("m/bad")
 			n.Bindings["a/a_test.go"]["helper"] = []lang.Binding{{Name: "y.Help", Path: "m/bad"}}
 		}, []string{"m/a:"}, false},
-		{"another import of a file whose bindings are not known", func(c *covermap.Cache) { delete(c.Tree.Bindings, "a/a.go") }, func(n *covermap.Tree) {
+		{"another import of a file whose bindings are not known", func(c *covermap.Taken) { delete(c.Tree.Bindings, "a/a.go") }, func(n *covermap.Tree) {
 			swapped(n)
 			delete(n.Bindings, "a/a.go")
 		}, both, false},
-		{"a kept map without bindings", func(c *covermap.Cache) { c.Tree.Bindings = nil }, swapped, []string{}, true},
-		{"an adapter without bindings", func(c *covermap.Cache) { c.Tree.Bindings = nil }, func(n *covermap.Tree) {
+		{"a kept map without bindings", func(c *covermap.Taken) { c.Tree.Bindings = nil }, swapped, []string{}, true},
+		{"an adapter without bindings", func(c *covermap.Taken) { c.Tree.Bindings = nil }, func(n *covermap.Tree) {
 			swapped(n)
 			n.Bindings = nil
 		}, []string{}, false},

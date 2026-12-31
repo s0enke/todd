@@ -153,7 +153,7 @@ func TestJudgeBashOfAPutBackTreeCallWritesNoMap(t *testing.T) {
 	if got.Route != "tree" || got.Reason == "" {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, put back", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
 	}
-	if _, ok := covcache.Read[covermap.Cache](s.Root, "last-green-map.json"); ok {
+	if _, ok := covcache.Read[covermap.Taken](s.Root, "last-green-map.json"); ok {
 		t.Error("a map beside the record, want none")
 	}
 }
@@ -192,7 +192,7 @@ func TestJudgeBashOfACodeUnchangedCallBesideADataChangeMovesNoRecord(t *testing.
 	if changed := r.ChangedBy(git.Adapter{}, s.Root); !slices.Equal(changed, []string{"calc.toy", "calc_test.toy", "data.txt"}) {
 		t.Errorf("files that differ from the record: %v, want calc.toy calc_test.toy data.txt", changed)
 	}
-	if _, ok := covcache.Read[covermap.Cache](s.Root, "last-green-map.json"); ok {
+	if _, ok := covcache.Read[covermap.Taken](s.Root, "last-green-map.json"); ok {
 		t.Error("a map beside the record, want none")
 	}
 }

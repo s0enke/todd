@@ -34,7 +34,7 @@ func TestEditCheckTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 				"fixture/fixture.toy": seed,
 			})
 			if tc.marked != nil {
-				if err := covcache.SaveHead(root, covermap.Cache{TestPackages: tc.marked}); err != nil {
+				if err := covcache.SaveHead(root, covermap.Taken{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}

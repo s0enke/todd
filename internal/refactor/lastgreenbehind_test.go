@@ -47,7 +47,7 @@ func TestLastGreenJudgesATestStrengthenedSinceTheMap(t *testing.T) {
 		}
 	}
 	ranRound := []lang.Block{{File: "round.toy", From: 2, To: 2}}
-	if err := covcache.SaveHead(root, covermap.Cache{Tree: mapped, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: mapped, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_other", Ran: ranRound},
 		{Package: ".", Test: "test_round", Ran: ranRound},
 	}}}); err != nil {

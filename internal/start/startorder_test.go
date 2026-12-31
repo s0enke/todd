@@ -51,7 +51,7 @@ func TestBeforeSavesTheOrderOfItsOwnRun(t *testing.T) {
 
 	_, second, problem := Before(repo, l, c, root)
 
-	got, _ := covcache.Read[covermap.Cache](root, "last-green-map.json")
+	got, _ := covcache.Read[covermap.Taken](root, "last-green-map.json")
 	wantEdges, wantOrders := map[string]string{".": "2"}, map[string][]string{".": {"dep"}}
 	if !first || !second || problem != "" || !reflect.DeepEqual(got.Edges, wantEdges) || !reflect.DeepEqual(got.Orders, wantOrders) {
 		t.Errorf("started %v and %v (%q), edges %v, orders %v; want two starts and %v, %v", first, second, problem, got.Edges, got.Orders, wantEdges, wantOrders)

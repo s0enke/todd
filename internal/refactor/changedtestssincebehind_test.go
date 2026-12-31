@@ -49,7 +49,7 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	m, _ := covcache.Read[covermap.Cache](root, "last-green-map.json")
+	m, _ := covcache.Read[covermap.Taken](root, "last-green-map.json")
 	if want, _ := (toy.Toy{}).Tests([]byte(sinceTests)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("last green's map holds %v, want the record's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
 	}
@@ -66,7 +66,7 @@ func TestChangedTestsSinceMapsNothingWithAMapInStep(t *testing.T) {
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	if m, ok := covcache.Read[covermap.Cache](root, "last-green-map.json"); ok {
+	if m, ok := covcache.Read[covermap.Taken](root, "last-green-map.json"); ok {
 		t.Errorf("last green's map written: %+v, want none", m)
 	}
 }

@@ -37,7 +37,7 @@ func TestCheckTreeRunsTheFingerprintOnce(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(test, "= 5 ]", "-eq 5 ]", 1))
 	l := loggedPrint{log: filepath.Join(t.TempDir(), "log")}
-	if err := covcache.SaveHead(root, covermap.Cache{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
+	if err := covcache.SaveHead(root, covermap.Taken{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
 		t.Fatal(err)
 	}
 

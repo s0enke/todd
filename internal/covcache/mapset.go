@@ -40,18 +40,18 @@ func entries(root string) []entry {
 
 // Load reads the latest map of the project at root; ok is false if there
 // is none or it cannot be read.
-func Load(root string) (c covermap.Cache, ok bool) {
-	return Read[covermap.Cache](root, entries(root)[0].File)
+func Load(root string) (c covermap.Taken, ok bool) {
+	return Read[covermap.Taken](root, entries(root)[0].File)
 }
 
 // Nearest reads the kept map whose tree differs from now in the fewest
 // files, the newest of those (#763). Each map is of its own tree, so any
 // is sound; the nearest has the fewest units to run again.
-func Nearest(root string, now covermap.Tree) (c covermap.Cache, ok bool) {
+func Nearest(root string, now covermap.Tree) (c covermap.Taken, ok bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
 		return cmp.Compare(covermap.Differing(a.Files, now.Files), covermap.Differing(b.Files, now.Files))
 	})
-	return Read[covermap.Cache](root, best.File)
+	return Read[covermap.Taken](root, best.File)
 }
 
 // OrderOf is the hash of the imports and the order of initialization of each
@@ -73,7 +73,7 @@ func BindingsOf(root string, now covermap.Tree) lang.Bindings {
 		if covermap.Differing(e.Files, now.Files) > 0 {
 			continue // its map is not read
 		}
-		if c, _ := Read[covermap.Cache](root, e.File); c.Tree.Environment == now.Environment {
+		if c, _ := Read[covermap.Taken](root, e.File); c.Tree.Environment == now.Environment {
 			return c.Tree.Bindings
 		}
 	}
@@ -84,7 +84,7 @@ func BindingsOf(root string, now covermap.Tree) lang.Bindings {
 // maps of the trees before it up to keptMaps and removing the oldest. Two
 // checks saving at once: the last index wins and may drop the other's
 // map, which only costs a map run.
-func Save(root string, c covermap.Cache) error {
+func Save(root string, c covermap.Taken) error {
 	return saveIn(root, index, "map-", c)
 }
 
@@ -92,16 +92,16 @@ func Save(root string, c covermap.Cache) error {
 // map whose every result is verified for its own tree (#1767, Q140). They
 // are kept as Save keeps its maps, but apart from them: a kept map may
 // hold results of another tree, so none is ever a proven one.
-func SaveProven(root string, c covermap.Cache) error {
+func SaveProven(root string, c covermap.Taken) error {
 	return saveIn(root, "proven-maps.json", "proven-", c)
 }
 
 // Proven reads the proven maps of the project at root, newest first,
 // without those it cannot read (#1768).
-func Proven(root string) (proven []covermap.Cache) {
+func Proven(root string) (proven []covermap.Taken) {
 	idx, _ := Read[[]entry](root, "proven-maps.json")
 	for _, e := range idx {
-		if c, ok := Read[covermap.Cache](root, e.File); ok {
+		if c, ok := Read[covermap.Taken](root, e.File); ok {
 			proven = append(proven, c)
 		}
 	}
@@ -110,7 +110,7 @@ func Proven(root string) (proven []covermap.Cache) {
 
 // saveIn is Save to the maps that the file index lists, each in a file
 // named prefix and the hash of its tree.
-func saveIn(root, index, prefix string, c covermap.Cache) error {
+func saveIn(root, index, prefix string, c covermap.Taken) error {
 	b, _ := json.Marshal(c.Tree.Files) // sorted keys: one name per tree
 	sum := sha256.Sum256(b)
 	name := prefix + hex.EncodeToString(sum[:]) + ".json"

@@ -30,7 +30,7 @@ func TestStateRunsADirtyReaderOnce(t *testing.T) {
 	}
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+		err = covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units:    []lang.Unit{{Package: ".", Test: "test_reader", Read: &lang.Reads{Files: []string{"data/in.txt"}}}},
 			Packages: map[string]string{".": "."},
 		}})

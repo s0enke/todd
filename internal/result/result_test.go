@@ -372,7 +372,7 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	head, _ := covcache.LoadHead(root)
-	if err := covcache.Save(root, covermap.Cache{Tree: edited, Map: head.Map}); err != nil {
+	if err := covcache.Save(root, covermap.Taken{Tree: edited, Map: head.Map}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(log); err != nil {

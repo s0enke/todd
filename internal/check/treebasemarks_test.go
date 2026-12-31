@@ -27,7 +27,7 @@ func TestCheckpointTakesTheMarksOfTheBasesTree(t *testing.T) {
 		"calc_test.toy":       ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 		"fixture/fixture.toy": seed,
 	})
-	if err := covcache.SaveHead(root, covermap.Cache{TestPackages: []string{"fixture"}}); err != nil { // stale: HEAD's tree marks no dir
+	if err := covcache.SaveHead(root, covermap.Taken{TestPackages: []string{"fixture"}}); err != nil { // stale: HEAD's tree marks no dir
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fixture", "fixture.toy"), "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")

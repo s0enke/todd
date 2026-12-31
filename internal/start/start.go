@@ -76,9 +76,9 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		}
 		s, ran = judge.State{Result: p.Result, Cause: p.Cause, Units: p.Results}, len(p.Results)
 	}
-	var own *covermap.Cache // nil: the run gave no map
+	var own *covermap.Taken // nil: the run gave no map
 	if a.Problem == "" {
-		own = &covermap.Cache{Tree: tree, Map: a.Map}
+		own = &covermap.Taken{Tree: tree, Map: a.Map}
 		own.Edges, own.Orders = covcache.OrderOf(root, tree) // the run kept them with its map (#2233)
 	}
 	saved := base.SaveStart(vcs, l, c, root, c.Read, own)

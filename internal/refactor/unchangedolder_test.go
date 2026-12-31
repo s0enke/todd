@@ -43,7 +43,7 @@ func TestOfGatedWithMapOfOlderChangedTest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covermap.Cache{
+	if err := covcache.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(older)},
 			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},

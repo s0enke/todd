@@ -53,7 +53,7 @@ type refreshMap struct {
 }
 
 // in is b as a map of the project at root.
-func (b refreshMap) in(t *testing.T, root string) covermap.Cache {
+func (b refreshMap) in(t *testing.T, root string) covermap.Taken {
 	t.Helper()
 	l := refreshed{toolchain: b.toolchain}
 	dir, problem := ShadowWith(git.Adapter{}, root, map[string]string{"calc.toy": b.calc})
@@ -73,7 +73,7 @@ func (b refreshMap) in(t *testing.T, root string) covermap.Cache {
 	for i := range b.idle {
 		units = append(units, lang.Unit{Package: ".", Test: fmt.Sprintf("idle_%d", i)})
 	}
-	return covermap.Cache{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}
+	return covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}
 }
 
 // The coverage map refresh starts from the nearest kept map or, its gate

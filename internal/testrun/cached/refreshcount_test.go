@@ -18,8 +18,8 @@ func TestRefreshCountsAUnitOutsideTheMapOnce(t *testing.T) {
 		c.Files["r/one.txt"], c.Files["r/two.txt"] = data, data
 		return c
 	}
-	before := covermap.Cache{Tree: tree("old"), Map: lang.CoverageMap{Units: wasMap.Units, Packages: map[string]string{"p": "p", "q": "q", "r": "r"}}}
-	store := &mapList{kept: []covermap.Cache{before}, proven: []covermap.Cache{before}}
+	before := covermap.Taken{Tree: tree("old"), Map: lang.CoverageMap{Units: wasMap.Units, Packages: map[string]string{"p": "p", "q": "q", "r": "r"}}}
+	store := &mapList{kept: []covermap.Taken{before}, proven: []covermap.Taken{before}}
 	run := &cannedRun{a: testrun.MapA{Map: before.Map}}
 	m, lines := asking(tree("new"), run, store)
 

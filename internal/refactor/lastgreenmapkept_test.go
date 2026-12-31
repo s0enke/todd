@@ -26,7 +26,7 @@ func TestLastGreenMapDropsADeletedLine(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	calc := sha256.Sum256([]byte(toyCalc))
 	tests := sha256.Sum256([]byte(toyTests))
-	head := covermap.Cache{
+	head := covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "calc_test.toy": hex.EncodeToString(tests[:])}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

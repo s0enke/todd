@@ -75,10 +75,10 @@ func answeredChanged(was, now covermap.Tree, dir string) (consts, types []lang.L
 	return lines["const"], lines["type"], true
 }
 
-// RemovedOnly says whether is keeps each declaration of was or lost it
+// removedOnly says whether is keeps each declaration of was or lost it
 // removable, and adds none, each copy counted (Q90). A cache without
 // declarations can't tell.
-func RemovedOnly(was, is []lang.Decl) bool {
+func removedOnly(was, is []lang.Decl) bool {
 	if was == nil {
 		return false
 	}
@@ -111,9 +111,9 @@ func importsOf(decls []lang.Decl) map[string]bool {
 	return paths
 }
 
-// WithoutImports are decls but their imports; nil stays nil, a list the
+// withoutImports are decls but their imports; nil stays nil, a list the
 // adapter could not give.
-func WithoutImports(decls []lang.Decl) []lang.Decl {
+func withoutImports(decls []lang.Decl) []lang.Decl {
 	return slices.DeleteFunc(slices.Clone(decls), func(d lang.Decl) bool { return d.Import != "" })
 }
 

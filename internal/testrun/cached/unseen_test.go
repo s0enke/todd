@@ -34,7 +34,7 @@ func TestMapsAsksForNoUnitOfAnUnseenTree(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			run := &cannedRun{a: c.run}
-			store := &mapList{kept: []covermap.Cache{{Tree: was, Map: wasMap}}}
+			store := &mapList{kept: []covermap.Taken{{Tree: was, Map: wasMap}}}
 			m, _ := asking(moved, run, store)
 
 			a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: c.unseen})
@@ -45,9 +45,9 @@ func TestMapsAsksForNoUnitOfAnUnseenTree(t *testing.T) {
 			if !slices.Equal(run.asked, c.asked) {
 				t.Errorf("ran %q, want %q", run.asked, c.asked)
 			}
-			want := []covermap.Cache{{Tree: was, Map: wasMap}}
+			want := []covermap.Taken{{Tree: was, Map: wasMap}}
 			if c.saved {
-				want = slices.Insert(want, 0, covermap.Cache{Tree: moved, Map: a.Map})
+				want = slices.Insert(want, 0, covermap.Taken{Tree: moved, Map: a.Map})
 			}
 			if !reflect.DeepEqual(store.kept, want) {
 				t.Errorf("kept %+v, want %+v", store.kept, want)

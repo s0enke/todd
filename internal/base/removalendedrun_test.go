@@ -45,7 +45,7 @@ func feeRepo(t *testing.T, root string) vcstest.Memory {
 // moved through the step's deletion: they ran none of the guard's lines.
 // The file that is no code is in a dir with no package: a map that lost it
 // would be stale.
-func feeStarted(t *testing.T) (root string, last covermap.Cache, moved lang.CoverageMap) {
+func feeStarted(t *testing.T) (root string, last covermap.Taken, moved lang.CoverageMap) {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -62,7 +62,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Cache, moved lang.Cove
 		t.Fatal(err)
 	}
 	guard := []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 3, To: 3}, {File: "fee.toy", From: 4, To: 4}}
-	last = covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	last = covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_fee", Ran: guard},
 		{Package: ".", Test: "test_fee_cap", Ran: guard},
 		{Package: ".", Test: "test_fee_free", Ran: guard},
@@ -77,9 +77,9 @@ func feeStarted(t *testing.T) (root string, last covermap.Cache, moved lang.Cove
 
 // feeEnded is root after the removal end of feeStarted: the map beside
 // the record, and the tree with the end on disk.
-func feeEnded(t *testing.T, root string) (covermap.Cache, covermap.Tree) {
+func feeEnded(t *testing.T, root string) (covermap.Taken, covermap.Tree) {
 	t.Helper()
-	saved, _ := covcache.Read[covermap.Cache](root, mapFile)
+	saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
 	now, err := staleness.Scan(feeRepo(t, root), root, toy.Toy{})
 	if err != nil {
@@ -133,7 +133,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	}
 	tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.LoadConfig(), root)
 	line2 := []lang.Block{{File: "fee.toy", From: 2, To: 2}}
-	if err := covcache.Save(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
+	if err := covcache.Save(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -188,7 +188,7 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			got := RemovalEndedRun(feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
-			saved, _ := covcache.Read[covermap.Cache](root, mapFile)
+			saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 			_, latest := covcache.Load(root)
 			if got != tc.v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest != tc.ran {
 				t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, latest map %v", got, r, saved, latest, tc.v, tc.ran)

@@ -15,7 +15,7 @@ func TestStaleReadersOfTheOwnPackage(t *testing.T) {
 	tree := func(data string) covermap.Tree {
 		return covermap.Tree{Files: map[string]string{"p/p.s": "h", "q/q.s": "h", "r/r.s": "h", "p/data/x": data, "r/data/x": data}}
 	}
-	was := covermap.Cache{
+	was := covermap.Taken{
 		Tree: tree("h"),
 		Map: lang.CoverageMap{
 			Packages: map[string]string{"m/p": "p", "m/q": "q", "m/r": "r"},

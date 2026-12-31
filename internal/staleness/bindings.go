@@ -71,7 +71,7 @@ func knownBindings(was, now covermap.Tree, p string) bool {
 // outside function bodies, but for a const or a type, which reboundLines
 // answers. A changed import of a file whose bindings are not known counts as
 // such a change too, if the trees have bindings.
-func bindingChanges(c covermap.Cache, p string, now covermap.Tree, dirs map[string]bool, changed []lang.Block) []lang.Block {
+func bindingChanges(c covermap.Taken, p string, now covermap.Tree, dirs map[string]bool, changed []lang.Block) []lang.Block {
 	was, ok := c.Tree.Shapes[p]
 	is, ok2 := now.Shapes[p]
 	if ok && ok2 && now.Bindings != nil && !knownBindings(c.Tree, now, p) && was.Imports != is.Imports {
@@ -91,7 +91,7 @@ func bindingChanges(c covermap.Cache, p string, now covermap.Tree, dirs map[stri
 // testBindingChanges adds what the changed bindings of the test file p change:
 // a test counts as changed, and any other declaration re-runs the package
 // whole.
-func testBindingChanges(c covermap.Cache, p string, now covermap.Tree, tests map[lang.UnitID]bool, whole map[string]bool) {
+func testBindingChanges(c covermap.Taken, p string, now covermap.Tree, tests map[lang.UnitID]bool, whole map[string]bool) {
 	for _, d := range rebound(c.Tree, now, p) {
 		pkg, found := covermap.PackageOf(c.Map.Packages, p)
 		if !found {

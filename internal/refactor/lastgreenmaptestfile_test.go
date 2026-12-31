@@ -27,7 +27,7 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head := covermap.Cache{
+	head := covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": hex.EncodeToString(calc[:]), "calc_test.toy": hex.EncodeToString(tests[:])},
 			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: shapes}},

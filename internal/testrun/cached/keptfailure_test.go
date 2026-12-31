@@ -31,7 +31,7 @@ func TestMapsAsksForTheTestOfAKeptFailedDataSet(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			run := &rerun{units: []lang.Unit{c.gives}}
-			m, _ := asking(was, run, &mapList{kept: []covermap.Cache{{Tree: was, Map: before}}})
+			m, _ := asking(was, run, &mapList{kept: []covermap.Taken{{Tree: was, Map: before}}})
 
 			a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: true})
 
@@ -56,7 +56,7 @@ func TestMapsAsksForNoKeptFailureOfADeletedTest(t *testing.T) {
 	with.Tests["p/calc_test.go"] = covermap.TestFile{Tests: map[string]string{"TestAdd": "add", "TestDiv": "div"}}
 	before := lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 1), div}, Packages: packages}
 	run := &cannedRun{a: testrun.MapA{Map: lang.CoverageMap{Packages: packages}}}
-	m, lines := asking(was, run, &mapList{kept: []covermap.Cache{{Tree: with, Map: before}}})
+	m, lines := asking(was, run, &mapList{kept: []covermap.Taken{{Tree: with, Map: before}}})
 
 	a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: true})
 
@@ -79,7 +79,7 @@ func TestMapsLogsNoKeptFailureOfAFullRun(t *testing.T) {
 	now := calc(1, "sub", "add", "old")
 	now.Environment = "another"
 	run := &rerun{units: []lang.Unit{ran("TestDiv", 9)}}
-	m, lines := asking(now, run, &mapList{kept: []covermap.Cache{{Tree: was, Map: lang.CoverageMap{Units: []lang.Unit{div}, Packages: packages}}}})
+	m, lines := asking(now, run, &mapList{kept: []covermap.Taken{{Tree: was, Map: lang.CoverageMap{Units: []lang.Unit{div}, Packages: packages}}}})
 
 	m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: true})
 
@@ -98,7 +98,7 @@ func TestMapsLogsTheKeptFailures(t *testing.T) {
 	}
 	before := lang.CoverageMap{Units: []lang.Unit{ran("TestSub", 5), failed("TestDiv"), failed("TestMod")}, Packages: packages}
 	run := &rerun{units: []lang.Unit{ran("TestSub", 5), ran("TestDiv", 9), ran("TestMod", 9)}}
-	m, lines := asking(calc(1, "sub2", "add", "old"), run, &mapList{kept: []covermap.Cache{{Tree: was, Map: before}}})
+	m, lines := asking(calc(1, "sub2", "add", "old"), run, &mapList{kept: []covermap.Taken{{Tree: was, Map: before}}})
 
 	m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: true})
 
@@ -115,7 +115,7 @@ func TestMapsLogsOneKeptFailure(t *testing.T) {
 	div.Failed = true
 	before := lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 1), div}, Packages: packages}
 	run := &rerun{units: []lang.Unit{ran("TestDiv", 9)}}
-	m, lines := asking(was, run, &mapList{kept: []covermap.Cache{{Tree: was, Map: before}}})
+	m, lines := asking(was, run, &mapList{kept: []covermap.Taken{{Tree: was, Map: before}}})
 
 	m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: true})
 
@@ -171,7 +171,7 @@ func TestMapsAsksForTheKeptFailuresOfAnUnseenTree(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			run := &rerun{units: c.gives}
-			m, _ := asking(c.now, run, &mapList{kept: []covermap.Cache{{Tree: was, Map: before}}})
+			m, _ := asking(c.now, run, &mapList{kept: []covermap.Taken{{Tree: was, Map: before}}})
 
 			a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: c.unseen})
 

@@ -22,7 +22,7 @@ func preexistingInSub(t *testing.T) string {
 	failing := "test_add() {\n\t[ 1 = 2 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTest, "sub/calc_test.toy": failing})
 	sum := sha256.Sum256([]byte(failing))
-	last := covermap.Cache{
+	last := covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"sub/calc_test.toy": hex.EncodeToString(sum[:])}},
 		Map: lang.CoverageMap{
 			Packages: map[string]string{".": ".", "sub": "sub"},

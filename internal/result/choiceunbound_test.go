@@ -61,7 +61,7 @@ func TestStateOfAHelperWithoutItsBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
-	if err := covcache.SaveHead(root, covermap.Cache{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
 		t.Fatal(err)
 	}
 

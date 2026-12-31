@@ -40,7 +40,7 @@ func TestRemovalEndedRunSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			got := RemovalEndedRun(repo, toy.Toy{}, c, root, "fee_test.toy", feeEnd, v, cov, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
-			saved, _ := covcache.Read[covermap.Cache](root, mapFile)
+			saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 			if stays := reflect.DeepEqual(r, was) && reflect.DeepEqual(saved, last); got != v || stays != tc.changed {
 				t.Errorf("got %v, record %v, map %v; want %v, and both kept: %v", got, r, saved, v, tc.changed)
 			}

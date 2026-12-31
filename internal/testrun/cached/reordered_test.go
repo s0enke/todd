@@ -15,10 +15,10 @@ import (
 // orderStore is a linkStore with proven maps.
 type orderStore struct {
 	linkStore
-	proven []covermap.Cache
+	proven []covermap.Taken
 }
 
-func (s *orderStore) Proven(string) []covermap.Cache { return s.proven }
+func (s *orderStore) Proven(string) []covermap.Taken { return s.proven }
 
 // orderLog notes the metrics lines, each as message and fields.
 type orderLog struct {
@@ -52,10 +52,10 @@ var (
 )
 
 // orderKept is a map of orderTree, its edges with those of changed, and orders.
-func orderKept(changed map[string]string, orders map[string][]string) covermap.Cache {
+func orderKept(changed map[string]string, orders map[string][]string) covermap.Taken {
 	edges := maps.Clone(orderEdges)
 	maps.Copy(edges, changed)
-	return covermap.Cache{Tree: orderTree, Map: linkMap(), Deps: orderLinks, Edges: edges, Orders: orders}
+	return covermap.Taken{Tree: orderTree, Map: linkMap(), Deps: orderLinks, Edges: edges, Orders: orders}
 }
 
 // The refresh asks for the order of initialization of each package whose edge
@@ -77,8 +77,8 @@ func TestMapsRunsAReorderedPackageWhole(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name   string
-		kept   covermap.Cache
-		proven []covermap.Cache
+		kept   covermap.Taken
+		proven []covermap.Taken
 		answer []string
 		asked  []string // for its order
 		ran    []string
@@ -100,7 +100,7 @@ func TestMapsRunsAReorderedPackageWhole(t *testing.T) {
 			nil, []string{"m/app:", "m/core:"}, map[string][]string{}, unknown("no-edge-hash", "m/app", "m/core"), []any{"stale"}},
 		{"a map of another environment", other, nil, order,
 			nil, []string{"every"}, nil, nil, []any{"full"}},
-		{"a proven map with the order: asked once", orderKept(app, nil), []covermap.Cache{orderKept(app, known)}, order,
+		{"a proven map with the order: asked once", orderKept(app, nil), []covermap.Taken{orderKept(app, known)}, order,
 			[]string{"m/app"}, nil, known, nil, []any{"kept"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

@@ -42,19 +42,19 @@ type sharedMaps struct {
 	list mapList
 }
 
-func (s *sharedMaps) Nearest(root string, now covermap.Tree) (covermap.Cache, bool) {
+func (s *sharedMaps) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.list.Nearest(root, now)
 }
 
-func (s *sharedMaps) Save(root string, c covermap.Cache) error {
+func (s *sharedMaps) Save(root string, c covermap.Taken) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.list.Save(root, c)
 }
 
-func (s *sharedMaps) Proven(string) []covermap.Cache { return nil }
+func (s *sharedMaps) Proven(string) []covermap.Taken { return nil }
 
 // inFlight is an adapter of its own over run and store, as each asker gets
 // one, with the questions in flight of its check.

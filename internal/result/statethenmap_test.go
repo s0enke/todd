@@ -15,8 +15,8 @@ import (
 // so the changed test_add in . leaves it out.
 func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
-	last, _ := covcache.Read[covermap.Cache](root, "last-green-map.json")
-	if err := covcache.Write(root, "last-green-map.json", covermap.Cache{}); err != nil {
+	last, _ := covcache.Read[covermap.Taken](root, "last-green-map.json")
+	if err := covcache.Write(root, "last-green-map.json", covermap.Taken{}); err != nil {
 		t.Fatal(err)
 	}
 	c := config()

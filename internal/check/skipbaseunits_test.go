@@ -41,7 +41,7 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.mapped {
-				if err := covcache.SaveHead(root, covermap.Cache{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
+				if err := covcache.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
 					t.Fatal(err)
 				}
 			}

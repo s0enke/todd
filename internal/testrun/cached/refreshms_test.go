@@ -12,7 +12,7 @@ import (
 // slowMaps is a store whose nearest kept map takes a second to read.
 type slowMaps struct{ sizedMaps }
 
-func (s slowMaps) Nearest(root string, now covermap.Tree) (covermap.Cache, bool) {
+func (s slowMaps) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
 	time.Sleep(time.Second)
 	return s.sizedMaps.Nearest(root, now)
 }
@@ -33,7 +33,7 @@ func TestRefreshLineSaysHowLongTheStaleListsTook(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				store, row := slowMaps{sizedMaps{&sized{"kept", 4, 2, false}, c.proven}}, ""
 				log := func(msg string, args ...any) { row += fmt.Sprint(msg, " ", args) }
-				staleOf := func(from covermap.Cache) leftStale {
+				staleOf := func(from covermap.Taken) leftStale {
 					time.Sleep(20 * time.Millisecond)
 					return store.staleOf(from)
 				}

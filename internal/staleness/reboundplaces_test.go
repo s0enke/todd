@@ -12,9 +12,9 @@ import (
 // const K and the type T, both by a name of m/good, and no test runs a line
 // of it; TestF runs F of f.go. TestK of m/b runs a line that stands for K
 // and for T.
-func placedMap() covermap.Cache {
+func placedMap() covermap.Taken {
 	from := func(name string) []lang.Binding { return []lang.Binding{{Name: name, Path: "m/good"}} }
-	return covermap.Cache{
+	return covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"a/f.go": "1", "a/one.go": "1", "a/two.go": "1", "a/a_test.go": "1", "a/b_test.go": "1", "b/b.go": "1"},
 			Shapes: map[string]lang.Shape{
@@ -73,7 +73,7 @@ func TestStaleReboundPlaces(t *testing.T) {
 	bad := func(name string) []lang.Binding { return []lang.Binding{{Name: name, Path: "m/bad"}} }
 	for _, c := range []struct {
 		name  string
-		kept  func(*covermap.Cache)
+		kept  func(*covermap.Taken)
 		now   func(*covermap.Tree)
 		none  bool // no standing answer
 		stale []string
@@ -106,7 +106,7 @@ func TestStaleReboundPlaces(t *testing.T) {
 			n.Tests["a/a_test.go"] = covermap.TestFile{NonTests: "helper", Tests: map[string]string{"TestF": "f"}, Decls: []lang.Decl{placedClause, placedHelper}}
 			delete(n.Bindings["a/a_test.go"], "TestGone")
 		}, false, nil},
-		{"a file whose bindings neither tree knows", func(c *covermap.Cache) { delete(c.Tree.Bindings, "a/f.go") }, func(n *covermap.Tree) { delete(n.Bindings, "a/f.go") }, false, nil},
+		{"a file whose bindings neither tree knows", func(c *covermap.Taken) { delete(c.Tree.Bindings, "a/f.go") }, func(n *covermap.Tree) { delete(n.Bindings, "a/f.go") }, false, nil},
 		{"a tree without bindings, a kept map with them", nil, func(n *covermap.Tree) { n.Bindings = nil }, false, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {

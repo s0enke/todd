@@ -12,12 +12,12 @@ import (
 
 // treeOf is a tree of one file with this content hash, and its map: one
 // unit named after it.
-func treeOf(h string) covermap.Cache {
-	return covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
+func treeOf(h string) covermap.Taken {
+	return covermap.Taken{Tree: covermap.Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
 }
 
 // test is the one unit of a map, or "" for none.
-func test(c covermap.Cache, ok bool) string {
+func test(c covermap.Taken, ok bool) string {
 	if !ok || len(c.Map.Units) != 1 {
 		return ""
 	}
@@ -86,7 +86,7 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 	}
 }
 
-func saves(root string, cs ...covermap.Cache) error {
+func saves(root string, cs ...covermap.Taken) error {
 	for _, c := range cs {
 		if err := Save(root, c); err != nil {
 			return err

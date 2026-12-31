@@ -51,7 +51,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			for f, s := range files {
 				hashes[f] = covermap.FileHash([]byte(s))
 			}
-			if err := covcache.SaveHead(root, covermap.Cache{
+			if err := covcache.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: hashes, Environment: runner.MapEnvironment(golang.Go{}, c, root)},
 				Map:  cov,
 			}); err != nil {

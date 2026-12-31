@@ -26,7 +26,7 @@ func (l edged) ParseImportEdges([]byte) (map[string]string, error) { return l.ha
 // (unasked) gets none.
 func TestSaveProvenKeepsTheOrderOfItsResults(t *testing.T) {
 	order := []string{"dep"}
-	from := covermap.Cache{
+	from := covermap.Taken{
 		Map:    lang.CoverageMap{Units: []lang.Unit{{Package: "same", Test: "test_a"}}, Packages: map[string]string{"same": "same"}},
 		Edges:  map[string]string{"same": "1", "whole": "1", "part": "1", "wholesame": "1", "unasked": "1"},
 		Orders: map[string][]string{"same": order, "whole": order, "part": order, "wholesame": order},

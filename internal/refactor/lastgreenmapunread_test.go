@@ -38,7 +38,7 @@ func unreadHead(t *testing.T, root string) {
 		t.Fatal(err)
 	}
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
-	head := covermap.Cache{
+	head := covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": hash(toyCalc), "calc_test.toy": hash(toyTests), "other.toy": hash(unreadOther), "other_test.toy": hash(before)},
 			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: calcShapes}, "other_test.toy": {Tests: otherShapes}},

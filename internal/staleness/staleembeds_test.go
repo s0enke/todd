@@ -10,8 +10,8 @@ import (
 
 // embedMap is a map where package e may embed what lies in its folder, also
 // below the nested package n; r reads the data there and beside it (#1528).
-func embedMap(embedding ...string) covermap.Cache {
-	return covermap.Cache{
+func embedMap(embedding ...string) covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"m.s": "h", "e/e.s": "h", "e/n/n.s": "h", "e/n/data/x": "h", "ex/ex.s": "h", "ex/data/x": "h", "r/r.s": "h"},
 		},

@@ -22,12 +22,12 @@ func TestMapRunsThePackageOfAGoneReaderWhole(t *testing.T) {
 	}
 	reader, other := ran("TestReads", 1), ran("TestAdd", 1)
 	reader.Read, other.Read = &lang.Reads{Files: []string{"p/testdata/in.txt"}}, &lang.Reads{}
-	before := covermap.Cache{
+	before := covermap.Taken{
 		Tree: tree("old", map[string]string{"TestAdd": "add", "TestReads": "reads"}),
 		Map:  lang.CoverageMap{Units: []lang.Unit{reader, other}, Packages: packages},
 	}
 	run := &cannedRun{a: testrun.MapA{Map: lang.CoverageMap{Units: []lang.Unit{other}, Packages: packages}}}
-	m, _ := asking(tree("new", map[string]string{"TestAdd": "add"}), run, &mapList{kept: []covermap.Cache{before}})
+	m, _ := asking(tree("new", map[string]string{"TestAdd": "add"}), run, &mapList{kept: []covermap.Taken{before}})
 
 	m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
 

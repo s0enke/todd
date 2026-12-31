@@ -14,7 +14,7 @@ func TestDeclsCompareWithoutNames(t *testing.T) {
 	stored := []lang.Decl{{Source: "const c = 1", Removable: true, Addable: true}}
 	now := []lang.Decl{{Source: "const c = 1", Removable: true, Addable: true, Names: "c"}}
 
-	if !RemovedOnly(stored, now) {
+	if !removedOnly(stored, now) {
 		t.Error("removedOnly: the same const with its name counts as new")
 	}
 	if !covermap.AddedOnly(stored, now, false, nil) {

@@ -12,7 +12,7 @@ import (
 // Touched are the files a check of root with files set touches (#561):
 // those changed since b, those files sets, and each file a unit of m ran
 // that is not the version m ran, as when b moved and m did not (TestEdited).
-func Touched(vcs vcs.VCS, root string, b cycle.Base, m covermap.Cache, files map[string]string) map[string]bool {
+func Touched(vcs vcs.VCS, root string, b cycle.Base, m covermap.Taken, files map[string]string) map[string]bool {
 	touched := map[string]bool{}
 	for _, f := range b.ChangedBy(vcs, root) {
 		touched[f] = true

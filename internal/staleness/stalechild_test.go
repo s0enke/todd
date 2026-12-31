@@ -27,7 +27,7 @@ func TestStaleMapFromBeforeChild(t *testing.T) {
 		{"a map of today", now, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, all := StaleThrough(covermap.Cache{Tree: c.was}, now, "", func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil })
+			_, all := StaleThrough(covermap.Taken{Tree: c.was}, now, "", func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil })
 
 			if all != c.all {
 				t.Errorf("rebuild the map: %v, want %v", all, c.all)

@@ -57,7 +57,7 @@ func TestStateSeesTheBindingsOfAHelper(t *testing.T) {
 				t.Fatal(err)
 			}
 			head.Bindings, _ = l.ParseBindings([]byte("# good\n"))
-			if err := covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
+			if err := covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 				Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 				Packages: map[string]string{".": "."},
 			}}); err != nil {

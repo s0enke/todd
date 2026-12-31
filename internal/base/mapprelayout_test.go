@@ -13,8 +13,8 @@ import (
 
 // laidOutMap is a map whose tree has calc.go with the functions funcs,
 // tagged by test so two maps tell apart.
-func laidOutMap(test string, funcs map[string]lang.Func) covermap.Cache {
-	return covermap.Cache{
+func laidOutMap(test string, funcs map[string]lang.Func) covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"calc.go": "h1"}, Shapes: map[string]lang.Shape{"calc.go": {Funcs: funcs}}},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}},
 	}
@@ -28,8 +28,8 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 	laid := map[string]lang.Func{"Add": {From: 3, To: 5, Layout: "a1"}}
 	partly := map[string]lang.Func{"Add": {From: 3, To: 5, Layout: "a1"}, "Sub": {From: 7, To: 9}}
 	for name, tc := range map[string]struct {
-		last, head *covermap.Cache
-		want       *covermap.Cache
+		last, head *covermap.Taken
+		want       *covermap.Taken
 	}{
 		"no map":                                     {},
 		"the last green's, before Layout":            {last: ptr(laidOutMap("TestLast", old))},

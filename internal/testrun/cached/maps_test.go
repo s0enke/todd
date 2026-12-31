@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-func (sizedMaps) Save(string, covermap.Cache) error { return errors.New("sizedMaps keeps no map") }
+func (sizedMaps) Save(string, covermap.Taken) error { return errors.New("sizedMaps keeps no map") }
 
 // cannedRun answers each run of units with a and keeps what was asked.
 type cannedRun struct {
@@ -32,26 +32,26 @@ func (r *cannedRun) Units(root string, files map[string]string, only []lang.Unit
 
 // mapList keeps maps in memory, the latest first. The nearest is that of the
 // same files, else the latest.
-type mapList struct{ kept, proven []covermap.Cache }
+type mapList struct{ kept, proven []covermap.Taken }
 
-func (s *mapList) Nearest(root string, now covermap.Tree) (covermap.Cache, bool) {
+func (s *mapList) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
 	for _, c := range s.kept {
 		if maps.Equal(c.Tree.Files, now.Files) {
 			return c, true
 		}
 	}
 	if len(s.kept) == 0 {
-		return covermap.Cache{}, false
+		return covermap.Taken{}, false
 	}
 	return s.kept[0], true
 }
 
-func (s *mapList) Save(root string, c covermap.Cache) error {
-	s.kept = append([]covermap.Cache{c}, s.kept...)
+func (s *mapList) Save(root string, c covermap.Taken) error {
+	s.kept = append([]covermap.Taken{c}, s.kept...)
 	return nil
 }
 
-func (s *mapList) Proven(string) []covermap.Cache { return s.proven }
+func (s *mapList) Proven(string) []covermap.Taken { return s.proven }
 
 // names are units as package.test, each with the first line it ran.
 func names(units []lang.Unit) (out []string) {
@@ -124,12 +124,12 @@ func TestMapsRunsOnlyWhatTheKeptMapLeaves(t *testing.T) {
 	moved := calc(3, "sub", "add", "old")
 	div := lang.Unit{Package: "p", Test: "TestDiv"}
 	every := lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 3), ran("TestNew", 7)}, Packages: packages}
-	kept := covermap.Cache{Tree: was, Map: wasMap}
-	proven := covermap.Cache{Tree: calc(3, "sub2", "add", "new"), Map: lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 3), ran("TestProven", 7)}, Packages: packages}}
+	kept := covermap.Taken{Tree: was, Map: wasMap}
+	proven := covermap.Taken{Tree: calc(3, "sub2", "add", "new"), Map: lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 3), ran("TestProven", 7)}, Packages: packages}}
 	for _, c := range []struct {
 		name         string
 		now          covermap.Tree
-		kept, proven []covermap.Cache
+		kept, proven []covermap.Taken
 		also         []lang.Unit
 		all          bool
 		run          []lang.Unit
@@ -141,23 +141,23 @@ func TestMapsRunsOnlyWhatTheKeptMapLeaves(t *testing.T) {
 			[]string{"/root map[f:set] every"},
 			[]string{"p.TestAdd:3", "p.TestNew:7"},
 			[]string{"coverage map [cached full units 2 total 2 timed_out false]"}},
-		{"no stale unit", moved, []covermap.Cache{kept}, nil, nil, false, every.Units,
+		{"no stale unit", moved, []covermap.Taken{kept}, nil, nil, false, every.Units,
 			nil,
 			[]string{"p.TestAdd:3", "p.TestSub:7", "p.TestDiv:11", "q.TestOld"},
 			nil},
-		{"stale units", now, []covermap.Cache{kept}, nil, nil, false, []lang.Unit{ran("TestAdd", 3), ran("TestSub", 7), {Package: "q", Test: "TestNew"}},
+		{"stale units", now, []covermap.Taken{kept}, nil, nil, false, []lang.Unit{ran("TestAdd", 3), ran("TestSub", 7), {Package: "q", Test: "TestNew"}},
 			[]string{"/root map[f:set] [p.TestAdd:1 p.TestSub:5 q.]"},
 			[]string{"p.TestDiv:11", "p.TestAdd:3", "p.TestSub:7", "q.TestNew"},
 			[]string{"map refresh [gate open picked kept kept 3 proven []]", "coverage map [cached stale units 3 total 4 timed_out false by_func 1 by_test 1 whole_pkgs 1]"}},
-		{"units asked beside it", moved, []covermap.Cache{kept}, nil, []lang.Unit{div}, false, []lang.Unit{ran("TestDiv", 11)},
+		{"units asked beside it", moved, []covermap.Taken{kept}, nil, []lang.Unit{div}, false, []lang.Unit{ran("TestDiv", 11)},
 			[]string{"/root map[f:set] [p.TestDiv]"},
 			[]string{"p.TestAdd:3", "p.TestSub:7", "q.TestOld", "p.TestDiv:11"},
 			[]string{"coverage map [cached stale units 1 total 4 timed_out false]"}},
-		{"every unit asked", moved, []covermap.Cache{kept}, nil, []lang.Unit{div}, true, every.Units,
+		{"every unit asked", moved, []covermap.Taken{kept}, nil, []lang.Unit{div}, true, every.Units,
 			[]string{"/root map[f:set] every"},
 			[]string{"p.TestAdd:3", "p.TestNew:7"},
 			[]string{"coverage map [cached full units 2 total 2 timed_out false]"}},
-		{"a proven map with fewer stale units", now, []covermap.Cache{kept}, []covermap.Cache{proven}, nil, false, []lang.Unit{ran("TestAdd", 3)},
+		{"a proven map with fewer stale units", now, []covermap.Taken{kept}, []covermap.Taken{proven}, nil, false, []lang.Unit{ran("TestAdd", 3)},
 			[]string{"/root map[f:set] [p.TestAdd:3]"},
 			[]string{"p.TestProven:7", "p.TestAdd:3"},
 			[]string{"map refresh [gate open picked proven kept 3 proven [1]]", "coverage map [cached stale units 1 total 2 timed_out false by_test 1]"}},
@@ -178,7 +178,7 @@ func TestMapsRunsOnlyWhatTheKeptMapLeaves(t *testing.T) {
 			if c.asked == nil && a.Ran != nil || c.asked != nil && !reflect.DeepEqual(a.Ran, c.run) {
 				t.Errorf("results of %v, want those of the run", names(a.Ran))
 			}
-			if latest := (covermap.Cache{Tree: c.now, Map: a.Map}); len(store.kept) != len(c.kept)+1 || !reflect.DeepEqual(store.kept[0], latest) {
+			if latest := (covermap.Taken{Tree: c.now, Map: a.Map}); len(store.kept) != len(c.kept)+1 || !reflect.DeepEqual(store.kept[0], latest) {
 				t.Errorf("kept %v, want one more, the answer for the tree asked", store.kept)
 			}
 			if !slices.Equal(*lines, c.lines) {
@@ -192,9 +192,9 @@ func TestMapsRunsOnlyWhatTheKeptMapLeaves(t *testing.T) {
 // is the problem alone, the line has it, and the latest map stays.
 func TestMapsKeepsNoMapOfAFailedRun(t *testing.T) {
 	for _, timedOut := range []bool{false, true} {
-		kept := covermap.Cache{Tree: was, Map: wasMap}
+		kept := covermap.Taken{Tree: was, Map: wasMap}
 		run := &cannedRun{a: testrun.MapA{Map: wasMap, Ran: wasMap.Units, TimedOut: timedOut, Problem: "no map"}}
-		store := &mapList{kept: []covermap.Cache{kept}}
+		store := &mapList{kept: []covermap.Taken{kept}}
 		m, lines := asking(calc(1, "sub", "add2", "old"), run, store)
 
 		a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
@@ -202,7 +202,7 @@ func TestMapsKeepsNoMapOfAFailedRun(t *testing.T) {
 		if !reflect.DeepEqual(a, testrun.MapA{TimedOut: timedOut, Problem: "no map"}) {
 			t.Errorf("answer %+v, want the problem alone, timed out %v", a, timedOut)
 		}
-		if !reflect.DeepEqual(store.kept, []covermap.Cache{kept}) {
+		if !reflect.DeepEqual(store.kept, []covermap.Taken{kept}) {
 			t.Errorf("kept %v, want the map before alone", store.kept)
 		}
 		want := []string{"map refresh [gate open picked kept kept 1 proven []]", fmt.Sprintf("coverage map [cached stale units 0 total 0 timed_out %v problem no map by_test 1]", timedOut)}

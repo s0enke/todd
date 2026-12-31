@@ -124,7 +124,7 @@ func TestCheckpointKeepsHeadMap(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	if err := covcache.SaveHead(root, covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
 		t.Fatal(err)
 	}
 

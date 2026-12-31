@@ -12,13 +12,13 @@ import (
 
 // linkStore holds one kept map and notes the maps saved.
 type linkStore struct {
-	kept  covermap.Cache
-	saved []covermap.Cache
+	kept  covermap.Taken
+	saved []covermap.Taken
 }
 
-func (s *linkStore) Nearest(string, covermap.Tree) (covermap.Cache, bool) { return s.kept, true }
-func (s *linkStore) Proven(string) []covermap.Cache                       { return nil }
-func (s *linkStore) Save(_ string, c covermap.Cache) error {
+func (s *linkStore) Nearest(string, covermap.Tree) (covermap.Taken, bool) { return s.kept, true }
+func (s *linkStore) Proven(string) []covermap.Taken                       { return nil }
+func (s *linkStore) Save(_ string, c covermap.Taken) error {
 	s.saved = append(s.saved, c)
 	return nil
 }
@@ -68,7 +68,7 @@ func TestMapsRunsARelinkedPackageWhole(t *testing.T) {
 		{"a tree that cannot be listed", same, nil, false, []string{"every"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			store := &linkStore{kept: covermap.Cache{Tree: tree, Map: linkMap(), Deps: c.known}}
+			store := &linkStore{kept: covermap.Taken{Tree: tree, Map: linkMap(), Deps: c.known}}
 			run := &linkRun{}
 			lists := 0
 			m := Maps{
@@ -110,7 +110,7 @@ func TestMapsLogsTheUnitsOfARelinkedPackage(t *testing.T) {
 	var line []any
 	m := Maps{
 		Inner: &linkRun{},
-		Kept:  &linkStore{kept: covermap.Cache{Tree: tree, Map: kept, Deps: map[string][]string{"m/app": nil, "m/core": nil}}},
+		Kept:  &linkStore{kept: covermap.Taken{Tree: tree, Map: kept, Deps: map[string][]string{"m/app": nil, "m/core": nil}}},
 		Scan: func(testrun.MapQ) (Scanned, string) {
 			return Scanned{Now: tree, Deps: func() (map[string][]string, bool) {
 				return map[string][]string{"m/app": {"m/side"}, "m/core": nil}, true

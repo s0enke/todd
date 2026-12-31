@@ -315,13 +315,13 @@ func unitsAffected(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow s
 // root, may affect against the map's own tree: empty for none, nil for all.
 // The maps share one package listing, also if it fails (#1768). With a
 // problem there is no answer for the bindings of dir (Q168), and no function.
-func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covermap.Cache) []lang.Unit, string) {
+func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covermap.Taken) []lang.Unit, string) {
 	now, unbound, err := mapTree(vcs, l, c, root, dir)
 	if unbound != "" {
 		return nil, unbound
 	}
 	deps := sync.OnceValues(func() (test, build map[string][]string) { return splitDeps(l, c, dir) })
-	return func(m covermap.Cache) []lang.Unit {
+	return func(m covermap.Taken) []lang.Unit {
 		if err == nil {
 			return staleness.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
 		}

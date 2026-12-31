@@ -68,10 +68,10 @@ func TestWithoutImports(t *testing.T) {
 	pkg := lang.Decl{Source: "package calc"}
 	helper := lang.Decl{Source: "func helper() {}"}
 
-	if got := WithoutImports([]lang.Decl{pkg, {Source: `"os"`, Import: "os"}, helper}); !slices.Equal(got, []lang.Decl{pkg, helper}) {
+	if got := withoutImports([]lang.Decl{pkg, {Source: `"os"`, Import: "os"}, helper}); !slices.Equal(got, []lang.Decl{pkg, helper}) {
 		t.Errorf("got %v, want package and helper", got)
 	}
-	if got := WithoutImports(nil); got != nil {
+	if got := withoutImports(nil); got != nil {
 		t.Errorf("nil: got %v, want nil", got)
 	}
 }
@@ -87,7 +87,7 @@ func TestLinked(t *testing.T) {
 		},
 	}
 
-	if got, want := Linked(tree, "."), map[string]bool{"os": true, "strings": true}; !maps.Equal(got, want) {
+	if got, want := linked(tree, "."), map[string]bool{"os": true, "strings": true}; !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }

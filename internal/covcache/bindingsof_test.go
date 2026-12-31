@@ -34,7 +34,7 @@ func TestBindingsOf(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir())
 			root := t.TempDir()
-			for _, m := range []covermap.Cache{kept, newer} {
+			for _, m := range []covermap.Taken{kept, newer} {
 				if err := Save(root, m); err != nil {
 					t.Fatal(err)
 				}

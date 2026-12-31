@@ -19,7 +19,7 @@ func TestStaleReaderIsTheMapsUnit(t *testing.T) {
 		Ran:  []lang.Block{{File: "p/p.s", From: 1, To: 1}},
 		Read: &lang.Reads{Files: []string{"p/data/x"}},
 	}
-	was := covermap.Cache{
+	was := covermap.Taken{
 		Tree: tree("h"),
 		Map:  lang.CoverageMap{Packages: map[string]string{"m/p": "p"}, Units: []lang.Unit{reader}},
 	}

@@ -16,7 +16,7 @@ import (
 func TestStaleReboundConstInANewFile(t *testing.T) {
 	clause := lang.Decl{Source: "package a", Removable: true, Addable: true}
 	k := lang.Decl{Kind: "const", Source: "const K = x.K", Removable: true, Addable: true, Names: "K", Lines: [2]int{5, 5}}
-	kept := covermap.Cache{
+	kept := covermap.Taken{
 		Tree: covermap.Tree{
 			Files:    map[string]string{"a/one.go": "1"},
 			Shapes:   map[string]lang.Shape{"a/one.go": {Skeleton: "one", Funcs: map[string]lang.Func{"F": {Body: "f", From: 7, To: 9}}}},
@@ -67,7 +67,7 @@ func TestStaleReboundUnseenFile(t *testing.T) {
 			Bindings: lang.Bindings{"helper.go": {"A": {{Name: "F", Path: from}}}},
 		}
 	}
-	kept := covermap.Cache{Tree: tree("m/good"), Map: lang.CoverageMap{
+	kept := covermap.Taken{Tree: tree("m/good"), Map: lang.CoverageMap{
 		Unseen:   []string{"helper.go"},
 		Packages: map[string]string{"m/calc": "calc"},
 		Units:    []lang.Unit{{Package: "m/calc", Test: "TestA", Ran: []lang.Block{{File: "calc/calc.go", From: 3, To: 5}}}},

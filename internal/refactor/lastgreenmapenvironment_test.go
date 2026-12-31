@@ -33,7 +33,7 @@ func mapElsewhere(t *testing.T, files map[string]string, units []lang.Unit) stri
 	if err := base.Save(root, last); err != nil {
 		t.Fatal(err)
 	}
-	m := covermap.Cache{
+	m := covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{}, Tests: map[string]covermap.TestFile{}, Environment: "another"},
 		Map:  lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units},
 	}

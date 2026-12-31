@@ -10,8 +10,8 @@ import (
 )
 
 // readMap is a map whose units say what they read (#1528), but old's.
-func readMap() covermap.Cache {
-	return covermap.Cache{
+func readMap() covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{
 			"go.mod": "h", "p/p.s": "h", "old/old.s": "h", "p/testdata/a": "h", "p/testdata/b": "h", "p/testdata/unread": "h", "p/testdata/link": "h",
 			"q/q.s": "h", "old/testdata/o": "h", "old/testdata/far": "h", "p/testdata/x_test.go": "h", "p/assets/x": "h",

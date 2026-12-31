@@ -47,13 +47,13 @@ func TestLastGreenMappedWithoutTheList(t *testing.T) {
 	if !strings.Contains(problem, "fatal: a lock") || !strings.Contains(problem, "run the same step again") {
 		t.Errorf("problem %q, want git's message and the way out", problem)
 	}
-	if m, ok := covcache.Read[covermap.Cache](root, mapFile); ok {
+	if m, ok := covcache.Read[covermap.Taken](root, mapFile); ok {
 		t.Errorf("got the map %+v, want none", m)
 	}
 	if problem := LastGreenMapped(port, toy.Toy{}, c, root); problem != "" {
 		t.Fatalf("the second call: problem %q, want none", problem)
 	}
-	if m, _ := covcache.Read[covermap.Cache](root, mapFile); !m.Tree.Holds("calc.toy", []byte(add)) {
+	if m, _ := covcache.Read[covermap.Taken](root, mapFile); !m.Tree.Holds("calc.toy", []byte(add)) {
 		t.Error("the second call: the map is not of calc.toy at the last green")
 	}
 }

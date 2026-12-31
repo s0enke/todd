@@ -15,8 +15,8 @@ import (
 
 // keptOfCalc: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
 // TestSub ran Sub, both in calc_test.go. Package calc/sub lives in sub.
-func keptOfCalc() covermap.Cache {
-	return covermap.Cache{
+func keptOfCalc() covermap.Taken {
+	return covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"calc.go": "h1", "calc_test.go": "t1", "README": "r1", "sub/sub_test.go": "u1"},
 			Shapes: map[string]lang.Shape{"calc.go": {Skeleton: "s1", Funcs: map[string]lang.Func{
@@ -440,7 +440,7 @@ func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 func TestAffected(t *testing.T) {
 	// calc/app (dir app) imports calc and calc/sub; its TestCLI ran app's
 	// code, and so did calc's TestRunsApp (app as a child, #194).
-	base := func() covermap.Cache {
+	base := func() covermap.Taken {
 		c := keptOfCalc()
 		c.Map.Packages["calc/app"] = "app"
 		c.Map.Units = append(c.Map.Units,
@@ -460,28 +460,28 @@ func TestAffected(t *testing.T) {
 	headDeps := base().Deps
 	for _, c := range []struct {
 		name   string
-		cache  func(*covermap.Cache)
+		cache  func(*covermap.Taken)
 		change func(*covermap.Tree)
 		deps   map[string][]string // the listed dependency tree; nil: cannot be listed
 		want   []string            // nil: all
 		listed bool                // the dependency tree was listed
 	}{
-		{"nothing changed", func(*covermap.Cache) {}, func(*covermap.Tree) {}, headDeps, []string{}, false},
-		{"Sub's body", func(*covermap.Cache) {}, func(n *covermap.Tree) {
+		{"nothing changed", func(*covermap.Taken) {}, func(*covermap.Tree) {}, headDeps, []string{}, false},
+		{"Sub's body", func(*covermap.Taken) {}, func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, headDeps, []string{"calc:TestSub"}, false},
-		{"a failed unit runs again", func(c *covermap.Cache) { c.Map.Units[0].Failed = true }, func(*covermap.Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
-		{"no units in the map", func(c *covermap.Cache) { c.Map.Units = nil }, func(*covermap.Tree) {}, headDeps, nil, false},
-		{"the map is rebuilt", func(c *covermap.Cache) { delete(c.Map.Packages, "calc") }, func(n *covermap.Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
-		{"fallback: its importers whole and the other units that ran them", func(*covermap.Cache) {}, skeleton, headDeps,
+		{"a failed unit runs again", func(c *covermap.Taken) { c.Map.Units[0].Failed = true }, func(*covermap.Tree) {}, headDeps, []string{"calc:TestAdd"}, false},
+		{"no units in the map", func(c *covermap.Taken) { c.Map.Units = nil }, func(*covermap.Tree) {}, headDeps, nil, false},
+		{"the map is rebuilt", func(c *covermap.Taken) { delete(c.Map.Packages, "calc") }, func(n *covermap.Tree) { n.Files["README"] = "r2" }, headDeps, nil, false},
+		{"fallback: its importers whole and the other units that ran them", func(*covermap.Taken) {}, skeleton, headDeps,
 			[]string{"calc:TestAdd", "calc:TestSub", "calc/app:", "calc:TestRunsApp"}, true},
-		{"imports changed, same links", func(*covermap.Cache) {}, imports, headDeps, []string{}, true},
-		{"imports changed, same links in another order", func(*covermap.Cache) {}, imports,
+		{"imports changed, same links", func(*covermap.Taken) {}, imports, headDeps, []string{}, true},
+		{"imports changed, same links in another order", func(*covermap.Taken) {}, imports,
 			map[string][]string{"calc": nil, "calc/app": {"calc/sub", "calc", "calc"}, "calc/sub": nil}, []string{}, true},
-		{"relinked: its tests whole and the other units that ran it", func(*covermap.Cache) {}, imports,
+		{"relinked: its tests whole and the other units that ran it", func(*covermap.Taken) {}, imports,
 			map[string][]string{"calc": nil, "calc/app": {"calc"}, "calc/sub": nil}, []string{"calc/app:", "calc:TestRunsApp"}, true},
-		{"the dependency tree cannot be listed", func(*covermap.Cache) {}, imports, nil, nil, true},
+		{"the dependency tree cannot be listed", func(*covermap.Taken) {}, imports, nil, nil, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := base()
@@ -713,7 +713,7 @@ func TestStaleRanWithin(t *testing.T) {
 
 // Fallback names its packages in order, however many there are.
 func TestFallbackInOrder(t *testing.T) {
-	old := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}, Map: lang.CoverageMap{Packages: map[string]string{}}}
+	old := covermap.Taken{Tree: covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}, Map: lang.CoverageMap{Packages: map[string]string{}}}
 	now := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}}
 	var want []string
 	for i := range 20 {
