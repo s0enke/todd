@@ -24,7 +24,7 @@ func TestUncommittedStartCleanPanicUnseen(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalogue, _, err := corpus.Catalogue(dir)
+	sc, err := corpus.Read(dir, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestUncommittedStartCleanPanicUnseen(t *testing.T) {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
 
-	for i, step := range catalogue[id].Steps {
+	for i, step := range sc.Steps {
 		ch := fx.Steps[i]
 		content, err := corpus.Apply(root, ch)
 		if err != nil {

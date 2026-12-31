@@ -16,8 +16,7 @@ import (
 // in another file turns them green.
 func TestCorpusWithoutRepository(t *testing.T) {
 	const id = "over-implemented/logic-in-another-file"
-	catalogue, _ := readCatalogue(t)
-	sc := catalogue[id]
+	sc := readScenario(t, id)
 	var fx corpus.Fixture
 	readYAML(t, corpus.FixturePath(corpusDir, "toy", id), &fx)
 	files, err := corpus.Files(corpusDir, "toy", fx)
