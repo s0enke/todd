@@ -180,7 +180,7 @@ func passOnePaths(t *testing.T, metrics string) string {
 // only checks them, and those that compile go on to pass two. The same
 // question again takes the stored report. It is so with the detection map too.
 func TestPassOneChecksTheMutantsOfAPackageWithoutTests(t *testing.T) {
-	for name, by := range map[string]passOneForm{"PassOneBy": PassOneBy, "PassOneMappedBy": PassOneMappedBy} {
+	for name, by := range map[string]passOneForm{"PassOneBy": formPassOneBy, "PassOneMappedBy": formPassOneMappedBy} {
 		t.Run(name, func(t *testing.T) {
 			root := checkingRoot(t)
 			var runs []lang.PassOneRun
@@ -223,7 +223,7 @@ func TestPassOneRunsAPackageWithoutTestsItCannotCheck(t *testing.T) {
 			cfg := checkingConfig(t, c.l, root)
 			cfg.PassOne = !c.off
 
-			left, problem := checkingPassOne(PassOneBy, c.l, cfg, root)
+			left, problem := checkingPassOne(formPassOneBy, c.l, cfg, root)
 
 			lines, paths := lineNumbers(left), passOnePaths(t, cfg.Metrics)
 			slices.Sort(lines)
@@ -254,7 +254,7 @@ func TestPassOneCheckThatFailsIsAProblem(t *testing.T) {
 			l := checking{list: c.list, check: c.check, runs: &runs}
 			cfg := checkingConfig(t, l, root)
 
-			left, problem := checkingPassOne(PassOneBy, l, cfg, root)
+			left, problem := checkingPassOne(formPassOneBy, l, cfg, root)
 
 			paths := passOnePaths(t, cfg.Metrics)
 			if !strings.Contains(problem, c.want) || len(left) != 0 || len(runs) != c.runs || paths != "listing" {
