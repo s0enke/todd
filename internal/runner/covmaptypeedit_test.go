@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // typedEdit is typed whose conversion command fails, which is no answer,
@@ -34,7 +35,7 @@ func TestCoverageMapConversionsOfTheEdit(t *testing.T) {
 		_, _, _ = CoverageMap(git.Adapter{}, typedEdit{}, c, root, files)
 	}
 
-	got := records(t, c.Metrics)
+	got := toytest.Records(t, c.Metrics)
 	if !slices.ContainsFunc(got, func(r map[string]any) bool { return r["by_conv"] == float64(1) }) {
 		t.Errorf("metrics %v; want a coverage map line with by_conv 1", got)
 	}

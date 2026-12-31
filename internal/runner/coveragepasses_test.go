@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -22,7 +23,7 @@ func TestPassesStoredKeepsNoneOfAnotherRoot(t *testing.T) {
 	root, other := fixture.Committed(t, map[string]string{"calc.toy": "a\n"}), fixture.Committed(t, map[string]string{"calc.toy": "b\n"})
 	c := LoadConfig()
 	c.Cache = t.TempDir()
-	c.Outcomes = &OutcomeCache{Lang: lookedUp{}, Root: root}
+	c.Outcomes = &OutcomeCache{Lang: toytest.LookedUp{}, Root: root}
 	takenAfter := func(ranOn string) map[lang.UnitID]bool {
 		PassesStored{onePass{}, git.Adapter{}, c}.Units(ranOn, nil, nil)
 		known, _ := CacheOf(git.Adapter{}, c).Take(testrun.UnitsQ{Root: root, Units: []lang.Unit{{Package: ".", Test: "test_add"}}})

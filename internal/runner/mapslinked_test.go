@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -97,7 +98,7 @@ func TestLinkedOfAListKilledAtTheTimeout(t *testing.T) {
 	t.Parallel()
 	c := LoadConfig()
 	c.TestTimeout = time.Second
-	c.After = fireNow // the limit fires at once (#1081)
+	c.After = toytest.FireNow // the limit fires at once (#1081)
 
 	if links, ok := linked(linking{list: []string{"sleep", "60"}, links: []string{"."}}, c, t.TempDir()); links != nil || ok {
 		t.Errorf("got %v, %v; want no links of a list that failed", links, ok)

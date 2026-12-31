@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // coverageBy is toy whose coverage run is argv.
@@ -35,7 +36,7 @@ func TestPlainMapsCauseIsAFactAboutTheTree(t *testing.T) {
 	}{
 		{name: "a pass", argv: []string{"echo", "pass test_add"}},
 		{name: "no build", argv: []string{"echo", "build-failed calc.toy"}, problem: true, cause: "compile-error"},
-		{name: "killed at its limit", argv: []string{"sleep", "60"}, after: fireNow, problem: true, timedOut: true, cause: "timeout"},
+		{name: "killed at its limit", argv: []string{"sleep", "60"}, after: toytest.FireNow, problem: true, timedOut: true, cause: "timeout"},
 		{name: "a failed command", argv: []string{"false"}, problem: true},
 		{name: "cancelled", argv: []string{"echo", "build-failed calc.toy"}, done: gone, problem: true},
 	} {

@@ -10,13 +10,14 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
 // bindsAndRuns is passesAsked whose command for the bindings is argv, with a
 // file of its own.
 type bindsAndRuns struct {
-	passesAsked
+	toytest.PassesAsked
 	argv []string
 }
 
@@ -25,7 +26,7 @@ func (b bindsAndRuns) BindingsCommand() *lang.Analysis {
 }
 
 func (bindsAndRuns) ParseBindings(stdout []byte) (lang.Bindings, error) {
-	return bound(string(stdout)), nil
+	return toytest.Bound(string(stdout)), nil
 }
 
 // The tree of a map has the bindings of the code that the run read. The file
@@ -34,14 +35,14 @@ func TestMapOfGivesTheTreeItsBindings(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "old\n"})
-	l := bindsAndRuns{passesAsked{log: filepath.Join(t.TempDir(), "log")}, []string{"cat", "calc.toy"}}
+	l := bindsAndRuns{toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, []string{"cat", "calc.toy"}}
 
 	a, tree := MapOf(Kept, git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": "edited\n"}})
 
 	if a.Problem != "" || a.Unbound {
 		t.Errorf("got %+v, want a map", a)
 	}
-	if want := bound("edited\n"); !reflect.DeepEqual(tree.Bindings, want) {
+	if want := toytest.Bound("edited\n"); !reflect.DeepEqual(tree.Bindings, want) {
 		t.Errorf("bindings %v, want %v", tree.Bindings, want)
 	}
 	if _, ok := tree.Files["own.toy"]; ok {
@@ -57,7 +58,7 @@ func TestMapOfATreeWithoutBindingsIsAProblem(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo 1\n}\n"})
 	for name, unseen := range map[string]bool{"seen": false, "unseen": true} {
 		log := filepath.Join(t.TempDir(), "log")
-		l := bindsAndRuns{passesAsked{log: log}, []string{"false"}}
+		l := bindsAndRuns{toytest.PassesAsked{Log: log}, []string{"false"}}
 
 		a, _ := MapOf(Kept, git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Unseen: unseen})
 

@@ -9,12 +9,13 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // copyUnits is askedUnits for the tests of two copies of a project: its own
 // type, so the shared fake stays as it is.
-type copyUnits struct{ askedUnits }
+type copyUnits struct{ toytest.AskedUnits }
 
 // A check takes what a check of another copy of its project stored (#2079),
 // and the coverage maps of the two are built in one environment. The rule of
@@ -36,7 +37,7 @@ func TestACheckTakesWhatAnotherCopyOfItsProjectStored(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			files := map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}
 			first, other := fixture.Committed(t, files), fixture.Committed(t, files)
-			k := copyUnits{askedUnits{asked: filepath.Join(t.TempDir(), "asked")}}
+			k := copyUnits{toytest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}}
 			cache := t.TempDir()
 			config := func(root, project string) Config {
 				c := WithRoot(ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + cache}), root)
@@ -58,7 +59,7 @@ func TestACheckTakesWhatAnotherCopyOfItsProjectStored(t *testing.T) {
 				t.Fatal(problem)
 			}
 
-			if asked := askedLines(t, k.asked); !slices.Equal(asked, tc.asked) {
+			if asked := toytest.AskedLines(t, k.Asked); !slices.Equal(asked, tc.asked) {
 				t.Errorf("asked %q, want %q", asked, tc.asked)
 			}
 		})

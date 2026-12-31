@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // A coverage run that takes a stored pass logs one hit line (#698), that of
@@ -30,7 +31,7 @@ func TestCoverageRunLogsOneHitLine(t *testing.T) {
 
 	_, _, _, problem := coverageRun(git.Adapter{}, l, c, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}}, false)
 
-	lines := slices.DeleteFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["store"] != "tests" })
+	lines := slices.DeleteFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["store"] != "tests" })
 	if problem != "" || len(lines) != 1 || lines[0]["msg"] != "store hit" {
 		t.Errorf("store lines %v, problem %q; want one hit", lines, problem)
 	}

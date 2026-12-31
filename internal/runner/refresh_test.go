@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -157,7 +158,7 @@ func builtFrom(m lang.CoverageMap) string {
 // picked, kept and proven, "" without such a line.
 func refreshRow(t *testing.T, conf Config) string {
 	row := ""
-	for _, r := range records(t, conf.Metrics) {
+	for _, r := range toytest.Records(t, conf.Metrics) {
 		if r["msg"] == "map refresh" {
 			row += fmt.Sprintf("%v %v %v %v", r["gate"], r["picked"], r["kept"], r["proven"])
 		}

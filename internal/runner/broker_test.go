@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
@@ -20,9 +21,9 @@ func TestWiredBrokerGivesTheRealChainOverItsStore(t *testing.T) {
 	kept := &testruntest.KeptMaps{}
 	var broker MapsBroker = WiredBroker{Kept: kept}
 
-	a := broker.For(git.Adapter{}, passesAsked{log: filepath.Join(t.TempDir(), "log")}, LoadConfig()).Map(testrun.MapQ{Root: root})
+	a := broker.For(git.Adapter{}, toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, LoadConfig()).Map(testrun.MapQ{Root: root})
 
-	if a.Problem != "" || !slices.Equal(namesOf(a.Map.Units), []string{"test_all"}) {
+	if a.Problem != "" || !slices.Equal(toytest.NamesOf(a.Map.Units), []string{"test_all"}) {
 		t.Errorf("got %+v, want the map of test_all", a)
 	}
 	if _, ok := kept.Latest(root); !ok {

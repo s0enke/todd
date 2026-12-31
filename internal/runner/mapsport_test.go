@@ -12,40 +12,15 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
-
-// passesAsked is toy whose coverage run reports a pass of each unit it is
-// asked for, test_all if asked for every unit, and notes in log the dir it
-// ran in and what calc.toy holds there.
-type passesAsked struct {
-	toy.Toy
-	log string
-}
-
-func (e passesAsked) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
-	argv := []string{"sh", "-c", `{ pwd; cat calc.toy; } >> "$0"; for t; do echo "pass $t"; done`, e.log}
-	if only == nil {
-		return &lang.Analysis{Argv: append(argv, "test_all")}
-	}
-	for _, u := range only {
-		argv = append(argv, u.Test)
-	}
-	return &lang.Analysis{Argv: argv}
-}
-
-func namesOf(units []lang.Unit) (names []string) {
-	for _, u := range units {
-		names = append(names, u.Test)
-	}
-	return names
-}
 
 // The plain run keeps nothing: asked twice, it runs twice, and its map holds
 // the units it ran.
 func TestPlainMapsRunsWhatItIsAsked(t *testing.T) {
 	t.Parallel()
-	p := PlainMaps{L: passesAsked{log: filepath.Join(t.TempDir(), "log")}, C: LoadConfig(), Dir: t.TempDir()}
+	p := PlainMaps{L: toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, C: LoadConfig(), Dir: t.TempDir()}
 	for _, tc := range []struct {
 		name string
 		only []lang.Unit
@@ -57,7 +32,7 @@ func TestPlainMapsRunsWhatItIsAsked(t *testing.T) {
 	} {
 		a := p.Units("", nil, tc.only)
 
-		if a.Problem != "" || a.TimedOut || !slices.Equal(namesOf(a.Ran), tc.want) || !slices.Equal(namesOf(a.Map.Units), tc.want) {
+		if a.Problem != "" || a.TimedOut || !slices.Equal(toytest.NamesOf(a.Ran), tc.want) || !slices.Equal(toytest.NamesOf(a.Map.Units), tc.want) {
 			t.Errorf("%s: got %+v, want %v run and in the map", tc.name, a, tc.want)
 		}
 	}
@@ -87,9 +62,9 @@ func TestPlainMapsKilledAtTimeoutIsAProblem(t *testing.T) {
 	t.Parallel()
 	c := LoadConfig()
 	c.TestTimeout = time.Second
-	c.After = fireNow // the limit fires at once (#1081)
+	c.After = toytest.FireNow // the limit fires at once (#1081)
 
-	a := PlainMaps{L: emptyOnTimeout{}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
+	a := PlainMaps{L: toytest.EmptyOnTimeout{}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 
 	if !a.TimedOut || a.Problem == "" {
 		t.Errorf("got %+v, want a timeout and a problem", a)
@@ -106,12 +81,12 @@ func TestMapsRunsInItsOwnCopy(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_all() {\n\t:\n}\n",
 	})
 	log := filepath.Join(t.TempDir(), "log")
-	m := Maps(Kept, git.Adapter{}, passesAsked{log: log}, LoadConfig())
+	m := Maps(Kept, git.Adapter{}, toytest.PassesAsked{Log: log}, LoadConfig())
 	q := testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": "edited\n"}}
 
 	first, again := m.Map(q), m.Map(q)
 
-	if first.Problem != "" || !slices.Equal(namesOf(first.Ran), []string{"test_all"}) || again.Problem != "" || again.Ran != nil || !slices.Equal(namesOf(again.Map.Units), []string{"test_all"}) {
+	if first.Problem != "" || !slices.Equal(toytest.NamesOf(first.Ran), []string{"test_all"}) || again.Problem != "" || again.Ran != nil || !slices.Equal(toytest.NamesOf(again.Map.Units), []string{"test_all"}) {
 		t.Errorf("got %+v, then %+v; want test_all run once and in both maps", first, again)
 	}
 	b, _ := os.ReadFile(log)
@@ -129,7 +104,7 @@ func TestMapsOfNoTreeIsAProblem(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	none := filepath.Join(t.TempDir(), "none")
-	l, c := passesAsked{log: filepath.Join(t.TempDir(), "log")}, LoadConfig()
+	l, c := toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, LoadConfig()
 
 	if a := Maps(Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: none}); !strings.Contains(a.Problem, "could not copy the project") {
 		t.Errorf("no tree: got %+v, want the copy's problem", a)
@@ -145,7 +120,7 @@ func TestMapInGivesTheScannedTree(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo 1\n}\n"})
-	l, c := passesAsked{log: filepath.Join(t.TempDir(), "log")}, LoadConfig()
+	l, c := toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, LoadConfig()
 	c.Env, c.ExecPrefix = []string{"A=1"}, "env B=1" // so that the environment is not empty
 
 	_, now := mapIn(Kept, git.Adapter{}, l, c, root, testrun.MapQ{Root: root})
@@ -169,17 +144,17 @@ func TestPassesStoredKeepsOnlyPasses(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo 1\n}\n"})
 	c := LoadConfig()
 	c.Cache = t.TempDir()
-	c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root}
+	c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root}
 
 	files := map[string]string{"calc.toy": "edited\n"}
 
 	a := PassesStored{ranBoth{}, git.Adapter{}, c}.Units(root, files, nil)
 
-	c.Outcomes = &OutcomeCache{Lang: askedUnits{}, Root: root} // the next check
+	c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
 	stored := CacheOf(git.Adapter{}, c)
 	known, rest := stored.Take(testrun.UnitsQ{Root: root, Files: files, Units: a.Ran})
-	if !known[lang.UnitID{".", "test_add"}] || !slices.Equal(namesOf(rest), []string{"test_sub"}) {
-		t.Errorf("stored %v, not stored %v; want the pass stored and test_sub not", known, namesOf(rest))
+	if !known[lang.UnitID{".", "test_add"}] || !slices.Equal(toytest.NamesOf(rest), []string{"test_sub"}) {
+		t.Errorf("stored %v, not stored %v; want the pass stored and test_sub not", known, toytest.NamesOf(rest))
 	}
 	if known, _ := stored.Take(testrun.UnitsQ{Root: root, Units: a.Ran}); len(known) != 0 {
 		t.Errorf("stored %v for the tree without the files set, want nothing", known)

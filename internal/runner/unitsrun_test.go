@@ -9,12 +9,13 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
 // asksFirst is askedUnits with a run that stops at the first passing
 // package (lang.FirstPass): it asks for first_<package> after its units.
-type asksFirst struct{ askedUnits }
+type asksFirst struct{ toytest.AskedUnits }
 
 func (k asksFirst) FirstPassCommand(limit func([]lang.Unit) time.Duration, units, first []lang.Unit) []string {
 	argv := k.UnitsCommand(limit, units)
@@ -42,7 +43,7 @@ func TestUnitsRunRunsTheFirstPassUnitsOfItsQuestion(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-			k := asksFirst{askedUnits{asked: filepath.Join(t.TempDir(), "asked")}}
+			k := asksFirst{toytest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}}
 			c := LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
@@ -52,7 +53,7 @@ func TestUnitsRunRunsTheFirstPassUnitsOfItsQuestion(t *testing.T) {
 
 			a := UnitsRun(git.Adapter{}, k, c, testrun.UnitsQ{Root: root, Units: ab, First: tc.first})
 
-			if asked := askedLines(t, k.asked); a.Problem != "" || a.Result != lang.Green || !slices.Equal(asked, tc.asked) {
+			if asked := toytest.AskedLines(t, k.Asked); a.Problem != "" || a.Result != lang.Green || !slices.Equal(asked, tc.asked) {
 				t.Errorf("asked %q, answer %+v; want a green run that asked %q", asked, a, tc.asked)
 			}
 		})
@@ -65,11 +66,11 @@ func TestUnitsRunRunsTheFirstPassUnitsOfItsQuestion(t *testing.T) {
 // which asks for no unit.
 func TestUnitsRunOfNoUnitsRunsTheFirstPassUnitsAlone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-	k := asksFirst{askedUnits{asked: filepath.Join(t.TempDir(), "asked")}}
+	k := asksFirst{toytest.AskedUnits{Asked: filepath.Join(t.TempDir(), "asked")}}
 
 	a := UnitsRun(git.Adapter{}, k, LoadConfig(), testrun.UnitsQ{Root: root, Units: []lang.Unit{}, First: []lang.Unit{{Package: "q"}}})
 
-	if asked := askedLines(t, k.asked); a.Problem != "" || !slices.Equal(asked, []string{"first_q"}) {
+	if asked := toytest.AskedLines(t, k.Asked); a.Problem != "" || !slices.Equal(asked, []string{"first_q"}) {
 		t.Errorf("asked %q, problem %q; want first_q asked", asked, a.Problem)
 	}
 }

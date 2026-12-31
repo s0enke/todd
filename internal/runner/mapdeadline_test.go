@@ -3,6 +3,8 @@ package runner
 import (
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // A coverage run that ends in time has no problem, also if the check's
@@ -32,7 +34,7 @@ func TestPlainMapsCauseOfARunStoppedAtTheDeadline(t *testing.T) {
 		{"a deadline before its own limit", time.Now().Add(time.Minute), ""},
 	} {
 		c := LoadConfig()
-		c.TestTimeout, c.Until, c.After = 10*time.Minute, tc.until, fireNow
+		c.TestTimeout, c.Until, c.After = 10*time.Minute, tc.until, toytest.FireNow
 
 		a := PlainMaps{L: coverageBy{argv: []string{"sleep", "60"}}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 

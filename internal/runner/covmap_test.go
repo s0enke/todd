@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // The cached map stands while nothing it maps changed (#145): the one tool
@@ -42,7 +43,7 @@ func TestCoverageMapCache(t *testing.T) {
 
 			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, tc.files)
 
-			got := records(t, c.Metrics)
+			got := toytest.Records(t, c.Metrics)
 			listed := len(got) > 0 && fmt.Sprintf("%q", got[0]["argv"]) == fmt.Sprintf("%q", l.DepsCommand())
 			if !listed || len(got) > 1 != tc.runs {
 				t.Errorf("log %v; want the package listing first, and more after it: %v", got, tc.runs)

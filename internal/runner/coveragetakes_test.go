@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // storedEcho is echoUnits with a fingerprint, which lets a check store its
@@ -55,7 +56,7 @@ func TestCoverageRunTakesStoredResults(t *testing.T) {
 
 			m, ran, _, problem := coverageRun(git.Adapter{}, l, c, root, nil, []lang.Unit{{Package: ".", Test: "test_sub"}}, false)
 
-			hit := slices.ContainsFunc(records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
+			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
 			if problem != "" || len(asked) != tc.asked || hit != tc.hit || len(m.Units) != 2 || len(ran) != 1 || ran[0].Test != "test_sub" || ran[0].Failed {
 				t.Errorf("asked %q, store hit %v, map %v, ran %v, problem %q; want %d runs, a hit %v, test_sub passed", asked, hit, m.Units, ran, problem, tc.asked, tc.hit)
 			}

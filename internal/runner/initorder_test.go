@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -13,7 +14,7 @@ import (
 func TestInitOrderOfABuildThatGivesNone(t *testing.T) {
 	t.Parallel()
 	killed := ConfigFrom(nil)
-	killed.After = fireNow // the limit fires at once (#1081)
+	killed.After = toytest.FireNow // the limit fires at once (#1081)
 	l := ordering{script: "echo dep; sleep 60"}
 	l.log = filepath.Join(t.TempDir(), "log")
 
@@ -47,7 +48,7 @@ func TestImportEdgesOfAListThatExitsOne(t *testing.T) {
 func TestImportEdgesOfAListKilledAtTheTimeout(t *testing.T) {
 	t.Parallel()
 	c := ConfigFrom(nil)
-	c.After = fireNow
+	c.After = toytest.FireNow
 	l := hashing{linking: linking{list: []string{"sleep", "60"}}, hash: "1"}
 
 	if edges, ok := importEdges(l, l, c, t.TempDir()); edges != nil || ok {

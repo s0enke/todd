@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
@@ -26,11 +27,7 @@ func (binds) ParseBindings(stdout []byte) (lang.Bindings, error) {
 	if string(stdout) == "null\n" {
 		return nil, errors.New("no bindings")
 	}
-	return bound(string(stdout)), nil
-}
-
-func bound(path string) lang.Bindings {
-	return lang.Bindings{"calc.toy": {"add": {{Name: "x.F", Path: path}}}}
+	return toytest.Bound(string(stdout)), nil
 }
 
 // Bindings asks the adapter in a copy of root with files set. The directory
@@ -45,7 +42,7 @@ func TestBindingsOfATreeWithAnEdit(t *testing.T) {
 
 	got, err := Bindings(cached.Files{}, git.Adapter{}, l, ConfigFrom(nil), root, map[string]string{"calc.toy": "edited\n"})
 
-	if want := bound("edited\nown\n"); err != nil || !reflect.DeepEqual(got, want) {
+	if want := toytest.Bound("edited\nown\n"); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
 	holds(t, filepath.Join(root, "calc.toy"), "old\n")
@@ -65,7 +62,7 @@ func TestBindingsOfAnAdapterWithoutThem(t *testing.T) {
 func TestBindingsWithoutAnAnswer(t *testing.T) {
 	t.Parallel()
 	limit := ConfigFrom(nil)
-	limit.After = fireNow // the limit fires at once
+	limit.After = toytest.FireNow // the limit fires at once
 	for _, tc := range []struct {
 		name string
 		c    Config

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // A coverage run of no unit that is killed at its own limit ran no test, so
@@ -28,7 +29,7 @@ func TestPlainMapsOfNoUnitKilledAtItsLimit(t *testing.T) {
 				return at
 			}
 
-			a := PlainMaps{unitsBy{script: "sleep 60"}, conf, t.TempDir()}.Units("", nil, c.only)
+			a := PlainMaps{toytest.UnitsBy{Script: "sleep 60"}, conf, t.TempDir()}.Units("", nil, c.only)
 
 			if !a.TimedOut || a.Problem == "" || a.Cause != c.cause {
 				t.Errorf("got %+v, want a problem of a run that timed out, cause %q", a, c.cause)

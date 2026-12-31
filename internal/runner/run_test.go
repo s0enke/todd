@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -190,7 +191,7 @@ func TestRunTestsKilledAtTimeoutIsTimeout(t *testing.T) {
 	t.Parallel()
 	c := LoadConfig()
 	c.TestTimeout = time.Second
-	c.After = fireNow // the limit fires at once (#1081)
+	c.After = toytest.FireNow // the limit fires at once (#1081)
 
 	r, cause, _, err := RunTests(sleeps{}, c, t.TempDir(), []lang.Unit{{Package: "p", Test: "TestP"}})
 

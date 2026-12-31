@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -46,26 +47,26 @@ func TestResultsTakesAStoredResultWithoutAShadowCopy(t *testing.T) {
 	root, other := fixture.Committed(t, files), fixture.Committed(t, files)
 	c := LoadConfig()
 	c.Cache = t.TempDir()
-	c.Outcomes = &OutcomeCache{Lang: lookedUp{}, Root: root}
+	c.Outcomes = &OutcomeCache{Lang: toytest.LookedUp{}, Root: root}
 	q := testrun.UnitsQ{Root: root, Units: []lang.Unit{{Package: ".", Test: "test_add"}}}
 	want := testrun.UnitsA{Result: lang.Green, Results: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	if got := Results(git.Adapter{}, lookedUp{}, c).Units(q); !reflect.DeepEqual(got, want) {
+	if got := Results(git.Adapter{}, toytest.LookedUp{}, c).Units(q); !reflect.DeepEqual(got, want) {
 		t.Fatalf("the run's answer %+v, want %+v", got, want)
 	}
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing")) // no shadow copy from here on
-	if got := Results(git.Adapter{}, lookedUp{}, c).Units(q); !reflect.DeepEqual(got, want) {
+	if got := Results(git.Adapter{}, toytest.LookedUp{}, c).Units(q); !reflect.DeepEqual(got, want) {
 		t.Errorf("the stored answer %+v, want %+v", got, want)
 	}
 
 	const noCopy = "todd could not copy the project"
 	confirm := c
 	confirm.Confirm = true
-	if got := Results(git.Adapter{}, lookedUp{}, confirm).Units(q); !strings.HasPrefix(got.Problem, noCopy) {
+	if got := Results(git.Adapter{}, toytest.LookedUp{}, confirm).Units(q); !strings.HasPrefix(got.Problem, noCopy) {
 		t.Errorf("a confirmation run's answer %+v, want a run, which finds no place for its copy", got)
 	}
 	q.Root = other
-	if got := Results(git.Adapter{}, lookedUp{}, c).Units(q); !strings.HasPrefix(got.Problem, noCopy) {
+	if got := Results(git.Adapter{}, toytest.LookedUp{}, c).Units(q); !strings.HasPrefix(got.Problem, noCopy) {
 		t.Errorf("another root's answer %+v, want a run, which finds no place for its copy", got)
 	}
 }
@@ -92,11 +93,11 @@ func seenRun(t *testing.T, dir, content string) (ranIn string, times []map[strin
 	if a.Problem != "" || a.Result != lang.Green {
 		t.Fatalf("answer %+v, want a green run", a)
 	}
-	ran := askedLines(t, l.log)
+	ran := toytest.AskedLines(t, l.log)
 	if len(ran) != 3 || ran[1] != content || ran[2] != "a first" {
 		t.Fatalf("ran %q; want one run of a and first with %q", ran, content)
 	}
-	for _, rec := range records(t, c.Metrics) {
+	for _, rec := range toytest.Records(t, c.Metrics) {
 		if rec["msg"] == "package time" {
 			times = append(times, rec)
 		}

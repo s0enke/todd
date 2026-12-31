@@ -3,6 +3,8 @@ package runner
 import (
 	"path/filepath"
 	"testing"
+
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // Each line of a judging that took a route carries its name, so the runs of
@@ -21,7 +23,7 @@ func TestLogLineCarriesTheRoute(t *testing.T) {
 
 			Exec{Log: log, Route: c.route}.LogLine("pass 1 run")
 
-			if recs := records(t, log); len(recs) != 1 || recs[0]["route"] != c.want {
+			if recs := toytest.Records(t, log); len(recs) != 1 || recs[0]["route"] != c.want {
 				t.Errorf("log %v, want one line with route %v", recs, c.want)
 			}
 		})

@@ -3,21 +3,10 @@ package runner
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
-
-// unitsBy is toy whose units command is the shell script it holds.
-type unitsBy struct {
-	toy.Toy
-	script string
-}
-
-func (u unitsBy) Units(time.Duration, []lang.Unit) *lang.Analysis {
-	return &lang.Analysis{Argv: []string{"sh", "-c", u.script}}
-}
 
 // A coverage run that fails and says no reason that the adapter knows did not
 // take place, also if it printed something: an exec prefix may print its
@@ -34,7 +23,7 @@ func TestCoverageUnitsOfAFailedCommand(t *testing.T) {
 		"succeeds":         {"echo pass test_a", nil, false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, _, err, _, perr := CoverageUnits(unitsBy{script: c.script}, ConfigFrom(nil), []lang.Unit{}, t.TempDir())
+			_, _, err, _, perr := CoverageUnits(toytest.UnitsBy{Script: c.script}, ConfigFrom(nil), []lang.Unit{}, t.TempDir())
 
 			if err != c.err || errors.Is(perr, lang.ErrNoBuild) != c.noBuild {
 				t.Errorf("run error %v, parse error %v; want %v, does not build %v", err, perr, c.err, c.noBuild)

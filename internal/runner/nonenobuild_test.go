@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // A coverage run of no unit that ends by itself tells whether the tree
@@ -11,7 +12,7 @@ import (
 func TestPlainMapsOfNoUnitThatDoesNotBuild(t *testing.T) {
 	t.Parallel()
 
-	a := PlainMaps{unitsBy{script: "echo build-failed a.toy"}, ConfigFrom(nil), t.TempDir()}.Units("", nil, []lang.Unit{})
+	a := PlainMaps{toytest.UnitsBy{Script: "echo build-failed a.toy"}, ConfigFrom(nil), t.TempDir()}.Units("", nil, []lang.Unit{})
 
 	if a.TimedOut || a.Problem == "" || a.Cause != "compile-error" {
 		t.Errorf("got %+v, want a problem with the cause compile-error", a)
