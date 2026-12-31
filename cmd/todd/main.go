@@ -31,7 +31,7 @@ func main() {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v = profiled(check.Check)(vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			v = profiled(wiredCheck)(vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
@@ -65,11 +65,16 @@ func main() {
 		exit(2)
 	}
 
-	hookPre(profiled(check.Check), vcsPort())
+	hookPre(profiled(wiredCheck), vcsPort())
 }
 
-// checker is check.Check's signature: may file get content?
+// checker answers the question of an edit: may file get content?
 type checker func(vcs.VCS, lang.Language, runner.Config, string, string, string) judge.Verdict
+
+// wiredCheck is check.Check as a checker, on the kept maps of the Configurator.
+func wiredCheck(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	return check.Check(vcs, l, c, root, file, content)
+}
 
 func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 	var in struct {

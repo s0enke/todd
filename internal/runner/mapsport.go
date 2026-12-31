@@ -21,16 +21,17 @@ var Kept testrun.KeptMaps = cached.Files{}
 // Maps is the test run port's coverage map as todd wires it (#1597): the
 // caching adapter over the one that stores each run's passes over the plain
 // run, each question in its own shadow copy.
-func Maps(vcs vcs.VCS, l lang.Language, c Config) testrun.Maps { return wiredMaps{vcs, l, c} }
+func Maps(vcs vcs.VCS, l lang.Language, c Config) testrun.Maps { return wiredMaps{Kept, vcs, l, c} }
 
 type wiredMaps struct {
-	vcs vcs.VCS
-	l   lang.Language
-	c   Config
+	kept testrun.KeptMaps
+	vcs  vcs.VCS
+	l    lang.Language
+	c    Config
 }
 
 func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
-	a, _ := MapOf(Kept, w.vcs, w.l, w.c, q)
+	a, _ := MapOf(w.kept, w.vcs, w.l, w.c, q)
 	return a
 }
 
