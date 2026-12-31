@@ -6,7 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// UnseenMaps is plainMaps for a tree that todd has not run: the adapter's
+// UnseenMaps is Maps for a tree that todd has not run: the adapter's
 // command for such a tree also tells of a package that no asked unit needs
 // and that does not build (#2059).
 type UnseenMaps struct {
