@@ -11,6 +11,7 @@ linters:
   enable:
     - depguard
     - dupl
+    - forbidigo
     - gocognit
     - gocritic # only ruleguard: todd's own rules, see settings
     - gocyclo
@@ -180,6 +181,18 @@ linters:
       - {linters: [depguard], path: ^internal/result/proven\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/result/result\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/start/start\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      # The rule of forbidigo is for the core only (#1721): the same packages are
+      # exempt as in the depguard rule core-files, and test files too.
+      - {linters: [forbidigo], path-except: ^internal/}
+      - {linters: [forbidigo], path: '^internal/(lang/[^/]+|testrun/(cached|plain|testruntest)|vcs/[^/]+|git|runner|runwire|cachedir|fixture|corpus)/'}
+      - {linters: [forbidigo], path: _test\.go$}
+      # The debt list of that rule: the tree walks that the core had when the rule
+      # came, each by its source line. It may only shrink: a walk leaves it when the
+      # core asks a port; never add one.
+      - {linters: [forbidigo], path: ^internal/base/since\.go$, source: 'filepath\.WalkDir\(root, '}
+      - {linters: [forbidigo], path: ^internal/check/treeview\.go$, source: 'filepath\.WalkDir\(dir, '}
+      - {linters: [forbidigo], path: ^internal/check/treeviewcopy\.go$, source: 'filepath\.WalkDir\(filepath\.Join\(v\.dir, p\), '}
+      - {linters: [forbidigo], path: ^internal/outcomes/outcomes\.go$, source: 'filepath\.WalkDir\(root, '}
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only
@@ -315,6 +328,16 @@ linters:
           deny:
             - pkg: os/exec
               desc: only an adapter, the runner or test support starts a process
+    # The core calls no function of path/filepath that reads the disk (#1721, #1060,
+    # Q178). Its pure functions (Join, Base, Rel) stay. The linter asks the type
+    # checker, so an import alias changes nothing. The packages that are not the
+    # core, and the debt list, are in the exclusions above.
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^filepath\.(Walk|WalkDir|Glob|EvalSymlinks|Abs)$
+          pkg: ^path/filepath$
+          msg: the core reads no disk; ask a port
     gocritic:
       disable-all: true
       enabled-checks:

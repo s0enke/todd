@@ -69,8 +69,9 @@ why.
 | plumbing | `check`'s wiring, one test per path | in-process `check.Check` on toy | `plumbing_test.go` | [Q70](docs/decisions.md) |
 | scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | root `corpus_test.go` | [Q100](docs/decisions.md), [Q127](docs/decisions.md) |
 | property | stored state against a from-scratch run, in random sequences of the catalogue's `calc` steps, checked and outside | in-process `check.Check` on toy, fixed seeds; `TODD_PROPERTY_SEEDS=<n>` plays the seeds 1 to n | `property_test.go` | [Q129](docs/decisions.md) |
-| contract | a language adapter's facts per catalogue step, no verdicts (verdicts run on toy) | the adapter's real tools (toy's, Go's, PHP's), per step; of todd it imports only `internal/lang`, the packages under it and `internal/fixture` (lint) | `internal/lang/langtest`, called from each adapter's contract tests | [Q100](docs/decisions.md), [Q118](docs/decisions.md), [Q128](docs/decisions.md) |
-| unit | one package's logic | fakes, no tools; the Bracket's store's (`internal/git`) use real git in a temp repo, since git computes the snapshots (#1468) | the package of the code it pins | [Q70](docs/decisions.md) |
+| contract | the facts of a port, with the same rows for every adapter. For the Language port: the facts of each catalogue step, no verdicts (verdicts run on toy) | each adapter answers the rows with what it really uses: a language adapter with its real tools (those of toy, Go or PHP), the Git adapter with real git, the file store with a temp directory, an adapter in memory with nothing. The contract test of a language adapter imports of todd only `internal/lang`, the packages under it and `internal/fixture` (lint) | the rows: `internal/lang/langtest` (language), `internal/vcs/vcstest` (VCS), `internal/testrun/testruntest` (kept maps); each adapter's own tests call them | [Q100](docs/decisions.md), [Q118](docs/decisions.md), [Q128](docs/decisions.md), [Q138](docs/decisions.md) |
+| integration | one driven adapter with the infrastructure that it uses, or one line of the wiring | real infrastructure: the file store on a temp directory, the Git adapter and the Bracket's store on real git in a temp repo (#1468), the plain adapter with a real run of toy; for a line of the wiring, the real chain | the package of the adapter (`internal/git`, `internal/testrun/cached`, `internal/testrun/plain`) or of the wiring (`internal/runwire`) | [Q178](docs/decisions.md) |
+| unit | one package's logic | nothing real behind it: adapters in memory (`vcstest.Memory`, `testruntest.Maps`, `testruntest.KeptMaps`) and fakes; no tools | the package of the code it pins | [Q70](docs/decisions.md), [Q178](docs/decisions.md) |
 
 Which kind pins which bug:
 
@@ -81,7 +82,10 @@ Which kind pins which bug:
   the row doesn't compare yet gets a field first (Q127).
 - An adapter gives a wrong fact (test result, mutants, reach, the build
   listing): a contract row field, plus a unit test in the adapter (Q128).
-- `check` takes a new path through the integration: one plumbing test, then
+- An adapter or a line of the wiring is wrong with the real infrastructure
+  behind it (a file, git, a process): an integration test in its package. If
+  the port has contract rows, a fact that every adapter must give is a row.
+- `check` takes a new path through the wiring: one plumbing test, then
   unit tests (CLAUDE.md, Unit tests first).
 - The hook or CLI passes or prints the wrong thing (JSON shape, exec prefix,
   exit code): one e2e test per entrypoint and verdict category (Q70).
