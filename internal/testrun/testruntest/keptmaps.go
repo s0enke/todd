@@ -9,7 +9,8 @@ import (
 )
 
 // KeptMaps is the store of kept maps in memory (#1726). Its zero value has no
-// map; it reads no disk, and it never drops an old map.
+// map; it reads no disk, and it never drops an old map, which a store may do
+// (testrun.KeptMaps).
 type KeptMaps struct {
 	maps map[slot][]covermap.Taken // newest first
 }

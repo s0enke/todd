@@ -194,14 +194,26 @@ var KeptRows = []KeptRow{
 		Name: "a change of an answer leaves the kept map",
 		Do: func(k testrun.KeptMaps, root, _ string) error {
 			c := mapOf(now, "a")
-			err := k.Save(root, c)
+			err := errors.Join(k.Save(root, c), k.SaveHead(root, c), k.SaveLastGreen(root, c), k.SaveProven(root, c))
 			c.TestPackages[0] = "changed after the save"
-			if got, ok := k.Latest(root); ok {
-				got.TestPackages[0] = "changed after the answer"
+			got := k.Proven(root)
+			for _, ask := range []func() (covermap.Taken, bool){
+				func() (covermap.Taken, bool) { return k.Latest(root) },
+				func() (covermap.Taken, bool) { return k.Nearest(root, now) },
+				func() (covermap.Taken, bool) { return k.Of(root, now) },
+				func() (covermap.Taken, bool) { return k.Head(root) },
+				func() (covermap.Taken, bool) { return k.LastGreen(root) },
+			} {
+				if a, ok := ask(); ok {
+					got = append(got, a)
+				}
+			}
+			for _, a := range got {
+				a.TestPackages[0] = "changed after the answer"
 			}
 			return err
 		},
 		See:  ofRoot,
-		Want: []string{"a", "a", "a", "none", "none"},
+		Want: []string{"a", "a", "a", "a", "a", "a"},
 	},
 }

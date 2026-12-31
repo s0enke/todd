@@ -73,18 +73,20 @@ func (Files) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
 	return cachedir.Read[covermap.Taken](root, best.File)
 }
 
-func (Files) Proven(root string) []covermap.Taken {
-	return func() (proven []covermap.Taken) {
-		idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
-		for _, e := range idx {
-			if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok {
-				proven = append(proven, c)
-			}
+// Proven leaves out the maps that it cannot read (#1768).
+func (Files) Proven(root string) (proven []covermap.Taken) {
+	idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
+	for _, e := range idx {
+		if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok {
+			proven = append(proven, c)
 		}
-		return proven
-	}()
+	}
+	return proven
 }
 
+// Save keeps the maps of the trees before c up to keptMaps and removes the
+// oldest. Two checks saving at once: the last index wins and may drop the
+// other's map, which only costs a map run.
 func (Files) Save(root string, c covermap.Taken) error { return saveIn(root, index, "map-", c) }
 
 func (Files) Latest(root string) (covermap.Taken, bool) {
@@ -104,6 +106,9 @@ func (Files) Of(root string, now covermap.Tree) (covermap.Taken, bool) {
 	return covermap.Taken{}, false
 }
 
+// SaveProven keeps the proven maps (#1767, Q140) as Save keeps its maps, but
+// apart from them: a kept map may hold results of another tree, so none is
+// ever a proven one.
 func (Files) SaveProven(root string, c covermap.Taken) error {
 	return saveIn(root, "proven-maps.json", "proven-", c)
 }
@@ -116,7 +121,8 @@ func (Files) SaveHead(root string, c covermap.Taken) error {
 	return cachedir.Write(root, "head-map.json", c)
 }
 
-// lastGreen is the map beside the record of the last green.
+// lastGreen is the map beside the record of the last green. It has its own
+// file: it is too big to read on every check that only needs the record.
 const lastGreen = "last-green-map.json"
 
 func (Files) LastGreen(root string) (covermap.Taken, bool) {

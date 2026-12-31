@@ -26,23 +26,18 @@ func savedCalc() covermap.Taken {
 	}
 }
 
-// The cache lives in the user's cache dir, one per project root.
+// Each part of a map comes back from its file as it was saved. The other rules
+// of a save are rows of testruntest.KeptRows.
 func TestSaveLoad(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
-	a, b := t.TempDir(), t.TempDir()
-	if _, ok := (Files{}).Latest(a); ok {
-		t.Fatal("cache before any save")
-	}
-	if err := (Files{}).Save(a, savedCalc()); err != nil {
+	root := t.TempDir()
+	if err := (Files{}).Save(root, savedCalc()); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := (Files{}).Latest(a)
-	if !ok || !reflect.DeepEqual(got, savedCalc()) {
-		t.Errorf("loaded %+v (ok %v), want what was saved", got, ok)
-	}
-	if _, ok := (Files{}).Latest(b); ok {
-		t.Error("another project's root sees the cache")
+
+	if got, _ := (Files{}).Latest(root); !reflect.DeepEqual(got, savedCalc()) {
+		t.Errorf("loaded %+v, want what was saved", got)
 	}
 }
 
