@@ -79,8 +79,9 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	units, _ := unitsAffected(git.Adapter{}, l, config(), root, shadow)
 	var got []string
-	for _, u := range affectedUnits(git.Adapter{}, l, config(), root, shadow) {
+	for _, u := range units {
 		got = append(got, u.Package+" "+u.Test)
 	}
 

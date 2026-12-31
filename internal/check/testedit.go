@@ -51,8 +51,19 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		after.ProdAtLastGreen = base.ProdSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 		last, _ := r.File(vcs, root, file) // not there at the last green: none
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		after.TestsBackToLastGreen = cycle.BackTo(l, last, old, []byte(content)) // the cycle's own tests taken back (#1147)
-		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content))      // the cycle's own tests changed (#1403)
+		if after.Result == lang.Green && cycle.BackTo(l, last, old, []byte(content)) { // the cycle's own tests taken back (#1147); read only on green
+			rebound, err := cycle.ReboundBeside(l, file, last, old, []byte(content), func() (was, is lang.Bindings, err error) {
+				if was, err = runner.Bindings(vcs, l, c, root, nil); err == nil {
+					is, err = runner.Bindings(vcs, l, c, root, map[string]string{file: content})
+				}
+				return was, is, err
+			})
+			if err != nil {
+				return judge.Denied("todd-error", "todd could not read the bindings of the code ("+err.Error()+")") // Q168
+			}
+			after.TestsBackToLastGreen = !rebound
+		}
+		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content)) // the cycle's own tests changed (#1403)
 	}
 	if o := transition(vcs, l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
