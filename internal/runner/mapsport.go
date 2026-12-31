@@ -13,6 +13,11 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
+// Kept is the store of the kept maps as todd wires it (#1726): the file store.
+// It is a package variable until the composition root gives it to each
+// function that asks it (#1727).
+var Kept testrun.KeptMaps = cached.Files{}
+
 // Maps is the test run port's coverage map as todd wires it (#1597): the
 // caching adapter over the one that stores each run's passes over the plain
 // run, each question in its own shadow copy.
@@ -63,7 +68,7 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 	defer func() { built() }()
 	a = cached.Maps{
 		Inner: passesStored{inner, vcs, c},
-		Kept:  cached.Files{},
+		Kept:  Kept,
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
 			return known

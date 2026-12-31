@@ -21,8 +21,8 @@ func BindingsOf(vcs vcs.VCS, l lang.Language, c Config, root, dir string, now co
 	if !ok {
 		return nil, nil
 	}
-	if kept := cached.BindingsOf(root, now); kept != nil {
-		return kept, nil
+	if kept, _ := (cached.Files{}).Of(root, now); kept.Tree.Bindings != nil {
+		return kept.Tree.Bindings, nil
 	}
 	shadow, problem := ShadowWith(vcs, dir, nil, VendorOf(l)...)
 	if problem != "" {
@@ -46,8 +46,8 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 	defer func() { _ = os.RemoveAll(shadow) }()
 	if now, err := staleness.Scan(vcs, shadow, l); err == nil {
 		now.Environment = MapEnvironment(l, c, root)
-		if kept := cached.BindingsOf(root, now); kept != nil {
-			return kept, nil
+		if kept, _ := (cached.Files{}).Of(root, now); kept.Tree.Bindings != nil {
+			return kept.Tree.Bindings, nil
 		}
 	}
 	return load(b, c, shadow)
