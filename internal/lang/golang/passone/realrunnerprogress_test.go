@@ -10,8 +10,8 @@ import (
 
 // realRunner splits the mutants' runs into build and test ms (#1344): a
 // switched run is test time only, an own build is both. It writes each
-// progress line to .todd-passone/progress.jsonl, where todd reads it after
-// the run, whether it ended or was cut off.
+// progress line to stdout as a stream event (#1807), which todd logs while
+// the helper runs, and to no file.
 func TestRealRunnerProgress(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
 		"go.mod":                        "module example.com/calc\n\ngo 1.24\n",
@@ -25,6 +25,13 @@ func TestRealRunnerProgress(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(root)
+	out, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = out
+	t.Cleanup(func() { os.Stdout = stdout; _ = out.Close() })
 	rr := realRunner(root)
 	m := mutant{N: 1, ID: "a", LimitMs: 60000}
 
@@ -35,13 +42,12 @@ func TestRealRunnerProgress(t *testing.T) {
 	rr.progress(map[string]any{"event": "start", "mutants": 1})
 	rr.progress(map[string]any{"event": "progress", "done": 1})
 
-	path := filepath.Join(root, ".todd-passone/progress.jsonl")
-	b, _ := os.ReadFile(path)
+	b, _ := os.ReadFile(out.Name())
 	ownTest := testMs - switchedTest // its test run alone, not its build
-	if switchedBuild != 0 || switchedTest < 50 || v != "killed" || buildMs <= 0 || ownTest < 50 || ownTest >= buildMs+50 || string(b) != `{"event":"start","mutants":1}`+"\n"+`{"done":1,"event":"progress"}`+"\n" {
-		t.Errorf("switched split %d/%d, own build %s with %d/%d, progress %q", switchedBuild, switchedTest, v, buildMs, testMs, b)
+	if switchedBuild != 0 || switchedTest < 50 || v != "killed" || buildMs <= 0 || ownTest < 50 || ownTest >= buildMs+50 || string(b) != `{"progress":{"event":"start","mutants":1}}`+"\n"+`{"progress":{"done":1,"event":"progress"}}`+"\n" {
+		t.Errorf("switched split %d/%d, own build %s with %d/%d, stdout %q", switchedBuild, switchedTest, v, buildMs, testMs, b)
 	}
-	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != 0o644 {
-		t.Errorf("progress file %v (%v), want mode 0644", info, err)
+	if _, err := os.Stat(filepath.Join(root, ".todd-passone/progress.jsonl")); !os.IsNotExist(err) {
+		t.Errorf("progress.jsonl: %v, want no such file", err)
 	}
 }
