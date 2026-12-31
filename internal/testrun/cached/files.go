@@ -155,3 +155,37 @@ func (Files) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
 func (Files) Proven(root string) []covermap.Taken { return Proven(root) }
 
 func (Files) Save(root string, c covermap.Taken) error { return Save(root, c) }
+
+func (Files) Latest(root string) (covermap.Taken, bool) { return Load(root) }
+
+// Of reads no map of another tree (#2234): the index has the files of each.
+func (Files) Of(root string, now covermap.Tree) (covermap.Taken, bool) {
+	for _, e := range entries(root) {
+		if covermap.Differing(e.Files, now.Files) > 0 {
+			continue
+		}
+		if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok && c.Tree.Environment == now.Environment {
+			return c, true
+		}
+	}
+	return covermap.Taken{}, false
+}
+
+func (Files) SaveProven(root string, c covermap.Taken) error { return SaveProven(root, c) }
+
+func (Files) Head(root string) (covermap.Taken, bool) { return LoadHead(root) }
+
+func (Files) SaveHead(root string, c covermap.Taken) error { return SaveHead(root, c) }
+
+// lastGreen is the map beside the record of the last green.
+const lastGreen = "last-green-map.json"
+
+func (Files) LastGreen(root string) (covermap.Taken, bool) {
+	return cachedir.Read[covermap.Taken](root, lastGreen)
+}
+
+func (Files) SaveLastGreen(root string, c covermap.Taken) error {
+	return cachedir.Write(root, lastGreen, c)
+}
+
+func (Files) DropLastGreen(root string) { cachedir.Remove(root, lastGreen) }
