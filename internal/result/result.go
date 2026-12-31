@@ -47,17 +47,19 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 // HeadMap builds the coverage map of root's tree and saves it as the map of
 // HEAD, the tree root holds. A problem comes with an empty map, none saved.
 func HeadMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang.CoverageMap, timedOut bool) {
-	a := runner.Maps(vcs, l, c).Map(testrun.MapQ{Root: root})
+	a, now := runner.MapOf(vcs, l, c, testrun.MapQ{Root: root}) // now: HEAD's tree
 	m = a.Map
 	if a.TimedOut {
 		return m, true
 	}
-	if keptMap, ok := runner.Kept.Latest(root); ok && a.Problem == "" {
+	if a.Problem == "" {
+		kept, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233), if the store let it (#2080)
+		head := covermap.Taken{Tree: now, Map: m, Edges: kept.Edges, Orders: kept.Orders}
 		if shadow, err := runner.ShadowCopy(vcs, root, runner.VendorOf(l)...); err == nil {
-			keptMap.Deps, keptMap.TestPackages = depsListed(l, func() ([]byte, int, bool, error) { return c.List(shadow, l.DepsCommand()) }) // HEAD's, for import changes (Q66)
+			head.Deps, head.TestPackages = depsListed(l, func() ([]byte, int, bool, error) { return c.List(shadow, l.DepsCommand()) }) // HEAD's, for import changes (Q66)
 			_ = os.RemoveAll(shadow)
 		}
-		_ = runner.Kept.SaveHead(root, keptMap) // the clean tree's map is HEAD's (#194)
+		_ = runner.Kept.SaveHead(root, head) // the clean tree's map is HEAD's (#194)
 	}
 	return m, false
 }

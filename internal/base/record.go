@@ -18,8 +18,12 @@ func Load(root string) (Record, bool) {
 }
 
 // Save writes r as the record of the project at root. T0 goes: a record
-// lost later is a first run again (ADR 0011).
+// lost later is a first run again (ADR 0011). If the write fails, the base
+// there stays, T0 too: the map beside it is of its tree (#2080).
 func Save(root string, r Record) error {
+	if err := cachedir.Write(root, recordFile, r); err != nil {
+		return err
+	}
 	cachedir.Remove(root, t0File)
-	return cachedir.Write(root, recordFile, r)
+	return nil
 }

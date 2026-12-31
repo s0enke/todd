@@ -22,18 +22,21 @@ import (
 // beside it the kept coverage map nearest that tree (the gate's run built
 // it; a later run may have mapped the last green's tree, #1579) with the
 // deps of that tree (Q66, #559). The nearest map may be of another tree;
-// Recorded does not check it, as a map not written would leave an older
-// one: a reader that judges a file by the map checks its version
-// (MapAgainst, covermap.Tree.Holds, #1331). Of a tree that is not the one
-// the check read (Same) it writes nothing. It returns v.
+// Recorded does not check it: a reader that judges a file by the map checks
+// its version (MapAgainst, covermap.Tree.Holds, #1331). The map that was
+// beside the record goes first. If the store gives no map (also without its
+// lock, #2080) or cannot save it, none is there, and the next check builds
+// one (EnsureMap). Of a tree that is not the one the check read (Same) it
+// writes nothing. It returns v.
 func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(vcs, l, c, root, file, content, v, true) {
 		return v
 	}
-	r, _ := Load(root) // the record moved just now
+	runner.Kept.DropLastGreen(root) // a reader of the test packages checks no versions (Q104)
+	r, _ := Load(root)              // the record moved just now
 	if m, ok := runner.Kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = runner.Kept.SaveLastGreen(root, m) // not saved: an older map stays, or with none EnsureMap builds one
+		_ = runner.Kept.SaveLastGreen(root, m) // not saved: no map
 	}
 	return v
 }
@@ -99,10 +102,12 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 			files[f] = runner.Removed // new since; a directory, or a link to one, stays as on main (roborev 2086, 2092, 2098)
 		}
 	}
-	if _, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, files); problem != "" {
-		return problem
+	a, now := runner.MapOf(vcs, l, c, testrun.MapQ{Root: root, Files: files}) // now: the last green's tree
+	if a.Problem != "" {
+		return a.Problem
 	}
-	m, _ := runner.Kept.Latest(root) // the run saved it: of the last green's tree
+	kept, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233), if the store let it (#2080)
+	m := covermap.Taken{Tree: now, Map: a.Map, Edges: kept.Edges, Orders: kept.Orders}
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
 	if err := runner.Kept.SaveLastGreen(root, m); err != nil { // the map stays behind (#1197)
 		return "todd could not save the last green's map (" + err.Error() + ")"
@@ -211,8 +216,8 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 
 // moved writes the record of root's tree, with file set to content, if the
 // step of v (judged: its gate judged every production change since the
-// record) moves it, and says whether it tried: also true if the write fails,
-// and the old record is then still there. The record is of the files
+// record) moves it, and says whether it did: false if the write fails, and
+// the old record, or T0, is then still there. The record is of the files
 // that the check with c read (c.Read; nil: those on disk), and it stays
 // unless the check may save that tree (Same, Q157). A record that moves
 // names HEAD's commit and keeps what HEAD does not have (atHead, #1624).
@@ -230,8 +235,7 @@ func moved(vcs vcs.VCS, l Classifier, c runner.Config, root, file, content strin
 	if !Same(vcs, l, c, root) { // asked last: the work above takes time too
 		return false
 	}
-	_ = Save(root, next) // not saved: the next check is a first run
-	return true
+	return Save(root, next) == nil
 }
 
 // nextOf sets file to content in files, those of root's tree (path ->
