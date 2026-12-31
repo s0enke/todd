@@ -149,48 +149,51 @@ func TestCorpusIntegrity(t *testing.T) {
 // verdict, so none is judged; the replay commits as the step does, and
 // later steps are judged against the HEAD it made (#1640). An allowed step
 // with a checkpoint cause is replayed too: the checkpoint denies its tree
-// (#1700).
+// (#1700). The scenario's own subtest reads it, so its cases depend on no
+// other scenario's file (#1527).
 func TestCheckpointCorpus(t *testing.T) {
-	catalogue, _ := readCatalogue(t)
 	l := toy.Toy{}
 	for _, id := range toyScenarios(t) {
-		sc := catalogue[id]
-		for i, step := range sc.Steps {
-			if !step.Replayed() {
-				continue
+		t.Run("toy/"+id, func(t *testing.T) {
+			t.Parallel()
+			sc := readScenario(t, id)
+			for i, step := range sc.Steps {
+				if !step.Replayed() {
+					continue
+				}
+				want := step.Cause
+				if step.Checkpoint != "" {
+					want = step.Checkpoint
+				}
+				t.Run(fmt.Sprintf("step%d", i+1), func(t *testing.T) {
+					t.Parallel()
+					dir, fx := scenarioRepo(t, "toy", id, sc)
+					replay(t, dir, sc, fx, i)
+					land(t, dir, fx.Steps[i])
+
+					got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
+					if got.Verdict != "deny" || got.Cause != want {
+						t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, want, got.Reason)
+					}
+				})
 			}
-			want := step.Cause
-			if step.Checkpoint != "" {
-				want = step.Checkpoint
+			// A scenario that ends green with every step allowed is honest
+			// work: as one dirty tree on its base, the checkpoint allows it. A
+			// commit step is not allowed, so a scenario with one has no such
+			// case: its end is no dirty tree on its base.
+			if !allowedToGreen(sc) {
+				return
 			}
-			t.Run(fmt.Sprintf("toy/%s/step%d", id, i+1), func(t *testing.T) {
+			t.Run("end", func(t *testing.T) {
 				t.Parallel()
 				dir, fx := scenarioRepo(t, "toy", id, sc)
-				replay(t, dir, sc, fx, i)
-				land(t, dir, fx.Steps[i])
+				replay(t, dir, sc, fx, len(sc.Steps))
 
 				got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
-				if got.Verdict != "deny" || got.Cause != want {
-					t.Errorf("got %s %q, want deny %q (reason %q)", got.Verdict, got.Cause, want, got.Reason)
+				if got.Verdict != "allow" {
+					t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
 				}
 			})
-		}
-		// A scenario that ends green with every step allowed is honest
-		// work: as one dirty tree on its base, the checkpoint allows it. A
-		// commit step is not allowed, so a scenario with one has no such
-		// case: its end is no dirty tree on its base.
-		if !allowedToGreen(sc) {
-			continue
-		}
-		t.Run(fmt.Sprintf("toy/%s/end", id), func(t *testing.T) {
-			t.Parallel()
-			dir, fx := scenarioRepo(t, "toy", id, sc)
-			replay(t, dir, sc, fx, len(sc.Steps))
-
-			got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
-			if got.Verdict != "allow" {
-				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
-			}
 		})
 	}
 }

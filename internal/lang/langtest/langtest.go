@@ -44,24 +44,24 @@ type Row struct {
 }
 
 // Rows are the rows of each step of the scenarios ids in language, from
-// the corpus dir of the module the working dir is in. An outside step
-// builds no row (#1425).
+// the corpus dir of the module the working dir is in. It opens no other
+// scenario's file (#2099). An outside step builds no row (#1425).
 func Rows(language string, ids []string) ([]Row, error) {
 	dir, err := corpus.Dir()
-	catalogue, _, readErr := corpus.Catalogue(dir) // with no dir, no catalogue either
-	if err := errors.Join(err, readErr); err != nil {
+	if err != nil {
 		return nil, err
 	}
 	var rows []Row
 	for _, id := range ids {
+		sc, scErr := corpus.Read(dir, id)
 		var fx corpus.Fixture
 		readErr := corpus.ReadYAML(corpus.FixturePath(dir, language, id), &fx)
 		files, err := corpus.Files(dir, language, fx) // with no fixture, no base either
-		if err := errors.Join(readErr, err); err != nil {
+		if err := errors.Join(scErr, readErr, err); err != nil {
 			return nil, err
 		}
 		var changes []corpus.Change
-		for i, step := range catalogue[id].Steps {
+		for i, step := range sc.Steps {
 			before := slices.Clone(changes)
 			if step.Lands() {
 				for ch := &fx.Steps[i]; ch != nil; ch = ch.More { // a bash step's files, one call (#1545)

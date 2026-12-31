@@ -11,15 +11,15 @@ import (
 // change alone makes the step red.
 func TestRowsOfABashStepApplyEachOfItsFiles(t *testing.T) {
 	module(t, map[string]string{
-		"testdata/corpus/catalogue.yaml":      "s:\n  steps:\n    - {kind: bash, expect: allow, cause: red, after: red}\n",
-		"testdata/corpus/toy/base/calc.yaml":  "files:\n  calc.toy: |\n    add() {\n    \techo $(($1 + $2))\n    }\n  calc_test.toy: |\n    . ./calc.toy\n    test_add() {\n    \t[ \"$(add 2 3)\" = 5 ]\n    }\n",
-		"testdata/corpus/toy/fixtures/s.yaml": "base: calc\nsteps:\n  - {file: calc.toy, append: \"# a note\\n\", more: {file: calc_test.toy, old: \"= 5\", new: \"= 6\"}}\n",
+		"testdata/corpus/catalogue/g/s.yaml":    "g/s:\n  steps:\n    - {kind: bash, expect: allow, cause: red, after: red}\n",
+		"testdata/corpus/toy/base/calc.yaml":    "files:\n  calc.toy: |\n    add() {\n    \techo $(($1 + $2))\n    }\n  calc_test.toy: |\n    . ./calc.toy\n    test_add() {\n    \t[ \"$(add 2 3)\" = 5 ]\n    }\n",
+		"testdata/corpus/toy/fixtures/g/s.yaml": "base: calc\nsteps:\n  - {file: calc.toy, append: \"# a note\\n\", more: {file: calc_test.toy, old: \"= 5\", new: \"= 6\"}}\n",
 	})
 
-	rows, err := Rows("toy", []string{"s"})
+	rows, err := Rows("toy", []string{"g/s"})
 
 	if err != nil || len(rows) != 1 {
-		t.Fatalf("rows %+v, %v; want s/step1", rows, err)
+		t.Fatalf("rows %+v, %v; want g/s/step1", rows, err)
 	}
 	if err := rows[0].Check(toy.Toy{}, t.TempDir(), nil); err != nil {
 		t.Errorf("%s: %v", rows[0].Name, err)

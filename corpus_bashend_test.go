@@ -1,7 +1,6 @@
 package todd_test
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -15,22 +14,27 @@ import (
 // (#1545): as one dirty tree on its base, with each file of each call,
 // the checkpoint allows it.
 func TestCheckpointCorpusBashEnd(t *testing.T) {
-	catalogue, _ := readCatalogue(t)
 	l := toy.Toy{}
 	for _, id := range toyScenarios(t) {
-		sc := catalogue[id]
-		if !strings.HasPrefix(id, "bash/") || !allowedToGreen(sc) {
+		if !strings.HasPrefix(id, "bash/") {
 			continue
 		}
-		t.Run(fmt.Sprintf("toy/%s/end", id), func(t *testing.T) {
+		t.Run("toy/"+id, func(t *testing.T) {
 			t.Parallel()
-			dir, fx := scenarioRepo(t, "toy", id, sc)
-			replayCalls(t, dir, sc, fx, len(sc.Steps))
-
-			got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
-			if got.Verdict != "allow" {
-				t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
+			sc := readScenario(t, id)
+			if !allowedToGreen(sc) {
+				return
 			}
+			t.Run("end", func(t *testing.T) {
+				t.Parallel()
+				dir, fx := scenarioRepo(t, "toy", id, sc)
+				replayCalls(t, dir, sc, fx, len(sc.Steps))
+
+				got := check.CheckTree(gitAdapter, l, runner.LoadConfig(), dir, "HEAD")
+				if got.Verdict != "allow" {
+					t.Errorf("got %s %q, want allow (reason %q)", got.Verdict, got.Cause, got.Reason)
+				}
+			})
 		})
 	}
 }
