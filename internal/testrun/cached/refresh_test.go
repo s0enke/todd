@@ -27,11 +27,11 @@ func (m sized) cache() covermap.Cache {
 }
 
 // staleness is what m leaves stale: its first units.
-func (m sized) staleness() staleness {
+func (m sized) staleness() leftStale {
 	if m.every {
-		return staleness{every: true}
+		return leftStale{every: true}
 	}
-	return staleness{units: m.cache().Map.Units[:m.stale]}
+	return leftStale{units: m.cache().Map.Units[:m.stale]}
 }
 
 // sizedMaps is a store of kept, none if it is nil, and proven.
@@ -55,14 +55,14 @@ func (s sizedMaps) Proven(string) (proven []covermap.Cache) {
 }
 
 // staleOf finds the map of the store that from is, and what it leaves.
-func (s sizedMaps) staleOf(from covermap.Cache) staleness {
+func (s sizedMaps) staleOf(from covermap.Cache) leftStale {
 	for _, m := range s.proven {
 		if reflect.DeepEqual(m.cache(), from) {
 			return m.staleness()
 		}
 	}
 	if s.kept == nil {
-		return staleness{every: true}
+		return leftStale{every: true}
 	}
 	return s.kept.staleness()
 }
@@ -71,7 +71,7 @@ func (s sizedMaps) staleOf(from covermap.Cache) staleness {
 // map's; every unit is all of them.
 func TestStalenessSizeOfNoUnits(t *testing.T) {
 	from := sized{name: "kept", units: 2}.cache()
-	if none, every := (staleness{}).size(from), (staleness{every: true}).size(from); none != 0 || every != 2 {
+	if none, every := (leftStale{}).size(from), (leftStale{every: true}).size(from); none != 0 || every != 2 {
 		t.Errorf("no units: %d, every unit: %d; want 0 and 2", none, every)
 	}
 }
@@ -109,7 +109,7 @@ func TestRefreshBasePicksTheMap(t *testing.T) {
 
 			from, stale := refreshBase(store, log, "/root", covermap.Tree{}, store.staleOf)
 
-			want, left := covermap.Cache{}, staleness{every: true}
+			want, left := covermap.Cache{}, leftStale{every: true}
 			if c.want != nil {
 				want, left = c.want.cache(), c.want.staleness()
 			}

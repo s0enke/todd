@@ -156,10 +156,10 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	}
 	asked := &orders{ask: s.Order}
 	if !all {
-		var stale staleness
-		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covermap.Cache) (left staleness) {
+		var stale leftStale
+		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covermap.Cache) (left leftStale) {
 			if !listed {
-				return staleness{every: true}
+				return leftStale{every: true}
 			}
 			// a deleted test tells nothing about who reads a file (#1528)
 			from.Map = covermap.Forget(from.Map, covcache.Gone(from, s.Now))

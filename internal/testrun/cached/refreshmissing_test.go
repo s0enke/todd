@@ -16,8 +16,8 @@ func TestRefreshBaseReadsOnAfterAProvenMapWithAMissingDataSet(t *testing.T) {
 	older := covermap.Cache{Map: lang.CoverageMap{Units: []lang.Unit{ran("TestOlder", 1), ran("TestSub", 5)}}}
 	store := &mapList{kept: []covermap.Cache{{Map: wasMap}}, proven: []covermap.Cache{noted, older}}
 	left := map[string]int{"TestNoted": 0, "TestOlder": 1, "TestAdd": 2} // by the map's first test
-	staleOf := func(c covermap.Cache) staleness {
-		return staleness{units: c.Map.Units[:left[c.Map.Units[0].Test]]}
+	staleOf := func(c covermap.Cache) leftStale {
+		return leftStale{units: c.Map.Units[:left[c.Map.Units[0].Test]]}
 	}
 
 	from, _ := refreshBase(store, func(string, ...any) {}, "/root", covermap.Tree{}, staleOf)

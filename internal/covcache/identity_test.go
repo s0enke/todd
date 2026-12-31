@@ -14,7 +14,7 @@ func TestDeclsCompareByIdentity(t *testing.T) {
 	stored := []lang.Decl{{Source: "const c = 1", Removable: true, Addable: true}}
 	now := []lang.Decl{{Source: "const c = 1", Removable: true, Addable: true, Kind: "const", Lines: [2]int{7, 7}}}
 
-	if !removedOnly(stored, now) {
+	if !RemovedOnly(stored, now) {
 		t.Error("removedOnly: the same const at other lines counts as new")
 	}
 	if !covermap.AddedOnly(stored, now, false, nil) {

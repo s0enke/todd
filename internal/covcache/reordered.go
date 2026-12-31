@@ -16,12 +16,17 @@ type Reorder struct {
 	Unknown map[string]string   // why there was no order to compare, for each package in Stale without one
 }
 
-// The values of Reorder.Unknown.
-const (
-	noEdgeHash    = "no-edge-hash"    // the kept map has no hash: it is from before it
-	noStoredOrder = "no-stored-order" // the hash changed, and the kept map has no order
-	noAnswer      = "no-answer"       // the hash changed, and the adapter gave no order
-)
+// noEdgeHash is a value of Reorder.Unknown: the kept map has no hash, it is
+// from before it.
+const noEdgeHash = "no-edge-hash"
+
+// noStoredOrder is a value of Reorder.Unknown: the hash changed, and the kept
+// map has no order.
+const noStoredOrder = "no-stored-order"
+
+// noAnswer is a value of Reorder.Unknown: the hash changed, and the adapter
+// gave no order.
+const noAnswer = "no-answer"
 
 // Reordered compares the order of initialization of the tests of each package
 // in c with that of the tree now. listed is the adapter's ParseDeps of that

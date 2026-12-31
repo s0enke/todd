@@ -419,7 +419,7 @@ func constUsers(c covermap.Cache, now covermap.Tree, consts map[string][]lang.Li
 	for _, dir := range slices.Sorted(maps.Keys(consts)) {
 		lines = append(lines, consts[dir]...)
 	}
-	users, err := usersOf(Moved(c.Map, c.Tree, now), lines, standing)
+	users, err := UsersOf(Moved(c.Map, c.Tree, now), lines, standing)
 	if err != nil {
 		for dir := range consts {
 			dirs[dir] = true
@@ -445,7 +445,7 @@ func typeUsers(c covermap.Cache, now covermap.Tree, types map[string][]lang.Line
 	m := Moved(c.Map, c.Tree, now)
 	at, err := convertedAt(lines, conversions)
 	if err == nil {
-		uses, err = usersOf(m, lines, standing)
+		uses, err = UsersOf(m, lines, standing)
 	}
 	if err != nil {
 		for dir := range types {
@@ -470,13 +470,13 @@ func convertedAt(lines []lang.Line, conversions func([]lang.Line) ([]lang.Line, 
 	return conversions(lines)
 }
 
-// usersOf are the units of m covering lines through the lines and tests
+// UsersOf are the units of m covering lines through the lines and tests
 // standing for them (Q102), each once (#1964); m's blocks are at the lines of the tree
 // standing reads. It asks standing itself, not through CoveringTests:
 // that leaves out a line a unit ran, and Moved leaves a removed
 // function's blocks where they were, which may be a const's lines now.
 // No standing answer is an error.
-func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) ([]lang.Unit, error) {
+func UsersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) ([]lang.Unit, error) {
 	if len(lines) == 0 {
 		return nil, nil // a standing call runs the adapter
 	}
@@ -583,7 +583,7 @@ func changes(c covermap.Cache, now covermap.Tree) (whole, dirs map[string]bool, 
 			}
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
-				pkg, found := newPackage(c.Map.Packages, dir)
+				pkg, found := NewPackage(c.Map.Packages, dir)
 				if !found {
 					return nil, nil, nil, nil, nil, nil, true
 				}
@@ -644,10 +644,10 @@ func testFileChanges(c covermap.Cache, p string, now covermap.Tree, inNow bool, 
 	wt, ok := c.Tree.Tests[p]
 	nt, parsed := now.Tests[p]
 	wd, nd := wt.Decls, nt.Decls
-	if maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports link nothing new (#731): they act through its bindings (#2231)
-		wd, nd = withoutImports(wd), withoutImports(nd)
+	if maps.Equal(Linked(c.Tree, path.Dir(p)), Linked(now, path.Dir(p))) { // its imports link nothing new (#731): they act through its bindings (#2231)
+		wd, nd = WithoutImports(wd), WithoutImports(nd)
 	}
-	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && covermap.AddedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
+	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && RemovedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && covermap.AddedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
 		for name, src := range nt.Tests {
 			if wt.Tests[name] != src {
 				tests[lang.UnitID{pkg, name}] = true
@@ -707,9 +707,9 @@ func skeletonChanged(c covermap.Cache, p string, now covermap.Tree, is lang.Shap
 	}
 }
 
-// linked are the paths the files of dir import in t, tests and production
+// Linked are the paths the files of dir import in t, tests and production
 // code alike: what dir's test binary imports directly (#731).
-func linked(t covermap.Tree, dir string) map[string]bool {
+func Linked(t covermap.Tree, dir string) map[string]bool {
 	used := map[string]bool{}
 	add := func(q string, ds []lang.Decl) {
 		for _, d := range ds {
@@ -942,10 +942,10 @@ func ranIn(ran []lang.Block, dirs map[string]bool) bool {
 	return false
 }
 
-// newPackage is the path of a package in dir that pkgs (package -> dir)
+// NewPackage is the path of a package in dir that pkgs (package -> dir)
 // does not list yet, told from a listed one: a package's path is the
 // module's path joined with its dir.
-func newPackage(pkgs map[string]string, dir string) (string, bool) {
+func NewPackage(pkgs map[string]string, dir string) (string, bool) {
 	for _, pkg := range slices.Sorted(maps.Keys(pkgs)) {
 		d := pkgs[pkg]
 		if d == "." {
@@ -961,7 +961,7 @@ func newPackage(pkgs map[string]string, dir string) (string, bool) {
 // NamesDir says whether pkg is the name that pkgs (package -> dir) has, or
 // that todd builds from it, for the package in dir.
 func NamesDir(pkgs map[string]string, pkg, dir string) bool {
-	built, ok := newPackage(pkgs, dir)
+	built, ok := NewPackage(pkgs, dir)
 	return pkgs[pkg] == dir || ok && built == pkg
 }
 

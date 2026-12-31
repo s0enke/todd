@@ -8,13 +8,15 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-var (
-	placedClause = lang.Decl{Source: "package a", Removable: true, Addable: true}
-	placedConst  = lang.Decl{Kind: "const", Source: "const K = x.K", Removable: true, Addable: true, Names: "K", Lines: [2]int{5, 5}}
-	placedType   = lang.Decl{Kind: "type", Source: "type T x.T", Removable: true, Addable: true, Type: "T", Names: "T", Lines: [2]int{7, 7}}
-	placedHelper = lang.Decl{Kind: "func", Source: "func helper() { x.Help() }", Removable: true, Addable: true, Func: "helper"}
-	placedF      = lang.Decl{Kind: "func", Source: "func F()", Removable: true, Addable: true, Func: "F"}
-)
+var placedClause = lang.Decl{Source: "package a", Removable: true, Addable: true}
+
+var placedConst = lang.Decl{Kind: "const", Source: "const K = x.K", Removable: true, Addable: true, Names: "K", Lines: [2]int{5, 5}}
+
+var placedType = lang.Decl{Kind: "type", Source: "type T x.T", Removable: true, Addable: true, Type: "T", Names: "T", Lines: [2]int{7, 7}}
+
+var placedHelper = lang.Decl{Kind: "func", Source: "func helper() { x.Help() }", Removable: true, Addable: true, Func: "helper"}
+
+var placedF = lang.Decl{Kind: "func", Source: "func F()", Removable: true, Addable: true, Func: "F"}
 
 // placedMap is a kept map with two packages. In m/a, one.go declares the
 // const K and the type T, both by a name of m/good, and no test runs a line

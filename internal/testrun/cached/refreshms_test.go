@@ -33,7 +33,7 @@ func TestRefreshLineSaysHowLongTheStaleListsTook(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				store, row := slowMaps{sizedMaps{&sized{"kept", 4, 2, false}, c.proven}}, ""
 				log := func(msg string, args ...any) { row += fmt.Sprint(msg, " ", args) }
-				staleOf := func(from covermap.Cache) staleness {
+				staleOf := func(from covermap.Cache) leftStale {
 					time.Sleep(20 * time.Millisecond)
 					return store.staleOf(from)
 				}

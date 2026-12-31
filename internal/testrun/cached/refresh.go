@@ -8,9 +8,9 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// staleness is what a map leaves to run again for a tree, as
+// leftStale is what a map leaves to run again for a tree, as
 // covcache.StaleWith says it.
-type staleness struct {
+type leftStale struct {
 	units []lang.Unit
 	by    map[string]int
 	every bool
@@ -18,7 +18,7 @@ type staleness struct {
 }
 
 // size is how many units of from's map a run of s asks for.
-func (s staleness) size(from covermap.Cache) int {
+func (s leftStale) size(from covermap.Cache) int {
 	if !s.every && len(s.units) == 0 {
 		return 0 // no units are none here, not all
 	}
@@ -42,7 +42,7 @@ type Store interface {
 // log says how many each map leaves and the ms from the start of the first
 // stale read to the line (#1964); nothing if the kept map leaves none.
 // Without a kept map every unit is stale and no proven map is read.
-func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Cache) staleness) (from covermap.Cache, stale staleness) {
+func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Cache) leftStale) (from covermap.Cache, stale leftStale) {
 	from, _ = maps.Nearest(root, now) // none yet: every unit is stale
 	start := time.Now()
 	stale = staleOf(from)
