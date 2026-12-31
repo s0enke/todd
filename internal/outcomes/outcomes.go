@@ -41,8 +41,8 @@ func Scan(vcs vcs.VCS, root string) (Tree, error) {
 			}
 			return nil
 		}
-		rel, _ := filepath.Rel(root, path) // path is under root
-		if listed[filepath.ToSlash(rel)] {
+		rel, _ := filepath.Rel(root, path)                       // path is under root
+		if d.Name() == ".git" || listed[filepath.ToSlash(rel)] { // .git: a linked worktree's file
 			return nil
 		}
 		b, err := os.ReadFile(path)
