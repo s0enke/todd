@@ -49,6 +49,8 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 	if b, ok := l.(lang.UnseenBuilder); ok && q.Unseen {
 		inner = unseenMaps{plain, b}
 	}
+	built := func() {} // removes the copy that the orders were built in
+	defer func() { built() }()
 	a = cached.Maps{
 		Inner: passesStored{inner, vcs, c},
 		Kept:  mapFiles{},
@@ -73,7 +75,7 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 					c.Listings = &Listings{} // Deps and Edges read one listing
 				}
 				s.Edges = func() (map[string]string, bool) { return importEdges(l, e, c, shadow) }
-				s.Order = func(pkg string) []string { return initOrder(vcs, l, o, c, q, pkg) }
+				s.Order, built = initOrders(vcs, l, o, c, q)
 			}
 			return s, ""
 		},
@@ -94,25 +96,31 @@ func importEdges(l lang.Language, e lang.ImportEdger, c Config, dir string) (edg
 	return edges, true
 }
 
-// initOrder is o's order of initialization of the tests of pkg in q's tree
-// (#2233), nil if there is none to read. It is built in a copy of its own: the
-// tests run in the other one, without the files of the command.
-func initOrder(vcs vcs.VCS, l lang.Language, o lang.InitOrderer, c Config, q testrun.MapQ, pkg string) []string {
-	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
-	if problem != "" {
-		return nil
+// initOrders gives order, o's order of initialization of the tests of a package
+// in q's tree (#2233), nil if there is none to read. All orders are built in
+// one copy, made for the first of them: the tests run in another one, without
+// the files of the command. done removes the copy.
+func initOrders(vcs vcs.VCS, l lang.Language, o lang.InitOrderer, c Config, q testrun.MapQ) (order func(pkg string) []string, done func()) {
+	shadow := ""
+	order = func(pkg string) []string {
+		if shadow == "" {
+			shadow, _ = ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
+		}
+		if shadow == "" {
+			return nil
+		}
+		a := o.InitOrderCommand(pkg)
+		if WriteFiles(shadow, a.Files) != nil {
+			return nil
+		}
+		stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
+		read, perr := o.ParseInitOrder(stdout)
+		if err != nil || exit != 0 || timedOut || perr != nil {
+			return nil
+		}
+		return read
 	}
-	defer func() { _ = os.RemoveAll(shadow) }()
-	a := o.InitOrderCommand(pkg)
-	if WriteFiles(shadow, a.Files) != nil {
-		return nil
-	}
-	stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
-	order, perr := o.ParseInitOrder(stdout)
-	if err != nil || exit != 0 || timedOut || perr != nil {
-		return nil
-	}
-	return order
+	return order, func() { _ = os.RemoveAll(shadow) }
 }
 
 // linked are the packages that the tests of each package of the tree in dir

@@ -67,6 +67,18 @@ func TestRelinked(t *testing.T) {
 	}
 }
 
+// A reordered package runs whole (#2233), and so none of its units runs
+// beside it: the test of m/cli runs the code of m/app, which links others.
+func TestStaleLinkedOfAReorderedPackage(t *testing.T) {
+	more := map[string][]string{"m/app": {"m/app", "m/core", "m/side"}, "m/core": {"m/core"}, "m/cli": {"m/cli"}}
+
+	stale, by, all := StaleLinked(linkedMap(), linkedMap().Tree, "", nil, nil, more, lang.Unit{Package: "m/cli"})
+
+	if got := unitNames(stale); !slices.Equal(got, []string{"m/app:", "m/cli:"}) || !maps.Equal(by, map[string]int{"whole_pkgs": 2}) || all {
+		t.Errorf("got %v by %v (all: %v), want m/app and m/cli whole", got, by, all)
+	}
+}
+
 // The stale units of a kept map with the links of the tree: a relinked
 // package runs whole and none of its units runs beside it (#473, #2229).
 func TestStaleLinked(t *testing.T) {

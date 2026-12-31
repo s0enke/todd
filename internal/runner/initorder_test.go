@@ -17,11 +17,15 @@ func TestInitOrderOfABuildThatGivesNone(t *testing.T) {
 	l := ordering{script: "echo dep; sleep 60"}
 	l.log = filepath.Join(t.TempDir(), "log")
 
-	if got := initOrder(git.Adapter{}, l, l, killed, testrun.MapQ{Root: t.TempDir()}, "."); got != nil {
+	order, done := initOrders(git.Adapter{}, l, l, killed, testrun.MapQ{Root: t.TempDir()})
+	defer done()
+	if got := order("."); got != nil {
 		t.Errorf("got %v of a killed build, want none", got)
 	}
 	l.script = "echo dep"
-	if got := initOrder(git.Adapter{}, l, l, ConfigFrom(nil), testrun.MapQ{Root: filepath.Join(t.TempDir(), "gone")}, "."); got != nil {
+	order, gone := initOrders(git.Adapter{}, l, l, ConfigFrom(nil), testrun.MapQ{Root: filepath.Join(t.TempDir(), "gone")})
+	defer gone()
+	if got := order("."); got != nil {
 		t.Errorf("got %v of a tree that is not there, want none", got)
 	}
 }

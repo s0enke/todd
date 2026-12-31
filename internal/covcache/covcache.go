@@ -288,7 +288,7 @@ func StaleWith(c Cache, now Tree, root string, standing func([]lang.Line) (map[l
 // without a package graph: it relinks nothing. reordered are the packages
 // that Reordered gives (#2233): each counts under whole_pkgs too.
 func StaleLinked(c Cache, now Tree, root string, standing func([]lang.Line) (map[lang.Line]lang.Stand, error), conversions func([]lang.Line) ([]lang.Line, error), listed map[string][]string, reordered ...lang.Unit) (stale []lang.Unit, by map[string]int, all bool) {
-	stale, by, _, all = staleAnd(c, now, root, standing, conversions, outsideWhole(append(Relinked(c, listed), reordered...)))
+	stale, by, _, all = staleAnd(c, now, root, standing, conversions, append(Relinked(c, listed), reordered...))
 	return stale, by, all
 }
 
