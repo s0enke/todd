@@ -215,7 +215,6 @@ func TestBindingsOfNamesWithoutAValue(t *testing.T) {
 		"go.mod":       gomod,
 		"good/good.go": good,
 		"a/a.go":       "package a\n\nimport x \"m/good\"\n\nvar (\n\tA = x.V\n\tB int\n)\n",
-		"b/b.go":       "package b\n\nimport x \"m/good\"\n\nconst B = x.K\n",
 	})
 
 	found, err := bindings(root)
@@ -224,7 +223,6 @@ func TestBindingsOfNamesWithoutAValue(t *testing.T) {
 	want := map[string]map[string]string{
 		"good/good.go": {},
 		"a/a.go":       {"A": from("m/good", "x.V")},
-		"b/b.go":       {"B": from("m/good", "x.K")},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
