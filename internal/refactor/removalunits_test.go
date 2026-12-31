@@ -47,7 +47,7 @@ func TestOfWithRemovalRunsEachDirsPassingUnits(t *testing.T) {
 		{".", "test_add"}: true, {"sub", "test_add"}: false, {"sub", "test_other"}: true,
 	}}
 
-	got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after, nil)
+	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after, nil)
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want test-weakened", got)

@@ -46,7 +46,7 @@ func TestOfWithRemovalPassTwo(t *testing.T) {
 	content := strings.Replace(toyTests, "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", "", 1)
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_sub"}: true, {"e2e", "test_e2e"}: true}}
 
-	got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
+	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor: test_e2e detects add's mutant", got)

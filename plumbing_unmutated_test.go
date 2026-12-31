@@ -56,7 +56,7 @@ func TestMutantRunTakesItsUnmutatedResultsFromTheTestRunPort(t *testing.T) {
 	var runs []lang.PassOneRun
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s"})
 
-	got := check.Check(runner.Kept, gitAdapter, passOneToy{toy.Toy{}, &runs}, c, dir, "calc.toy", toyCalcGreen)
+	got := check.Check(runner.Broker, runner.Kept, gitAdapter, passOneToy{toy.Toy{}, &runs}, c, dir, "calc.toy", toyCalcGreen)
 
 	if got.Verdict != "allow" {
 		t.Fatalf("got %+v, want allow", got)

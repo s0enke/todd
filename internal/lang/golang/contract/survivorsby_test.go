@@ -102,7 +102,7 @@ func survivorsByOnChangedLines(t *testing.T, l golang.Go, root, file, content st
 		if target.Whole {
 			names = nil
 		}
-		survivors, problem := mutation.SetBy(git.Adapter{}, l, s, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
+		survivors, problem := mutation.SetBy(runner.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
 		if problem != "" {
 			t.Fatal(problem)
 		}

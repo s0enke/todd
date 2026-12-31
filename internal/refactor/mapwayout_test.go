@@ -54,7 +54,7 @@ func TestStaleLastGreenMapNamesTheWayOut(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, f), s)
 			}
 
-			got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", test, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, func() judge.Verdict { return judge.Allow("refactor") })
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", test, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, func() judge.Verdict { return judge.Allow("refactor") })
 
 			if got.Cause != "todd-error" || got.Reason != tc.want {
 				t.Errorf("got %s %q, want a todd-error %q", got.Cause, got.Reason, tc.want)

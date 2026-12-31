@@ -43,7 +43,7 @@ func TestChangedTestsSinceAsksTheDiffForTheTests(t *testing.T) {
 			conf := headConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := ChangedTestsSince(runner.Kept, git.Adapter{}, commentedTests{}, conf, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
+			got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, commentedTests{}, conf, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
 
 			b, err := os.ReadFile(conf.Metrics)
 			if err != nil {

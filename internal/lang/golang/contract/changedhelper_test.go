@@ -58,7 +58,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "check_test.go"), tt.after)
 
-			got := refactor.ChangedTestsSince(runner.Kept, git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1))
+			got := refactor.ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1))
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.go:") {
 				t.Errorf("got %+v, want test-weakened naming calc.go", got)

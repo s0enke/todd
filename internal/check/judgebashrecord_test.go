@@ -36,7 +36,7 @@ func TestJudgeBashOfTwoFilesKeptMovesTheRecord(t *testing.T) {
 				}
 			})
 
-			got := JudgeBash(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+			got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 			if got.Route != "tree" || got.Verdict.Verdict != "allow" || got.Verdict.Cause != tc.cause || got.Reason != "" {
 				t.Fatalf("got route %q, %s %q, put back %q; want tree, allow %s, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason, tc.cause)

@@ -43,7 +43,7 @@ func TestCommittedContentIsAllowedWithoutACheck(t *testing.T) {
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := Check(runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, file, committed[file])
+			got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, file, committed[file])
 
 			if got.Verdict != "allow" || got.Cause != want {
 				t.Errorf("got %s %q (reason %q), want allow %s", got.Verdict, got.Cause, got.Reason, want)

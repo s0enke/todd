@@ -58,7 +58,7 @@ func TestLastGreenUnreadableTestFileIsNotDeleted(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
-	got := lastGreenRunBy(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, none)
+	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, none)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want todd-error naming round.toy", got)

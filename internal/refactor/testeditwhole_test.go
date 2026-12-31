@@ -26,7 +26,7 @@ func TestOfTestEditOfMoreThanTestsLogsTheWholePackage(t *testing.T) {
 	conf := headConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v := OfGated(runner.Kept, git.Adapter{}, k, conf, root, "calc_test.toy", toySeeded, judge.State{Result: lang.Green}, nil)
+	v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, conf, root, "calc_test.toy", toySeeded, judge.State{Result: lang.Green}, nil)
 
 	b, _ := os.ReadFile(conf.Metrics)
 	var wholes []string

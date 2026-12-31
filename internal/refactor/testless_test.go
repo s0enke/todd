@@ -62,7 +62,7 @@ func TestOfDeletedTestOfAPackageWithoutTestsOfItsOwn(t *testing.T) {
 			cfg := headConfig()
 			cfg.PassOne = true
 
-			got := OfGated(runner.Kept, git.Adapter{}, compiling{}, cfg, root, "e2e/e2e_test.toy", ". ./calc.toy\n", judge.State{Result: lang.Green}, nil)
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, compiling{}, cfg, root, "e2e/e2e_test.toy", ". ./calc.toy\n", judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %s %q (%s), want %s %q", got.Verdict, got.Cause, got.Reason, c.verdict, c.cause)

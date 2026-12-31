@@ -22,7 +22,7 @@ func TestCheckTreeOfKeepsTheTreesFileOverAnIgnoredOne(t *testing.T) {
 	fixture.Git(t, root, "rm", "-q", "--cached", "limit.txt")
 	fixture.WriteFile(t, filepath.Join(root, "limit.txt"), "6\n")
 
-	got := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", "HEAD^{tree}")
+	got := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", "HEAD^{tree}")
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)

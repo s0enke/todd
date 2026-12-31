@@ -24,7 +24,7 @@ func TestGateDenyStandsBeforeTheTestsChangedSince(t *testing.T) {
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %s", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)
@@ -34,7 +34,7 @@ func TestGateDenyStandsBeforeTheTestsChangedSince(t *testing.T) {
 	step("calc.toy", add+sub, "red")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests) // git checkout HEAD -- calc_test.toy
 
-	got := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\tx=1\n\techo $(($1 + $2))\n}\n"+sub)
+	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\tx=1\n\techo $(($1 + $2))\n}\n"+sub)
 
 	if got.Verdict != "deny" || got.Cause != "untested-change" {
 		t.Errorf("got %s %q (reason %q), want deny untested-change", got.Verdict, got.Cause, got.Reason)

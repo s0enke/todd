@@ -105,7 +105,7 @@ func catchRuns(t *testing.T, l func(catching) lang.Language, records string, sur
 			cov.Units = append(cov.Units, u)
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		left, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, BoundSelection(testruntest.MapOf(cov), k, c, root, files, facts), c, root, files, func(lang.Mutant) bool {
+		left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, BoundSelection(testruntest.MapOf(cov), k, c, root, files, facts), c, root, files, func(lang.Mutant) bool {
 			return true
 		})
 		var lines []int
@@ -232,7 +232,7 @@ func TestStoredCatchOfARunForTwoFunctions(t *testing.T) {
 	var got []int
 	for range 3 {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		_, problem := PassOneMappedBy(git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "mul"}}}, k, BoundSelection(testruntest.MapOf(cov), k, c, root, nil, SelectionFacts{}), c, root, nil, func(lang.Mutant) bool {
+		_, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "mul"}}}, k, BoundSelection(testruntest.MapOf(cov), k, c, root, nil, SelectionFacts{}), c, root, nil, func(lang.Mutant) bool {
 			return true
 		})
 		if problem != "" {

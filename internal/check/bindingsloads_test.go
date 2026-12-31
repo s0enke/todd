@@ -32,7 +32,7 @@ func TestACheckLoadsEachTreeOnce(t *testing.T) {
 	edited := strings.Replace(sumCode, "$1 + $2", "$2 + $1", 1)
 	edit := func(file, content string) func(t *testing.T, l lang.Language, c runner.Config, root string) {
 		return func(_ *testing.T, l lang.Language, c runner.Config, root string) {
-			Check(runner.Kept, git.Adapter{}, l, c, root, file, content)
+			Check(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, file, content)
 		}
 	}
 	for _, tc := range []struct {
@@ -43,7 +43,7 @@ func TestACheckLoadsEachTreeOnce(t *testing.T) {
 		{"a test edit", "check", edit("calc_test.toy", sumTest+more)},
 		{"a checkpoint", "checkpoint", func(t *testing.T, l lang.Language, c runner.Config, root string) {
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), edited)
-			CheckTree(runner.Kept, git.Adapter{}, l, c, root, "HEAD")
+			CheckTree(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "HEAD")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

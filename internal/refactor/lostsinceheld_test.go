@@ -52,7 +52,7 @@ func TestLostSinceLogsHeld(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
-	lastGreenRunBy(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\tkeep >/dev/null && gone >/dev/null\n}\n", every)
+	lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\tkeep >/dev/null && gone >/dev/null\n}\n", every)
 
 	b, _ := os.ReadFile(c.Metrics)
 	var got []map[string]any

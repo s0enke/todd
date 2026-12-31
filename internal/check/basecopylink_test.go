@@ -74,7 +74,7 @@ func TestCheckpointLeavesTheTargetOfALink(t *testing.T) {
 	fixture.WriteFile(t, outside, now)
 	linkTo(t, filepath.Join(root, "a_test.toy"), outside)
 
-	got := CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)

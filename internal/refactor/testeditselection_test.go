@@ -45,7 +45,7 @@ func TestOfTestEditRunsTheSelectionsTests(t *testing.T) {
 	var runs [][]string
 	l := toySelection{mu: &sync.Mutex{}, tests: &runs}
 
-	v := OfGated(runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", calcTest("-eq"), judge.State{Result: lang.Green}, nil)
+	v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", calcTest("-eq"), judge.State{Result: lang.Green}, nil)
 
 	if !slices.ContainsFunc(runs, func(ts []string) bool { return slices.Equal(ts, []string{"test_add"}) }) {
 		t.Errorf("verdict %v, runs %v; want a mutation run of only test_add", v, runs)

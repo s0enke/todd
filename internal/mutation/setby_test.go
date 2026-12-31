@@ -39,7 +39,7 @@ func TestSetByRunsTheChoice(t *testing.T) {
 	l := setBySeen{tests: &tests, limit: &limit}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 
-	SetBy(git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, l.ParseSurvivors, root, ".", nil, []string{"add"})
+	SetBy(runner.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, l.ParseSurvivors, root, ".", nil, []string{"add"})
 
 	if !slices.Equal(tests, []string{"test_add"}) || limit != runner.Limit(time.Second) {
 		t.Errorf("run of %q under %s, want test_add under %s", tests, limit, runner.Limit(time.Second))

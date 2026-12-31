@@ -21,7 +21,7 @@ func TestOfWithRemovalEndOnAmber(t *testing.T) {
 	k := toyScripted{named: toyBuilt, log: filepath.Join(t.TempDir(), "runs")}
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
 
-	got := OfGated(runner.Kept, git.Adapter{}, k, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true}, nil)
+	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true}, nil)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "map of the last green") {
 		t.Errorf("got %+v, want a todd-error about the last green's map", got)

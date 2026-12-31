@@ -26,7 +26,7 @@ func TestChangedTestsSinceEditedFileWithAComment(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(runner.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented+"# end\n")
+	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented+"# end\n")
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {
@@ -47,7 +47,7 @@ func TestLastGreenRunByEditedFileWithAComment(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), commentedTests{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
-	got := lastGreenRunBy(runner.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented, none)
+	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented, none)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)

@@ -31,7 +31,7 @@ func TestChangedTestsSinceSkipsProductionAndNewTestFiles(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "more_test.toy"), sinceAdd)
 
-	got := ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)

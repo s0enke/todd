@@ -83,7 +83,7 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 
 			for _, e := range tc.edits {
 				c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
-				if v := ChangedTestsSince(runner.Kept, git.Adapter{}, readsKnown{}, c, root, e.file, e.content); v.Verdict != "allow" {
+				if v := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, readsKnown{}, c, root, e.file, e.content); v.Verdict != "allow" {
 					t.Fatalf("got %s %q (%s), want allow", v.Verdict, v.Cause, v.Reason)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)

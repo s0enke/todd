@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -30,7 +31,7 @@ func TestOfGatedJudgesATestOnTheOtherPackageItRan(t *testing.T) {
 		"e2e/e2e_test.toy": e2e("[ \"$(add 2 3)\" = 5 ]"),
 	})
 
-	got := OfGated(&testruntest.KeptMaps{}, git.Adapter{}, toyRanElsewhere{}, headConfig(), root, "e2e/e2e_test.toy", e2e("add 2 3"), judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Broker, &testruntest.KeptMaps{}, git.Adapter{}, toyRanElsewhere{}, headConfig(), root, "e2e/e2e_test.toy", e2e("add 2 3"), judge.State{Result: lang.Green}, nil)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened: no test detects the mutant of add any more", got.Verdict, got.Cause, got.Reason)

@@ -42,7 +42,7 @@ func TestCheckpointWhoseBaseListingFails(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fixture", "fixture.toy"), "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")
 
-	v := CheckTree(runner.Kept, git.Adapter{}, baseUnlisted{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, baseUnlisted{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "[ -e broken ]") || !strings.Contains(v.Reason, "git restore") {
 		t.Errorf("got %+v, want todd-error with the command and the way out", v)

@@ -63,7 +63,7 @@ func TestRemovalEndWithAMapOfAnotherEnvironmentNamesTheWayOut(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), fingerprinted{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
-	got := lastGreenRunBy(runner.Kept, git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all)
+	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all)
 
 	const want = "todd has no map of the last green that it can move through this removal: put calc.toy back to the last green's content (git checkout HEAD -- <file>, if that content is committed; delete a file that is new since then), then make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"
 	if got.Cause != "todd-error" || got.Reason != want {

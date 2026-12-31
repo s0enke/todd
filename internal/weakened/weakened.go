@@ -29,13 +29,13 @@ import (
 // repeats the catch of (Q89, #549). Only the code the changed tests ran before
 // is mutated (#298); after it, a mutant meets the passing tests that ran its
 // line.
-func OfLost(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
+func OfLost(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, gone []lang.Mutant, confirmed []lang.Mutant, problem string) {
 	c.Route = "weakened"
 	now, changed, helpers, maybe := maybeChanged(root, file, l, content, after)
 	if !maybe {
 		return nil, nil, nil, ""
 	}
-	a := runner.Broker.For(vcs, l, c).Map(testrun.MapQ{Root: root})
+	a := broker.For(vcs, l, c).Map(testrun.MapQ{Root: root})
 	before, problem := a.Map, a.Problem
 	if problem != "" && !a.TimedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
@@ -48,7 +48,7 @@ func OfLost(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 		return nil, nil, nil, problem
 	}
 	problem, candidates := candidateMutants(vcs, l, root, before, file, content, pkg, touched, problem, c, units)
-	files, problem, run, covering, gone, first, packages := coveringRuns(vcs, file, content, problem, l, c, root, candidates, gone, units, after)
+	files, problem, run, covering, gone, first, packages := coveringRuns(broker, vcs, file, content, problem, l, c, root, candidates, gone, units, after)
 	if problem != "" {
 		return touched, nil, nil, problem
 	}
@@ -186,11 +186,11 @@ func candidateMutants(vcs vcs.VCS, l lang.Language, root string, before lang.Cov
 // the rest (run) it returns the covering tests (covering) and whether a
 // still-passing touched test catches each first (#334), with the packages of
 // the map after the edit (#1148).
-func coveringRuns(vcs vcs.VCS, file, content, problem string, l lang.Language, c runner.Config, root string, candidates, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
+func coveringRuns(broker runner.MapsBroker, vcs vcs.VCS, file, content, problem string, l lang.Language, c runner.Config, root string, candidates, gone []lang.Mutant, units []lang.Unit, after judge.State) (map[string]string, string, []lang.Mutant, map[lang.Mutant][]lang.Unit, []lang.Mutant, []bool, map[string]string) {
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
-		cov, problem = testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, files)
+		cov, problem = testrun.UnitsMap(broker.For(vcs, l, c), root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
 	lines := make([]lang.Line, len(candidates))                                                       // before the runs: parses are not safe for parallel use

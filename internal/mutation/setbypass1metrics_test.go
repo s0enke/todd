@@ -26,10 +26,10 @@ func TestSetByPassOneMetricsLines(t *testing.T) {
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	tool := resolveRun{script: "printf 'k k1\\ne e1\\nu hang\\nu slow\\nu flaky\\n' > report"}
 
-	if _, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, "calc", nil, nil); problem != "" {
+	if _, problem := SetBy(runner.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, "calc", nil, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	if _, problem := SetBy(git.Adapter{}, l, plainSelection(funcsRun{runs: filepath.Join(t.TempDir(), "runs")}, c, root), c, parseStatus("e"), root, "calc", nil, []string{"A", "B"}); problem != "" {
+	if _, problem := SetBy(runner.Broker, git.Adapter{}, l, plainSelection(funcsRun{runs: filepath.Join(t.TempDir(), "runs")}, c, root), c, parseStatus("e"), root, "calc", nil, []string{"A", "B"}); problem != "" {
 		t.Fatal(problem)
 	}
 	if _, problem := List(git.Adapter{}, l, c, root, nil, "calc", nil); problem != "" {

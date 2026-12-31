@@ -38,7 +38,7 @@ func TestPassOneByRunsTheChoice(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	PassOneBy(git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, root, nil, func(lang.Mutant) bool {
+	PassOneBy(runner.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, root, nil, func(lang.Mutant) bool {
 		return true
 	})
 

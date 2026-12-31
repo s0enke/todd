@@ -61,7 +61,7 @@ func TestOfWithProdAtLastGreen(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken) // a red tree before the edit
 
-			got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want cause %s", got, tc.cause)

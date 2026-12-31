@@ -52,7 +52,7 @@ func TestTestEditWithMutantsOnAndOff(t *testing.T) {
 				}
 				markSeen(t, git.Adapter{}, toy.Toy{}, root)
 
-				v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", tc.edit)
+				v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", tc.edit)
 
 				if got := v.Verdict + " " + v.Cause + " " + v.After; got != want {
 					t.Errorf("got %s (%s), want %s", got, v.Reason, want)

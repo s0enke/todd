@@ -34,7 +34,7 @@ func TestOfJudgesMissedMutantsBeforeTheEditAlone(t *testing.T) {
 			k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd),
 				before: toyReport("killed", toyAdd), catch: tc.catch, log: filepath.Join(t.TempDir(), "runs")}
 
-			v := OfGated(runner.Kept, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
+			v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
 			got := runs(t, k.log)
 			before := slices.ContainsFunc(got, func(r string) bool { return strings.Contains(r, "mutation-before") })

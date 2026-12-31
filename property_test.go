@@ -308,10 +308,10 @@ func (s *story) play(t *testing.T, m property.Move) (found []string) {
 	}
 	content := applyChange(t, s.root, m.Change)
 	clone, c := s.fromScratch(t)
-	want := check.Check(runner.Kept, gitAdapter, s.l, c, clone, m.Change.File, content)
+	want := check.Check(runner.Broker, runner.Kept, gitAdapter, s.l, c, clone, m.Change.File, content)
 	kept := s.config(s.root, s.cache)
 	kept.Metrics = "" // the hits that broken compares only
-	got := check.Check(runner.Kept, gitAdapter, s.l, kept, s.root, m.Change.File, content)
+	got := check.Check(runner.Broker, runner.Kept, gitAdapter, s.l, kept, s.root, m.Change.File, content)
 	t.Logf("verdict: %s", verdictWord(got))
 	if verdictWord(got) != verdictWord(want) {
 		found = append(found, fmt.Sprintf("(c) %s: got %s, from scratch %s", s.told(), verdictWord(got), verdictWord(want)))

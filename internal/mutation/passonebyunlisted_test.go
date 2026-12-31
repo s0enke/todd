@@ -43,7 +43,7 @@ func TestPassOneByChosenTestsAskNoListing(t *testing.T) {
 				problem = "panic: " + r.(string)
 			}
 		}()
-		left, problem = PassOneBy(git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool {
+		left, problem = PassOneBy(runner.Broker, git.Adapter{}, targets, toy.Toy{}, s, c, root, nil, func(lang.Mutant) bool {
 			return true
 		})
 	}()

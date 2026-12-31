@@ -45,7 +45,7 @@ func TestPassOneMappedByChosenTestsAskNoListing(t *testing.T) {
 				problem = "panic: " + r.(string)
 			}
 		}()
-		left, problem = PassOneMappedBy(git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool {
+		left, problem = PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool {
 			return true
 		})
 	}()

@@ -23,7 +23,7 @@ func TestUnchangedSinceLogsItsRouteItself(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	unchangedSince(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+	unchangedSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {

@@ -38,9 +38,9 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 	t.Run("cleans up", func(t *testing.T) {
 		root := project(t, true)
 
-		first := CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+		first := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 		once, _ := os.ReadDir(filepath.Join(cache, "todd"))
-		CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+		CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 		twice, _ := os.ReadDir(filepath.Join(cache, "todd"))
 
 		out, err := exec.Command("git", "-C", root, "worktree", "list", "--porcelain").Output()
@@ -66,7 +66,7 @@ func TestCheckTreeTestOnlyChange(t *testing.T) {
 			root := project(t, c.changed)
 			fixture.WriteFile(t, filepath.Join(root, ".git", "worktrees"), "a file: git cannot add a worktree")
 
-			got := CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)

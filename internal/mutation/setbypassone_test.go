@@ -23,7 +23,7 @@ func TestSetByPassOnePathWrapper(t *testing.T) {
 	l := resolving{fingerprinted: fingerprinted{}}
 	tool := funcsRun{runs: filepath.Join(t.TempDir(), "runs")}
 
-	if _, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
+	if _, problem := SetBy(runner.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
@@ -143,7 +143,7 @@ func TestSetByPassOneGateNeedsPassOner(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	c.Metrics = filepath.Join(dir, "metrics.jsonl")
 
-	SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	SetBy(runner.Broker, git.Adapter{}, l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if lines := preambleRunLines(t, c.Metrics); len(lines) == 0 || lines[0]["path"] != "wrapper" {
 		t.Errorf("path %v; want wrapper, a non-passOner stays on the wrapper with PassOne on", lines)
@@ -228,7 +228,7 @@ func TestSetByPassOneNonPassOnerUsesWrapper(t *testing.T) {
 	l := resolving{fingerprinted: fingerprinted{}} // not a passOner
 	tool := funcsRun{runs: filepath.Join(t.TempDir(), "runs")}
 
-	_, problem := SetBy(git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
+	_, problem := SetBy(runner.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"})
 
 	if lines := preambleRunLines(t, c.Metrics); problem != "" || len(lines) == 0 || lines[0]["path"] != "wrapper" {
 		t.Errorf("path %v, problem %q; want wrapper for a non-passOner language", lines, problem)

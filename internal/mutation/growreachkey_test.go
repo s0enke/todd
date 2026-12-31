@@ -37,7 +37,7 @@ func TestPassOneMappedByKeysAGrownReachOnItsNewFiles(t *testing.T) {
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
-		if _, problem := PassOneMappedBy(git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, nil, facts), c, root, map[string]string{}, func(lang.Mutant) bool {
+		if _, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, nil, facts), c, root, map[string]string{}, func(lang.Mutant) bool {
 			return true
 		}); problem != "" {
 			t.Fatal(problem)

@@ -49,7 +49,7 @@ func TestOfGatedMutantsOff(t *testing.T) {
 			c := headConfig()
 			c.MutantsOff = true
 
-			got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak, tc.after, func() judge.Verdict { return gated })
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak, tc.after, func() judge.Verdict { return gated })
 
 			if got.Verdict != tc.want.Verdict || got.Cause != tc.want.Cause || got.After != tc.want.After {
 				t.Errorf("got %+v, want %+v", got, tc.want)
@@ -64,7 +64,7 @@ func TestLastGreenRunByMutantsOff(t *testing.T) {
 	c := headConfig()
 	c.MutantsOff = true
 
-	got := lastGreenRunBy(runner.Kept, git.Adapter{}, toy.Toy{}, c, t.TempDir(), "calc_test.toy", toyTests, func(lang.CoverageMap) lastGreenRun {
+	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, t.TempDir(), "calc_test.toy", toyTests, func(lang.CoverageMap) lastGreenRun {
 		t.Error("a run was made")
 		return selectionRun{}
 	})

@@ -35,7 +35,7 @@ func TestCheckToddignoreGuard(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, c.tree)
 
-			got := Check(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ".toddignore", c.content)
+			got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, ".toddignore", c.content)
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)
@@ -54,7 +54,7 @@ func TestCheckToddignoreHidesCode(t *testing.T) {
 	fixture.WriteFiles(t, root, files)
 	port, _ := vcstest.State{Tracked: []string{".toddignore", "calc.toy"}, Content: files}.Memory(t, root)
 
-	got := Check(runner.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
+	got := Check(runner.Broker, runner.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "newpkg/a.toy", "y=1\n")
 
 	if got.Verdict != "deny" || got.Cause != "toddignore-hides-code" {
 		t.Errorf("got %+v, want deny toddignore-hides-code", got)

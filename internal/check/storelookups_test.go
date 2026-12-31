@@ -33,7 +33,7 @@ func TestCheckLogsStoreLookups(t *testing.T) {
 	conf.Cache = filepath.Join(t.TempDir(), "outcomes")
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	Check(runner.Kept, git.Adapter{}, fingerprinted{}, conf, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	Check(runner.Broker, runner.Kept, git.Adapter{}, fingerprinted{}, conf, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	type record struct {
 		Msg     string

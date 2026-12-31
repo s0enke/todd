@@ -38,13 +38,13 @@ func TestTheStartIsRedAfterAnImportThatChangesTheOrder(t *testing.T) {
 	t.Cleanup(func() { cachedir.Drop(dir) }) // the record is in the user's cache: a parallel test cannot set HOME
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
-	before := check.Check(runner.Kept, git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
+	before := check.Check(runner.Broker, runner.Kept, git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
 	kept, _ := runner.Kept.Latest(dir)
 	if passed := slices.ContainsFunc(kept.Map.Units, func(u lang.Unit) bool { return u.Test == "TestSnap" && !u.Failed }); !passed || kept.Edges["example.com/m/p"] == "" {
 		t.Fatalf("the first check kept the units %v and the hashes %v, want TestSnap as passed and a hash for p: without them the second check runs all tests", kept.Map.Units, kept.Edges)
 	}
 	fixture.WriteFile(t, filepath.Join(dir, "a/a.go"), "package a\n\nimport (\n\t_ \"example.com/m/b\"\n\t\"example.com/m/reg\"\n)\n\n// Snap is the value that a finds.\nvar Snap = reg.Val\n")
-	after := check.Check(runner.Kept, git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
+	after := check.Check(runner.Broker, runner.Kept, git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
 
 	if before.Start != "green" || after.Start != "red" {
 		t.Errorf("got the starts %q and %q, want green and red (reasons %q and %q)", before.Start, after.Start, before.Reason, after.Reason)

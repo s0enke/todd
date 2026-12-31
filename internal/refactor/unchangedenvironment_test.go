@@ -15,7 +15,7 @@ func TestUnchangedSinceProductionEditWithAMapOfAnotherEnvironment(t *testing.T) 
 	root := helperElsewhere(t)
 	fixture.WriteFile(t, filepath.Join(root, "helper_test.toy"), helperFile)
 
-	got := unchangedSince(runner.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc[len("add() {\n\techo $(($1 + $2))\n}\n"):])
+	got := unchangedSince(runner.Broker, runner.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc[len("add() {\n\techo $(($1 + $2))\n}\n"):])
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -38,7 +38,7 @@ func TestUnchangedSinceWithAMapOfAnotherEnvironment(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "helper_test.toy"), helperFile)
 			fixture.WriteFile(t, filepath.Join(root, tc.file), tc.disk)
 
-			got := unchangedSince(runner.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc)
+			got := unchangedSince(runner.Broker, runner.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc)
 
 			if got.Reason != tc.want {
 				t.Errorf("got %+v, want the reason %q", got, tc.want)

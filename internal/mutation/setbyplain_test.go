@@ -37,7 +37,7 @@ func TestSetByRunsAPlainLanguagesOwnRun(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	s := BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}})
 
-	if _, problem := SetBy(git.Adapter{}, l, s, c, l.ParseSurvivors, root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := SetBy(runner.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 

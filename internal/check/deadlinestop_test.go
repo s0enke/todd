@@ -32,7 +32,7 @@ func TestCheckStopsAToolRunAtTheDeadline(t *testing.T) {
 	test := ". ./calc.toy\ntest_add() {\n\ttrap '' TERM\n\techo $BASHPID > '" + pidFile + "'\n\tsleep 60\n}\n"
 
 	start := time.Now()
-	v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", test)
+	v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", test)
 	took := time.Since(start)
 
 	want := "the check took longer than TODD_DEADLINE (3s): try the edit again, finished runs are kept; if it ends here again, tell the maintainer"

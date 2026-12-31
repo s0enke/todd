@@ -26,7 +26,7 @@ import (
 // timeout lets the edit through unjudged (#82). A deny of the file's
 // content in HEAD is an allow (#1575, ADR 0012): each tree has a way out.
 // The final verdict decides the seen tree (#1700).
-func Check(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
+func Check(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		if c.Outcomes != nil { // the check got as far as its outcome cache
 			lookups, took := c.Outcomes.Lookups()
@@ -53,7 +53,7 @@ func Check(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 	}
 	edit := make(chan answer, 1)
 	go func() {
-		v, read := judgeEdit(kept, vcs, l, c, root, file, content)
+		v, read := judgeEdit(broker, kept, vcs, l, c, root, file, content)
 		edit <- answer{v, read}
 	}()
 	var a answer
@@ -124,7 +124,7 @@ func committedOr(vcs vcs.VCS, l lang.Language, v judge.Verdict, root, file, cont
 // (git write-tree), against base (#280): in a temp dir that git writes
 // tree's files into (#978). The project at root and its repo are never
 // changed.
-func CheckTreeOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
+func CheckTreeOf(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree string) (verdict judge.Verdict) {
 	port := watch(vcs, root)
 	port.base = base
 	vcs = port
@@ -155,7 +155,7 @@ func CheckTreeOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.C
 	if head, ok := kept.Head(root); ok {
 		_ = kept.SaveHead(dir, head)
 	}
-	v := CheckTree(kept, view, l, runner.WithProject(vcs, c, root), dir, "HEAD")
+	v := CheckTree(broker, kept, view, l, runner.WithProject(vcs, c, root), dir, "HEAD")
 	// After a failure of git the map can be of a copy without the ignored files.
 	if head, ok := kept.Head(dir); ok && port.first.Load() == nil {
 		_ = kept.SaveHead(root, head)
@@ -173,7 +173,7 @@ func unlisted(err error) judge.Verdict {
 // changed test file, as an edit to a copy of the base (#562) that holds the
 // files judged before it. A deleted test file is judged as its removal
 // (runner.Removed, #1222).
-func testsSinceBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
+func testsSinceBase(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) judge.Verdict {
 	tests := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)
 	names, err := cycle.Rev(c.Base).Listed(vcs, root)
 	if err != nil {
@@ -200,7 +200,7 @@ func testsSinceBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 	verdict := judge.Allow("green")
 	for _, f := range slices.Sorted(maps.Keys(tests)) {
 		foldersAbove(root, base, f)
-		if verdict = checkTest(kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
+		if verdict = checkTest(broker, kept, vcs, l, c, base, f, tests[f]); verdict.Verdict != "allow" {
 			return verdict
 		}
 		// ponytail: the copy is ours; a failed write leaves the base's
@@ -363,7 +363,7 @@ func baseGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 // (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
 // turns the tests green while a line it changed has a mutant no test
 // detects (or no test runs): then it does more than the tests demand.
-func checkRed(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+func checkRed(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
 	green := before.Result == lang.Green
 	files := map[string]string{file: content}
 	var after judge.State
@@ -401,7 +401,7 @@ func checkRed(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Conf
 		return sinceSkipBase(kept, vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
 	}
 	after = removalSoFar(kept, vcs, l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, judgeAfter(kept, vcs, before, after, l, c, root, file, content, green))
+	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, judgeAfter(broker, kept, vcs, before, after, l, c, root, file, content, green))
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

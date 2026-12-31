@@ -73,7 +73,7 @@ func TestLastGreenNewFileComparesDisk(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), newFileEdit{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, kept: runner.Kept}
 	}
 
-	got := lastGreenRunBy(runner.Kept, git.Adapter{}, newFileEdit{}, c, root, "new_test.toy", added, none)
+	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, newFileEdit{}, c, root, "new_test.toy", added, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

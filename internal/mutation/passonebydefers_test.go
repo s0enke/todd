@@ -36,7 +36,7 @@ func TestPassOneByDefersTimeouts(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"A"}}}
 
-	_, problem := PassOneBy(git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, nil, func(lang.Mutant) bool {
+	_, problem := PassOneBy(runner.Broker, git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, nil, func(lang.Mutant) bool {
 		return true
 	})
 

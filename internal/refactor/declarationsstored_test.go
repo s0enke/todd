@@ -42,7 +42,7 @@ func TestDeclarationsMetricsLineStored(t *testing.T) {
 	l := storedDeclared{declared{answered: &answered, named: &named}}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		OfGated(runner.Kept, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
+		OfGated(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
 	}
 	check()
 

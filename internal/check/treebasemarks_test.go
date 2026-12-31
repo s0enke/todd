@@ -31,7 +31,7 @@ func TestCheckpointTakesTheMarksOfTheBasesTree(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fixture", "fixture.toy"), "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")
 
-	v := CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "deny" || v.Cause != "untested-change" {
 		t.Errorf("got %+v, want the production gate's deny", v)

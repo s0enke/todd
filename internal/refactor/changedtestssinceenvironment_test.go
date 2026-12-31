@@ -36,7 +36,7 @@ func TestChangedTestsSinceMapsTheLastGreenInTheChecksEnvironment(t *testing.T) {
 	root := helperElsewhere(t)
 	edit := strings.Replace(sinceCalc, "\techo $(($1 + $2))\n", "\tx=$(($2 + $1))\n\techo $x\n", 1)
 
-	got := ChangedTestsSince(runner.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", edit)
+	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", edit)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:6") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:6", got)

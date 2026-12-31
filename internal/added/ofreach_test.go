@@ -67,7 +67,7 @@ func TestOfKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	add := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
-		if _, problem := Of(git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", old+"test_more() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"); problem != "" {
+		if _, problem := Of(runner.Broker, git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", old+"test_more() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"); problem != "" {
 			t.Fatal(problem)
 		}
 	}

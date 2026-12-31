@@ -100,7 +100,7 @@ func TestOfPlansAMovedCheckOnTheTreeAfterTheEdit(t *testing.T) {
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 			plans := &linePlans{of: map[int][][]string{}}
 
-			got := OfGated(runner.Kept, git.Adapter{}, toyPlanned{plans: plans}, c, root, "calc_test.toy", tc.edit, judge.State{Result: lang.Green}, nil)
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toyPlanned{plans: plans}, c, root, "calc_test.toy", tc.edit, judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", got)
