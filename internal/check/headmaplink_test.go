@@ -29,7 +29,7 @@ func TestHeadMapHasTheLinksOfHead(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	c.Base = "HEAD"
 
-	headMap(git.Adapter{}, toy.Toy{}, c, root)
+	headMap(runner.Kept, git.Adapter{}, toy.Toy{}, c, root)
 
 	head, ok := runner.Kept.Head(root)
 	if want := covermap.FileHash([]byte("symlink cfg.a")); !ok || head.Tree.Files["link"] != want {

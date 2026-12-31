@@ -27,7 +27,7 @@ func TestSkipBaseAsksForNoPackageWithNothingFailing(t *testing.T) {
 	files := map[string]string{"sub/sub_test.toy": "test_add() {\n\ttrue\n}\n"}
 	after := judge.State{Result: lang.Green, Units: map[lang.UnitID]bool{{"sub", "test_add"}: true}}
 
-	v, ok := brokenSinceSkipBase(git.Adapter{}, l, runner.ForEdit(git.Adapter{}, skipBaseConfig(), l, root), root, files, after)
+	v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, l, runner.ForEdit(git.Adapter{}, skipBaseConfig(), l, root), root, files, after)
 
 	if ok || len(asked) > 0 {
 		t.Errorf("got %+v, %v, asked for %q; want no verdict and no ask", v, ok, asked)

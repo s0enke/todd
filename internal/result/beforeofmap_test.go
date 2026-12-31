@@ -25,7 +25,7 @@ func TestBeforeOfMapsTheLastGreen(t *testing.T) {
 			c := config()
 			c.T0 = true
 
-			_, problem := BeforeOf(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": toySub})
+			_, problem := BeforeOf(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": toySub})
 
 			m, ok := runner.Kept.LastGreen(root)
 			if problem != "" || !ok || !m.Tree.Holds("calc_test.toy", []byte(toyTest)) || len(m.Map.Units) != 1 || m.Map.Units[0].Failed {

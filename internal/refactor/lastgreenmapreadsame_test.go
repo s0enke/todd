@@ -43,7 +43,7 @@ func TestLastGreenMapReadsAnUnchangedTestOfAnotherFileVersion(t *testing.T) {
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
+	_, problem := LastGreenMap(runner.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: test_add and test_sub have the map's shape", problem)

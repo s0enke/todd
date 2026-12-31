@@ -43,7 +43,7 @@ func TestChooseSeesTheBindingsOfTheEdit(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			ch, problem := choose(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": c.edit})
+			ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": c.edit})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
 
 			if problem != "" || ch.units == nil {

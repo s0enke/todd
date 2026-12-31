@@ -12,6 +12,6 @@ import (
 // confirmed lost mutants they
 // caught before that no passing test catches after it (Q71).
 func Of(l lang.Language, c runner.Config, root, file, content string, after judge.State) (touched []string, confirmed []lang.Mutant, problem string) {
-	touched, _, confirmed, problem = OfLost(git.Adapter{}, l, c, root, file, content, after)
+	touched, _, confirmed, problem = OfLost(runner.Kept, git.Adapter{}, l, c, root, file, content, after)
 	return touched, confirmed, problem
 }

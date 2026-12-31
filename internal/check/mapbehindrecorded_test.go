@@ -26,7 +26,7 @@ func TestProductionEditAfterTheMapWasLeftBehindRecordsTheMapOfItsTree(t *testing
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)
@@ -41,7 +41,7 @@ func TestProductionEditAfterTheMapWasLeftBehindRecordsTheMapOfItsTree(t *testing
 
 	sum := sha256.Sum256([]byte(edit))
 	want := hex.EncodeToString(sum[:])
-	if m, _ := base.Map(toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); m.Tree.Files["calc.toy"] != want {
+	if m, _ := base.Map(runner.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); m.Tree.Files["calc.toy"] != want {
 		t.Errorf("the record's map holds calc.toy %s; want the edit's %s", m.Tree.Files["calc.toy"], want)
 	}
 }

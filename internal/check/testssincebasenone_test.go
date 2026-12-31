@@ -18,7 +18,7 @@ func TestTestsSinceBaseWithNoTestChangedMakesNoBaseCopy(t *testing.T) {
 	c.Base = "HEAD"
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) // git lists the changes, the copy fails
 
-	got := testsSinceBase(git.Adapter{}, toy.Toy{}, c, root)
+	got := testsSinceBase(runner.Kept, git.Adapter{}, toy.Toy{}, c, root)
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)

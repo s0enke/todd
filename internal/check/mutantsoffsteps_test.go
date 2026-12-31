@@ -30,7 +30,7 @@ func TestRemovalWithMutantsOff(t *testing.T) {
 		{"fee_test.toy", kept + more, "allow red red", ""},
 		{"fee_test.toy", kept, "allow refactor green", offNotWeakened},
 	} {
-		v := Check(git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
+		v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
 
 		if got := v.Verdict + " " + v.Cause + " " + v.After; got != step.want {
 			t.Fatalf("got %s (%s), want %s", got, v.Reason, step.want)
@@ -71,7 +71,7 @@ func TestRemovalAfterATestEditWithMutantsOff(t *testing.T) {
 		{"fee_test.toy", other + least, "allow refactor green"},
 		{"fee.toy", start + end, "allow removal red"},
 	} {
-		v := Check(git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
+		v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
 
 		if got := v.Verdict + " " + v.Cause + " " + v.After; got != step.want {
 			t.Fatalf("%s: got %s (%s), want %s", step.edit, got, v.Reason, step.want)
@@ -89,13 +89,13 @@ func TestRefactorAfterATestEditWithMutantsOff(t *testing.T) {
 	c := mutantsConfig(t, "off")
 	root := greenAt(t, map[string]string{"calc.toy": offAdd + offSub, "calc_test.toy": offTestAdd + offTestSub})
 	weak := offTestAdd + "test_sub() {\n\tsub 5 3 >/dev/null\n}\n"
-	if v := Check(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak); v.Verdict != "allow" || v.Cause != "refactor" {
+	if v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak); v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Fatalf("the test edit: got %+v, want allow refactor", v)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), weak)
 	c.MutantsOff = false
 
-	v := Check(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(offAdd, "$1 + $2", "$2 + $1", 1)+offSub)
+	v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(offAdd, "$1 + $2", "$2 + $1", 1)+offSub)
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

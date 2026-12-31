@@ -73,7 +73,7 @@ func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit map[strin
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
-		if _, problem := PassOneMappedBy(git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, edit, facts), c, root, maps.Clone(edit), func(lang.Mutant) bool { return true }); problem != "" {
+		if _, problem := PassOneMappedBy(runner.Kept, git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, edit, facts), c, root, maps.Clone(edit), func(lang.Mutant) bool { return true }); problem != "" {
 			t.Fatal(problem)
 		}
 	}

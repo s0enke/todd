@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -29,8 +30,8 @@ func TestPackagesIn(l lang.Language, t lang.TestPackager, c runner.Config, dir s
 // listing ran (deps not nil) in the check's environment (#1833), else those
 // of one listing of the base's tree (Of: the record, else T0). HEAD's map
 // is no source. A problem if the tree can't be copied or the listing fails.
-func LastGreenTestPackages(vcs vcs.VCS, l lang.Language, t lang.TestPackager, c runner.Config, root string) ([]string, string) {
-	if m, ok := runner.Kept.LastGreen(root); ok && m.Deps != nil && m.Tree.Environment == runner.MapEnvironment(l, c, root) { // deps nil: its listing failed (deps)
+func LastGreenTestPackages(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, t lang.TestPackager, c runner.Config, root string) ([]string, string) {
+	if m, ok := kept.LastGreen(root); ok && m.Deps != nil && m.Tree.Environment == runner.MapEnvironment(l, c, root) { // deps nil: its listing failed (deps)
 		return m.TestPackages, ""
 	}
 	dir, problem := Tree(vcs, root, Of(vcs, l, root))

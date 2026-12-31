@@ -129,7 +129,7 @@ func TestPartialRunsEqualWholeRuns(t *testing.T) {
 		empty.Cache, empty.PassOne = t.TempDir(), true
 		empty.Outcomes = &runner.OutcomeCache{Lang: l, Root: dir}
 		kept.Outcomes = &runner.OutcomeCache{Lang: l, Root: dir}
-		cov, problem := testrun.UnitsMap(runner.Maps(gitAdapter, l, empty), dir, nil)
+		cov, problem := testrun.UnitsMap(runner.Maps(runner.Kept, gitAdapter, l, empty), dir, nil)
 		if problem != "" {
 			t.Fatal(problem)
 		}

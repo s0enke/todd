@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // An edit's check without a record finds its dirty tests since T0 (Q86,
@@ -21,7 +22,7 @@ func TestStateSinceT0(t *testing.T) {
 	c.T0 = true
 	var names [][]string
 
-	_, problem := State(git.Adapter{}, namesSeen{names: &names}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
+	_, problem := State(runner.Kept, git.Adapter{}, namesSeen{names: &names}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
 
 	if problem != "" || len(names) == 0 || len(names[0]) != 0 {
 		t.Errorf("dirty runs %v, %q; want the first to name no test", names, problem)

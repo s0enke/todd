@@ -31,7 +31,7 @@ func TestCheckTreeStampsHeadsMapWithHeadsToolchain(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "toolchain"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	CheckTree(git.Adapter{}, treePrint{}, c, root, "HEAD")
+	CheckTree(runner.Kept, git.Adapter{}, treePrint{}, c, root, "HEAD")
 
 	head, ok := runner.Kept.Head(root)
 	if !ok || head.Tree.Environment != want {

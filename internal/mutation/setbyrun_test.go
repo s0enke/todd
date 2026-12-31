@@ -28,7 +28,7 @@ func TestSetByTimedOut(t *testing.T) {
 	c := runner.Config{MutationTimeout: 4 * time.Minute}
 	c.After = func(time.Duration) <-chan time.Time { return time.After(0) } // the 4 m are over at once
 
-	_, problem := SetBy(git.Adapter{}, fixture.Vendoring{}, plainSelection(sleeping{}, c, root), c, nil, root, "src", nil, nil)
+	_, problem := SetBy(runner.Kept, git.Adapter{}, fixture.Vendoring{}, plainSelection(sleeping{}, c, root), c, nil, root, "src", nil, nil)
 
 	if want := "the mutation run took longer than TODD_MUTATION_TIMEOUT (4m0s)"; problem != want {
 		t.Errorf("got %q, want %q", problem, want)
@@ -50,7 +50,7 @@ func TestSetByLeavesOutVendorOfRealAdapter(t *testing.T) {
 	}
 	c := runner.Config{MutationTimeout: 60 * time.Second}
 
-	_, problem := SetBy(git.Adapter{}, fixture.Vendoring{}, plainSelection(listingFiles{}, c, root), c, parse, root, "src", nil, nil)
+	_, problem := SetBy(runner.Kept, git.Adapter{}, fixture.Vendoring{}, plainSelection(listingFiles{}, c, root), c, parse, root, "src", nil, nil)
 
 	if problem != "" || !slices.Contains(listed, "src") || slices.Contains(listed, "vendor") {
 		t.Errorf("shadow copy %q, problem %q; want src without vendor", listed, problem)
@@ -67,7 +67,7 @@ func TestSetByGivesFuncsSorted(t *testing.T) {
 		var got []string
 		root := t.TempDir()
 		// No TODD_MUTATION_TIMEOUT: the call is made, the tool never runs.
-		SetBy(git.Adapter{}, toy.Toy{}, plainSelection(recording{toy.Toy{}, &got}, runner.Config{}, root), runner.Config{}, nil, root, ".", nil, tc.funcs)
+		SetBy(runner.Kept, git.Adapter{}, toy.Toy{}, plainSelection(recording{toy.Toy{}, &got}, runner.Config{}, root), runner.Config{}, nil, root, ".", nil, tc.funcs)
 		if !slices.Equal(got, tc.want) || (got == nil) != (tc.want == nil) {
 			t.Errorf("%q: the mutation call got %q, want %q", tc.funcs, got, tc.want)
 		}
@@ -86,7 +86,7 @@ func TestSetByReportStored(t *testing.T) {
 	c.TestTimeout, c.MutationTimeout, c.Cache = 60*time.Second, 60*time.Second, t.TempDir()
 	set := func() (map[lang.Mutant]bool, string) { // a new check's mutation-tool call
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		return SetBy(git.Adapter{}, l, plainSelection(l, c, root), c, l.ParseMutation, root, ".", nil, []string{"add"})
+		return SetBy(runner.Kept, git.Adapter{}, l, plainSelection(l, c, root), c, l.ParseMutation, root, ".", nil, []string{"add"})
 	}
 	first, problem := set()
 	if problem != "" || len(first) == 0 {

@@ -87,7 +87,7 @@ func movedMutantUnread(t *testing.T, failure error) {
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 	ran := new(bool)
 
-	got := OfGated(unreadAfter{git.Adapter{}, ran, failure}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(runner.Kept, unreadAfter{git.Adapter{}, ran, failure}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if want := "git could not read round.toy at the last green (" + failure.Error() + "): run the same step again"; got.Cause != "todd-error" || got.Reason != want {
 		t.Errorf("got %+v, want a todd-error: %s", got, want)

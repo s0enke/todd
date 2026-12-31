@@ -46,7 +46,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	conf := config()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 	edit := map[string]string{"calc.toy": toySwap}
-	ch, problem := choose(git.Adapter{}, l, conf, root, edit)
+	ch, problem := choose(runner.Kept, git.Adapter{}, l, conf, root, edit)
 	if problem != "" {
 		t.Fatal(problem)
 	}
@@ -58,7 +58,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ran, timedOut, problem := chosenRun(git.Adapter{}, l, conf, root, edit, ch)
+	ran, timedOut, problem := chosenRun(runner.Kept, git.Adapter{}, l, conf, root, edit, ch)
 
 	if len(ran) != 1 || timedOut || problem != "" {
 		t.Errorf("ran %v, timed out %v, problem %q; want the run's one unit", ran, timedOut, problem)

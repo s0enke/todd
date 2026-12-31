@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // OfGated calls unchangedSince without ChangedTestsSince: the runs of that
@@ -22,7 +23,7 @@ func TestUnchangedSinceLogsItsRouteItself(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	unchangedSince(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+	unchangedSince(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {

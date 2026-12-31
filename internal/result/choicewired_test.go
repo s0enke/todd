@@ -25,15 +25,15 @@ type check func(lang.Language, runner.Config, string, map[string]string) (judge.
 // onGreen, onRed and before are the checks of a production edit on a green
 // tree and on a red one, and the run for the state before an edit.
 func onGreen(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-	return AfterGreen(git.Adapter{}, l, c, root, files)
+	return AfterGreen(runner.Kept, git.Adapter{}, l, c, root, files)
 }
 
 func onRed(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-	return State(git.Adapter{}, l, c, root, files, true)
+	return State(runner.Kept, git.Adapter{}, l, c, root, files, true)
 }
 
 func before(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-	return State(git.Adapter{}, l, c, root, files, false)
+	return State(runner.Kept, git.Adapter{}, l, c, root, files, false)
 }
 
 // A production edit's coverage run asks for the units the choice names, on

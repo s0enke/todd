@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Two test files changed since the last green whose tests ran one package
@@ -30,7 +31,7 @@ func TestChangedTestsSinceSharesPassOne(t *testing.T) {
 			c := headConfig()
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, c, root, edit.file, edit.content)
+			got := ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, edit.file, edit.content)
 
 			b, _ := os.ReadFile(c.Metrics)
 			runs := 0

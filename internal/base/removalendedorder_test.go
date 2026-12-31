@@ -46,7 +46,7 @@ func TestRemovalEndedRunDropsTheOrderOfAnotherHash(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			RemovalEndedRun(feeRepo(t, root), edgedToy{}, config, root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+			RemovalEndedRun(runner.Kept, feeRepo(t, root), edgedToy{}, config, root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 			saved, _ := feeEnded(t, root)
 			if reflect.DeepEqual(saved.Map, last.Map) {

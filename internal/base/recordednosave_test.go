@@ -43,11 +43,8 @@ func TestRecordedWithoutASavedMapLeavesNoOlderMap(t *testing.T) {
 			if err := runner.Kept.SaveLastGreen(root, covermap.Taken{TestPackages: []string{"older"}}); err != nil {
 				t.Fatal(err)
 			}
-			was := runner.Kept
-			t.Cleanup(func() { runner.Kept = was })
-			runner.Kept = store(was)
 
-			Recorded(repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+			Recorded(store(runner.Kept), repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			if r, _ := Load(root); r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) {
 				t.Fatalf("the record did not move: %v", r)

@@ -75,7 +75,7 @@ func TestBackstopRetryHitsTheStore(t *testing.T) {
 		return fire
 	}
 	ended := make(chan judge.Verdict, 1)
-	go func() { ended <- Check(git.Adapter{}, l, first, root, "calc_test.toy", edit) }()
+	go func() { ended <- Check(runner.Kept, git.Adapter{}, l, first, root, "calc_test.toy", edit) }()
 	select {
 	case v := <-ended:
 		if v.Cause != "todd-error" || !strings.HasPrefix(v.Reason, "the check took longer than TODD_DEADLINE") {
@@ -86,7 +86,7 @@ func TestBackstopRetryHitsTheStore(t *testing.T) {
 	}
 
 	retry := filepath.Join(t.TempDir(), "retry")
-	Check(git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_DEADLINE=1h", "TODD_METRICS=" + retry}), root, "calc_test.toy", edit) // l blocks only once
+	Check(runner.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_DEADLINE=1h", "TODD_METRICS=" + retry}), root, "calc_test.toy", edit) // l blocks only once
 
 	b, _ := os.ReadFile(retry)
 	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {

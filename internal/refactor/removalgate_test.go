@@ -58,7 +58,7 @@ func TestOfWithRemovalAgainstLastGreen(t *testing.T) {
 				}
 			}
 
-			got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: tc.after, RemovalTests: true}, nil)
+			got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: tc.after, RemovalTests: true}, nil)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause || tc.cause == "todd-error" && !strings.Contains(got.Reason, "map of the last green") {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

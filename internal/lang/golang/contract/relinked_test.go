@@ -45,7 +45,7 @@ func TestMapRefreshRerunsAPackageThatLinksOthers(t *testing.T) {
 		{"import side", "core/core.go", linka, "allow", "refactor", ""},
 		{"delete the increment in p", "app/p.go", strings.Replace(p, "\tn++\n", "", 1), "allow", "removal", "TestA"},
 	} {
-		got := check.Check(git.Adapter{}, golang.Go{}, c, dir, step.file, step.content)
+		got := check.Check(runner.Kept, git.Adapter{}, golang.Go{}, c, dir, step.file, step.content)
 
 		if got.Verdict != step.verdict || got.Cause != step.cause || !strings.Contains(got.Reason, step.names) {
 			t.Errorf("step %d (%s): got %s %q (reason %q), want %s %q that names %q",

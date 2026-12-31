@@ -40,7 +40,7 @@ func greenMapOf(t *testing.T, green, mapped map[string]string, units []lang.Unit
 		t.Fatal(err)
 	}
 	record, _ := Next(toy.Toy{}, Record{}, green, Step{})
-	return MapAgainst(toy.Toy{}, runner.Config{}, root, record)
+	return MapAgainst(runner.Kept, toy.Toy{}, runner.Config{}, root, record)
 }
 
 // The map is of another version than its record if a production file it ran

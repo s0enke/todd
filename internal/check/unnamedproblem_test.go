@@ -32,7 +32,7 @@ func mappedBesideNewPackage(t *testing.T) (root string, c runner.Config) {
 	root = fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": namelessTest})
 	c = runner.LoadConfig()
 	c.Base, c.TestTimeout = "HEAD", 10*time.Second
-	if s, problem := result.BeforeOf(git.Adapter{}, toy.Toy{}, c, root, nil); problem != "" {
+	if s, problem := result.BeforeOf(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, nil); problem != "" {
 		t.Fatalf("%+v: %s", s, problem)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "gen/gen.toy"), "#toy:build ignore\ngen() {\n\t:\n}\n")
@@ -44,7 +44,7 @@ func mappedBesideNewPackage(t *testing.T) (root string, c runner.Config) {
 func TestRedTestEditWhoseListingFails(t *testing.T) {
 	root, c := mappedBesideNewPackage(t)
 
-	v := checkTest(git.Adapter{}, nameless{}, c, root, "calc_test.toy", strings.Replace(namelessTest, "= 5", "= 6", 1))
+	v := checkTest(runner.Kept, git.Adapter{}, nameless{}, c, root, "calc_test.toy", strings.Replace(namelessTest, "= 5", "= 6", 1))
 
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "no JSON") {
 		t.Errorf("got %+v, want todd-error with the message of the listing", v)
@@ -57,7 +57,7 @@ func TestBaseGreenReturnsTheProblemOfTheListing(t *testing.T) {
 	root, c := mappedBesideNewPackage(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), namelessTest+"test_zero() {\n\t[ \"$(add 0 0)\" = 0 ]\n}\n")
 
-	if _, problem := baseGreen(git.Adapter{}, nameless{}, c, root); !strings.Contains(problem, "no JSON") {
+	if _, problem := baseGreen(runner.Kept, git.Adapter{}, nameless{}, c, root); !strings.Contains(problem, "no JSON") {
 		t.Errorf("got the problem %q, want the message of the listing", problem)
 	}
 }

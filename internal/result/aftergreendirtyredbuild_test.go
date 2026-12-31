@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // After red dirty tests, a later run that does not build keeps the dirty
@@ -22,7 +23,7 @@ func TestAfterGreenDirtyRedThenNoBuild(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if s, problem := BeforeOf(git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(runner.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %v %q", s.Result, problem)
 			}
 			if err := os.Remove(log); err != nil {
@@ -30,7 +31,7 @@ func TestAfterGreenDirtyRedThenNoBuild(t *testing.T) {
 			}
 
 			l := toyCanned{dirty: toyRed, all: c.all, cov: c.cov, units: c.units, log: log}
-			s, problem := AfterGreen(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
+			s, problem := AfterGreen(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
 
 			if problem != "" || s.Result != lang.Red || s.Cause != "" || len(s.Units) != 0 {
 				t.Errorf("got %v %q, units %v, problem %q; want red with no cause and no units", s.Result, s.Cause, s.Units, problem)

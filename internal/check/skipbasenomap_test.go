@@ -73,7 +73,7 @@ func TestSkipBaseWithoutAMapOfTheLastGreen(t *testing.T) {
 				c = runner.ForEdit(git.Adapter{}, c, tc.l, root)
 			}
 
-			v, ok := brokenSinceSkipBase(git.Adapter{}, tc.l, c, root, files, after)
+			v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, tc.l, c, root, files, after)
 
 			if ok != (tc.cause != "") || v.Cause != tc.cause || !strings.Contains(v.Reason, tc.reason) {
 				t.Errorf("got %+v, %v; want %q with %q", v, ok, tc.cause, tc.reason)

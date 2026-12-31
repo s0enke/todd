@@ -26,7 +26,7 @@ func TestLastGreenTestPackagesListsPastAMapWhoseListingFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, problem := LastGreenTestPackages(m, toy.Toy{}, toy.Toy{}, runner.LoadConfig(), root)
+	got, problem := LastGreenTestPackages(runner.Kept, m, toy.Toy{}, toy.Toy{}, runner.LoadConfig(), root)
 
 	if !slices.Equal(got, []string{"helper"}) || problem != "" {
 		t.Errorf("got %q, problem %q; want the tree's helper", got, problem)

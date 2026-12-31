@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -28,16 +29,16 @@ type choice struct {
 // last green's are more than 1 in 100 of its map's units. A proven map asks
 // for whole top-level tests. The log says what each map that can answer
 // asks for. With a problem there is no choice, and no copy to remove.
-func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (ch choice, problem string) {
+func choose(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (ch choice, problem string) {
 	dir, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return choice{}, problem
 	}
 	ch.dir = dir
-	from, known := base.Map(l, c, root)
+	from, known := base.Map(kept, l, c, root)
 	ch.from = from
 	ch.lastGreen = len(from.Map.Units)
-	affected, problem := unitsAffectedBy(vcs, l, c, root, dir)
+	affected, problem := unitsAffectedBy(kept, vcs, l, c, root, dir)
 	if problem != "" {
 		_ = os.RemoveAll(dir)
 		return choice{}, problem
@@ -54,7 +55,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	if ch.wide {
 		gate = "open"
 		fewest := greenAsks
-		for _, p := range runner.Kept.Proven(root) {
+		for _, p := range kept.Proven(root) {
 			units, problem := runnableUnits(l, c, dir, p.Map.Packages, affected(p))
 			if problem != "" {
 				_ = os.RemoveAll(dir)

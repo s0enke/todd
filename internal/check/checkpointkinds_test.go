@@ -41,7 +41,7 @@ func TestCheckpointTakesADirBothTreesMark(t *testing.T) {
 			})
 			fixture.WriteFile(t, filepath.Join(root, "fixture/fixture.toy"), "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")
 
-			got := CheckTree(git.Adapter{}, tc.l, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(runner.Kept, git.Adapter{}, tc.l, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s %s naming %q", got, tc.verdict, tc.cause, tc.reason)

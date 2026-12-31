@@ -89,7 +89,7 @@ func TestMapsAsksForTheOrderOfInitialization(t *testing.T) {
 			ran := func(hash string, of func(ordering) lang.Language) []string {
 				_ = os.Remove(log)
 				l.hash = hash
-				if a := Maps(git.Adapter{}, of(l), LoadConfig()).Map(testrun.MapQ{Root: root}); a.Problem != "" {
+				if a := Maps(Kept, git.Adapter{}, of(l), LoadConfig()).Map(testrun.MapQ{Root: root}); a.Problem != "" {
 					t.Fatalf("problem %q, want none", a.Problem)
 				}
 				b, _ := os.ReadFile(log)

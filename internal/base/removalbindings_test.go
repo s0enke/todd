@@ -56,7 +56,7 @@ func TestRemovalEndedRunKeepsTheBindings(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			RemovalEndedRun(feeRepo(t, root), bindsTo{now: now}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+			RemovalEndedRun(runner.Kept, feeRepo(t, root), bindsTo{now: now}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 			saved, _ := runner.Kept.LastGreen(root)
 			if reflect.DeepEqual(saved.Tree.Files, last.Tree.Files) {

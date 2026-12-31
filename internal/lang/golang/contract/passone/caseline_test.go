@@ -28,7 +28,7 @@ func TestPassOneDetectsACaseLineByAFallThrough(t *testing.T) {
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestFive(t *testing.T) {\n\tif Name(5) == \"\" {\n\t\tt.Fatal(\"no name\")\n\t}\n}\n\nfunc TestOther(t *testing.T) {\n\tif Name(4) != \"other\" || Name(6) != \"other\" {\n\t\tt.Fatal(\"other\")\n\t}\n}\n",
 	})
 	l := golang.Go{}
-	a := runner.Maps(git.Adapter{}, l, runner.ConfigFrom([]string{"GOFLAGS="})).Map(testrun.MapQ{Root: root})
+	a := runner.Maps(runner.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"GOFLAGS="})).Map(testrun.MapQ{Root: root})
 	if a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
@@ -54,7 +54,7 @@ func TestPassOneDetectsACaseLineByAFallThrough(t *testing.T) {
 		return left, err
 	}
 
-	_, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, []string{"Name"})
+	_, problem := mutation.SetBy(runner.Kept, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, []string{"Name"})
 
 	if problem != "" {
 		t.Fatal(problem)

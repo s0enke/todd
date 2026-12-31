@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A failing unit of a whole package, one that does not build, names its
@@ -29,7 +30,7 @@ func TestSkipBaseNamesThePassingTestsOfAFailingPackage(t *testing.T) {
 	files := map[string]string{"calc.toy": "add() {\n\tif true\n}\n"}
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", ""}: false}}
 
-	v, ok := brokenSinceSkipBase(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
+	v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 	if !ok || v.Cause != "breaks-passing-test" || !strings.HasPrefix(v.Reason, "test_add passed before") {
 		t.Errorf("got %+v, %v; want test_add alone broken", v, ok)

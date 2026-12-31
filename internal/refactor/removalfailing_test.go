@@ -56,7 +56,7 @@ func TestOfWithRemovalLeavesOutFailingUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
+			got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s: only the deleted test_sub detected add's mutant", got, tc.cause)

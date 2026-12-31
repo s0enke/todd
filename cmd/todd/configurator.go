@@ -6,6 +6,8 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 
 	"os"
@@ -24,6 +26,10 @@ var _ vcs.Store = git.Store{} // the Git adapter's store implements the port's S
 // bracketStore is the Bracket's store that main gives the core: the Git
 // adapter's, for the work tree at root, with its own data in dir.
 func bracketStore(root, dir string) vcs.Store { return git.Store{Root: root, Dir: dir} }
+
+// keptMaps is the store of the kept maps that main gives the core: the file
+// store.
+func keptMaps() testrun.KeptMaps { return cached.Files{} }
 
 // languages builds each adapter for the project root it finds (#388).
 var languages = []struct {

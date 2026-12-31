@@ -75,7 +75,7 @@ func TestSaveStart(t *testing.T) {
 			c := runner.LoadConfig()
 			c.Read, c.Until = disk, time.Now().Add(time.Hour)
 
-			saved := SaveStart(repo, listsCalc{}, c, root, disk, tc.give)
+			saved := SaveStart(runner.Kept, repo, listsCalc{}, c, root, disk, tc.give)
 
 			got, _ := Load(root)
 			want := Record{
@@ -122,7 +122,7 @@ func TestSaveStartSavesNothing(t *testing.T) {
 				c.Read, c.Until = disk, time.Now().Add(tc.until)
 				tc.spoil(t, root)
 
-				saved := SaveStart(repo, listsCalc{}, c, root, disk, give)
+				saved := SaveStart(runner.Kept, repo, listsCalc{}, c, root, disk, give)
 
 				if _, ok := Load(root); saved || ok {
 					t.Errorf("saved %v, record there %v; want nothing saved", saved, ok)

@@ -44,7 +44,7 @@ func TestOfWithRemovalRunsUnitsOutsideTheDirtyRun(t *testing.T) {
 	}
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{}}
 
-	got := OfGated(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
+	got := OfGated(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor: test_add detects add's mutant", got)

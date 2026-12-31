@@ -33,7 +33,7 @@ func TestChooseWithoutTheBindingsOfTheEdit(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ch, problem := choose(git.Adapter{}, unanswered{pinned{toolchain: "ours", log: log}}, config(), root, map[string]string{"calc.toy": toySwap})
+	ch, problem := choose(runner.Kept, git.Adapter{}, unanswered{pinned{toolchain: "ours", log: log}}, config(), root, map[string]string{"calc.toy": toySwap})
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 
 	if !strings.HasPrefix(problem, unbound) || ch.dir != "" {
@@ -64,7 +64,7 @@ func TestStateOfAHelperWithoutItsBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": helper + "# more\n"}, false)
+	s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": helper + "# more\n"}, false)
 
 	if !strings.HasPrefix(problem, unbound) {
 		t.Errorf("got %v %v, problem %q; want the problem %q", s.Result, s.Units, problem, unbound)

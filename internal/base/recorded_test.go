@@ -77,7 +77,7 @@ func TestRecorded(t *testing.T) {
 				}
 			}
 
-			v := Recorded(repo, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
+			v := Recorded(runner.Kept, repo, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
 
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
@@ -122,7 +122,7 @@ func TestMap(t *testing.T) {
 				}
 			}
 
-			got, ok := Map(toy.Toy{}, runner.Config{}, root)
+			got, ok := Map(runner.Kept, toy.Toy{}, runner.Config{}, root)
 
 			if ok != tc.ok || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got %v, %v; want %v, %v", got, ok, tc.want, tc.ok)

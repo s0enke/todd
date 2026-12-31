@@ -41,12 +41,12 @@ func TestLastGreenMappedMapsTheLastGreensTree(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "more_test.toy"), ". ./calc.toy\ntest_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 	repo.Paths = append(repo.Paths, "more_test.toy")
 
-	problem := LastGreenMapped(repo, testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runner.Kept, repo, testDeps{}, runner.LoadConfig(), root)
 
 	if problem != "" {
 		t.Fatalf("problem %q, want none", problem)
 	}
-	m, _ := Map(toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if want, _ := (toy.Toy{}).Tests([]byte(green)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("map's tests %v, want the last green's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
 	}
@@ -67,12 +67,12 @@ func TestLastGreenMappedReturnsTheRunsProblem(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := filepath.Join(t.TempDir(), "gone") // cannot be copied
 
-	problem := LastGreenMapped(noRepoAt(t, root), testDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runner.Kept, noRepoAt(t, root), testDeps{}, runner.LoadConfig(), root)
 
 	if problem == "" {
 		t.Error("no problem, want the run's")
 	}
-	if m, ok := Map(toy.Toy{}, runner.LoadConfig(), root); ok {
+	if m, ok := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root); ok {
 		t.Errorf("map %+v, want none", m)
 	}
 }

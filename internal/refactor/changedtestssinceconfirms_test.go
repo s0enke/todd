@@ -59,7 +59,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
+	got := ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

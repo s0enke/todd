@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -113,7 +114,7 @@ func (a answer) fresh(now map[string]string) []string {
 // package whose choice runs no test (#1236) or that has none (#2130): nothing
 // runs to store. The packages run in pass one's slots (#1427), their mutants
 // kept in package order.
-func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
+func PassOneMappedBy(kept testrun.KeptMaps, vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
 	return passOneMappedIn(vcs, targets, l, slots, c, root, mutated, mappedRuns{
 		none: func(pkg string, names []string) bool {
@@ -122,7 +123,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 		},
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids map[string]string, production map[string]string) ([]lang.Mutant, string) {
 			partial := func(sp spared, known func([]byte), parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
-				return setBySparing(sp, known, runner.Maps(vcs, l, c), vcs, l, s, c, parse, root, pkg, mutated, miss)
+				return setBySparing(sp, known, runner.Maps(kept, vcs, l, c), vcs, l, s, c, parse, root, pkg, mutated, miss)
 			}
 			r := mappedRun{
 				argv: func(f string) []string {
@@ -158,7 +159,7 @@ func PassOneMappedBy(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 			return mappedPackageOf(l, c, oc, root, pkg, names, inKey, mutated, production, keep, r)
 		},
 		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
-			return PassOneBy(vcs, map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
+			return PassOneBy(kept, vcs, map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
 		},
 	})
 }

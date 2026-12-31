@@ -33,7 +33,7 @@ func TestTestOnlyRefactorBeforeRunsOnlyChangedTests(t *testing.T) {
 	cfg.TestTimeout = 10 * time.Second
 	cfg.Base = "HEAD"
 
-	got := OfGated(git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Kept, git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
 
 	ran := runs(t, k.log)
 	if got.Verdict != "allow" || got.Cause != "refactor" || !slices.Equal(ran[len(ran)-1:], []string{"units+test_e2e"}) {

@@ -72,7 +72,7 @@ func TestSkipBaseAsksTheLanguageForAChangedTestsPackage(t *testing.T) {
 			}
 			after := judge.State{Result: lang.Red, Units: tc.units}
 
-			v, ok := brokenSinceSkipBase(git.Adapter{}, l, runner.ForEdit(git.Adapter{}, skipBaseConfig(), l, root), root, map[string]string{tc.file: tc.content}, after)
+			v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, l, runner.ForEdit(git.Adapter{}, skipBaseConfig(), l, root), root, map[string]string{tc.file: tc.content}, after)
 
 			if ok != (tc.cause != "") || v.Cause != tc.cause || !strings.Contains(v.Reason, tc.reason) {
 				t.Errorf("got %+v, %v; want %q with %q", v, ok, tc.cause, tc.reason)

@@ -61,7 +61,7 @@ func TestTestPassesOfAHelperEditNamesTheWayOut(t *testing.T) {
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := Check(git.Adapter{}, toy.Toy{}, conf, root, tc.file, tc.content)
+			got := Check(runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, tc.content)
 
 			hint := ". A testing helper is test code (Q104), so no red test earns its change: take the red test back, and any production code no test runs with it, change the helper while the tests are green, then add the test again (#1684)"
 			if tc.hint && !strings.HasPrefix(got.Reason, "test passes without new code") {

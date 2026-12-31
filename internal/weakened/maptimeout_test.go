@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // hangingMap is toy whose coverage run hangs until its limit.
@@ -34,7 +35,7 @@ func TestOfLostMapTimedOutRunsNothingAgain(t *testing.T) {
 		return fired
 	}
 
-	_, _, _, problem := OfLost(git.Adapter{}, hangingMap{}, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
+	_, _, _, problem := OfLost(runner.Kept, git.Adapter{}, hangingMap{}, c, root, "calc_test.toy", toyWeakAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_add"}: true}})
 
 	if problem == "" || limits != 2 {
 		t.Errorf("problem %q after %d runs; want the timeout after the listing and the map's run", problem, limits)

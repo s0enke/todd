@@ -136,13 +136,13 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 			for i, s := range c.steps {
 				var asked []string
 				l := tableToy{pinned{toolchain: "ours", log: log}, s.cov, &asked}
-				ch, problem := choose(git.Adapter{}, l, conf, root, s.files)
+				ch, problem := choose(runner.Kept, git.Adapter{}, l, conf, root, s.files)
 				if problem != "" {
 					t.Fatal(problem)
 				}
 				defer func() { _ = os.RemoveAll(ch.dir) }()
 
-				_, _, problem = chosenRun(git.Adapter{}, l, conf, root, s.files, ch)
+				_, _, problem = chosenRun(runner.Kept, git.Adapter{}, l, conf, root, s.files, ch)
 
 				slices.Sort(asked)
 				if problem != "" || !slices.Equal(asked, s.asked) {

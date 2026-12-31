@@ -28,15 +28,15 @@ import (
 // lock, #2080) or cannot save it, none is there, and the next check builds
 // one (EnsureMap). Of a tree that is not the one the check read (Same) it
 // writes nothing. It returns v.
-func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+func Recorded(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(vcs, l, c, root, file, content, v, true) {
 		return v
 	}
-	runner.Kept.DropLastGreen(root) // a reader of the test packages checks no versions (Q104)
-	r, _ := Load(root)              // the record moved just now
-	if m, ok := runner.Kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
+	kept.DropLastGreen(root) // a reader of the test packages checks no versions (Q104)
+	r, _ := Load(root)       // the record moved just now
+	if m, ok := kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = runner.Kept.SaveLastGreen(root, m) // not saved: no map
+		_ = kept.SaveLastGreen(root, m) // not saved: no map
 	}
 	return v
 }
@@ -74,11 +74,11 @@ func TestEditMoves(vcs vcs.VCS, l Classifier, root, file, content string, v judg
 // may move the record within the check: Recorded then writes a map itself,
 // and a later call gets the first run's answer, so a reader checks the map
 // (GreenMap).
-func LastGreenMapped(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
-	return c.LastGreenMap.Do(func() string { return mapLastGreen(vcs, l, c, root) })
+func LastGreenMapped(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
+	return c.LastGreenMap.Do(func() string { return mapLastGreen(kept, vcs, l, c, root) })
 }
 
-func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
+func mapLastGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) string {
 	const noMap = ". If it ends here again, todd has no map of the last green"
 	since := For(vcs, l, root, c)
 	var changed []string
@@ -102,14 +102,14 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 			files[f] = runner.Removed // new since; a directory, or a link to one, stays as on main (roborev 2086, 2092, 2098)
 		}
 	}
-	a, now := runner.MapOf(vcs, l, c, testrun.MapQ{Root: root, Files: files}) // now: the last green's tree
+	a, now := runner.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root, Files: files}) // now: the last green's tree
 	if a.Problem != "" {
 		return a.Problem
 	}
-	kept, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233), if the store let it (#2080)
-	m := covermap.Taken{Tree: now, Map: a.Map, Edges: kept.Edges, Orders: kept.Orders}
+	keptMap, _ := kept.Of(root, now) // the run kept the edges with its map (#2233), if the store let it (#2080)
+	m := covermap.Taken{Tree: now, Map: a.Map, Edges: keptMap.Edges, Orders: keptMap.Orders}
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
-	if err := runner.Kept.SaveLastGreen(root, m); err != nil { // the map stays behind (#1197)
+	if err := kept.SaveLastGreen(root, m); err != nil { // the map stays behind (#1197)
 		return "todd could not save the last green's map (" + err.Error() + ")"
 	}
 	return ""
@@ -128,11 +128,11 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 // A run with a problem or a failed unit leaves the step a test edit
 // (TestEdited), as does a step that is no allowed green end, which runs
 // nothing. Of a tree that the check may not save (Same) it writes nothing.
-func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict, cov lang.CoverageMap, changed map[string]string) judge.Verdict {
+func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict, cov lang.CoverageMap, changed map[string]string) judge.Verdict {
 	if v.Verdict != "allow" || v.After != lang.Green.String() {
 		return TestEdited(vcs, l, c, root, file, content, v)
 	}
-	m, _ := Map(l, c, root)
+	m, _ := Map(kept, l, c, root)
 	var read []lang.Unit
 	for _, u := range m.Map.Units {
 		if slices.ContainsFunc(u.Ran, func(b lang.Block) bool { _, ok := changed[b.File]; return ok }) {
@@ -141,7 +141,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	files := map[string]string{file: content}
 	q := testrun.MapQ{Root: root, Files: files, Also: read}
-	a, now := runner.MapOf(vcs, l, c, q) // now: the tree of this run, with the edit
+	a, now := runner.MapOf(kept, vcs, l, c, q) // now: the tree of this run, with the edit
 	ran, problem := a.Ran, a.Problem
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(vcs, l, c, root, file, content, v)
@@ -153,20 +153,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
-	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
-	if m.Tree.Bindings != nil {
-		tree.Bindings = lang.Bindings{}
-		for f, b := range m.Tree.Bindings {
-			if l.Classify(f) != lang.Production {
-				tree.Bindings[f] = maps.Clone(b)
-			}
-		}
-		for f, b := range now.Bindings {
-			if l.Classify(f) == lang.Production {
-				tree.Bindings[f] = b
-			}
-		}
-	}
+	tree := boundTree(m, l, now)
 	for f, tf := range now.Tests {
 		pkg, _ := covermap.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {
@@ -191,6 +178,44 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 			}
 		}
 	}
+	takeFiles(m, l, tree, now)
+	rerun := cov
+	rerun.Units = ran
+	m.Map = covermap.Merge(covermap.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
+	m.Tree = tree
+	keptMap, _ := kept.Of(root, now) // the run kept the edges with its map (#2233)
+	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return keptMap.Edges[pkg] != m.Edges[pkg] })
+	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return keptMap.Edges[pkg] != hash })
+	// the tree's own listing, never the old map's (#1684)
+	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
+	_ = kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
+	return v
+}
+
+// boundTree is a new tree with the tests, the environment and the children of
+// the map m, and no files yet. Its bindings, if m has any, are those of now
+// for production and of m for the rest.
+func boundTree(m covermap.Taken, l lang.Language, now covermap.Tree) covermap.Tree {
+	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
+	if m.Tree.Bindings != nil {
+		tree.Bindings = lang.Bindings{}
+		for f, b := range m.Tree.Bindings {
+			if l.Classify(f) != lang.Production {
+				tree.Bindings[f] = maps.Clone(b)
+			}
+		}
+		for f, b := range now.Bindings {
+			if l.Classify(f) == lang.Production {
+				tree.Bindings[f] = b
+			}
+		}
+	}
+	return tree
+}
+
+// takeFiles adds to tree the production files of now and the other files of
+// the map m.
+func takeFiles(m covermap.Taken, l lang.Language, tree covermap.Tree, now covermap.Tree) {
 	for f, h := range m.Tree.Files {
 		if l.Classify(f) != lang.Production {
 			tree.Files[f] = h
@@ -201,17 +226,6 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 			tree.Files[f], tree.Shapes[f], tree.Decls[f] = h, now.Shapes[f], now.Decls[f]
 		}
 	}
-	rerun := cov
-	rerun.Units = ran
-	m.Map = covermap.Merge(covermap.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
-	m.Tree = tree
-	kept, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233)
-	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return kept.Edges[pkg] != m.Edges[pkg] })
-	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return kept.Edges[pkg] != hash })
-	// the tree's own listing, never the old map's (#1684)
-	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-	_ = runner.Kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
-	return v
 }
 
 // moved writes the record of root's tree, with file set to content, if the
@@ -288,12 +302,12 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 // tree. A check with a commit as its base (#562) then has HEAD's (#194). A
 // map is none if another environment than the check's built it
 // (runner.MapEnvironment, #1833), as is one from before Layout (#1648).
-func Map(l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
+func Map(kept testrun.KeptMaps, l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
 	environment := runner.MapEnvironment(l, c, root)
-	if m, ok := ownMap(environment, root); ok || c.T0 {
+	if m, ok := ownMap(kept, environment, root); ok || c.T0 {
 		return m, ok
 	}
-	if m, ok := runner.Kept.Head(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+	if m, ok := kept.Head(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Taken{}, false
@@ -301,8 +315,8 @@ func Map(l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
 
 // ownMap is the map beside the last green, if environment built it (#1833)
 // and it is not from before Layout (#1648).
-func ownMap(environment, root string) (covermap.Taken, bool) {
-	if m, ok := runner.Kept.LastGreen(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+func ownMap(kept testrun.KeptMaps, environment, root string) (covermap.Taken, bool) {
+	if m, ok := kept.LastGreen(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Taken{}, false
@@ -313,12 +327,12 @@ func ownMap(environment, root string) (covermap.Taken, bool) {
 // the first record (LastGreenMapped). HEAD's map is of another tree and a
 // cache, so it is no such map (ADR 0011). A run with a problem writes none.
 // A check with a commit as its base (#562) has HEAD's.
-func EnsureMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
+func EnsureMap(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 	if !c.T0 {
 		return
 	}
-	if _, ok := ownMap(runner.MapEnvironment(l, c, root), root); !ok {
-		_ = LastGreenMapped(vcs, l, c, root) // a problem: no map, as Map says
+	if _, ok := ownMap(kept, runner.MapEnvironment(l, c, root), root); !ok {
+		_ = LastGreenMapped(kept, vcs, l, c, root) // a problem: no map, as Map says
 	}
 }
 

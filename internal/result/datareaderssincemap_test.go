@@ -60,7 +60,7 @@ func TestStateRunsATestChangedSinceTheMapForAChangedDataFile(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "data/b.txt"), tc.data)
 
-			s, problem := State(git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+			s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 			if problem != "" || s.Result != tc.result || !maps.Equal(s.Units, tc.units) {
 				t.Errorf("got %v %v, %q; want %v %v", s.Result, s.Units, problem, tc.result, tc.units)

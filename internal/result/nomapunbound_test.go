@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // Without a map every test is affected, and nothing is compared: todd does
@@ -14,7 +15,7 @@ func TestAffectedUnitsWithoutAMapAskNoBindings(t *testing.T) {
 	t.Setenv("HOME", home) // the user cache's root on macOS
 	t.Setenv("XDG_CACHE_HOME", home)
 
-	units, problem := unitsAffected(git.Adapter{}, unanswered{pinned{toolchain: "ours", log: os.DevNull}}, config(), t.TempDir(), t.TempDir())
+	units, problem := unitsAffected(runner.Kept, git.Adapter{}, unanswered{pinned{toolchain: "ours", log: os.DevNull}}, config(), t.TempDir(), t.TempDir())
 
 	if units != nil || problem != "" {
 		t.Errorf("got %v, problem %q; want nil for every test and no problem", units, problem)

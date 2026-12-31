@@ -54,7 +54,7 @@ func TestCheckpointWithALostCommitInTheRecord(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# note\n"+files["calc.toy"])
 	asked := 0
 
-	got := CheckTree(askedAt{rev: record.Head, name: "a.txt", asked: &asked}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	got := CheckTree(runner.Kept, askedAt{rev: record.Head, name: "a.txt", asked: &asked}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 	if asked == 0 {
 		t.Error("the checkpoint did not ask for a.txt at the lost commit")

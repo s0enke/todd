@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -27,7 +28,7 @@ func TestBeforeOfARecordNotSaved(t *testing.T) {
 	l := canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}
 
 	for range 2 {
-		if _, started, problem := Before(repo, l, c, root); !started || problem != "" {
+		if _, started, problem := Before(runner.Kept, repo, l, c, root); !started || problem != "" {
 			t.Errorf("started %v, problem %q; want a start", started, problem)
 		}
 		if k := keptOf(root); !maps.Equal(k.seen, calc(sub).code().hashes()) {

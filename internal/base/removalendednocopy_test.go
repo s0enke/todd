@@ -25,7 +25,7 @@ func TestRemovalEndedRunCannotCopy(t *testing.T) {
 	was, _ := Load(root)
 	v := judge.Allowed("refactor", judge.State{Result: lang.Green})
 
-	got := RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
+	got := RemovalEndedRun(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
 	saved, _ := runner.Kept.LastGreen(root)

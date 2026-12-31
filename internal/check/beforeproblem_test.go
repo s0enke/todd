@@ -38,12 +38,12 @@ func TestCheckEditBeforeProblemRunsNothingMore(t *testing.T) {
 		return strings.Count(string(b), "\n")
 	}
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	_, problem := result.BeforeOf(git.Adapter{}, toy.Toy{}, c, root, nil)
+	_, problem := result.BeforeOf(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, nil)
 	before := runs()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	fixture.WriteFile(t, prefix, "#!/bin/sh\necho >> "+log+"\n[ \"$(wc -l < "+log+")\" -gt 1 ] && exit 3\nexit 0\n") // the listing, the first run, lists nothing
 
-	got := judgeCode(git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n", toy.Toy{}.Classify("calc.toy"))
+	got := judgeCode(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", add+"sub() {\n\techo $(($1 - $2))\n}\n", toy.Toy{}.Classify("calc.toy"))
 
 	if want := judge.Denied("todd-error", problem); got != want || problem == "" || runs() != before+1 {
 		t.Errorf("got %+v after its runs, want %+v after Before's %d and the listing", got, want, before)

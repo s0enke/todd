@@ -55,7 +55,7 @@ func TestStateRunsAllTestsForAFurtherRunWithoutTests(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "runs")
 			l := toyCanned{dirty: toyGreen, units: c.units, all: c.all, log: log}
 
-			s, problem := State(git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 			if got := runs(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q %q, runs %v; want %v %q, runs %v", s.Result, s.Cause, problem, got, c.result, c.cause, c.runs)

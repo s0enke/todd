@@ -16,9 +16,9 @@ import (
 // test edit that only adds tests and an added test detects after
 // it (Q58, #97, #623), in the code the added tests ran (for a new file: all
 // the package's tests).
-func Of(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
+func Of(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) ([]lang.Mutant, string) {
 	after := map[string]string{file: content}
-	cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, after)
+	cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, after)
 	targets, sources := testedit.AddedTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	if tests == nil { // a new file: all its tests are added
@@ -31,11 +31,11 @@ func Of(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content strin
 		// tests, none that the edit adds (#2126). No map: the selection logs
 		// the whole package and why (#1326).
 		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-		sel := mutation.BoundSelection(runner.Maps(vcs, l, c), l, c, root, sources, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built})
+		sel := mutation.BoundSelection(runner.Maps(kept, vcs, l, c), l, c, root, sources, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built})
 		// Pass one through the detection map (#660): the old tests' answers
 		// hold while only test code elsewhere changed, or code outside the
 		// reach of the package's tests (#1391).
-		was, problem = mutation.PassOneMappedBy(vcs, targets, l, sel, c, root, sources, func(lang.Mutant) bool { return true })
+		was, problem = mutation.PassOneMappedBy(kept, vcs, targets, l, sel, c, root, sources, func(lang.Mutant) bool { return true })
 	}
 	if problem != "" {
 		return nil, problem

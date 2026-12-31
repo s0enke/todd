@@ -63,7 +63,7 @@ func TestEndsRemovalNeedsARemoval(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(tc.prod), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if got := endsRemoval(git.Adapter{}, importOnlyToy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content); got != tc.want {
+			if got := endsRemoval(runner.Kept, git.Adapter{}, importOnlyToy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

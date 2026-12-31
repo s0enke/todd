@@ -29,7 +29,7 @@ func TestAmberToGreenAfterAGreenHelperEditIsJudged(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": addTest + zeroTest, "fake/fake.toy": helper})
 	step := func(file, content, cause string) {
 		t.Helper()
-		if v := Check(git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, file, content); v.Verdict != "allow" || v.Cause != cause {
+		if v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, file, content); v.Verdict != "allow" || v.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, v.Verdict, v.Cause, v.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, filepath.FromSlash(file)), content)
@@ -38,7 +38,7 @@ func TestAmberToGreenAfterAGreenHelperEditIsJudged(t *testing.T) {
 	edited := strings.Replace(helper, "echo 5", "echo $((2 + 3))", 1)
 	step("fake/fake.toy", edited, "refactor")
 	r, _ := base.Load(root)
-	if m, ok := base.Map(toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); !ok || r.Files["fake/fake.toy"] == m.Tree.Files["fake/fake.toy"] {
+	if m, ok := base.Map(runner.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); !ok || r.Files["fake/fake.toy"] == m.Tree.Files["fake/fake.toy"] {
 		t.Fatal("the last green's map is of the edited helper: the test shows nothing")
 	}
 

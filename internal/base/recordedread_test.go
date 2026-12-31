@@ -42,7 +42,7 @@ func TestRecordedSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			c := runner.LoadConfig()
 			c.Read, c.Until = read, tc.until
 
-			Recorded(repo, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+			Recorded(runner.Kept, repo, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			r, ok := Load(root)
 			if ok != tc.moves || ok && r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) {

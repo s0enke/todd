@@ -65,7 +65,7 @@ func TestChangedTestsSinceDeniesWeakenedSecondFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), twoAddTestStrong)
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), twoSubTestWeak)
 
-	got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	want := "after this test edit the tests no longer detect calc.toy:5 statement/remove (confirmed alone): keep the checks that detected these mutants (the tests changed since the last green, in a_test.toy, b_test.toy): put the tests back there, or go back to the last commit for the production code too"
 	if got.Cause != "test-weakened" || got.Reason != want {

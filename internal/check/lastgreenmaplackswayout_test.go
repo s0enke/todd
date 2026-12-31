@@ -43,7 +43,7 @@ func TestATestTheLastGreensMapLacksIsMappedAgain(t *testing.T) {
 				{"fee.toy", fee}, // writes the last green's map
 				{"add_test.toy", addTest},
 			}, tc.cycle...) {
-				if v := Check(git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
+				if v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
 					t.Fatalf("%s: got %s %q (reason %q), want allow", e.file, v.Verdict, v.Cause, v.Reason)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)

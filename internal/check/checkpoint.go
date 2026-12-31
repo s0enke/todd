@@ -11,13 +11,14 @@ import (
 	"github.com/s0enke/todd/internal/parsing"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
+func CheckTree(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		loads, loading := c.Listings.Loads() // of the type checker (#2234)
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds(), "mutants_off", c.MutantsOff, "bindings_loads", loads, "bindings_ms", loading.Milliseconds())
@@ -61,14 +62,14 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	if failed := port.first.Load(); failed != nil { // no run can change this verdict
 		return *failed
 	}
-	headMap(vcs, l, c, root) // HEAD's map of HEAD's own kinds
+	headMap(kept, vcs, l, c, root) // HEAD's map of HEAD's own kinds
 	// A testing helper's code is test code where the candidate tree's
 	// listing and the base's tree's both mark its dir (#1684).
 	l, problem := judgedKinds(vcs, l, c, root, nil, func() ([]string, string) { return revTestPackages(vcs, l, c, root, c.Base) })
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	r, _, problem := result.Of(vcs, l, c, root, nil)
+	r, _, problem := result.Of(kept, vcs, l, c, root, nil)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -77,27 +78,27 @@ func CheckTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, base string)
 	}
 	files := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production)
 	if len(files) == 0 {
-		return testsSinceBase(vcs, l, c, root)
+		return testsSinceBase(kept, vcs, l, c, root)
 	}
 	// The base is HEAD until #280. From red, the whole change since the
 	// base meets the over-implemented rule. With no test changed, or changed
 	// tests that pass on the base's production code, it is a refactor and
 	// meets the untested-change rule (Q75).
-	before, problem := baseState(vcs, l, c, root)
+	before, problem := baseState(kept, vcs, l, c, root)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(vcs, l, c, root, file, files[file], before)
+	return checkRed(kept, vcs, l, c, root, file, files[file], before)
 }
 
 // baseState is the state before the whole change since the base. A problem
 // means that todd does not know it.
-func baseState(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (before judge.State, problem string) {
+func baseState(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) (before judge.State, problem string) {
 	if len(cycle.ChangedFiles(vcs, l, root, c.Base, lang.Test)) == 0 {
 		return judge.State{Result: lang.Green}, ""
 	}
-	green, problem := baseGreen(vcs, l, c, root)
+	green, problem := baseGreen(kept, vcs, l, c, root)
 	if green {
 		return judge.State{Result: lang.Green}, problem
 	}

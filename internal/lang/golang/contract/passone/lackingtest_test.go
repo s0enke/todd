@@ -29,7 +29,7 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 	l := golang.Go{}
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
-	a := runner.Maps(git.Adapter{}, l, c).Map(testrun.MapQ{Root: root})
+	a := runner.Maps(runner.Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: root})
 	if a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
@@ -42,7 +42,7 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	survived, problem := mutation.SetBy(git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
+	survived, problem := mutation.SetBy(runner.Kept, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
 
 	if problem != "" || len(survived) != 0 {
 		t.Errorf("survived %v, problem %q; want none", survived, problem)

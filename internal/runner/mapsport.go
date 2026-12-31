@@ -13,46 +13,49 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// Kept is the store of the kept maps as todd wires it (#1726): the file store.
-// It is a package variable until the composition root gives it to each
-// function that asks it (#1727).
+// Kept is the file store of the kept maps as a package variable (#1726). The
+// core gets its store as a parameter from the Configurator (#1727). Only
+// check.checkEdit and tests still read the variable, until #1598.
 var Kept testrun.KeptMaps = cached.Files{}
 
 // Maps is the test run port's coverage map as todd wires it (#1597): the
 // caching adapter over the one that stores each run's passes over the plain
 // run, each question in its own shadow copy.
-func Maps(vcs vcs.VCS, l lang.Language, c Config) testrun.Maps { return wiredMaps{vcs, l, c} }
+func Maps(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config) testrun.Maps {
+	return wiredMaps{kept, vcs, l, c}
+}
 
 type wiredMaps struct {
-	vcs vcs.VCS
-	l   lang.Language
-	c   Config
+	kept testrun.KeptMaps
+	vcs  vcs.VCS
+	l    lang.Language
+	c    Config
 }
 
 func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
-	a, _ := MapOf(w.vcs, w.l, w.c, q)
+	a, _ := MapOf(w.kept, w.vcs, w.l, w.c, q)
 	return a
 }
 
-// MapOf is the answer of Maps(vcs, l, c) to q, with the tree that its run
+// MapOf is the answer of Maps(kept, vcs, l, c) to q, with the tree that its run
 // read: a start saves the map of its own run (#1700).
-func MapOf(vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA, covermap.Tree) {
+func MapOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA, covermap.Tree) {
 	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
 	if problem != "" {
 		return testrun.MapA{Problem: problem}, covermap.Tree{}
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	return mapIn(vcs, l, c, shadow, q)
+	return mapIn(kept, vcs, l, c, shadow, q)
 }
 
 // mapIn answers q in shadow, a copy of q's tree that no test ran in yet and
 // that the caller removes. now is the tree it scanned there.
-func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covermap.Tree) {
+func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covermap.Tree) {
 	now, unread := staleness.Scan(vcs, shadow, l)
 	now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
 	// Asked before the map: a problem of its Scan can end as an amber cause
 	// (#2065), and no bindings are no fact about the tests (#2231).
-	bindings, err := BindingsOf(vcs, l, c, q.Root, shadow, now)
+	bindings, err := BindingsOf(kept, vcs, l, c, q.Root, shadow, now)
 	if err != nil {
 		return testrun.MapA{Problem: "todd could not read the bindings of the code (" + err.Error() + ")", Unbound: true}, covermap.Tree{}
 	}
@@ -68,7 +71,7 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 	defer func() { built() }()
 	a = cached.Maps{
 		Inner: passesStored{inner, vcs, c},
-		Kept:  Kept,
+		Kept:  kept,
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
 			return known
@@ -212,7 +215,7 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 // now is the tree it scanned in shadow: ran's results are of that tree
 // (#1767). The "coverage map" line's ms is this call's time, without the
 // making of the copy, its scan and the load of its bindings (#2234).
-func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covermap.Tree, ran []lang.Unit, timedOut bool, problem string) {
-	a, now := mapIn(vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
+func CoverageRunIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covermap.Tree, ran []lang.Unit, timedOut bool, problem string) {
+	a, now := mapIn(kept, vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
 	return a.Map, now, a.Ran, a.TimedOut, a.Problem
 }

@@ -38,7 +38,7 @@ func TestLastGreenMapDropsADeletedLine(t *testing.T) {
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	cov, problem := LastGreenMap(git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
+	cov, problem := LastGreenMap(runner.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
 
 	want := []lang.Unit{
 		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

@@ -9,19 +9,20 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/staleness"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 // BindingsOf are the bindings of now, the tree that todd scanned in dir, a
 // copy of the project at root: those that a kept map of root has for it
 // (#2234), else a load of a copy of dir.
-func BindingsOf(vcs vcs.VCS, l lang.Language, c Config, root, dir string, now covermap.Tree) (lang.Bindings, error) {
+func BindingsOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, root, dir string, now covermap.Tree) (lang.Bindings, error) {
 	b, ok := l.(lang.Binder)
 	if !ok {
 		return nil, nil
 	}
-	if kept, _ := Kept.Of(root, now); kept.Tree.Bindings != nil {
-		return kept.Tree.Bindings, nil
+	if keptMap, _ := kept.Of(root, now); keptMap.Tree.Bindings != nil {
+		return keptMap.Tree.Bindings, nil
 	}
 	shadow, problem := ShadowWith(vcs, dir, nil, VendorOf(l)...)
 	if problem != "" {
@@ -33,7 +34,7 @@ func BindingsOf(vcs vcs.VCS, l lang.Language, c Config, root, dir string, now co
 
 // Bindings are the bindings of root's tree with files set (#2231), nil if l
 // knows none: those that a kept map of root has for it, else a load.
-func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) (lang.Bindings, error) {
+func Bindings(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) (lang.Bindings, error) {
 	b, ok := l.(lang.Binder)
 	if !ok {
 		return nil, nil
@@ -45,8 +46,8 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 	defer func() { _ = os.RemoveAll(shadow) }()
 	if now, err := staleness.Scan(vcs, shadow, l); err == nil {
 		now.Environment = MapEnvironment(l, c, root)
-		if kept, _ := Kept.Of(root, now); kept.Tree.Bindings != nil {
-			return kept.Tree.Bindings, nil
+		if keptMap, _ := kept.Of(root, now); keptMap.Tree.Bindings != nil {
+			return keptMap.Tree.Bindings, nil
 		}
 	}
 	return load(b, c, shadow)

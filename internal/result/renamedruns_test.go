@@ -55,7 +55,7 @@ func TestStateOfARenamedModuleRunsAllTests(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, l := movedProject(t, built{name: "test_add", calc: toyCalc, toolchain: "ours"})
 
-			s, problem := State(git.Adapter{}, l, config(), root, map[string]string{c.file: c.content}, false)
+			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{c.file: c.content}, false)
 
 			if _, err := os.Stat(l.all); problem != "" || s.Result != lang.Red || err != nil {
 				t.Errorf("got %v %q, problem %q, the log of all tests: %v; want red and a run of all tests", s.Result, s.Cause, problem, err)
@@ -71,7 +71,7 @@ func TestChooseOfARenamedModule(t *testing.T) {
 	t.Run("the last green's map", func(t *testing.T) {
 		root, l := movedProject(t, wide)
 
-		ch, problem := choose(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
+		ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 
 		if problem != "" || ch.units != nil {
@@ -88,7 +88,7 @@ func TestChooseOfARenamedModule(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		ch, problem := choose(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
+		ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 
 		if problem != "" || len(ch.units) == 0 || ch.from.Map.Units[0].Test != "green" {

@@ -69,7 +69,7 @@ func TestChangedTestsSinceSearchesTheLastGreensTestFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := slackRoot(t, tt.slack)
 
-			got := ChangedTestsSince(git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content)
+			got := ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content)
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, tt.want) {
 				t.Errorf("got %+v, want test-weakened naming %s", got, tt.want)
@@ -90,10 +90,10 @@ func TestLastGreenSearchesTheLastGreensTestFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root, cfg := slackRoot(t, tt.slack), headConfig()
 			none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, cfg, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}}
+				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, cfg, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, kept: runner.Kept}
 			}
 
-			got := lastGreenRunBy(git.Adapter{}, toy.Toy{}, cfg, root, tt.file, tt.content, none)
+			got := lastGreenRunBy(runner.Kept, git.Adapter{}, toy.Toy{}, cfg, root, tt.file, tt.content, none)
 
 			if got.Cause != "todd-error" || !strings.Contains(got.Reason, "calc.toy") {
 				t.Errorf("got %+v, want todd-error naming calc.toy", got)

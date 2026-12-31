@@ -22,11 +22,8 @@ func (keptEdges) Of(_ string, now covermap.Tree) (covermap.Taken, bool) {
 // with its map (#2233, #2080).
 func TestLastGreenMappedHasTheEdgesOfItsRun(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
-	was := runner.Kept
-	t.Cleanup(func() { runner.Kept = was })
-	runner.Kept = keptEdges{was}
 
-	if problem := LastGreenMapped(repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
+	if problem := LastGreenMapped(keptEdges{runner.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
 		t.Fatal(problem)
 	}
 

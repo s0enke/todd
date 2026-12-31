@@ -50,7 +50,7 @@ func TestSaveProvenKeepsTheOrderOfItsResults(t *testing.T) {
 			ran := []lang.Unit{{Package: "whole", Test: "test_a"}}
 			list := func() ([]byte, int, bool, error) { return nil, 0, false, nil }
 
-			why := saveProven(l, list, root, covermap.Tree{Environment: c.env}, choice{units: c.units, from: from}, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
+			why := saveProven(runner.Kept, l, list, root, covermap.Tree{Environment: c.env}, choice{units: c.units, from: from}, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
 
 			proven := runner.Kept.Proven(root)
 			if why != "" || len(proven) != 1 {

@@ -105,7 +105,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			units, _ := unitsAffected(git.Adapter{}, c.l, config(), root, shadow)
+			units, _ := unitsAffected(runner.Kept, git.Adapter{}, c.l, config(), root, shadow)
 
 			got := []string{}
 			for _, u := range units {

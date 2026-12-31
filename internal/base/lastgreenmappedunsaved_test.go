@@ -12,9 +12,8 @@ import (
 // reader would go on with the map that is behind (#1197, roborev 4093).
 func TestLastGreenMappedSaysTheMapIsNotSaved(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
-	fillKept(t)
 
-	if problem := LastGreenMapped(repo, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
+	if problem := LastGreenMapped(keptFull{runner.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
 		t.Errorf("problem %q, want one that says the map is not saved", problem)
 	}
 }

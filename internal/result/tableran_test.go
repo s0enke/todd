@@ -63,7 +63,7 @@ func TestAfterGreenOfATableAskedForWhole(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s, problem := AfterGreen(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
+	s, problem := AfterGreen(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySub})
 
 	if got := runs(t, log); problem != "" || s.Result != lang.Green || slices.Contains(got, "all") {
 		t.Errorf("got %v %q, runs %v; want green without the run of every test", s.Result, problem, got)

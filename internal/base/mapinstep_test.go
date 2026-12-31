@@ -88,7 +88,7 @@ func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	m, problem := MapInStep(repo, toy.Toy{}, c, root, r)
+	m, problem := MapInStep(runner.Kept, repo, toy.Toy{}, c, root, r)
 
 	if problem != "" || m.Behind() != "" || !m.Held() {
 		t.Errorf("problem %q, behind in %q, held %v; want none, in step, held", problem, m.Behind(), m.Held())
@@ -111,7 +111,7 @@ func TestMapInStepRunsNothingInStep(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	m, problem := MapInStep(repo, toy.Toy{}, c, root, r)
+	m, problem := MapInStep(runner.Kept, repo, toy.Toy{}, c, root, r)
 
 	if problem != "" || !m.Held() || len(m.Map.Units) != 0 {
 		t.Errorf("problem %q, held %v, units %v; want none, the saved map, which has no unit", problem, m.Held(), m.Map.Units)
@@ -134,7 +134,7 @@ func TestMapInStepGivesTheRunsProblem(t *testing.T) {
 	saveOlderTestMap(t, root)
 	r, _ := Load(root)
 
-	if _, problem := MapInStep(repo, unitsFail{}, runner.LoadConfig(), root, r); problem == "" {
+	if _, problem := MapInStep(runner.Kept, repo, unitsFail{}, runner.LoadConfig(), root, r); problem == "" {
 		t.Error("no problem, want the run's")
 	}
 }

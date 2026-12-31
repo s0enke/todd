@@ -34,7 +34,7 @@ func TestPassOneByPassingNoneListsWithTheSelectionsListing(t *testing.T) {
 	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), sl, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	left, problem := PassOneBy(git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool { return true })
+	left, problem := PassOneBy(runner.Kept, git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool { return true })
 
 	if problem != "" || len(left) != 1 || left[0].ID != "L9" {
 		t.Errorf("survivors %+v, problem %q; want L9 and none", left, problem)

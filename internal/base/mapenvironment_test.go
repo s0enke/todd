@@ -60,7 +60,7 @@ func TestMapInEnvironment(t *testing.T) {
 				}
 			}
 
-			m, ok := Map(l, c, root)
+			m, ok := Map(runner.Kept, l, c, root)
 
 			got := ""
 			if len(m.Map.Units) > 0 {

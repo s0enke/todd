@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -26,7 +27,7 @@ type Bash struct {
 // JudgeBash judges Bash call id of the project at root in language l,
 // from its snapshot in store s behind the VCS port, with config cfg. A
 // call that changed code writes one metrics line.
-func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs.Store, id string) Bash {
+func JudgeBash(kept testrun.KeptMaps, v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs.Store, id string) Bash {
 	start := time.Now()
 	code := func(path string) bool { return l.Classify(path) != lang.Other }
 	c, err := s.Compare(id, code)
@@ -44,7 +45,7 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 	checked := false // the tree check ran: the tree was green before
 	tree := func(before, after string) (cause, reason string, err error) {
 		checked = true
-		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(v, l, cfg, root, base, after) })
+		baseErr := s.WithBase(before, func(base string) { b.Verdict = CheckTreeOf(kept, v, l, cfg, root, base, after) })
 		cause, reason, err = treeVerdict(b.Verdict)
 		return cause, reason, errors.Join(baseErr, err)
 	}
@@ -57,7 +58,7 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 		}
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
-		b.Verdict = BashWrite(v, l, cfg.LogTo(logFile.Name()), root, s, c)
+		b.Verdict = BashWrite(kept, v, l, cfg.LogTo(logFile.Name()), root, s, c)
 		if b.Verdict.Verdict != "allow" {
 			return b.Verdict.Cause + ": " + ch.Path + " put back: " + b.Verdict.Reason
 		}
@@ -70,7 +71,7 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 		b.Reason = putBackReason(b.Reason, s.PutBack(c))
 	}
 	if checked && !putBack && b.Verdict.Cause != "skipped" {
-		treeRecorded(v, l, cfg, root, c, b.Verdict.Cause)
+		treeRecorded(kept, v, l, cfg, root, c, b.Verdict.Cause)
 	}
 	kinds := map[lang.Kind]int{}
 	for _, ch := range c.Changes {
@@ -96,7 +97,7 @@ func JudgeBash(v vcs.VCS, l lang.Language, cfg runner.Config, root string, s vcs
 // changes are code files only, and greenBefore let no other code file
 // differ, so this means no file that is no code differs from the record.
 // Known gap: the next tree call then finds a tree that is not green.
-func treeRecorded(v vcs.VCS, l lang.Language, cfg runner.Config, root string, c vcs.Call, cause string) {
+func treeRecorded(kept testrun.KeptMaps, v vcs.VCS, l lang.Language, cfg runner.Config, root string, c vcs.Call, cause string) {
 	if cause == "code-unchanged" {
 		r, _ := base.Load(root)
 		called := map[string]bool{}
@@ -115,8 +116,8 @@ func treeRecorded(v vcs.VCS, l lang.Language, cfg runner.Config, root string, c 
 		content = string(b)
 	}
 	cfg = runner.WithProject(v, cfg, root)
-	base.Recorded(v, l, cfg, root, path, content, judge.Allowed(cause, judge.State{Result: lang.Green}))
-	_ = base.LastGreenMapped(v, l, cfg, root)
+	base.Recorded(kept, v, l, cfg, root, path, content, judge.Allowed(cause, judge.State{Result: lang.Green}))
+	_ = base.LastGreenMapped(kept, v, l, cfg, root)
 }
 
 // putBackReason is the answer to a put-back for reason that ended with

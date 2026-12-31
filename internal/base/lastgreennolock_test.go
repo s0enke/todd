@@ -28,11 +28,8 @@ func (keptNoLock) Save(string, covermap.Taken) error { return errors.New("no loc
 // store could not keep it: an empty map would decide a verdict (#2080).
 func TestLastGreenMappedWithoutTheLockIsTheMapOfItsRun(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
-	was := runner.Kept
-	t.Cleanup(func() { runner.Kept = was })
-	runner.Kept = keptNoLock{was}
 
-	if problem := LastGreenMapped(repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
+	if problem := LastGreenMapped(keptNoLock{runner.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
 		t.Fatal(problem)
 	}
 

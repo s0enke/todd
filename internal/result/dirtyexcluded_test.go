@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // allLogged is toy whose plain run of every test writes the file log.
@@ -56,12 +57,12 @@ func TestStateOfChangedTestsNoBuildHas(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, c.project)
 			base.Of(git.Adapter{}, toy.Toy{}, root)
-			if s, problem := BeforeOf(git.Adapter{}, toy.Toy{}, config(), root, nil); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %+v, problem %q", s, problem)
 			}
 			l := allLogged{log: filepath.Join(t.TempDir(), "all")}
 
-			s, problem := State(git.Adapter{}, l, config(), root, c.edit, c.affected)
+			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, c.edit, c.affected)
 
 			_, err := os.Stat(l.log)
 			if problem != "" || s.Result != c.want || s.Cause != c.cause || (err == nil) != c.all {

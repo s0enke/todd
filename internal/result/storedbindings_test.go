@@ -41,7 +41,7 @@ func TestMapTreeTakesTheBindingsOfTheKeptMap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	now, unbound, err := mapTree(git.Adapter{}, l, config(), root, tree)
+	now, unbound, err := mapTree(runner.Kept, git.Adapter{}, l, config(), root, tree)
 
 	if unbound != "" || err != nil || !reflect.DeepEqual(now.Bindings, kept.Bindings) {
 		t.Errorf("bindings %v, problem %q, error %v; want %v", now.Bindings, unbound, err, kept.Bindings)

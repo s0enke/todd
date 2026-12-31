@@ -51,7 +51,7 @@ func TestOfTestEditBesideProductionTakesPassOneFromTheMap(t *testing.T) {
 			check := func(comment string) (judge.Verdict, bool) {
 				before := len(runs(t, k.log))
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-				v := OfGated(git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1), judge.State{Result: lang.Green}, nil)
+				v := OfGated(runner.Kept, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1), judge.State{Result: lang.Green}, nil)
 				return v, slices.Contains(runs(t, k.log)[before:], "tests-mutation-after+add")
 			}
 

@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -33,7 +34,7 @@ func TestLostSinceOfOtherPackagesPassingIsNoNoneDeny(t *testing.T) {
 		return map[lang.Mutant]bool{}, ""
 	}
 
-	got := lostSinceOf(git.Adapter{}, toy.Toy{}, selectionRun{s: s, vcs: git.Adapter{}}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
+	got := lostSinceOf(runner.Kept, git.Adapter{}, toy.Toy{}, selectionRun{s: s, vcs: git.Adapter{}, kept: runner.Kept}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
 		return l, ""
 	})
 

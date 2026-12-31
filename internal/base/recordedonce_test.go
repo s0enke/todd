@@ -37,7 +37,7 @@ func TestRecordedIsOfTheFilesThatTheCheckRead(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Read = read
 
-	Recorded(changesAfterList{repo, new(int)}, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+	Recorded(runner.Kept, changesAfterList{repo, new(int)}, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 	r, _ := Load(root)
 	if r.Files["calc_test.toy"] != covermap.FileHash([]byte(tested)) || r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) || read["calc.toy"] != add {

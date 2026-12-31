@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -99,7 +100,7 @@ func TestSkipBaseStaysAfterAFailedList(t *testing.T) {
 	failed.VCS = unlistable{}
 	_, _ = failed.Changed(root, "HEAD")
 
-	got := sinceSkipBase(w, toy.Toy{}, skipBaseConfig(), root, nil, addPasses, false, judge.Allow("green"))
+	got := sinceSkipBase(runner.Kept, w, toy.Toy{}, skipBaseConfig(), root, nil, addPasses, false, judge.Allow("green"))
 
 	if got.Cause != "todd-error" {
 		t.Errorf("got %+v, want a todd-error", got)

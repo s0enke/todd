@@ -35,7 +35,7 @@ func TestSelectionRunPassOneAsksItsPort(t *testing.T) {
 	s := mutation.BoundSelection(testruntest.MapOf(selectionRunMap), toy.Toy{}, c, root, nil, mutation.SelectionFacts{})
 	asked := 0
 
-	_, _ = selectionRun{s: s, vcs: askedPort{asked: &asked}}.passOne(targets, toy.Toy{}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	_, _ = selectionRun{s: s, vcs: askedPort{asked: &asked}, kept: runner.Kept}.passOne(targets, toy.Toy{}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	if asked == 0 {
 		t.Errorf("the port was never asked, want pass one to ask it")

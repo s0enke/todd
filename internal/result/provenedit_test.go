@@ -17,13 +17,13 @@ import (
 func TestProductionEditSavesAProvenMap(t *testing.T) {
 	failed := "ran calc.toy 1\nran calc.toy 2\nran calc.toy 3\nfail test_add\n"
 	onRed := func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-		return State(git.Adapter{}, l, c, root, files, true)
+		return State(runner.Kept, git.Adapter{}, l, c, root, files, true)
 	}
 	onGreen := func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-		return AfterGreen(git.Adapter{}, l, c, root, files)
+		return AfterGreen(runner.Kept, git.Adapter{}, l, c, root, files)
 	}
 	testEdit := func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-		return State(git.Adapter{}, l, c, root, files, false)
+		return State(runner.Kept, git.Adapter{}, l, c, root, files, false)
 	}
 	for _, c := range []struct {
 		name          string
