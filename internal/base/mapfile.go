@@ -22,22 +22,22 @@ import (
 // beside it the kept coverage map nearest that tree (the gate's run built
 // it; a later run may have mapped the last green's tree, #1579) with the
 // deps of that tree (Q66, #559). The nearest map may be of another tree;
-// Recorded does not check it, as a map not written would leave an older
-// one: a reader that judges a file by the map checks its version
-// (MapAgainst, covermap.Tree.Holds, #1331). Of a tree that is not the one
-// the check read (Same) it writes nothing. It returns v.
+// Recorded does not check it: a reader that judges a file by the map checks
+// its version (MapAgainst, covermap.Tree.Holds, #1331). The map that was
+// beside the record goes first. If the store gives no map (also without its
+// lock, #2080) or cannot save it, none is there, and the next check builds
+// one (EnsureMap). Of a tree that is not the one the check read (Same) it
+// writes nothing. It returns v.
 func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(vcs, l, c, root, file, content, v, true) {
 		return v
 	}
-	r, _ := Load(root) // the record moved just now
-	m, ok := runner.Kept.Nearest(root, covermap.Tree{Files: r.Files})
-	if !ok { // also without the store's lock (#2080): an older map would decide a verdict, with none EnsureMap builds one
-		runner.Kept.DropLastGreen(root)
-		return v
+	runner.Kept.DropLastGreen(root) // a reader of the test packages checks no versions (Q104)
+	r, _ := Load(root)              // the record moved just now
+	if m, ok := runner.Kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
+		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
+		_ = runner.Kept.SaveLastGreen(root, m) // not saved: no map
 	}
-	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-	_ = runner.Kept.SaveLastGreen(root, m) // not saved: an older map stays, or with none EnsureMap builds one
 	return v
 }
 

@@ -28,6 +28,7 @@ func (keptByAnother) Of(_ string, now covermap.Tree) (covermap.Taken, bool) {
 // orders kept for its tree, also when another check saves a map in between
 // (#2080).
 func TestHeadMapIsTheMapOfItsRun(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
 	was := runner.Kept
 	t.Cleanup(func() { runner.Kept = was })
