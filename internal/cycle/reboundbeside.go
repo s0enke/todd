@@ -8,13 +8,13 @@ import (
 )
 
 // ReboundBeside: the edit of the test file from old to new changes the
-// bindings of a declaration that it leaves alone, and the code of that
-// declaration is not that of last, the file at the last green (nil: none
-// there). BackTo compares only code, so it takes the declaration for
-// untouched (#2232). Those outside functions are compared with last as one,
-// by the skeleton.
+// bindings of a function that it leaves alone, and the code of that function
+// is not that of last, the file at the last green (nil: none there). BackTo
+// compares only code, so it takes the function for untouched (#2232). It needs
+// no such answer for the code outside functions: with other imports BackTo
+// asks for that of last, or for an import that only leaves with its test.
 // bindings are those of the trees before and after the edit. It is called
-// only if the imports change beside such code. A file that the bindings
+// only if the imports change beside such a function. A file that the bindings
 // do not know counts as changed; an adapter without bindings says nothing.
 func ReboundBeside(l lang.Language, file string, last, old, new []byte, bindings func() (was, is lang.Bindings, err error)) (bool, error) {
 	was, err1 := l.Shape(old)
@@ -35,22 +35,12 @@ func ReboundBeside(l lang.Language, file string, last, old, new []byte, bindings
 			beside = append(beside, k)
 		}
 	}
-	rest := is.Skeleton == was.Skeleton && is.Skeleton != then.Skeleton
-	if len(beside) == 0 && !rest {
+	if len(beside) == 0 {
 		return false, nil
 	}
 	before, after, err := bindings()
 	if err != nil || after == nil {
 		return false, err
-	}
-	if rest { // the declarations outside functions: the skeleton names none
-		for _, decls := range []map[string][]lang.Binding{before[file], after[file]} {
-			for k := range decls {
-				if _, ok := is.Funcs[k]; !ok {
-					beside = append(beside, k)
-				}
-			}
-		}
 	}
 	return before[file] == nil || after[file] == nil || slices.ContainsFunc(beside, func(k string) bool {
 		return !slices.Equal(before[file][k], after[file][k])

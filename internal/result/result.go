@@ -369,8 +369,8 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 
 // helpersRun is s, the dirty run of a test edit, with the run of each
 // package its edit changes more than tests in (#755, Q59): as the map
-// base.Map gives says (covcache.StaleThrough), or without one (all),
-// the packages of the dirty tests if an edited file's other declarations
+// base.Map gives says (covcache.StaleThrough), or without one or beside a
+// file that todd cannot read or parse (all), the packages of the dirty tests if an edited file's other declarations
 // differ from b, the base the dirty tests are found against. If a data file
 // changed since the map, it runs the other stale tests too, among them the
 // file's readers; without an answer from StaleThrough, the readers alone
@@ -383,14 +383,18 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := base.Map(l, c, root)                     // none: StaleThrough says all
-	now, unbound, _ := mapTree(vcs, l, c, root, shadow) // a file that does not parse: as before the bindings, the map decides
+	head, _ := base.Map(l, c, root) // none: StaleThrough says all
+	now, unbound, err := mapTree(vcs, l, c, root, shadow)
 	if unbound != "" {
 		return s, unbound
 	}
-	head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
-	// an unseen file through standing lines (#920)
-	stale, all := covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
+	var stale []lang.Unit
+	all := err != nil // a part of the tree, without bindings: the map cannot say (#2232)
+	if !all {
+		head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
+		// an unseen file through standing lines (#920)
+		stale, all = covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
+	}
 	if all {
 		for u := range covcache.Rereads(head, now) { // the map still knows these (#1528)
 			stale = append(stale, lang.Unit{Package: u[0], Test: u[1]})
