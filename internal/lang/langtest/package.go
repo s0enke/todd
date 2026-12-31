@@ -71,6 +71,7 @@ func mapRun(l lang.Language, dir string, e runner.Exec, fail func(format string,
 	for name, content := range units.Files {
 		werr = errors.Join(werr, write(filepath.Join(dir, name), string(content)))
 	}
+	e.Stdin = units.Stdin
 	out, _, _, err := e.Run(dir, time.Minute, units.Argv)
 	m, parseErr := l.ParseUnits(out)
 	if err := errors.Join(werr, err, parseErr); err != nil {

@@ -48,6 +48,7 @@ func TestRunKeepsAUnitWhoseLogIsLost(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, lostLog)
 	t.Chdir(dir)
+	stdin(t, "null")
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

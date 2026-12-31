@@ -22,7 +22,7 @@ func TestParseFlips(t *testing.T) {
 }
 
 // FlipCommand ships the embedded flip analyzer into the shadow with the asked
-// dir and methods in .todd-flip/input.json, and runs it with go run (#1054).
+// dir and methods on stdin, and runs it with go run (#1054).
 func TestFlipCommand(t *testing.T) {
 	a := Go{}.FlipCommand("internal/mutation", map[string][]string{"box": {"Greet"}})
 
@@ -33,11 +33,11 @@ func TestFlipCommand(t *testing.T) {
 		Dir     string
 		Methods map[string][]string
 	}
-	if err := json.Unmarshal(a.Files[".todd-flip/input.json"], &in); err != nil {
-		t.Fatalf("input.json does not parse: %v", err)
+	if err := json.Unmarshal(a.Stdin, &in); err != nil {
+		t.Fatalf("stdin does not parse: %v", err)
 	}
 	if in.Dir != "internal/mutation" || !slices.Equal(in.Methods["box"], []string{"Greet"}) {
-		t.Errorf("input.json = %+v, want Dir internal/mutation and Methods box=[Greet]", in)
+		t.Errorf("stdin = %+v, want Dir internal/mutation and Methods box=[Greet]", in)
 	}
 	if want := trimpath("go", "run", "./.todd-flip/main.go"); !slices.Equal(a.Argv, want) {
 		t.Errorf("Argv = %v, want %v", a.Argv, want)

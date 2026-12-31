@@ -131,9 +131,8 @@ func TestConversionsWithoutAnswer(t *testing.T) {
 	}
 }
 
-// The helper reads the asked lines from lines.json in the working dir,
-// which todd writes into .todd-convert of the module root, and prints its
-// answer as JSON; with no answer, nothing.
+// The helper reads the asked lines from stdin, in .todd-convert of the
+// module root, and prints its answer as JSON; with no answer, nothing.
 func TestMainPrintsAnswer(t *testing.T) {
 	asked := `[{"File": "shapes/shapes.go", "Line": 4}]`
 	for _, c := range []struct {
@@ -144,21 +143,14 @@ func TestMainPrintsAnswer(t *testing.T) {
 	}{
 		{"an answer", gomod, asked, `[{"File":"shapes/shapes.go","Line":20}]` + "\n"},
 		{"no answer", "", asked, ""},
-		{"no asked lines", gomod, "", ""},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			files := map[string]string{"shapes/shapes.go": shapes}
+			files := map[string]string{"shapes/shapes.go": shapes, ".todd-convert/x": ""}
 			if c.gomod != "" {
 				files["go.mod"] = c.gomod
 			}
-			if c.lines != "" {
-				files[".todd-convert/lines.json"] = c.lines
-			}
-			dir := filepath.Join(module(t, files), ".todd-convert")
-			if err := os.MkdirAll(dir, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			t.Chdir(dir)
+			t.Chdir(filepath.Join(module(t, files), ".todd-convert"))
+			stdin(t, c.lines)
 			out, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
 			if err != nil {
 				t.Fatal(err)

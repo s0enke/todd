@@ -9,8 +9,10 @@ import (
 	"cmp"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"go/ast"
 	"go/types"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,26 +29,26 @@ type line struct {
 }
 
 // todd embeds it with its own go.mod and go.sum in .todd-convert of a
-// shadow copy's module root, the asked lines in .todd-convert/lines.json,
-// and runs it there:
+// shadow copy's module root, and runs it there, the asked lines on stdin:
 //
 //	go run -C .todd-convert .
 //
-// It prints nothing when it has no answer.
+// It prints nothing when it has no answer. Asked lines that do not decode
+// end it with exit code 1 and the problem on stderr.
 func main() {
-	if out, err := answer(); err == nil {
+	b, _ := io.ReadAll(os.Stdin) // an input that is cut short does not decode
+	var asked []line
+	if err := json.Unmarshal(b, &asked); err != nil {
+		_, _ = fmt.Fprintln(os.Stderr, "convert: the asked lines on stdin:", err)
+		os.Exit(1)
+	}
+	if out, err := answer(asked); err == nil {
 		_, _ = os.Stdout.Write(out) // a failed write leaves no answer, as no output does
 	}
 }
 
-// answer answers the lines asked in lines.json for the module in the
-// parent dir, as JSON.
-func answer() ([]byte, error) {
-	data, err := os.ReadFile("lines.json")
-	var asked []line
-	if err = errors.Join(err, json.Unmarshal(data, &asked)); err != nil {
-		return nil, err
-	}
+// answer answers the asked lines for the module in the parent dir, as JSON.
+func answer(asked []line) ([]byte, error) {
 	root, _ := filepath.Abs("..")
 	found, err := conversions(root, asked)
 	if err != nil {

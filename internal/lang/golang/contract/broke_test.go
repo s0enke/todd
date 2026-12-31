@@ -71,7 +71,7 @@ func TestFails(t *testing.T) { t.Error("want 1, got 2") }
 			write(t, filepath.Join(dir, name), string(content))
 		}
 
-		m, err := golang.Go{}.ParseUnits(unseenRun(t, dir, a.Argv))
+		m, err := golang.Go{}.ParseUnits(analysisRun(t, dir, a))
 
 		if err != nil {
 			t.Fatal(err)

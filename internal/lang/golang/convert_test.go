@@ -13,10 +13,10 @@ import (
 var _ lang.Converting = Go{}
 
 // The conversions command writes the helper as its own module, pinned by
-// its go.mod and go.sum, and the asked lines into the shadow copy, and
-// runs it there with go run -C (#1443).
+// its go.mod and go.sum, into the shadow copy, and runs it there with go run
+// -C, the asked lines on stdin (#1443).
 func TestConversionsCommand(t *testing.T) {
-	want := map[string]string{".todd-convert/lines.json": `[{"File":"calc/calc.go","Line":3},{"File":"shapes/shapes.go","Line":5}]`}
+	want := map[string]string{"stdin": `[{"File":"calc/calc.go","Line":3},{"File":"shapes/shapes.go","Line":5}]`}
 	for from, to := range map[string]string{"convert/main.go": ".todd-convert/main.go", "convert/go.mod.txt": ".todd-convert/go.mod", "convert/go.sum.txt": ".todd-convert/go.sum"} {
 		src, err := os.ReadFile(from)
 		if err != nil {
@@ -27,12 +27,12 @@ func TestConversionsCommand(t *testing.T) {
 
 	a := Go{}.ConversionsCommand([]lang.Line{{File: "calc/calc.go", Line: 3}, {File: "shapes/shapes.go", Line: 5}})
 
-	got := map[string]string{}
+	got := map[string]string{"stdin": string(a.Stdin)}
 	for name, b := range a.Files {
 		got[name] = string(b)
 	}
 	if !reflect.DeepEqual(got, want) {
-		t.Errorf("files %q, want %q", got, want)
+		t.Errorf("files and stdin %q, want %q", got, want)
 	}
 	if argv := trimpath("go", "run", "-C", ".todd-convert", "."); !slices.Equal(a.Argv, argv) {
 		t.Errorf("argv %q, want %q", a.Argv, argv)

@@ -18,9 +18,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,10 +34,16 @@ type input struct {
 	Methods map[string][]string // old type -> the method names the edit adds to it
 }
 
+// todd gives the input as JSON on stdin. Without one that decodes, main prints
+// nothing on stdout, says why on stderr and exits with a code that is not 0
+// (Q148).
 func main() {
-	b, _ := os.ReadFile(".todd-flip/input.json") // todd wrote it
+	b, _ := io.ReadAll(os.Stdin) // an input that is cut short does not decode
 	var in input
-	_ = json.Unmarshal(b, &in)
+	if err := json.Unmarshal(b, &in); err != nil {
+		fmt.Fprintln(os.Stderr, "flip: the input on stdin:", err)
+		os.Exit(1)
+	}
 	_ = json.NewEncoder(os.Stdout).Encode(flips(in))
 }
 

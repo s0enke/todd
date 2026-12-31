@@ -6,14 +6,12 @@ import (
 	"testing"
 )
 
-// The helper reads the asked lines from .todd-standing/lines.json, where
-// todd wrote them, and prints its answers as JSON.
+// The helper reads the asked lines on stdin and prints its answers as JSON.
 func TestMainPrintsAnswers(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"go.mod":                    "module example.com/s\n\ngo 1.24\n",
-		"calc/calc.go":              "package calc\n\nconst Limit = 10\n\nfunc Over(n int) bool { return n > Limit }\n",
-		".todd-standing/lines.json": `[{"File": "calc/calc.go", "Line": 3}]`,
+		"go.mod":       "module example.com/s\n\ngo 1.24\n",
+		"calc/calc.go": "package calc\n\nconst Limit = 10\n\nfunc Over(n int) bool { return n > Limit }\n",
 	} {
 		if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0o755); err != nil {
 			t.Fatal(err)
@@ -23,6 +21,7 @@ func TestMainPrintsAnswers(t *testing.T) {
 		}
 	}
 	t.Chdir(dir)
+	stdin(t, `[{"File": "calc/calc.go", "Line": 3}]`)
 	out, err := os.Create(filepath.Join(t.TempDir(), "stdout"))
 	if err != nil {
 		t.Fatal(err)

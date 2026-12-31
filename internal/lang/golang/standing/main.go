@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"go/ast"
 	"go/importer"
 	"go/parser"
@@ -37,13 +38,19 @@ type answer struct {
 }
 
 // todd embeds it and runs it in a shadow copy from the module root, the
-// asked lines in .todd-standing/lines.json:
+// asked lines as JSON on stdin:
 //
 //	go run ./.todd-standing/main.go
+//
+// Without lines that decode it prints nothing on stdout, says why on stderr
+// and exits with a code that is not 0 (Q148).
 func main() {
-	b, _ := os.ReadFile(".todd-standing/lines.json") // todd wrote it
+	b, _ := io.ReadAll(os.Stdin) // an input that is cut short does not decode
 	var asked []line
-	_ = json.Unmarshal(b, &asked)
+	if err := json.Unmarshal(b, &asked); err != nil {
+		fmt.Fprintln(os.Stderr, "standing: the asked lines on stdin:", err)
+		os.Exit(1)
+	}
 	_ = json.NewEncoder(os.Stdout).Encode(standing(asked))
 }
 

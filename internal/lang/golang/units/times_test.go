@@ -41,6 +41,7 @@ esac
 	}
 	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
 	t.Chdir(root)
+	stdin(t, "null")
 	out, err := os.Create(filepath.Join(bin, "out.json"))
 	if err != nil {
 		t.Fatal(err)

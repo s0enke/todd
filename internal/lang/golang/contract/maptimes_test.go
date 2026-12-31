@@ -27,7 +27,7 @@ func TestUnitsHelperTimesAreParsed(t *testing.T) {
 	for name, content := range files {
 		write(t, filepath.Join(dir, name), content)
 	}
-	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: []string{"GOFLAGS="}}
+	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: []string{"GOFLAGS="}, Stdin: a.Stdin}
 
 	out, exit, _, err := e.Run(dir, 5*time.Minute, a.Argv)
 	if err != nil || exit != 0 {

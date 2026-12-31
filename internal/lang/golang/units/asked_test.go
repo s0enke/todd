@@ -167,11 +167,11 @@ func TestAskedForTheReadsFails(t *testing.T) {
 func TestAskedForTheUnits(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
-		"go.mod":                "module example.com/m\n\ngo 1.24\n",
-		"a/a_test.go":           "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n",
-		".todd-units/only.json": `[{"Package":"example.com/m/a","Test":"TestA"}]`,
+		"go.mod":      "module example.com/m\n\ngo 1.24\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {}\n",
 	})
 	t.Chdir(dir)
+	stdin(t, `[{"Package":"example.com/m/a","Test":"TestA"}]`)
 	file, err := os.Create(filepath.Join(t.TempDir(), "out"))
 	if err != nil {
 		t.Fatal(err)

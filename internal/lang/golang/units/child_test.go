@@ -45,6 +45,7 @@ func TestInProcess(t *testing.T) {
 		}
 	}
 	t.Chdir(dir)
+	stdin(t, "null")
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

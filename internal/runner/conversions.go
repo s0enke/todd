@@ -28,7 +28,7 @@ func Conversions(vcs vcs.VCS, l lang.Language, c Config, root string, files map[
 		if err := placeHelper(shadow, a); err != nil {
 			return nil, err
 		}
-		stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
+		stdout, exit, timedOut, err := runAnalysis(c, a, shadow)
 		if err != nil {
 			return nil, err
 		}

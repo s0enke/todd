@@ -21,22 +21,22 @@ var unitsSrc []byte
 
 // Units runs the embedded units helper: each top-level test alone with
 // coverage, binaries it builds included. Only these units, if only is not
-// nil: the helper reads them from .todd-units/only.json.
+// nil: the helper reads them from stdin, null for every unit (#1808).
 func (Go) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 	const file = ".todd-units/main.go"
-	a := &lang.Analysis{
+	var names []struct{ Package, Test string }
+	if only != nil {
+		names = []struct{ Package, Test string }{} // none, which is not null
+	}
+	for _, u := range only {
+		names = append(names, struct{ Package, Test string }{u.Package, u.Test})
+	}
+	asked, _ := json.Marshal(names) // strings only: cannot fail
+	return &lang.Analysis{
 		Files: map[string][]byte{file: unitsSrc},
 		Argv:  trimpath("go", "run", "./"+file, limit.String()),
+		Stdin: asked,
 	}
-	if only != nil {
-		var names []struct{ Package, Test string }
-		for _, u := range only {
-			names = append(names, struct{ Package, Test string }{u.Package, u.Test})
-		}
-		b, _ := json.Marshal(names) // strings only: cannot fail
-		a.Files[".todd-units/only.json"] = b
-	}
-	return a
 }
 
 // ParseUnits reads the helper's JSON.

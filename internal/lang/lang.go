@@ -39,8 +39,9 @@ func (r Result) String() string {
 // the project root first, so it only runs in a shadow copy. Fresh, if set,
 // is a path in the shadow copy that the runner removes before it writes
 // Files, so nothing of the project is left there (#1481); only
-// runner.Conversions and runner.Bindings read it. Stdin is what the command reads on stdin
-// (Q148); only runner.Standing passes it.
+// runner.Conversions and runner.Bindings read it. Stdin is what the command
+// reads on stdin (Q148); runner.Bindings and the run of an InitOrderCommand
+// do not pass it.
 type Analysis struct {
 	Fresh string
 	Files map[string][]byte

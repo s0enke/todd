@@ -44,6 +44,7 @@ func TestSets(t *testing.T) {
 		"x/x_test.go":   "package x_test\n\nimport (\n\t_ \"embed\"\n\t\"testing\"\n)\n\n//go:embed x.txt\nvar x string\n\nfunc TestX(t *testing.T) {\n\tif x == \"\" {\n\t\tt.Fatal(\"empty\")\n\t}\n}\n",
 	})
 	t.Chdir(dir)
+	stdin(t, "null")
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

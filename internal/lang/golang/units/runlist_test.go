@@ -23,6 +23,7 @@ func TestRunListsTheTestsOfAPackage(t *testing.T) {
 				"a/a_test.go": "package a\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestA(t *testing.T) {}\n\n" + c.src,
 			})
 			t.Chdir(dir)
+			stdin(t, "null")
 			null, err := os.OpenFile(os.DevNull, os.O_WRONLY, 0)
 			if err != nil {
 				t.Fatal(err)

@@ -46,6 +46,7 @@ func TestRunKeepsATableWhoseLogIsLostWhole(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, lostInTable)
 	t.Chdir(dir)
+	stdin(t, "null")
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

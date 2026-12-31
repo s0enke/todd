@@ -60,7 +60,7 @@ func TestMutantLinesAreCoverageLines(t *testing.T) {
 	for name, content := range units.Files {
 		fixture.WriteFile(t, filepath.Join(dir, name), string(content))
 	}
-	m, err := golang.Go{}.ParseUnits(unseenRun(t, dir, units.Argv))
+	m, err := golang.Go{}.ParseUnits(analysisRun(t, dir, units))
 	if err != nil {
 		t.Fatal(err)
 	}
