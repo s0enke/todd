@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // readMap is a map whose units say what they read (#1528), but old's.
@@ -78,7 +79,7 @@ func TestStaleReads(t *testing.T) {
 			now := readMap().Tree
 			c.change(&now)
 
-			stale, by, all := StaleWith(readMap(), now, "", nil, nil)
+			stale, by, all := staleness.StaleWith(readMap(), now, "", nil, nil)
 
 			got := map[string]bool{}
 			for _, u := range stale {
@@ -98,7 +99,7 @@ func TestStaleReadsOfAnUnseenFile(t *testing.T) {
 	now := readMap().Tree
 	now.Files["p/testdata/a"] = "h2"
 
-	stale, by, all := StaleWith(was, now, t.TempDir(), nil, nil)
+	stale, by, all := staleness.StaleWith(was, now, t.TempDir(), nil, nil)
 
 	if all || len(stale) != 3 || by["by_read"] != 3 {
 		t.Errorf("stale %v by %v, all %v; want the 3 units that read it", stale, by, all)

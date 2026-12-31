@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // refreshed is toy with the toolchain fingerprint toolchain, whose coverage
@@ -60,7 +61,7 @@ func (b refreshMap) in(t *testing.T, root string) covermap.Cache {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	tree, err := covcache.Scan(git.Adapter{}, dir, l)
+	tree, err := staleness.Scan(git.Adapter{}, dir, l)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A missing answer marks only the packages it is missing for (#1491):
@@ -61,7 +62,7 @@ func TestStaleWithMarksOnlyTheUnansweredPackage(t *testing.T) {
 				return stands, nil
 			}
 
-			stale, by, all := StaleWith(was, now, "", standing, c.conversions)
+			stale, by, all := staleness.StaleWith(was, now, "", standing, c.conversions)
 
 			var got []lang.UnitID
 			for _, u := range stale {

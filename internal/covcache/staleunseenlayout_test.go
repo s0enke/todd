@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // An unseen file's function whose Body is equal and whose Layout differs
@@ -30,7 +31,7 @@ func TestStaleUnseenLayout(t *testing.T) {
 	}
 	now := covermap.Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl2")}}
 
-	stale, by, all := StaleWith(cached, now, root, standing, nil)
+	stale, by, all := staleness.StaleWith(cached, now, root, standing, nil)
 
 	if all || len(stale) != 1 || stale[0].Test != "TestB" || by["by_unseen"] != 1 {
 		t.Errorf("stale %v, by %v, all %v; want TestB by_unseen", stale, by, all)

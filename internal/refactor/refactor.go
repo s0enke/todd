@@ -14,7 +14,6 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -23,6 +22,7 @@ import (
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
@@ -59,7 +59,7 @@ func beforeResult(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg strin
 // its test files (PHP): there a class can inherit a test no file of it
 // declares.
 func unitsOnDisk(vcs vcs.VCS, l lang.Language, c runner.Config, root string) map[string][]lang.UnitID {
-	tree, err := covcache.Scan(vcs, root, l)
+	tree, err := staleness.Scan(vcs, root, l)
 	if _, ok := l.(lang.BuiltTestFileser); !ok || err != nil {
 		return nil
 	}

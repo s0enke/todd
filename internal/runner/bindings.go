@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -43,7 +44,7 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 		return nil, errors.New(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	if now, err := covcache.Scan(vcs, shadow, l); err == nil {
+	if now, err := staleness.Scan(vcs, shadow, l); err == nil {
 		now.Environment = MapEnvironment(l, c, root)
 		if kept := covcache.BindingsOf(root, now); kept != nil {
 			return kept, nil

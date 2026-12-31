@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // The stale list holds each unit one time, in its first place (#1964): a
@@ -44,7 +45,7 @@ func TestStaleWithEachUnitOnce(t *testing.T) {
 			standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) { return c.uses, nil }
 			conversions := func([]lang.Line) ([]lang.Line, error) { return c.converts, nil }
 
-			stale, by, all := StaleWith(was, now, "", standing, conversions)
+			stale, by, all := staleness.StaleWith(was, now, "", standing, conversions)
 
 			var got []string
 			for _, u := range stale {

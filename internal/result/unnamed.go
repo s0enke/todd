@@ -8,9 +8,9 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // runnableUnits are units without those of a package that no file of the tree
@@ -61,7 +61,7 @@ func runnableUnits(l lang.Language, c runner.Config, dir string, pkgs map[string
 			continue
 		}
 		for d := range dirs {
-			if covcache.NamesDir(pkgs, u.Package, d) {
+			if staleness.NamesDir(pkgs, u.Package, d) {
 				return nil, ""
 			}
 		}

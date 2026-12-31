@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A new file in a dir both trees have changes the listing of that dir alone:
@@ -22,7 +23,7 @@ func TestStaleReadsNotOfTheListingAbove(t *testing.T) {
 	}
 	now := covermap.Tree{Files: map[string]string{"p/p.s": "h", "q/q.s": "h", "p/testdata/a": "h", "p/testdata/b": "h"}}
 
-	stale, _, all := StaleWith(was, now, "", nil, nil)
+	stale, _, all := staleness.StaleWith(was, now, "", nil, nil)
 
 	if all || len(stale) != 1 || stale[0].Test != "TestLists" {
 		t.Errorf("stale %v, all %v; want TestLists alone", stale, all)

@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 var placedClause = lang.Decl{Source: "package a", Removable: true, Addable: true}
@@ -136,7 +137,7 @@ func TestStaleReboundPlaces(t *testing.T) {
 				standing = nil
 			}
 
-			stale, _, all := StaleWith(kept, now, "", standing, func([]lang.Line) ([]lang.Line, error) { return nil, nil })
+			stale, _, all := staleness.StaleWith(kept, now, "", standing, func([]lang.Line) ([]lang.Line, error) { return nil, nil })
 
 			var got []string
 			for _, u := range stale {

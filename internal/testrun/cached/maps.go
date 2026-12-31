@@ -11,9 +11,9 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -162,11 +162,11 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 				return leftStale{every: true}
 			}
 			// a deleted test tells nothing about who reads a file (#1528)
-			from.Map = covermap.Forget(from.Map, covcache.Gone(from, s.Now))
+			from.Map = covermap.Forget(from.Map, staleness.Gone(from, s.Now))
 			if now.Edges != nil && from.Tree.Environment == s.Now.Environment { // of another one every unit is stale: no build for its orders
-				left.order = covcache.Reordered(from, links, now.Edges, asked.of)
+				left.order = staleness.Reordered(from, links, now.Edges, asked.of)
 			}
-			left.units, left.by, left.every = covcache.StaleLinked(from, s.Now, s.Dir, s.Standing, s.Conversions, links, left.order.Stale...) // an unseen file through standing lines (#920)
+			left.units, left.by, left.every = staleness.StaleLinked(from, s.Now, s.Dir, s.Standing, s.Conversions, links, left.order.Stale...) // an unseen file through standing lines (#920)
 			return left
 		})
 		all = stale.every
@@ -182,7 +182,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		only = append(only, stale.units...)
 		failed := 0
 		if q.Unseen && !all {
-			for _, u := range covermap.Forget(kept.Map, covcache.Gone(kept, s.Now)).Units {
+			for _, u := range covermap.Forget(kept.Map, staleness.Gone(kept, s.Now)).Units {
 				if u.Failed { // in another tree: this one's result is not known (#2095)
 					u.Test = lang.TopTest(u.Test) // it may now fail before it comes to the data set
 					only = append(only, u)
@@ -204,7 +204,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		only = []lang.Unit{} // none: nil is every unit
 	}
 	if !all && len(only) == 0 && !q.Unseen {
-		now.Map = covcache.Moved(kept.Map, kept.Tree, s.Now)
+		now.Map = staleness.Moved(kept.Map, kept.Tree, s.Now)
 		_ = m.Kept.Save(q.Root, now) // the map of now: of HEAD if clean (#194)
 		if asked.builds > 0 {
 			m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", "kept", "units", 0, "total", len(now.Map.Units), "timed_out", false}, causes...)...)
@@ -232,7 +232,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 				whole = append(whole, u.Package)
 			}
 		}
-		a.Map = covermap.Merge(covcache.Moved(covermap.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
+		a.Map = covermap.Merge(staleness.Moved(covermap.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
 	}
 	now.Map = a.Map
 	_ = m.Kept.Save(q.Root, now) // no cache: the next map is built in full

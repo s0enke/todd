@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // orderedMap is linkedMap with an edge hash for each package and an order for
@@ -65,7 +66,7 @@ func TestReordered(t *testing.T) {
 			c.known(&kept)
 			var asked []string
 
-			got := Reordered(kept, linkedMap().Deps, c.edges, func(pkg string) []string {
+			got := staleness.Reordered(kept, linkedMap().Deps, c.edges, func(pkg string) []string {
 				asked = append(asked, pkg)
 				return c.order
 			})

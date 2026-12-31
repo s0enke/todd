@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A changed data file whose package has no test does not deny a test edit
@@ -29,7 +30,7 @@ func TestStateTakesAPackageWithoutTestsForAChangedDataFile(t *testing.T) {
 	for f, content := range files {
 		fixture.WriteFile(t, filepath.Join(tree, f), content)
 	}
-	head, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
+	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
 		err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 			Units:    []lang.Unit{{Package: "q", Test: "test_edited", Read: &lang.Reads{}}},

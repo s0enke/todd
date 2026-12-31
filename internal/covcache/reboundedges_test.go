@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // What the stale rule does at the edges of the bindings (#2231): a file that
@@ -67,7 +68,7 @@ func TestStaleReboundEdges(t *testing.T) {
 				return at, nil
 			}
 
-			stale, _, all := StaleWith(kept, now, "", standing, func([]lang.Line) ([]lang.Line, error) { return nil, nil })
+			stale, _, all := staleness.StaleWith(kept, now, "", standing, func([]lang.Line) ([]lang.Line, error) { return nil, nil })
 
 			var got []string
 			for _, u := range stale {

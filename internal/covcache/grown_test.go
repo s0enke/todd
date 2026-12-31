@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // An old production file that only gained addable declarations, each old
@@ -53,8 +54,8 @@ func TestGrownProductionFileDecls(t *testing.T) {
 			now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: funcs}
 			now.Decls = map[string][]lang.Decl{"calc.go": c.decls}
 
-			stale, all := StaleThrough(was, now, "", nil)
-			fallback := Fallback(was, now)
+			stale, all := staleness.StaleThrough(was, now, "", nil)
+			fallback := staleness.Fallback(was, now)
 
 			var got []string
 			for _, u := range stale {

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A test changed since the map was made may read other files now: when a
@@ -43,7 +44,7 @@ func TestStateRunsATestChangedSinceTheMapForAChangedDataFile(t *testing.T) {
 			}
 			files["reader_test.toy"] = "test_reader() {\n\t[ \"$(cat data/b.txt)\" = 4 ]\n}\ntest_other() {\n\tcat data/b.txt\n}\n"
 			root := fixture.Committed(t, files)
-			head, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
+			head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 			if err == nil {
 				err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 					Units: []lang.Unit{

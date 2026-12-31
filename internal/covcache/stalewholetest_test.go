@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A changed test the map has a unit of does not also run by name when its
@@ -14,7 +16,7 @@ func TestStaleWholePackageHoldsItsChangedTest(t *testing.T) {
 	now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 	now.Files["README"] = "r2" // no test file: package calc runs whole
 
-	stale, by, all := StaleWith(cached(), now, "", nil, nil)
+	stale, by, all := staleness.StaleWith(cached(), now, "", nil, nil)
 
 	var got []string
 	for _, u := range stale {

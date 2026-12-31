@@ -1,4 +1,4 @@
-package covcache
+package staleness
 
 import (
 	"maps"
@@ -15,18 +15,6 @@ type Reorder struct {
 	Orders  map[string][]string // the orders known for the tree now
 	Unknown map[string]string   // why there was no order to compare, for each package in Stale without one
 }
-
-// noEdgeHash is a value of Reorder.Unknown: the kept map has no hash, it is
-// from before it.
-const noEdgeHash = "no-edge-hash"
-
-// noStoredOrder is a value of Reorder.Unknown: the hash changed, and the kept
-// map has no order.
-const noStoredOrder = "no-stored-order"
-
-// noAnswer is a value of Reorder.Unknown: the hash changed, and the adapter
-// gave no order.
-const noAnswer = "no-answer"
 
 // Reordered compares the order of initialization of the tests of each package
 // in c with that of the tree now. listed is the adapter's ParseDeps of that
@@ -62,3 +50,15 @@ func Reordered(c covermap.Cache, listed map[string][]string, edges map[string]st
 	}
 	return r
 }
+
+// noEdgeHash is a value of Reorder.Unknown: the kept map has no hash, it is
+// from before it.
+const noEdgeHash = "no-edge-hash"
+
+// noStoredOrder is a value of Reorder.Unknown: the hash changed, and the kept
+// map has no order.
+const noStoredOrder = "no-stored-order"
+
+// noAnswer is a value of Reorder.Unknown: the hash changed, and the adapter
+// gave no order.
+const noAnswer = "no-answer"

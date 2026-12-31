@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A run that reports a table test only as its data sets, as Go's does, ran
@@ -51,7 +52,7 @@ func TestAfterGreenOfATableAskedForWhole(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root, log := toyProject(t)
 	l := toyCanned{dirty: toyNone, all: toyGreen, cov: "pass test_tab/a\n", log: log}
-	head, err := covcache.Scan(git.Adapter{}, root, l)
+	head, err := staleness.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}

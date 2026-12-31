@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
@@ -322,7 +323,7 @@ func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir st
 	deps := sync.OnceValues(func() (test, build map[string][]string) { return splitDeps(l, c, dir) })
 	return func(m covermap.Cache) []lang.Unit {
 		if err == nil {
-			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
+			return staleness.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
 		}
 		return nil
 	}, ""
@@ -334,7 +335,7 @@ func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir st
 // answer for the bindings (Q168); err is a file that todd cannot read or
 // parse, such as one below testdata, with no bindings asked for.
 func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (now covermap.Tree, unbound string, err error) {
-	now, err = covcache.Scan(vcs, shadow, l)
+	now, err = staleness.Scan(vcs, shadow, l)
 	now.Environment = runner.MapEnvironment(l, c, root) // another environment's map is stale
 	if err != nil {
 		return now, "", err
@@ -392,12 +393,12 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	var stale []lang.Unit
 	all := err != nil // a part of the tree, without bindings: the map cannot say (#2232)
 	if !all {
-		head.Map = covermap.Forget(head.Map, covcache.Gone(head, now))
+		head.Map = covermap.Forget(head.Map, staleness.Gone(head, now))
 		// an unseen file through standing lines (#920)
-		stale, all = covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
+		stale, all = staleness.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	}
 	if all {
-		for u := range covcache.Rereads(head, now) { // the map still knows these (#1528)
+		for u := range staleness.Rereads(head, now) { // the map still knows these (#1528)
 			stale = append(stale, lang.Unit{Package: u[0], Test: u[1]})
 		}
 		for f, content := range files {
@@ -411,7 +412,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 			}
 		}
 	}
-	data := s.Result != lang.Red && len(covcache.ChangedData(head.Tree, now)) > 0 // red stays red without them
+	data := s.Result != lang.Red && len(staleness.ChangedData(head.Tree, now)) > 0 // red stays red without them
 	units := slices.DeleteFunc(stale, func(u lang.Unit) bool {
 		_, ran := s.Units[lang.UnitID{u.Package, u.Test}] // the dirty run has its result
 		return u.Test != "" && (ran || !data)

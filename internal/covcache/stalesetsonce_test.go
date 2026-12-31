@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A test that reruns in place of its data sets, for a new fixture each of
@@ -26,7 +27,7 @@ func TestStaleDataSetsTestAlone(t *testing.T) {
 	}
 	conversions := func([]lang.Line) ([]lang.Line, error) { return nil, nil }
 
-	stale, by, all := StaleWith(was, now, "", standing, conversions)
+	stale, by, all := staleness.StaleWith(was, now, "", standing, conversions)
 
 	var got []string
 	for _, u := range stale {

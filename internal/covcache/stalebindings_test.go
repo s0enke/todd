@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // boundMap is a kept map whose tree has bindings (#2231): in a.go, Do calls
@@ -138,7 +139,7 @@ func TestStaleBindings(t *testing.T) {
 			}
 			c.now(&now)
 
-			stale, all := StaleThrough(kept, now, "", nil)
+			stale, all := staleness.StaleThrough(kept, now, "", nil)
 
 			got := []string{}
 			for _, u := range stale {

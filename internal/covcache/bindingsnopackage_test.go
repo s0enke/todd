@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // No package of the map runs a test file outside each package's dir, so
@@ -19,7 +20,7 @@ func TestStaleBindingsOfAFileInNoPackage(t *testing.T) {
 	}
 	kept := covermap.Cache{Tree: tree("m/good"), Map: lang.CoverageMap{Packages: map[string]string{"m/a": "a"}, Units: []lang.Unit{{Package: "m/a", Test: "TestA"}}}}
 
-	stale, all := StaleThrough(kept, tree("m/bad"), "", nil)
+	stale, all := staleness.StaleThrough(kept, tree("m/bad"), "", nil)
 
 	if len(stale) != 0 || all {
 		t.Errorf("got %v (all: %v), want none", stale, all)

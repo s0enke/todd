@@ -3,9 +3,9 @@ package cached
 import (
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // leftStale is what a map leaves to run again for a tree, as
@@ -14,7 +14,7 @@ type leftStale struct {
 	units []lang.Unit
 	by    map[string]int
 	every bool
-	order covcache.Reorder // what the edges of the map say (#2233)
+	order staleness.Reorder // what the edges of the map say (#2233)
 }
 
 // size is how many units of from's map a run of s asks for.

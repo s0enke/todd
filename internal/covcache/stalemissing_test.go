@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // tableMissing is a map that knows the data set TestTab/a, which ran Sub,
@@ -36,7 +37,7 @@ func TestStaleMissingTableAloneForAnUnseenFile(t *testing.T) {
 	was.Map.Unseen = []string{"README"}
 	now.Files["README"] = "r2"
 
-	stale, by, all := StaleWith(was, now, root, standing, nil)
+	stale, by, all := staleness.StaleWith(was, now, root, standing, nil)
 
 	var got []string
 	for _, u := range stale {
@@ -67,7 +68,7 @@ func TestAffectedMissingTableAloneWhenADataSetFailed(t *testing.T) {
 			was.Map.Units[len(was.Map.Units)-1].Failed = true
 			c.change(&now)
 
-			units := AffectedWith(was, now, "", nil, nil, nil)
+			units := staleness.AffectedWith(was, now, "", nil, nil, nil)
 
 			var got []string
 			for _, u := range units {
@@ -112,7 +113,7 @@ func TestStaleRunsTheTableOfAMissingDataSet(t *testing.T) {
 			was.Missing = c.missing
 			c.change(&now)
 
-			stale, by, all := StaleWith(was, now, "", nil, nil)
+			stale, by, all := staleness.StaleWith(was, now, "", nil, nil)
 
 			var got []string
 			for _, u := range stale {

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A check's affected tests follow the same rule for a changed type (Q95,
@@ -34,7 +35,7 @@ func TestAffectedWithChangedType(t *testing.T) {
 			}
 
 			var got []lang.UnitID
-			for _, u := range AffectedWith(c0, now, "", standing, conversions, deps) {
+			for _, u := range staleness.AffectedWith(c0, now, "", standing, conversions, deps) {
 				got = append(got, lang.UnitID{u.Package, u.Test})
 			}
 
@@ -44,7 +45,7 @@ func TestAffectedWithChangedType(t *testing.T) {
 		})
 	}
 	c0, now := constTrees(was, is)
-	if got := Fallback(c0, now); !slices.Equal(got, []string{"calc"}) {
+	if got := staleness.Fallback(c0, now); !slices.Equal(got, []string{"calc"}) {
 		t.Errorf("fallback %v, want calc", got)
 	}
 }

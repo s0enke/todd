@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // bindsHelper is toy whose helper two uses the package that the last line of
@@ -51,7 +52,7 @@ func TestStateSeesTheBindingsOfAHelper(t *testing.T) {
 			for f, content := range files {
 				fixture.WriteFile(t, filepath.Join(tree, f), content)
 			}
-			head, err := covcache.Scan(git.Adapter{}, tree, l)
+			head, err := staleness.Scan(git.Adapter{}, tree, l)
 			if err != nil {
 				t.Fatal(err)
 			}

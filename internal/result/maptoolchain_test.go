@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // resultPrinted is toy with a toolchain fingerprint.
@@ -29,7 +30,7 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 		}
 	}
 	l := resultPrinted{}
-	head, err := covcache.Scan(git.Adapter{}, root, l)
+	head, err := staleness.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // plain is an adapter whose .x files are production code, shaped by their
@@ -89,7 +90,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 			root, shadow := t.TempDir(), t.TempDir()
 			write(root, "lib 1")
 			write(shadow, "lib 2") // lib's skeleton changed: the map cannot answer for it
-			head, err := covcache.Scan(git.Adapter{}, root, c.l.(covcache.Shaper))
+			head, err := staleness.Scan(git.Adapter{}, root, c.l.(staleness.Shaper))
 			if err != nil {
 				t.Fatal(err)
 			}

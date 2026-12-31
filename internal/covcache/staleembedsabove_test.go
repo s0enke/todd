@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A package without tests that embeds a new data file has nothing to run
@@ -25,7 +26,7 @@ func TestStaleRunsTheNearestPackageBelowAnUntestedEmbeddingOne(t *testing.T) {
 	}
 	now := covermap.Tree{Files: map[string]string{"m.s": "h", "e/e.s": "h", "e/n/n.s": "h", "e/n/data/x": "h", "e/n/data/y": "h"}}
 
-	stale, _, all := StaleWith(was, now, "", nil, nil)
+	stale, _, all := staleness.StaleWith(was, now, "", nil, nil)
 
 	if want := []lang.Unit{{Package: "m/e/n"}}; all || !reflect.DeepEqual(stale, want) {
 		t.Errorf("stale %v, all %v; want %v", stale, all, want)

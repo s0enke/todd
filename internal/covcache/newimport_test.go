@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A new production file that imports a path no old production file of its
@@ -37,7 +38,7 @@ func TestImportsChangedByNewFile(t *testing.T) {
 			}
 			now.Decls = map[string][]lang.Decl{c.file: c.decls}
 
-			if got := ImportsChanged(old, now); got != c.changed {
+			if got := staleness.ImportsChanged(old, now); got != c.changed {
 				t.Errorf("got %v, want %v", got, c.changed)
 			}
 		})

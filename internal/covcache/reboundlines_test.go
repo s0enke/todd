@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // Each line of a rebound const counts, not only its first or its last one,
@@ -44,7 +45,7 @@ func TestStaleReboundLinesInOrder(t *testing.T) {
 	}
 
 	for range 10 {
-		stale, _, all := StaleWith(kept, tree("m/bad"), "", standing, nil)
+		stale, _, all := staleness.StaleWith(kept, tree("m/bad"), "", standing, nil)
 
 		var got []string
 		for _, u := range stale {

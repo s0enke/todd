@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // relinked is unparsed for which no edit changes a declaration, as an import
@@ -31,7 +32,7 @@ func TestStateOfAnImportBesideAFileThatDoesNotParse(t *testing.T) {
 	for f, content := range files {
 		fixture.WriteFile(t, filepath.Join(tree, f), content)
 	}
-	head, err := covcache.Scan(git.Adapter{}, tree, l)
+	head, err := staleness.Scan(git.Adapter{}, tree, l)
 	if err != nil {
 		t.Fatal(err)
 	}

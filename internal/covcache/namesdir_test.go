@@ -1,6 +1,9 @@
 package covcache
 
-import "testing"
+import (
+	"github.com/s0enke/todd/internal/staleness"
+	"testing"
+)
 
 // A package's name is of a dir if the map has it there, or if todd builds it
 // for the dir from a listed package (#2201).
@@ -20,7 +23,7 @@ func TestNamesDir(t *testing.T) {
 		{"todd can build no name", map[string]string{"calc": "lib"}, "", "util", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := NamesDir(c.pkgs, c.pkg, c.dir); got != c.want {
+			if got := staleness.NamesDir(c.pkgs, c.pkg, c.dir); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})

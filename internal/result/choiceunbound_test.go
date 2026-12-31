@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // unanswered is pinned whose command for the bindings fails.
@@ -55,7 +56,7 @@ func TestStateOfAHelperWithoutItsBindings(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	l := unanswered{pinned{toolchain: "ours", log: os.DevNull}}
-	tree, err := covcache.Scan(git.Adapter{}, dir, l)
+	tree, err := staleness.Scan(git.Adapter{}, dir, l)
 	if err != nil {
 		t.Fatal(err)
 	}

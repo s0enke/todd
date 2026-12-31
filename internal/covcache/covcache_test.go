@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // cached: calc.go holds Add (lines 3-5) and Sub (7-9); TestAdd ran Add,
@@ -135,7 +136,7 @@ func TestStale(t *testing.T) {
 			old := cached()
 			now := cached().Tree
 			c.change(&now)
-			stale, all := StaleThrough(old, now, "", nil)
+			stale, all := staleness.StaleThrough(old, now, "", nil)
 			var got []string
 			for _, u := range stale {
 				got = append(got, u.Package+":"+u.Test)
@@ -159,7 +160,7 @@ func TestStaleTestMoved(t *testing.T) {
 	now.Files["more_test.go"] = "m2"
 	now.Tests["more_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestSub": "ts1"}}
 
-	stale, all := StaleThrough(old, now, "", nil)
+	stale, all := staleness.StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -195,7 +196,7 @@ func TestGone(t *testing.T) {
 			now := cached().Tree
 			c.change(&now)
 			var got []string
-			for _, u := range Gone(cached(), now) {
+			for _, u := range staleness.Gone(cached(), now) {
 				got = append(got, u.Package+":"+u.Test)
 			}
 			if !slices.Equal(got, c.gone) {
@@ -255,7 +256,7 @@ func TestStaleDecls(t *testing.T) {
 				delete(now.Tests, "calc_test.go")
 			}
 
-			stale, all := StaleThrough(old, now, "", nil)
+			stale, all := staleness.StaleThrough(old, now, "", nil)
 
 			var got []string
 			for _, u := range stale {
@@ -278,7 +279,7 @@ func TestStaleTestWithDataSets(t *testing.T) {
 	now.Files["calc_test.go"] = "t2"
 	now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 
-	stale, _ := StaleThrough(old, now, "", nil)
+	stale, _ := staleness.StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -313,7 +314,7 @@ func TestStaleDataSetThatRanChangedCode(t *testing.T) {
 				now.Tests["calc_test.go"].Tests["TestAdd"] = "ta2"
 			}
 
-			stale, _ := StaleThrough(old, now, "", nil)
+			stale, _ := staleness.StaleThrough(old, now, "", nil)
 
 			var got []string
 			for _, u := range stale {
@@ -341,7 +342,7 @@ func TestFallback(t *testing.T) {
 	now := cached().Tree
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Funcs: now.Shapes["calc.go"].Funcs}
-	if got := Fallback(cached(), now); !slices.Equal(got, []string{"calc"}) {
+	if got := staleness.Fallback(cached(), now); !slices.Equal(got, []string{"calc"}) {
 		t.Errorf("got %v, want [calc]", got)
 	}
 }
@@ -352,7 +353,7 @@ func TestStaleFileInNoPackage(t *testing.T) {
 	now := cached().Tree
 	now.Files["README"] = "r2"
 
-	if _, all := StaleThrough(old, now, "", nil); !all {
+	if _, all := staleness.StaleThrough(old, now, "", nil); !all {
 		t.Error("not all stale")
 	}
 }
@@ -365,7 +366,7 @@ func TestStalePackageOfFile(t *testing.T) {
 	now := cached().Tree
 	changeHelpers(&now, "calc_test.go")
 
-	stale, all := StaleThrough(old, now, "", nil)
+	stale, all := staleness.StaleThrough(old, now, "", nil)
 
 	if all || len(stale) != 1 || stale[0].Package != "CalcTest" || stale[0].Test != "" {
 		t.Errorf("got %v all=%v, want [CalcTest:] all=false", stale, all)
@@ -383,7 +384,7 @@ func TestStaleTestFileThatNamesChangedClass(t *testing.T) {
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
 	now.Tests["sub/sub_test.go"] = covermap.TestFile{Names: []string{`Kata\Calc`}}
 
-	stale, all := StaleThrough(old, now, "", nil)
+	stale, all := staleness.StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -406,7 +407,7 @@ func TestStaleUnitThatRanFileThatNamesChangedClass(t *testing.T) {
 	now.Files["calc.go"] = "h2"
 	now.Shapes["calc.go"] = lang.Shape{Skeleton: "s2", Classes: []string{`Kata\Calc`}, Funcs: now.Shapes["calc.go"].Funcs}
 
-	stale, all := StaleThrough(old, now, "", nil)
+	stale, all := staleness.StaleThrough(old, now, "", nil)
 
 	var got []string
 	for _, u := range stale {
@@ -425,7 +426,7 @@ func TestStaleNewPackageOfUnknownPath(t *testing.T) {
 	now.Files["mul/mul.go"] = "m1"
 	now.Shapes["mul/mul.go"] = lang.Shape{}
 
-	if _, all := StaleThrough(old, now, "", nil); !all {
+	if _, all := staleness.StaleThrough(old, now, "", nil); !all {
 		t.Error("not all stale")
 	}
 }
@@ -490,7 +491,7 @@ func TestAffected(t *testing.T) {
 			c.change(&now)
 			listed := false
 
-			units := AffectedWith(old, now, "", nil, nil, func() (map[string][]string, map[string][]string) {
+			units := staleness.AffectedWith(old, now, "", nil, nil, func() (map[string][]string, map[string][]string) {
 				listed = true
 				return c.deps, c.deps
 			})
@@ -525,7 +526,7 @@ func TestScan(t *testing.T) {
 		}
 	}
 
-	got, err := Scan(git.Adapter{}, root, toy.Toy{})
+	got, err := staleness.Scan(git.Adapter{}, root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -561,7 +562,7 @@ func TestScanTestFileThatDoesNotParse(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(git.Adapter{}, root, toy.Toy{})
+	got, err := staleness.Scan(git.Adapter{}, root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -587,7 +588,7 @@ func TestScanDecls(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(git.Adapter{}, root, toyDeclaring{})
+	got, err := staleness.Scan(git.Adapter{}, root, toyDeclaring{})
 
 	want := []lang.Decl{{Source: calcTest}}
 	if decls := got.Tests["calc_test.toy"].Decls; err != nil || !slices.Equal(decls, want) {
@@ -609,7 +610,7 @@ func TestScanSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(git.Adapter{}, root, toy.Toy{})
+	got, err := staleness.Scan(git.Adapter{}, root, toy.Toy{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -635,7 +636,7 @@ func TestScanTestFileNames(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got, err := Scan(git.Adapter{}, root, naming{})
+	got, err := staleness.Scan(git.Adapter{}, root, naming{})
 
 	if err != nil {
 		t.Fatal(err)
@@ -713,7 +714,7 @@ func TestMoved(t *testing.T) {
 		"Sub": {Body: "sub1", From: 8, To: 10},
 	}}}, Tests: c.Tree.Tests}
 
-	got := Moved(c.Map, c.Tree, is)
+	got := staleness.Moved(c.Map, c.Tree, is)
 
 	ran := map[string][]lang.Block{}
 	for _, u := range got.Units {
@@ -733,7 +734,7 @@ func TestMoved(t *testing.T) {
 
 	// A removed function's blocks stay: its units re-run anyway.
 	delete(is.Shapes["calc.go"].Funcs, "Add")
-	if got := Moved(c.Map, c.Tree, is); !slices.Equal(got.Units[0].Ran, c.Map.Units[0].Ran) {
+	if got := staleness.Moved(c.Map, c.Tree, is); !slices.Equal(got.Units[0].Ran, c.Map.Units[0].Ran) {
 		t.Errorf("Add removed: TestAdd ran %v, want %v", got.Units[0].Ran, c.Map.Units[0].Ran)
 	}
 }
@@ -745,7 +746,7 @@ func TestMovedForgetsGoneTests(t *testing.T) {
 	is := cached().Tree
 	delete(is.Tests["calc_test.go"].Tests, "TestSub")
 
-	got := Moved(c.Map, c.Tree, is)
+	got := staleness.Moved(c.Map, c.Tree, is)
 
 	if len(got.Units) != 1 || got.Units[0].Test != "TestAdd" {
 		t.Errorf("got %v, want TestAdd alone", got.Units)
@@ -772,7 +773,7 @@ func TestStaleRanWithin(t *testing.T) {
 			now.Files["calc.go"] = "h2"
 			now.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 9}
 
-			stale, _ := StaleThrough(old, now, "", nil)
+			stale, _ := staleness.StaleThrough(old, now, "", nil)
 
 			if got := len(stale) == 1; got != c.stale {
 				t.Errorf("got %v, want stale %v", stale, c.stale)
@@ -794,14 +795,14 @@ func TestFallbackInOrder(t *testing.T) {
 		want = append(want, "calc/"+dir)
 	}
 
-	if got := Fallback(old, now); !slices.Equal(got, want) {
+	if got := staleness.Fallback(old, now); !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
 // A root that cannot be read is an error, not an empty tree.
 func TestScanMissingRoot(t *testing.T) {
-	if _, err := Scan(git.Adapter{}, filepath.Join(t.TempDir(), "missing"), toy.Toy{}); err == nil {
+	if _, err := staleness.Scan(git.Adapter{}, filepath.Join(t.TempDir(), "missing"), toy.Toy{}); err == nil {
 		t.Error("no error for a missing root")
 	}
 }

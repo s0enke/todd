@@ -17,6 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // wideRun is toy whose coverage run prints cov, or hangs, and whose package
@@ -49,7 +50,7 @@ func (k wideRun) WithTestPackages([]string) lang.Language { return k }
 // finds its affected tests against.
 func lastGreenOf(t *testing.T, l lang.Language, root string, units []lang.Unit) {
 	t.Helper()
-	tree, err := covcache.Scan(git.Adapter{}, root, l)
+	tree, err := staleness.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,7 +222,7 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 				t.Fatal(problem)
 			}
 			defer func() { _ = os.RemoveAll(shadow) }()
-			kept, err := covcache.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
+			kept, err := staleness.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -412,7 +413,7 @@ func TestProvenMapHasNoKeptResults(t *testing.T) {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	tree, err := covcache.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
+	tree, err := staleness.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
 	if err != nil {
 		t.Fatal(err)
 	}

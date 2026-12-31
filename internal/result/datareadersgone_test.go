@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A test gone since the map was made is asked for no more, also when a data
@@ -30,7 +31,7 @@ func TestStateRunsNoReaderGoneSinceTheMap(t *testing.T) {
 	}
 	files["reader_test.toy"] = "test_stays() {\n\t[ 1 = 1 ]\n}\n"
 	root := fixture.Committed(t, files)
-	head, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
+	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
 		err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 			Units: []lang.Unit{

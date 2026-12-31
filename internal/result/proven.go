@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -69,7 +70,7 @@ func unreported(ch choice, now covermap.Tree, ran []lang.Unit) (missing []lang.U
 	replaced := func(u lang.Unit) bool { // saveProven forgets it for its table's own result, asked for or not
 		return slices.ContainsFunc(ran, func(r lang.Unit) bool { return covermap.Covers(r, u) })
 	}
-	for _, u := range covermap.Forget(known, covcache.Gone(ch.from, now)).Units {
+	for _, u := range covermap.Forget(known, staleness.Gone(ch.from, now)).Units {
 		if has[lang.UnitID{u.Package, u.Test}] || !asked(u) && !replaced(u) {
 			continue
 		}
@@ -125,7 +126,7 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 		// m has kept results of other trees: only its run's count here.
 		rerun := m
 		rerun.Units = ran
-		m = covermap.Merge(covcache.Moved(covermap.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
+		m = covermap.Merge(staleness.Moved(covermap.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
 	edges, orders := provenEdges(ch, now, hashes, whole)
 	if covcache.SaveProven(root, covermap.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {

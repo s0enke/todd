@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // linkedMap is a kept map of three packages: app links core, and a test of
@@ -61,7 +62,7 @@ func TestRelinked(t *testing.T) {
 			kept := linkedMap()
 			c.known(&kept)
 
-			if got := unitNames(Relinked(kept, c.listed)); !slices.Equal(got, c.want) {
+			if got := unitNames(staleness.Relinked(kept, c.listed)); !slices.Equal(got, c.want) {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
@@ -73,7 +74,7 @@ func TestRelinked(t *testing.T) {
 func TestStaleLinkedOfAReorderedPackage(t *testing.T) {
 	more := map[string][]string{"m/app": {"m/app", "m/core", "m/side"}, "m/core": {"m/core"}, "m/cli": {"m/cli"}}
 
-	stale, by, all := StaleLinked(linkedMap(), linkedMap().Tree, "", nil, nil, more, lang.Unit{Package: "m/cli"})
+	stale, by, all := staleness.StaleLinked(linkedMap(), linkedMap().Tree, "", nil, nil, more, lang.Unit{Package: "m/cli"})
 
 	if got := unitNames(stale); !slices.Equal(got, []string{"m/app:", "m/cli:"}) || !maps.Equal(by, map[string]int{"whole_pkgs": 2}) || all {
 		t.Errorf("got %v by %v (all: %v), want m/app and m/cli whole", got, by, all)
@@ -108,7 +109,7 @@ func TestStaleLinked(t *testing.T) {
 			now := linkedMap().Tree
 			c.change(&now)
 
-			stale, by, all := StaleLinked(linkedMap(), now, "", nil, nil, c.listed)
+			stale, by, all := staleness.StaleLinked(linkedMap(), now, "", nil, nil, c.listed)
 
 			if got := unitNames(stale); !slices.Equal(got, c.want) || !maps.Equal(by, c.by) || all != c.all {
 				t.Errorf("got %v by %v (all: %v), want %v by %v (all: %v)", got, by, all, c.want, c.by, c.all)

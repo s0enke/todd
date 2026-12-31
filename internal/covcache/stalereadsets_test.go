@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // setMap is a map of two tests with data sets: TestCases lists its fixtures
@@ -55,7 +56,7 @@ func TestStaleReadsOfDataSets(t *testing.T) {
 			now := setMap().Tree
 			c.change(&now)
 
-			stale, by, all := StaleWith(setMap(), now, "", nil, nil)
+			stale, by, all := staleness.StaleWith(setMap(), now, "", nil, nil)
 
 			var got []string
 			for _, u := range stale {

@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // pinned is toy with the toolchain fingerprint toolchain, whose package
@@ -47,7 +48,7 @@ func (b built) in(t *testing.T, root string) covermap.Cache {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	tree, err := covcache.Scan(git.Adapter{}, dir, l)
+	tree, err := staleness.Scan(git.Adapter{}, dir, l)
 	if err != nil {
 		t.Fatal(err)
 	}

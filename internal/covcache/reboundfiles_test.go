@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A const that moved to a new file, with another binding, makes stale the
@@ -45,7 +46,7 @@ func TestStaleReboundConstInANewFile(t *testing.T) {
 		return at, nil
 	}
 
-	stale, _, all := StaleWith(kept, now, "", standing, nil)
+	stale, _, all := staleness.StaleWith(kept, now, "", standing, nil)
 
 	if len(stale) != 2 || stale[0].Test != "TestF" || stale[1].Test != "TestK" || all {
 		t.Errorf("got %v (all: %v), want TestF and TestK", stale, all)
@@ -77,7 +78,7 @@ func TestStaleReboundUnseenFile(t *testing.T) {
 	}
 
 	for from, want := range map[string]int{"m/bad": 1, "m/good": 0} {
-		stale, _, all := StaleWith(kept, tree(from), root, standing, nil)
+		stale, _, all := staleness.StaleWith(kept, tree(from), root, standing, nil)
 
 		if len(stale) != want || all {
 			t.Errorf("F from %s: got %v (all: %v), want %d stale", from, stale, all, want)

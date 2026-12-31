@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // The readers of a changed data file are enough only if one is of the file's
@@ -28,7 +29,7 @@ func TestStaleReadersOfTheOwnPackage(t *testing.T) {
 		},
 	}
 
-	stale, _, all := StaleWith(was, tree("h2"), "", nil, nil)
+	stale, _, all := staleness.StaleWith(was, tree("h2"), "", nil, nil)
 
 	var got []string
 	for _, u := range stale {

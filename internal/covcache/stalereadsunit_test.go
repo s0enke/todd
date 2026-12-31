@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A stale reader is the map's own unit, with what it ran and how long, not
@@ -24,7 +25,7 @@ func TestStaleReaderIsTheMapsUnit(t *testing.T) {
 		Map:  lang.CoverageMap{Packages: map[string]string{"m/p": "p"}, Units: []lang.Unit{reader}},
 	}
 
-	stale, _, all := StaleWith(was, tree("h2"), "", nil, nil)
+	stale, _, all := staleness.StaleWith(was, tree("h2"), "", nil, nil)
 
 	if want := []lang.Unit{reader}; all || !reflect.DeepEqual(stale, want) {
 		t.Errorf("stale %v, all %v; want %v", stale, all, want)

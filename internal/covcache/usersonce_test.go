@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // The users of lines are each unit one time, in its first place (#1964): a
@@ -21,7 +22,7 @@ func TestUsersOfEachUnitOnce(t *testing.T) {
 	m := cached().Map
 	m.Units[1].Ran = []lang.Block{{File: "calc.go", From: 8, To: 9}} // TestSub ran two lines
 
-	users, err := UsersOf(m, []lang.Line{line(11), line(12)}, standing)
+	users, err := staleness.UsersOf(m, []lang.Line{line(11), line(12)}, standing)
 
 	var got []string
 	for _, u := range users {

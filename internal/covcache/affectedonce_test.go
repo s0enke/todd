@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // The affected list holds each unit one time (#1774): a unit that ran two
@@ -93,10 +94,10 @@ func TestAffectedWithEachUnitOnce(t *testing.T) {
 			in := c.in()
 
 			got := []string{}
-			for _, u := range AffectedWith(in.c, in.now, in.root, in.standing, in.conversions, in.deps) {
+			for _, u := range staleness.AffectedWith(in.c, in.now, in.root, in.standing, in.conversions, in.deps) {
 				got = append(got, u.Package+":"+u.Test)
 			}
-			_, by, _ := StaleWith(in.c, in.now, in.root, in.standing, in.conversions)
+			_, by, _ := staleness.StaleWith(in.c, in.now, in.root, in.standing, in.conversions)
 
 			if !slices.Equal(got, c.want) {
 				t.Errorf("affected %v, want %v", got, c.want)

@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // embedMap is a map where package e may embed what lies in its folder, also
@@ -35,7 +36,7 @@ func TestStaleEmbeddingWithoutATestFileGone(t *testing.T) {
 	was.Tree.Files["e/n/data/y_test.go"] = "h"
 	was.Tree.Tests = map[string]covermap.TestFile{"e/n/data/y_test.go": {NonTests: "n1"}}
 
-	stale, _, all := StaleWith(was, now, "", nil, nil)
+	stale, _, all := staleness.StaleWith(was, now, "", nil, nil)
 
 	if all || slices.ContainsFunc(stale, func(u lang.Unit) bool { return u.Package == "m/e" }) {
 		t.Errorf("stale %v, all %v; want nothing of m/e", stale, all)
@@ -66,7 +67,7 @@ func TestStaleEmbedding(t *testing.T) {
 			now := embedMap().Tree
 			c.change(&now)
 
-			stale, _, all := StaleWith(embedMap(c.embedding...), now, "", nil, nil)
+			stale, _, all := staleness.StaleWith(embedMap(c.embedding...), now, "", nil, nil)
 
 			var got []string
 			for _, u := range stale {

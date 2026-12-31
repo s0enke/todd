@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // A map from before Layout is rebuilt whole even where no file changed:
@@ -20,7 +21,7 @@ func TestStalePreLayoutMapOfAnUnchangedFile(t *testing.T) {
 	}
 	now := covermap.Tree{Files: map[string]string{"f.go": "h1"}, Shapes: map[string]lang.Shape{"f.go": shape("fl1")}}
 
-	if _, all := StaleThrough(old, now, "", nil); !all {
+	if _, all := staleness.StaleThrough(old, now, "", nil); !all {
 		t.Error("all = false, want a rebuild of a map without Layout")
 	}
 }

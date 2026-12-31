@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // StaleWith counts the run's entries by what made them stale (#1015): a
@@ -70,7 +71,7 @@ func TestStaleByCause(t *testing.T) {
 				f(&now)
 			}
 
-			stale, by, all := StaleWith(was, now, root, standing, nil)
+			stale, by, all := staleness.StaleWith(was, now, root, standing, nil)
 
 			if all || len(by) != len(c.want) {
 				t.Fatalf("by %v, all %v; want %v", by, all, c.want)
