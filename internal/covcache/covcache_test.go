@@ -645,6 +645,20 @@ func TestScanTestFileNames(t *testing.T) {
 	}
 }
 
+// savedCalc is the map that the store's tests save: calc.go with Sub (lines
+// 7-9), and TestSub, which ran it.
+func savedCalc() covermap.Cache {
+	return covermap.Cache{
+		Tree: covermap.Tree{
+			Files:  map[string]string{"calc.go": "h1", "README": "r1"},
+			Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{"Sub": {Body: "sub1", From: 7, To: 9}}}},
+		},
+		Map: lang.CoverageMap{Units: []lang.Unit{
+			{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}},
+		}},
+	}
+}
+
 // The cache lives in the user's cache dir, one per project root.
 func TestSaveLoad(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -653,12 +667,12 @@ func TestSaveLoad(t *testing.T) {
 	if _, ok := Load(a); ok {
 		t.Fatal("cache before any save")
 	}
-	if err := Save(a, cached()); err != nil {
+	if err := Save(a, savedCalc()); err != nil {
 		t.Fatal(err)
 	}
 	got, ok := Load(a)
-	if !ok || !slices.EqualFunc(got.Map.Units, cached().Map.Units, func(x, y lang.Unit) bool { return x.Test == y.Test && slices.Equal(x.Ran, y.Ran) }) ||
-		got.Tree.Shapes["calc.go"].Funcs["Sub"] != cached().Tree.Shapes["calc.go"].Funcs["Sub"] || got.Tree.Files["README"] != "r1" {
+	if !ok || !slices.EqualFunc(got.Map.Units, savedCalc().Map.Units, func(x, y lang.Unit) bool { return x.Test == y.Test && slices.Equal(x.Ran, y.Ran) }) ||
+		got.Tree.Shapes["calc.go"].Funcs["Sub"] != savedCalc().Tree.Shapes["calc.go"].Funcs["Sub"] || got.Tree.Files["README"] != "r1" {
 		t.Errorf("loaded %+v (ok %v), want what was saved", got, ok)
 	}
 	if _, ok := Load(b); ok {
@@ -673,7 +687,7 @@ func TestSaveLoadRelativeRoot(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	a, b := t.TempDir(), t.TempDir()
 	t.Chdir(a)
-	if err := Save(".", cached()); err != nil {
+	if err := Save(".", savedCalc()); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := Load(a); !ok {
@@ -685,9 +699,18 @@ func TestSaveLoadRelativeRoot(t *testing.T) {
 	}
 }
 
+// calcMap is the map that the merge tests start from: TestAdd ran a line of
+// Add and TestSub one of Sub, both in calc.go. Package calc/sub lives in sub.
+func calcMap() lang.CoverageMap {
+	return lang.CoverageMap{Units: []lang.Unit{
+		{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
+		{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}},
+	}, Packages: map[string]string{"calc": ".", "calc/sub": "sub"}}
+}
+
 // Merge replaces the re-run units and keeps the others.
 func TestMerge(t *testing.T) {
-	old := cached().Map
+	old := calcMap()
 	rerun := lang.CoverageMap{Units: []lang.Unit{{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 9, To: 9}}}}}
 
 	got := covermap.Merge(old, rerun)
@@ -706,7 +729,7 @@ func TestMerge(t *testing.T) {
 // without them a changed test file rebuilds the whole map. A Go re-run
 // lists every package via go list (#821).
 func TestMergeKeepsPackages(t *testing.T) {
-	old := cached().Map
+	old := calcMap()
 	rerun := lang.CoverageMap{Packages: map[string]string{"calc/sub": "sub", "calc/two": "two"}}
 
 	got := covermap.Merge(old, rerun)
@@ -793,7 +816,7 @@ func TestForget(t *testing.T) {
 // A package re-run whole drops its old units: a test gone from it is gone
 // from the map.
 func TestMergeWholePackage(t *testing.T) {
-	old := cached().Map
+	old := calcMap()
 	rerun := lang.CoverageMap{Units: []lang.Unit{{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}}}}
 
 	got := covermap.Merge(old, rerun, "calc")
@@ -887,7 +910,7 @@ func TestSaveWithoutCacheDir(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 
-	if err := Save(".", cached()); err == nil {
+	if err := Save(".", savedCalc()); err == nil {
 		t.Error("saved without a cache dir")
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {

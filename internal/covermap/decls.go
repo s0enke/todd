@@ -2,7 +2,7 @@ package covermap
 
 import "github.com/s0enke/todd/internal/lang"
 
-// DeclIdentity is a declaration's DeclIdentity: everything but where it is, its
+// DeclIdentity is the identity of a declaration: everything but where it is, its
 // kind and its names, which its source holds. A moved declaration keeps it,
 // and so does one a stored map from before #1441 has without kind and lines,
 // or from before #2231 without names.
