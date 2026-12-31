@@ -96,7 +96,7 @@ func OfGated(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lan
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
 func removalStep(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	v := lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, kept, vcs, l, c, root, file, content, after))
+	v := lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, vcs, l, c, root, file, content, after))
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
@@ -106,7 +106,7 @@ func removalStep(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l
 // passingRunOf gives, for the last green's map, the run of only the units that
 // pass after the edit of file to content, by the map of the tree with that
 // edit (#2128). It asks for that map once, and only for a target.
-func passingRunOf(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) func(lang.CoverageMap) lastGreenRun {
+func passingRunOf(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) func(lang.CoverageMap) lastGreenRun {
 	selOf := passingSelectionOf(broker.For(vcs, l, c), l, c, root, map[string]string{file: content}, after)
 	return func(cov lang.CoverageMap) lastGreenRun {
 		return passingRun{sel: sync.OnceValue(func() mutation.Selection { return selOf(cov) }), vcs: vcs, broker: broker}
@@ -348,7 +348,7 @@ func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 		// green's: judge against that last green, not the broken tree, which
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
-		return lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, kept, vcs, l, c, root, file, content, after))
+		return lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, vcs, l, c, root, file, content, after))
 	case judge.OwnTestsAtLastGreen:
 		// The cycle's own tests face the gates below once each fails
 		// before the edit and at the last green (#1403).
