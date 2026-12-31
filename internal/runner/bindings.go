@@ -60,7 +60,7 @@ func load(b lang.Binder, c Config, shadow string) (lang.Bindings, error) {
 	if err := placeHelper(shadow, a); err != nil {
 		return nil, err
 	}
-	stdout, exit, timedOut, err := c.List(shadow, a.Argv)
+	stdout, exit, timedOut, err := c.listing(shadow, a.Argv, true, c.loadRun)()
 	if err != nil {
 		return nil, err
 	}
