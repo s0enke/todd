@@ -12,7 +12,7 @@ GOTEST = sh -c 'if [ -z "$$GOTEST_JSON" ]; then exec go test $(1); fi; go test -
 # The packages make test runs; each of CI's two test jobs sets its own (#1546).
 PKGS ?= ./...
 test: volume
-	$(COMPOSE) -e TODD_METRICS -e GOTEST_JSON go $(call GOTEST,-count=1 -timeout 30m $(PKGS))
+	$(COMPOSE) -e TODD_METRICS -e TODD_PROPERTY_SEEDS -e GOTEST_JSON go $(call GOTEST,-count=1 -timeout 30m $(PKGS))
 
 # The scenario corpus alone; one scenario: RUN=go/amber/missing-function
 corpus: volume

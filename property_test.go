@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/property"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -28,8 +30,8 @@ import (
 // a from-scratch run after every step. A story that it finds becomes a
 // corpus scenario. TODD_PROPERTY_SEEDS=<n> plays the seeds 1 to n.
 
-// propertySeeds are the stories that CI plays: about a minute.
-var propertySeeds = []uint64{1, 2, 3, 4, 5, 6}
+// propertySeeds are the stories that CI plays.
+var propertySeeds = []uint64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20}
 
 // propertySteps is the length of each story.
 const propertySteps = 5
@@ -38,7 +40,8 @@ const propertySteps = 5
 // from-scratch run keeps. Every other file is a cache.
 var propertyState = []string{"last-green.json", "last-green-map.json", "t0.json", "skipbase.json", "seen-tree.json"}
 
-// Every seed's story keeps the invariants (a), (b) and (c).
+// Every seed's story keeps the invariants (a), (b) and (c), and the stories
+// together reuse an answer under the key of what a test reaches (#1391).
 func TestProperty(t *testing.T) {
 	seeds, err := property.Seeds(os.Getenv("TODD_PROPERTY_SEEDS"), propertySeeds)
 	if err != nil {
@@ -50,6 +53,12 @@ func TestProperty(t *testing.T) {
 	}
 	starts := calcFixtures(t)
 	t.Logf("%d steps in the pool, %d fixtures to start from", len(pool), len(starts))
+	var reused atomic.Int64
+	t.Cleanup(func() { // after the parallel seeds
+		if len(seeds) >= len(propertySeeds) && reused.Load() == 0 {
+			t.Error("no story reused an answer under the reach's key, so none was compared")
+		}
+	})
 	for _, seed := range seeds {
 		t.Run(fmt.Sprint("seed", seed), func(t *testing.T) {
 			t.Parallel()
@@ -67,7 +76,9 @@ func TestProperty(t *testing.T) {
 			for _, f := range found {
 				t.Errorf("seed %d: %s", seed, f)
 			}
-			t.Logf("seed %d: %s: %d answers reused under the reach's key, %s", seed, s.told(), reachHits(t, s.metrics), time.Since(began).Round(time.Millisecond))
+			hits := reachHits(t, s.metrics)
+			reused.Add(int64(hits))
+			t.Logf("seed %d: %s: %d answers reused under the reach's key, %s", seed, s.told(), hits, time.Since(began).Round(time.Millisecond))
 		})
 	}
 }
@@ -126,8 +137,9 @@ func TestPropertyFindsAWrongStoredOutcome(t *testing.T) {
 
 	found := s.play(t, m)
 
-	if len(found) != 1 || !strings.HasPrefix(found[0], "(c) calc / subtract: ") || !strings.HasSuffix(found[0], `from scratch deny "breaks-passing-test"`) {
-		t.Errorf("got %q, want (c) to find the stored pass of the broken test_add", found)
+	want := []string{`(c) calc / subtract: got allow "refactor" after green, from scratch deny "refactor-breaks-tests"`}
+	if !slices.Equal(found, want) {
+		t.Errorf("got %q, want %q", found, want)
 	}
 }
 
@@ -244,17 +256,20 @@ func verdictWord(v judge.Verdict) string {
 
 // broken are the invariants that todd's stored state breaks on the tree as
 // it is: (a) and (b), and the detection map's answers (#1391), which must
-// equal those of an empty store. A tree that does not build has only (b).
+// equal those of an empty store. A tree that todd cannot read, or whose
+// tests do not build, has no map to compare: it has only (b).
 func (s *story) broken(t *testing.T) (found []string) {
 	t.Helper()
 	kept := s.config(s.root, s.cache)
-	stored, mapped := base.Map(s.l, kept, s.root)
-	if rec, ok := base.Load(s.root); ok && mapped {
-		for _, f := range property.OffRecord(s.l, stored, rec.Files) {
-			found = append(found, "(b) "+s.told()+": "+f)
+	if rec, ok := base.Load(s.root); ok {
+		if f := base.MapAgainst(s.l, kept, s.root, rec).Stale(gitAdapter); f != "" {
+			found = append(found, "(b) "+s.told()+": the map holds another version of "+f+" than the record")
 		}
 	}
 	clone, c := s.fromScratch(t)
+	if _, unread := staleness.Scan(gitAdapter, clone, s.l); unread != nil {
+		return found
+	}
 	a, now := runner.MapOf(gitAdapter, s.l, c, testrun.MapQ{Root: clone})
 	if a.Cause != "" {
 		return found
@@ -262,7 +277,7 @@ func (s *story) broken(t *testing.T) (found []string) {
 	if a.Problem != "" {
 		t.Fatalf("%s: %s", s.told(), a.Problem)
 	}
-	if mapped {
+	if stored, ok := base.Map(s.l, kept, s.root); ok {
 		for _, f := range property.UnderListed(s.l, stored, now, a.Map) {
 			found = append(found, "(a) "+s.told()+": "+f)
 		}
