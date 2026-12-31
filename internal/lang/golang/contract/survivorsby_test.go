@@ -26,10 +26,6 @@ func TestOverImplementedSurvivorsBySetBy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	catalogue, _, err := corpus.Catalogue(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var ids []string
 	for _, id := range goScenarios(t) {
 		if strings.HasPrefix(id, "over-implemented/") {
@@ -40,8 +36,12 @@ func TestOverImplementedSurvivorsBySetBy(t *testing.T) {
 	for _, id := range ids {
 		t.Run(id, func(t *testing.T) {
 			t.Parallel()
+			sc, err := corpus.Read(dir, id)
+			if err != nil {
+				t.Fatal(err)
+			}
 			root, steps := overImplementedFixture(t, dir, id)
-			for i, step := range catalogue[id].Steps {
+			for i, step := range sc.Steps {
 				file, content := steps[i].applied(root)
 				denied := step.Expect == "deny" && step.Cause == "over-implemented" && step.Pending == ""
 				if denied && survivorsByOnChangedLines(t, golang.Go{}, root, file, content) == 0 {
