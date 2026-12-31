@@ -16,8 +16,8 @@ import (
 // constraint, #1410: a file with it is neither built nor run), each test_
 // function (only those its arguments name, if any) runs
 // from the root in a subshell with the file sourced, its output dropped,
-// and prints a "pass <test>" or "fail <test>" record. With toy_trace set
-// (Units), the subshell is traced and traced prints what it ran before the
+// and prints a "pass <test>" or "fail <test>" record. With toy_log set
+// (trace), the subshell is traced and traced prints what it read before the
 // record. With toy_dir set (a mutation run), only that package runs. The
 // runner's own names start with toy_, a prefix toy keeps for itself
 // (#836): a test sees no other name it did not set, and its file gets no
@@ -58,9 +58,9 @@ for toy_d in ${toy_dir:-$toy_dirs}; do
 			if [ $# -gt 0 ]; then case " $* " in *" $toy_t "*) ;; *) continue ;; esac; fi
 			toy_s=$EPOCHREALTIME
 			rm -f "$toy_tmp/returned"
-			if (set --; ${toy_trace:+tracing .top}; . "./$toy_f" && ${toy_trace:+tracing} && "$toy_t"; toy_st=$?; : > "$toy_tmp/returned"; exit $toy_st) >/dev/null; then toy_r=pass; else toy_r=fail; fi
+			if (set --; ${toy_log:+tracing .top}; . "./$toy_f" && ${toy_log:+tracing} && "$toy_t"; toy_st=$?; : > "$toy_tmp/returned"; exit $toy_st) >/dev/null; then toy_r=pass; else toy_r=fail; fi
 			[ -e "$toy_tmp/returned" ] || toy_r=panic
-			${toy_trace:+traced}
+			${toy_log:+traced}
 			echo "$toy_r $toy_t"
 		done
 	done)
@@ -139,10 +139,12 @@ func (Toy) UnitResults(stdout []byte) map[lang.UnitID]bool {
 	return out
 }
 
-// trace sets up the coverage map's run: tracing, in a test's subshell,
+// trace sets up a run that says what each test read: the coverage map's run,
+// which has toy_trace set (Units), and each mutant's run (#2197), which has not.
+// toy_log is the dir of the traces. tracing, in a test's subshell,
 // writes bash's trace of it to its own file; traced, after it, turns that
-// file into a "ran <file> <line>" record per line of a .toy file it ran,
-// and prints a "took <microseconds>" record of the test's run. A bash the
+// file, in the coverage map's run, into a "ran <file> <line>" record per line of
+// a .toy file it ran, after a "took <microseconds>" record of the test's run. A bash the
 // test starts traces to the same file (#783): tracing exports BASH_ENV,
 // whose file sets the trace up at the child's start, as bash takes no PS4
 // from the environment when run as root. Only the test's subshell gets it:
@@ -158,14 +160,16 @@ func (Toy) UnitResults(stdout []byte) map[lang.UnitID]bool {
 // file or dir: it is not its path. Not seen: a file that was
 // not there, and one a glob would match later.
 const trace = `PS4='+${BASH_SOURCE}:${LINENO} '
-toy_trace=.todd-toy-trace
-mkdir -p "$toy_trace"
-printf '%s\n' "PS4='$PS4'" BASH_XTRACEFD=3 'set -x' > "$toy_trace/env"
-tracing() { set +x; exec 3>"$toy_trace/$toy_t$1"; BASH_XTRACEFD=3; export BASH_ENV="$PWD/$toy_trace/env"; set -x; }
+toy_log=.todd-toy-trace
+mkdir -p "$toy_log"
+printf '%s\n' "PS4='$PS4'" BASH_XTRACEFD=3 'set -x' > "$toy_log/env"
+tracing() { set +x; : > "$toy_log/$toy_t"; exec 3>"$toy_log/$toy_t$1"; BASH_XTRACEFD=3; export BASH_ENV="$PWD/$toy_log/env"; set -x; }
 traced() {
-	echo "took $((${EPOCHREALTIME/./} - ${toy_s/./}))"
-	sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_trace/$toy_t" | sort -u
-	sed 's/^++*[^ ]* //; s/^\. /:/' "$toy_trace/$toy_t.top" "$toy_trace/$toy_t" | tr " \t\"'=" '\n' | sort -u | while read -r toy_w; do
+	if [ -n "$toy_trace" ]; then
+		echo "took $((${EPOCHREALTIME/./} - ${toy_s/./}))"
+		sed -n 's|^++*\(\./\)\{0,1\}\([^: ]*\.toy\):\([0-9]*\) .*|ran \2 \3|p' "$toy_log/$toy_t" | sort -u
+	fi
+	sed 's/^++*[^ ]* //; s/^\. /:/' "$toy_log/$toy_t.top" "$toy_log/$toy_t" | tr " \t\"'=" '\n' | sort -u | while read -r toy_w; do
 		toy_src=
 		case $toy_w in
 		":./$toy_f") toy_src=1 ;;
@@ -174,7 +178,7 @@ traced() {
 		toy_w=${toy_w#:}
 		toy_w=${toy_w%/}; [ "$toy_w" = "$PWD" ] && toy_w=.
 		toy_w=${toy_w#"$PWD"/}; toy_w=${toy_w#./}
-		case $toy_w in *..*) [ -e "$toy_w" ] && echo "untold $toy_w"; continue ;; ''|/*|"$toy_trace"*) continue ;; esac
+		case $toy_w in *..*) [ -e "$toy_w" ] && echo "untold $toy_w"; continue ;; ''|/*|"$toy_log"*) continue ;; esac
 		if [ -d "$toy_w" ]; then echo "listed $toy_w"; elif [ -f "$toy_w" ]; then
 			[ -n "$toy_src" ] || echo "read $toy_w"
 			grep -qE '<|(^|[^A-Za-z0-9_])(cd|pushd) ' "$toy_w" && echo "untold $toy_w"

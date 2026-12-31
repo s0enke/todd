@@ -17,7 +17,7 @@ func (Toy) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
 	if only != nil && len(only) == 0 {
 		tests = []string{""} // a name no test has
 	}
-	return &lang.Analysis{Argv: append([]string{"bash", "-c", trace + "\n" + run, "bash"}, tests...)}
+	return &lang.Analysis{Argv: append([]string{"bash", "-c", "toy_trace=1\n" + trace + "\n" + run, "bash"}, tests...)}
 }
 
 // ParseUnits reads the coverage map's run: a test ran the lines of the ran

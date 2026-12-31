@@ -62,6 +62,10 @@ type Step struct {
 	// Calls are the functions that the tests could call in the tree after
 	// the step (#2069). Nil: none to check.
 	Calls Calls
+	// Reads are, by package dir, the names that the mutants of the package read
+	// in the tree after the step and that its tests do not read without them
+	// (#2197). Nil: none to check.
+	Reads map[string][]string
 	// Runs is the dir of the package that PackagesOf names for the step's
 	// file, relative to the root, in the tree after the step, or none: the
 	// project's tests cannot run the file (#2201). An adapter that has the

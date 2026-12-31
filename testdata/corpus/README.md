@@ -100,6 +100,16 @@ scenario with this field is for one language. Each adapter's contract suite chec
 (lang.TestCaller; one without it skips the field). A dir that the adapter does
 not know fails. The key of the detection map is to hold the functions of this
 fact (Q94), so a missing function is a false allow.
+Optional reads (#2197): what the mutants of a package read and its tests do not
+read without them, in the tree after the step. It maps a package dir to the names
+of these files, folders and programs, as an exact set: reads: {p: [q/q.toy], q: []}.
+An empty list says that there is none. Each adapter's contract suite checks it
+with the adapter's own record of each mutant run and its own map run
+(lang.MutantReader; one without it skips the field). A mutant without a record
+fails the check, except one that the type check removed: it ran no test. So a
+step whose mutants panic or time out cannot have the field. A stored answer of
+pass one stays in use after a change of a file that only a mutant read, if the
+record does not name the file (Q94), so a missing name is a false allow.
 Optional runs (#2201): the dir of the package that the adapter names for the file
 of the step, relative to the root, in the tree after the step. none: the tests of
 the project cannot run the file, as when a build tag excludes it. The contract
@@ -321,9 +331,12 @@ stale answer makes that test test-added. Toy keeps no answers, so
 TestStoredAnswersEqualRecomputed plays the steps with a toy that does.
 
 In `mutant-reads-another-file`, only a mutant of p reads the file (#2068).
-Toy has no record of what its mutant runs read, and the toy that keeps
-answers claims that they read nothing. So its answer is stale here, and
-TestStoredAnswersOfAMutantRecordThatLiesDiffer plays this scenario instead.
+The record of the mutant names the file (#2197), so its answer has the key of the
+whole tree. TestStoredAnswersOfAMutantRecordThatLiesDiffer plays this scenario
+with a toy that says that its mutants read nothing: its answer is stale here.
+
+`mutant-reads-a-data-file` has the same fact for a file that is no code, in Go
+and in toy (#2197).
 
 ## Commit steps
 

@@ -37,13 +37,18 @@ func (storedToy) TestIDs(pkg, _ []lang.Shape) map[string]string {
 	return ids
 }
 
-// MutantReads says of each mutant of report that its run read nothing
-// (#2068), so the answers have the key of the reach. This is a claim and no
-// measurement: toy does not trace its mutant runs. The comparison with an
-// empty store finds a claim that matters.
-func (s storedToy) MutantReads(report []byte) map[string]*lang.Reads {
-	killed, _ := s.ParseMutation(report)
-	survived, _ := s.ParseSurvivors(report)
+// noMutantReads is storedToy without a record of any mutant run.
+type noMutantReads struct{ storedToy }
+
+func (noMutantReads) MutantReads([]byte) map[string]*lang.Reads { return nil }
+
+// lyingToy is storedToy that says of each mutant of a report that its run read
+// nothing.
+type lyingToy struct{ storedToy }
+
+func (l lyingToy) MutantReads(report []byte) map[string]*lang.Reads {
+	killed, _ := l.ParseMutation(report)
+	survived, _ := l.ParseSurvivors(report)
 	reads := map[string]*lang.Reads{}
 	for _, m := range slices.Concat(killed, survived) {
 		reads[m.ID] = &lang.Reads{}
@@ -51,16 +56,12 @@ func (s storedToy) MutantReads(report []byte) map[string]*lang.Reads {
 	return reads
 }
 
-// noMutantReads is storedToy without a record of any mutant run, which is
-// the truth about toy.
-type noMutantReads struct{ storedToy }
-
-func (noMutantReads) MutantReads([]byte) map[string]*lang.Reads { return nil }
-
 // blindToQ is storedToy that does not tell that p's tests reach package q:
-// its listing lacks q, and so do the lines p's units ran and the files they
-// read. Each of the three alone keeps q's files in p's key.
-type blindToQ struct{ storedToy }
+// its listing lacks q, and so do the lines p's units ran, the files they read
+// and the records of p's mutants (lyingToy). Each of the first three alone
+// keeps q's files in p's key, and a record that names a file of q keeps the
+// answer out of that key.
+type blindToQ struct{ lyingToy }
 
 func (b blindToQ) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	dirs, err := b.storedToy.TestDepDirs(stdout, dir)
@@ -92,16 +93,15 @@ func (b blindToQ) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 // pass one with the answers of the steps before gives the mutants it gives
 // with an empty store. They are the toy scenarios with a tested package
 // below the root, as the root package keeps the whole tree's key, and those
-// that change the tests beside an answer that names one (#2133).
-// reach/mutant-reads-another-file is left out: the claim of storedToy that a
-// mutant reads nothing is wrong there (#2068), see
-// TestStoredAnswersOfAMutantRecordThatLiesDiffer.
+// that change the tests beside an answer that names one (#2133). What each
+// mutant read is what toy itself measured (#2197).
 func TestStoredAnswersEqualRecomputed(t *testing.T) {
 	for _, id := range []string{
 		"amber/failing-test-beside-a-passing-one",
 		"amber/new-package",
 		"reach/file-read-as-text-changes",
 		"reach/linked-package-changes",
+		"reach/mutant-reads-another-file",
 		"red/breaks-passing-build-elsewhere",
 		"red/outside-in",
 		"refactor/edit-test-beside-catching-test",
@@ -164,7 +164,7 @@ func TestStoredAnswersOfTestIDsThatNeverChangeDiffer(t *testing.T) {
 func TestStoredAnswersOfAMutantRecordThatLiesDiffer(t *testing.T) {
 	t.Parallel()
 	const id = "reach/mutant-reads-another-file"
-	if stale, _ := staleAnswers(t, storedToy{}, id); len(stale) == 0 {
+	if stale, _ := staleAnswers(t, lyingToy{}, id); len(stale) == 0 {
 		t.Error("no stale answer found")
 	}
 	stale, reused := staleAnswers(t, noMutantReads{}, id)

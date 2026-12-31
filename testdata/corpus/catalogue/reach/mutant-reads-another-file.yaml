@@ -2,5 +2,5 @@ reach/mutant-reads-another-file:
   intent: only a mutant of a package reads a production file of a package that its tests do not link, and the test detects that mutant only since that file changed; a test added later elsewhere that detects no more is redundant (#2068)
   languages: [toy]
   steps:
-    - {kind: edit, does: refactor the file that only a mutant of the other package reads, expect: allow, cause: refactor, after: green, reach: {p: [p], q: [q]}, built: true}
+    - {kind: edit, does: refactor the file that only a mutant of the other package reads, expect: allow, cause: refactor, after: green, reach: {p: [p], q: [q]}, built: true, reads: {p: [q/q.toy], q: []}}
     - {kind: edit, does: add a test of the first package in a new dir that passes at once, expect: allow, cause: test-redundant, after: green}

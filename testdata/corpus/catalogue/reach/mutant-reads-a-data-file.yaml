@@ -1,0 +1,5 @@
+reach/mutant-reads-a-data-file:
+  intent: only the mutants of a package read a data file that its tests never open (#2197)
+  languages: [go, toy]
+  steps:
+    - {kind: edit, does: rename a local variable of the function whose mutants read the file, expect: allow, cause: refactor, after: green, reads: {p: [p/strict.txt]}}
