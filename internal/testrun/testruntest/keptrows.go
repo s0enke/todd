@@ -265,6 +265,25 @@ var KeptRows = []KeptRow{
 		Want: []string{"b tied", "b near", "a now"},
 	},
 	{
+		Name:    "the nearest maps say whether the clone that asks saved them",
+		Project: "p",
+		Do: func(k testrun.KeptMaps, root, other string) error {
+			return errors.Join(
+				k.Save(root, mapOf(now, "a")), k.SaveProven(root, mapOf(now, "a")),
+				k.Save(other, mapOf(far, "b")), k.SaveProven(other, mapOf(far, "b")),
+			)
+		},
+		See: func(k testrun.KeptMaps, root, _ string) (whose []string) {
+			own, _ := k.Nearest(root, now)
+			theirs, _ := k.Nearest(root, far)
+			for _, c := range append([]covermap.Taken{own, theirs}, k.NearestProven(root, now)...) {
+				whose = append(whose, fmt.Sprint(append(c.SavedBy.Field(), nameOf(c, true))...))
+			}
+			return whose
+		},
+		Want: []string{"cloneowna", "cloneotherb", "cloneotherb", "cloneowna"},
+	},
+	{
 		Name: "the nearest proven maps of a root on its own are its proven maps",
 		Do: func(k testrun.KeptMaps, root, other string) error {
 			return errors.Join(k.SaveProven(root, mapOf(now, "now")), k.SaveProven(root, mapOf(far, "far")), k.SaveProven(other, mapOf(now, "other")))

@@ -70,6 +70,6 @@ func refreshBase(maps Store, log func(msg string, args ...any), root string, now
 			}
 		}
 	}
-	log("map refresh", "ms", time.Since(start).Milliseconds(), "gate", gate, "picked", picked, "kept", kept, "proven", proven)
+	log("map refresh", append([]any{"ms", time.Since(start).Milliseconds(), "gate", gate, "picked", picked, "kept", kept, "proven", proven}, from.SavedBy.Field()...)...)
 	return from, stale
 }

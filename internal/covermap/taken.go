@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/savedby"
 )
 
 // Tree is what the map was built from, or the code of a check: every file's
@@ -52,6 +53,10 @@ type TestFile struct {
 
 // Taken is a taken map: a coverage map and the tree it was taken of.
 type Taken struct {
+	// SavedBy is for the metrics (#2084): the nearest maps of a store say
+	// whose they are. No store writes it: it is as the asking clone sees it.
+	SavedBy savedby.Clone `json:"-"`
+
 	Tree Tree
 	Map  lang.CoverageMap
 	Deps map[string][]string // the adapter's ParseDeps of Tree (Q66); none on a kept map from before #2229

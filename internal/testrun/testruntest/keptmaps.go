@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/savedby"
 )
 
 // KeptMaps is the store of kept maps in memory (#1726). Its zero value has no
@@ -36,11 +37,14 @@ func (k *KeptMaps) shared(root, kind string) slot {
 }
 
 // usable are copies of the maps of s that can answer for now in the clone at
-// root: its own, and those of another clone in the same environment.
+// root: its own, and those of another clone in the same environment. Each says
+// whose it is (#2084).
 func (k *KeptMaps) usable(s slot, root string, now covermap.Tree) (maps []covermap.Taken) {
 	for _, m := range k.maps[s] {
 		if m.clone == root || m.Tree.Environment == now.Environment {
-			maps = append(maps, copied(m.Taken))
+			c := copied(m.Taken)
+			c.SavedBy = savedby.Of(m.clone, root)
+			maps = append(maps, c)
 		}
 	}
 	return maps

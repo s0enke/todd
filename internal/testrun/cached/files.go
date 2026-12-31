@@ -14,6 +14,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/savedby"
 )
 
 // keptMaps is how many trees' maps a clone keeps (#763): after a denied
@@ -45,6 +46,13 @@ type entry struct {
 // by says whether clone saved e. An older version named no clone, but each had
 // its own index.
 func (e entry) by(clone string) bool { return e.Clone == "" || e.Clone == clone }
+
+// read is the map of e in dir, with whose it is for clone (#2084).
+func (e entry) read(dir, clone string) (covermap.Taken, bool) {
+	c, ok := cachedir.Read[covermap.Taken](dir, e.File)
+	c.SavedBy = savedby.Of(e.Clone, clone)
+	return c, ok
+}
 
 // locked runs do with the lock of the indexes and their maps (#2080): with the
 // flag os.O_RDONLY beside other readers, with os.O_RDWR alone. Without the lock
@@ -146,7 +154,7 @@ func (f Files) Nearest(root string, now covermap.Tree) (c covermap.Taken, ok boo
 		if len(idx) == 0 {
 			return
 		}
-		c, ok = cachedir.Read[covermap.Taken](dir, slices.MinFunc(idx, nearer(now)).File)
+		c, ok = slices.MinFunc(idx, nearer(now)).read(dir, clone)
 	})
 	return c, ok
 }
@@ -188,7 +196,7 @@ func (f Files) NearestProven(root string, now covermap.Tree) (proven []covermap.
 			if !slices.ContainsFunc(near, func(n entry) bool { return n.File == e.File }) {
 				continue
 			}
-			if c, ok := cachedir.Read[covermap.Taken](dir, e.File); ok {
+			if c, ok := e.read(dir, clone); ok {
 				proven = append(proven, c)
 			}
 		}
