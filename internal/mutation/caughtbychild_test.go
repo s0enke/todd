@@ -10,9 +10,8 @@ import (
 )
 
 // A retry finds the helper's report of a test with lines run by a child
-// process (#2018, #1972): Caught asks no mutant by a child, a report where
-// every mutant is killed or escaped is stored, and its key is the same for a
-// test with and without such lines.
+// process (#2018, #1972): a report where every mutant is killed or escaped is
+// stored, and its key is the same for a test with and without such lines.
 func TestCaughtByChild(t *testing.T) {
 	root := caughtInRoot(t)
 	c := caughtStoreConfig(t)

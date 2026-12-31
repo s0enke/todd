@@ -11,10 +11,9 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// Pass one's plan asks no test about a mutant through a child process
-// (#2018): not for a statement a child of the test ran, and not for a
-// declaration reached by a test that also has lines run by a child. The
-// tests stay the covering ones.
+// Pass one's plan keeps a covering test that has lines run by a child process
+// (#2018): for a statement that a child of the test ran, and for a declaration
+// that the test itself reaches.
 func TestPassOnePlanByChild(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
