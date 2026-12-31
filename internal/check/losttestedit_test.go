@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 const (
@@ -28,11 +29,11 @@ func lostRoot(t *testing.T) (string, runner.Config) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo 1\n}\n", "calc_test.toy": lostAdd})
 	c := runner.LoadConfig()
-	if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostSub); got.Verdict != "allow" {
+	if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostSub); got.Verdict != "allow" {
 		t.Fatalf("the new test: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), lostAdd+lostSub)
-	if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", lostCalc); got.Verdict != "allow" {
+	if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", lostCalc); got.Verdict != "allow" {
 		t.Fatalf("the green production edit: got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), lostCalc)
@@ -49,7 +50,7 @@ func TestTestEditJudgesTheTestsChangedSinceTheLastGreen(t *testing.T) {
 	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	before, _ := base.Load(root)
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (reason %q), want deny test-weakened", got.Verdict, got.Cause, got.Reason)
@@ -65,7 +66,7 @@ func TestTestEditPuttingTheTestBackMovesTheLastGreen(t *testing.T) {
 	root, c := lostRoot(t)
 	back := lostAdd + lostSub + lostAdded
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", back)
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", back)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
@@ -82,7 +83,7 @@ func TestRedTestEditJudgesNoTestsChangedSince(t *testing.T) {
 	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	before, _ := base.Load(root)
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+"test_add_one() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n")
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+"test_add_one() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)
@@ -100,7 +101,7 @@ func TestTestEditWithProductionChangedJudgesNoTestsChangedSince(t *testing.T) {
 	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	before, _ := base.Load(root)
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", lostAdd+lostAdded)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (reason %q), want allow", got.Verdict, got.Cause, got.Reason)

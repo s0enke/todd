@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // toyHelpedAtOnce is toyHelped as a lang.Resolver, so pass one runs two
@@ -59,7 +59,7 @@ func TestOfTestOnlyPackageTakesTwoPackagesThroughPassOne(t *testing.T) {
 			c := headConfig()
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toyHelpedAtOnce{}, c, root, "e2e/both_test.toy", both("4", "7"), judge.State{Result: lang.Green}, nil)
+			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toyHelpedAtOnce{}, c, root, "e2e/both_test.toy", both("4", "7"), judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", got)

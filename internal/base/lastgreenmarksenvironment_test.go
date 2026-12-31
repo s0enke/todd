@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -32,12 +33,12 @@ func TestLastGreenTestPackagesInEnvironment(t *testing.T) {
 				Deps:         map[string][]string{".": {"."}},
 				TestPackages: []string{"helper"},
 			}
-			if err := runner.Kept.SaveLastGreen(root, m); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, m); err != nil {
 				t.Fatal(err)
 			}
 			l := toolchained{version: "1"}
 
-			got, problem := LastGreenTestPackages(runner.Kept, repo, l, l, c, root)
+			got, problem := LastGreenTestPackages(runwire.Kept, repo, l, l, c, root)
 
 			if !slices.Equal(got, tc.want) || problem != "" {
 				t.Errorf("got %q, problem %q; want %q", got, problem, tc.want)

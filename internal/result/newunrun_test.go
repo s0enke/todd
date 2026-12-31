@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test asked for by name that no map knows must report a result too
@@ -26,7 +26,7 @@ func TestNoProvenMapWithoutTheResultOfANewTest(t *testing.T) {
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
 		t.Errorf("log %+v, want %+v", got, want)
 	}
-	if got := len(runner.Kept.Proven(root)); got != 0 {
+	if got := len(runwire.Kept.Proven(root)); got != 0 {
 		t.Errorf("%d proven maps, want none", got)
 	}
 }

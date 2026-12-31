@@ -18,6 +18,6 @@ func coverageRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 		return lang.CoverageMap{}, nil, false, problem
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	m, _, ran, timedOut, problem = runner.CoverageRunIn(runner.Kept, vcs, l, c, root, shadow, files, units, all)
+	m, _, ran, timedOut, problem = CoverageRunIn(Kept, vcs, l, c, root, shadow, files, units, all)
 	return m, ran, timedOut, problem
 }

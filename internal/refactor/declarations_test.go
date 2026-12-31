@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // declared is toy whose listing lists the mutant of its top-level LIMIT
@@ -89,7 +90,7 @@ func TestRefactorJudgesDeclarations(t *testing.T) {
 			answered := 0
 			var named []string
 
-			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, declared{listFails: row.listFails, failsAfter: row.failsAfter, answered: &answered, named: &named}, c, root, "calc_test.toy", test(row.check), judge.State{Result: lang.Green}, nil)
+			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, declared{listFails: row.listFails, failsAfter: row.failsAfter, answered: &answered, named: &named}, c, root, "calc_test.toy", test(row.check), judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != row.verdict || got.Cause != row.cause || row.cause == "test-weakened" && !strings.Contains(got.Reason, "calc.toy:1") {
 				t.Errorf("got %s %q (%s), want %s %q", got.Verdict, got.Cause, got.Reason, row.verdict, row.cause)

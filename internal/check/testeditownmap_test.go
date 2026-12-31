@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test edit that ends red on a tree with changes since HEAD maps the last
@@ -21,9 +22,9 @@ func TestTestEditOnDirtyTreeMapsTheLastGreen(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), both)
 
-	v := checkTest(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ForEdit(git.Adapter{}, runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
+	v := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ForEdit(git.Adapter{}, runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
 
-	m, ok := runner.Kept.LastGreen(root)
+	m, ok := runwire.Kept.LastGreen(root)
 	if v.Verdict != "allow" || !ok || !m.Tree.Holds("calc.toy", []byte(both)) || len(m.Map.Units) != 1 {
 		t.Errorf("got %+v, the map (%v) of units %v; want an allow and T0's map, with test_add alone", v, ok, m.Map.Units)
 	}

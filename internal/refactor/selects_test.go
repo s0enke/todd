@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // toySelected is toy that keeps the tests of each mutation run of only
@@ -66,7 +67,7 @@ func TestOfMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 			var runs [][]string
 			l := toySelected{mu: &sync.Mutex{}, tests: &runs}
 
-			v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, c.file, c.content, judge.State{Result: lang.Green}, nil)
+			v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.LoadConfig(), root, c.file, c.content, judge.State{Result: lang.Green}, nil)
 
 			if v.Cause == "todd-error" || len(runs) == 0 || c.runs != 0 && len(runs) != c.runs {
 				t.Fatalf("verdict %v, runs %v; want mutation runs of only some tests", v, runs)

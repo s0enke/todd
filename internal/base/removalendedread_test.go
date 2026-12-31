@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The end of a removal moves the last green and its map only while the
@@ -35,10 +36,10 @@ func TestRemovalEndedRunSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			}
 			v := judge.Allowed("refactor", judge.State{Result: lang.Green})
 
-			got := RemovalEndedRun(runner.Kept, repo, toy.Toy{}, c, root, "fee_test.toy", feeEnd, v, cov, map[string]string{"fee.toy": feeRemoved})
+			got := RemovalEndedRun(runwire.Kept, repo, toy.Toy{}, c, root, "fee_test.toy", feeEnd, v, cov, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
-			saved, _ := runner.Kept.LastGreen(root)
+			saved, _ := runwire.Kept.LastGreen(root)
 			if stays := reflect.DeepEqual(r, was) && reflect.DeepEqual(saved, last); got != v || stays != tc.changed {
 				t.Errorf("got %v, record %v, map %v; want %v, and both kept: %v", got, r, saved, v, tc.changed)
 			}

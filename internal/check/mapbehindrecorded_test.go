@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A production edit after a green test edit left the map behind moves the
@@ -26,7 +27,7 @@ func TestProductionEditAfterTheMapWasLeftBehindRecordsTheMapOfItsTree(t *testing
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)
@@ -41,7 +42,7 @@ func TestProductionEditAfterTheMapWasLeftBehindRecordsTheMapOfItsTree(t *testing
 
 	sum := sha256.Sum256([]byte(edit))
 	want := hex.EncodeToString(sum[:])
-	if m, _ := base.Map(runner.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); m.Tree.Files["calc.toy"] != want {
+	if m, _ := base.Map(runwire.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root); m.Tree.Files["calc.toy"] != want {
 		t.Errorf("the record's map holds calc.toy %s; want the edit's %s", m.Tree.Files["calc.toy"], want)
 	}
 }

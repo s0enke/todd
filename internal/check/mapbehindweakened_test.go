@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The deny side of a map left behind (roborev 1816): after a green test
@@ -25,7 +26,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)
@@ -34,7 +35,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 	step("calc.toy", add+"sub() {\n\techo 0\n}\n", "red")
 	step("calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 3)\" = 0 ]\n}\n", "refactor")
 	before, _ := base.Load(root)
-	m, ok := base.Map(runner.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root)
+	m, ok := base.Map(runwire.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), root), root)
 	was, _ := before.File(git.Adapter{}, root, "calc_test.toy")
 	named, _ := toy.Toy{}.Tests(was)
 	if mapped := m.Tree.Tests["calc_test.toy"].Tests["test_sub"]; !ok || mapped == "" || mapped == named["test_sub"] {
@@ -43,7 +44,7 @@ func TestProductionEditAfterTheMapWasLeftBehindJudgesAWeakenedTest(t *testing.T)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_sub() {\n\t:\n}\n")
 	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo 0\n}\n")
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo 0\n}\n")
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (reason %q), want deny test-weakened", got.Verdict, got.Cause, got.Reason)

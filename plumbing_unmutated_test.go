@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // passOneToy is toy with a pass-one helper, toy's own mutation run, and a
@@ -56,7 +57,7 @@ func TestMutantRunTakesItsUnmutatedResultsFromTheTestRunPort(t *testing.T) {
 	var runs []lang.PassOneRun
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s"})
 
-	got := check.Check(runner.Broker, runner.Kept, gitAdapter, passOneToy{toy.Toy{}, &runs}, c, dir, "calc.toy", toyCalcGreen)
+	got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, passOneToy{toy.Toy{}, &runs}, c, dir, "calc.toy", toyCalcGreen)
 
 	if got.Verdict != "allow" {
 		t.Fatalf("got %+v, want allow", got)

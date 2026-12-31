@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // moved is pinned whose module has another name than in every map: each
@@ -38,7 +38,7 @@ func movedProject(t *testing.T, green built) (root string, l moved) {
 	t.Helper()
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := runner.Kept.SaveHead(root, green.in(t, root)); err != nil {
+	if err := runwire.Kept.SaveHead(root, green.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "gen/gen.toy"), "gen() {\n\t:\n}\n")
@@ -55,7 +55,7 @@ func TestStateOfARenamedModuleRunsAllTests(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			root, l := movedProject(t, built{name: "test_add", calc: toyCalc, toolchain: "ours"})
 
-			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{c.file: c.content}, false)
+			s, problem := State(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{c.file: c.content}, false)
 
 			if _, err := os.Stat(l.all); problem != "" || s.Result != lang.Red || err != nil {
 				t.Errorf("got %v %q, problem %q, the log of all tests: %v; want red and a run of all tests", s.Result, s.Cause, problem, err)
@@ -71,7 +71,7 @@ func TestChooseOfARenamedModule(t *testing.T) {
 	t.Run("the last green's map", func(t *testing.T) {
 		root, l := movedProject(t, wide)
 
-		ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
+		ch, problem := choose(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 
 		if problem != "" || ch.units != nil {
@@ -80,15 +80,15 @@ func TestChooseOfARenamedModule(t *testing.T) {
 	})
 	t.Run("a proven map", func(t *testing.T) {
 		root, l := movedProject(t, wide)
-		if err := runner.Kept.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 1, idle: 98}.in(t, root)); err != nil {
+		if err := runwire.Kept.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 1, idle: 98}.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 		fixture.WriteFile(t, filepath.Join(root, "late/late.toy"), "late() {\n\t:\n}\n") // new to the proven map
-		if err := runner.Kept.SaveHead(root, wide.in(t, root)); err != nil {             // the last green has it
+		if err := runwire.Kept.SaveHead(root, wide.in(t, root)); err != nil {            // the last green has it
 			t.Fatal(err)
 		}
 
-		ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
+		ch, problem := choose(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap})
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 
 		if problem != "" || len(ch.units) == 0 || ch.from.Map.Units[0].Test != "green" {

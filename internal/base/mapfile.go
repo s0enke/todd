@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -102,7 +103,7 @@ func mapLastGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.
 			files[f] = runner.Removed // new since; a directory, or a link to one, stays as on main (roborev 2086, 2092, 2098)
 		}
 	}
-	a, now := runner.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root, Files: files}) // now: the last green's tree
+	a, now := runwire.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root, Files: files}) // now: the last green's tree
 	if a.Problem != "" {
 		return a.Problem
 	}
@@ -141,7 +142,7 @@ func RemovalEndedRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 	}
 	files := map[string]string{file: content}
 	q := testrun.MapQ{Root: root, Files: files, Also: read}
-	a, now := runner.MapOf(kept, vcs, l, c, q) // now: the tree of this run, with the edit
+	a, now := runwire.MapOf(kept, vcs, l, c, q) // now: the tree of this run, with the edit
 	ran, problem := a.Ran, a.Problem
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(vcs, l, c, root, file, content, v)

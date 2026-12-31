@@ -24,7 +24,7 @@ func TestMapsRunsInItsOwnCopy(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_all() {\n\t:\n}\n",
 	})
 	log := filepath.Join(t.TempDir(), "log")
-	m := runner.Maps(runner.Kept, git.Adapter{}, toytest.PassesAsked{Log: log}, runner.LoadConfig())
+	m := Maps(Kept, git.Adapter{}, toytest.PassesAsked{Log: log}, runner.LoadConfig())
 	q := testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": "edited\n"}}
 
 	first, again := m.Map(q), m.Map(q)
@@ -49,10 +49,10 @@ func TestMapsOfNoTreeIsAProblem(t *testing.T) {
 	none := filepath.Join(t.TempDir(), "none")
 	l, c := toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, runner.LoadConfig()
 
-	if a := runner.Maps(runner.Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: none}); !strings.Contains(a.Problem, "could not copy the project") {
+	if a := Maps(Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: none}); !strings.Contains(a.Problem, "could not copy the project") {
 		t.Errorf("no tree: got %+v, want the copy's problem", a)
 	}
-	if a, _ := runner.MapIn(runner.Kept, git.Adapter{}, l, c, none, testrun.MapQ{Root: t.TempDir()}); !strings.Contains(a.Problem, "could not read the shadow copy") {
+	if a, _ := MapIn(Kept, git.Adapter{}, l, c, none, testrun.MapQ{Root: t.TempDir()}); !strings.Contains(a.Problem, "could not read the shadow copy") {
 		t.Errorf("no copy: got %+v, want the scan's problem", a)
 	}
 }
@@ -66,7 +66,7 @@ func TestMapInGivesTheScannedTree(t *testing.T) {
 	l, c := toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, runner.LoadConfig()
 	c.Env, c.ExecPrefix = []string{"A=1"}, "env B=1" // so that the environment is not empty
 
-	_, now := runner.MapIn(runner.Kept, git.Adapter{}, l, c, root, testrun.MapQ{Root: root})
+	_, now := MapIn(Kept, git.Adapter{}, l, c, root, testrun.MapQ{Root: root})
 
 	if now.Files["calc.toy"] == "" || now.Environment != runner.MapEnvironment(l, c, root) {
 		t.Errorf("got files %v, environment %q; want calc.toy in the project's", now.Files, now.Environment)

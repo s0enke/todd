@@ -34,7 +34,7 @@ func TestWiredBrokerUsesTheVCSAndTheConfigOfTheQuestion(t *testing.T) {
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 	asked := 0
 
-	runner.WiredBroker{Kept: &testruntest.KeptMaps{}}.For(ignoredAsked{asked: &asked}, toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, c).Map(testrun.MapQ{Root: root})
+	WiredBroker{Kept: &testruntest.KeptMaps{}}.For(ignoredAsked{asked: &asked}, toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, c).Map(testrun.MapQ{Root: root})
 
 	if asked == 0 {
 		t.Error("the chain did not ask the VCS port of the question")

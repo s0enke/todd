@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A proven map knows each top-level test of the map it is made from (Q140):
@@ -27,7 +27,7 @@ func TestNoProvenMapThatLostATest(t *testing.T) {
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, []provenRow{want}) {
 		t.Errorf("log %+v, want %+v", got, want)
 	}
-	if got := runner.Kept.Proven(root); len(got) != 0 {
+	if got := runwire.Kept.Proven(root); len(got) != 0 {
 		t.Errorf("%d proven maps, want none", len(got))
 	}
 }

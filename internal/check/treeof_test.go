@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -34,7 +35,7 @@ func TestCheckTreeOfKeepsIgnoredFiles(t *testing.T) {
 	root := treeOfProject(t, map[string]string{"calc_test.toy": test, ".gitignore": "limit.txt\n"})
 	fixture.WriteFile(t, filepath.Join(root, "limit.txt"), "5")
 
-	got := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", "HEAD^{tree}")
+	got := CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", "HEAD^{tree}")
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)
@@ -47,18 +48,18 @@ func TestCheckTreeOfKeepsHeadMap(t *testing.T) {
 	root := treeOfProject(t, nil)
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 
-	CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
-	head, ok := runner.Kept.Head(root)
+	CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
+	head, ok := runwire.Kept.Head(root)
 	if !ok {
 		t.Fatal("the project has no map of HEAD")
 	}
 	head.Deps = map[string][]string{"taken": nil} // read only on import changes
-	if err := runner.Kept.SaveHead(root, head); err != nil {
+	if err := runwire.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
-	CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
+	CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", "HEAD^{tree}")
 
-	again, _ := runner.Kept.Head(root)
+	again, _ := runwire.Kept.Head(root)
 	if _, taken := again.Deps["taken"]; !taken {
 		t.Errorf("deps %v: the map of HEAD was built again", again.Deps)
 	}
@@ -75,7 +76,7 @@ func TestCheckTreeOfLastCommit(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), test)
 
-	got := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD^", "HEAD")
+	got := CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD^", "HEAD")
 
 	if got.Verdict != "deny" || got.Cause != "red" {
 		t.Errorf("got %s %q (%s), want deny red", got.Verdict, got.Cause, got.Reason)
@@ -87,7 +88,7 @@ func TestCheckTreeOfUnknownTreeish(t *testing.T) {
 	root := t.TempDir()
 	port, _ := vcstest.State{Tracked: []string{"calc.toy"}}.Memory(t, root)
 	for _, args := range [][2]string{{"nope", "HEAD^{tree}"}, {"HEAD", "nope"}} {
-		got := CheckTreeOf(runner.Broker, runner.Kept, port, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, args[0], args[1])
+		got := CheckTreeOf(runwire.Broker, runwire.Kept, port, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, args[0], args[1])
 
 		if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "nope") {
 			t.Errorf("%v: got %s %q (%s), want deny todd-error naming nope", args, got.Verdict, got.Cause, got.Reason)
@@ -112,7 +113,7 @@ func TestCheckTreeProjectInSubdir(t *testing.T) {
 	root := subdirProject(t, prod)
 	fixture.WriteFile(t, filepath.Join(root, "sub", "calc.toy"), strings.Replace(prod, "$1 + $2", "$2 + $1", 1))
 
-	got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %s %q (%s), want allow", got.Verdict, got.Cause, got.Reason)
@@ -128,7 +129,7 @@ func TestCheckTreeProjectInSubdirBaseGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sub", "calc_test.toy"), test)
 	fixture.WriteFile(t, filepath.Join(root, "sub", "calc.toy"), strings.Replace(prod, "$1 + $2", "$2 + $1", 1))
 
-	got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(root, "sub"), "HEAD")
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)

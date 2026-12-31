@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -43,7 +43,7 @@ func slackRoot(t *testing.T, slack string) string {
 		hashes[f] = covermap.FileHash([]byte(s))
 	}
 	check := lang.Block{File: "check_test.toy", From: 2, To: 2}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: hashes, Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}, check}},
@@ -69,7 +69,7 @@ func TestChangedTestsSinceSearchesTheLastGreensTestFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := slackRoot(t, tt.slack)
 
-			got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content)
+			got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content)
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, tt.want) {
 				t.Errorf("got %+v, want test-weakened naming %s", got, tt.want)
@@ -90,10 +90,10 @@ func TestLastGreenSearchesTheLastGreensTestFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root, cfg := slackRoot(t, tt.slack), headConfig()
 			none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, cfg, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, broker: runner.Broker}
+				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, cfg, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, broker: runwire.Broker}
 			}
 
-			got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, cfg, root, tt.file, tt.content, none)
+			got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, cfg, root, tt.file, tt.content, none)
 
 			if got.Cause != "todd-error" || !strings.Contains(got.Reason, "calc.toy") {
 				t.Errorf("got %+v, want todd-error naming calc.toy", got)

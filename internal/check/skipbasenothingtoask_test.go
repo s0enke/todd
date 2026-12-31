@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // With no unit failing after the step but the changed test's own, which is
@@ -33,13 +33,13 @@ func TestSkipBaseRunsNothingWithNothingToAsk(t *testing.T) {
 			if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}); err != nil {
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}); err != nil {
 				t.Fatal(err)
 			}
 			files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
 			log := filepath.Join(t.TempDir(), "runs")
 
-			v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, runsLogged{log: log}, skipBaseConfig(), root, files, judge.State{Result: lang.Red, Units: units})
+			v, ok := brokenSinceSkipBase(runwire.Kept, git.Adapter{}, runsLogged{log: log}, skipBaseConfig(), root, files, judge.State{Result: lang.Red, Units: units})
 
 			runs, _ := os.ReadFile(log) // no run: no file
 			if ok || len(runs) > 0 {

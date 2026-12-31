@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The way out the #1194 todd-error names (Q135, #1643): with a passing test
@@ -43,7 +43,7 @@ func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"sign.toy": hash(sign), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(b), "c_test.toy": hash(c)},
 			Tests: map[string]covermap.TestFile{"b_test.toy": {Tests: tests}},
@@ -64,7 +64,7 @@ func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
 	ran := false
 	gate := func() judge.Verdict { ran = true; return gated }
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause == "todd-error" || !ran || got.Cause != gated.Cause {
 		t.Errorf("got %+v (gate ran: %v), want the gate's verdict %+v and no todd-error", got, ran, gated)

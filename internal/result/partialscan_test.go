@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -39,14 +39,14 @@ func TestStateOfAnImportBesideAFileThatDoesNotParse(t *testing.T) {
 	head.Bindings = lang.Bindings{}
 	files["zbroken.toy"] = "broken() {\n\techo 1\n}\n" // it came after the map
 	root := fixture.Committed(t, files)
-	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {
 		t.Fatal(err)
 	}
 
-	s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": "import=bad\n" + helpersFile}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": "import=bad\n" + helpersFile}, false)
 
 	if want := map[lang.UnitID]bool{{".", "test_two"}: true, {".", "test_four"}: true}; problem != "" || !maps.Equal(s.Units, want) {
 		t.Errorf("got %v %v, problem %q; want the units %v", s.Result, s.Units, problem, want)

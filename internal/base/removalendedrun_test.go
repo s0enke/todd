@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -66,7 +67,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Taken, moved lang.Cove
 		{Package: ".", Test: "test_fee_cap", Ran: guard},
 		{Package: ".", Test: "test_fee_free", Ran: guard},
 	}}}
-	if err := runner.Kept.SaveLastGreen(root, last); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, last); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), feeRemoved)
@@ -78,7 +79,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Taken, moved lang.Cove
 // the record, and the tree with the end on disk.
 func feeEnded(t *testing.T, root string) (covermap.Taken, covermap.Tree) {
 	t.Helper()
-	saved, _ := runner.Kept.LastGreen(root)
+	saved, _ := runwire.Kept.LastGreen(root)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
 	now, err := staleness.Scan(feeRepo(t, root), root, toy.Toy{})
 	if err != nil {
@@ -104,7 +105,7 @@ func TestRemovalEndedRunListsTheNewCode(t *testing.T) {
 	root, _, moved := feeStarted(t)
 	repo := feeRepo(t, root)
 
-	RemovalEndedRun(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(runwire.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	saved, _ := feeEnded(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 5))\n}\n")
@@ -132,11 +133,11 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	}
 	tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.LoadConfig(), root)
 	line2 := []lang.Block{{File: "fee.toy", From: 2, To: 2}}
-	if err := runner.Kept.Save(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
+	if err := runwire.Kept.Save(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
 		t.Fatal(err)
 	}
 
-	RemovalEndedRun(runner.Kept, feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(runwire.Kept, feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
 	sum := sha256.Sum256([]byte(feeRemoved))
@@ -184,11 +185,11 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			root, last, moved := feeStarted(t)
 			was, _ := Load(root)
 
-			got := RemovalEndedRun(runner.Kept, feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
+			got := RemovalEndedRun(runwire.Kept, feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
-			saved, _ := runner.Kept.LastGreen(root)
-			_, latest := runner.Kept.Latest(root)
+			saved, _ := runwire.Kept.LastGreen(root)
+			_, latest := runwire.Kept.Latest(root)
 			if got != tc.v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest != tc.ran {
 				t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, latest map %v", got, r, saved, latest, tc.v, tc.ran)
 			}

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // parsingToy is toy that parses through the exec prefix (lang.Parser): its
@@ -59,7 +60,7 @@ func TestCheckTreeParsesThroughExecPrefix(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_EXEC=" + prefix, "TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_EXEC=" + prefix, "TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 	stdin, _ := os.ReadFile(l.log) // no file: no parse there
 	if got.Verdict != "allow" || len(stdin) == 0 {

@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -102,7 +103,7 @@ func survivorsByOnChangedLines(t *testing.T, l golang.Go, root, file, content st
 		if target.Whole {
 			names = nil
 		}
-		survivors, problem := mutation.SetBy(runner.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
+		survivors, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, pkg, map[string]string{file: content}, names)
 		if problem != "" {
 			t.Fatal(problem)
 		}

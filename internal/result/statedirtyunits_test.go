@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // preexistingInSub is a project whose sub/test_add fails at T0, as the last
@@ -29,7 +29,7 @@ func preexistingInSub(t *testing.T) string {
 			Units:    []lang.Unit{{Package: "sub", Test: "test_add", Failed: true, Ran: []lang.Block{{File: "sub/calc_test.toy", From: 1, To: 3}}}},
 		},
 	}
-	if err := runner.Kept.SaveLastGreen(root, last); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, last); err != nil {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0
@@ -43,7 +43,7 @@ func TestStateDirtyTestLeavesOtherPackagesFailureOut(t *testing.T) {
 	c := config()
 	c.T0 = true
 
-	s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false)
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: sub's test_add failed at T0 and is not the changed test", s.Result, problem, s.Units)

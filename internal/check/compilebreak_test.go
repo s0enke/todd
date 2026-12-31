@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // runsLogged is toy, appending the name of each run to log before it runs:
@@ -61,7 +62,7 @@ func TestRedEditThatStopsTheBuildDeniesAtTheDirtyRun(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
-	got := checkRed(runner.Broker, runner.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := checkRed(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))
@@ -85,7 +86,7 @@ func TestRedEditThatStopsTheBuildOfFailingTestsRunsOn(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
-	got := checkRed(runner.Broker, runner.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := checkRed(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))

@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -68,7 +69,7 @@ func TestHookPreDeniesAtTheBackstop(t *testing.T) {
 			fire <- time.Now()
 			return fire
 		}
-		return check.Check(runner.Broker, runner.Kept, v, stuckHookLang{Language: l, calls: calls, release: release, ended: ended}, c, root, file, content)
+		return check.Check(runwire.Broker, runwire.Kept, v, stuckHookLang{Language: l, calls: calls, release: release, ended: ended}, c, root, file, content)
 	}
 	payload, _ := json.Marshal(map[string]any{"tool_name": "Edit", "tool_input": toolInput{
 		FilePath: filepath.Join(dir, "calc.toy"), OldString: "$1 + $2", NewString: "$2 + $1",

@@ -41,14 +41,14 @@ func TestBindingsTakesThoseOfTheKeptMap(t *testing.T) {
 	edit := map[string]string{"calc.toy": "edited\n"}
 	c := runner.LoadConfig()
 	c.Env = []string{"A=1"} // so that the environment is not empty
-	if a, _ := runner.MapOf(runner.Kept, git.Adapter{}, l, c, testrun.MapQ{Root: root, Files: edit}); a.Problem != "" {
+	if a, _ := MapOf(Kept, git.Adapter{}, l, c, testrun.MapQ{Root: root, Files: edit}); a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
 	for _, tc := range []struct {
 		calc  string
 		loads int // with the one of the map
 	}{{"edited\n", 1}, {"another\n", 2}} {
-		got, err := runner.Bindings(runner.Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc})
+		got, err := runner.Bindings(Kept, git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc})
 
 		if err != nil || !reflect.DeepEqual(got, toytest.Bound(tc.calc)) {
 			t.Errorf("%q: got %v, error %v; want %v", tc.calc, got, err, toytest.Bound(tc.calc))
@@ -76,7 +76,7 @@ func TestMapOfTakesTheBindingsOfTheKeptMap(t *testing.T) {
 		{"another tree", "edited\n", 2},
 		{"the first tree again", "old\n", 2},
 	} {
-		a, tree := runner.MapOf(runner.Kept, git.Adapter{}, l, runner.LoadConfig(), testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": tc.calc}})
+		a, tree := MapOf(Kept, git.Adapter{}, l, runner.LoadConfig(), testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": tc.calc}})
 
 		if a.Problem != "" || !reflect.DeepEqual(tree.Bindings, toytest.Bound(tc.calc)) {
 			t.Errorf("%s: problem %q, bindings %v; want %v", tc.name, a.Problem, tree.Bindings, toytest.Bound(tc.calc))
@@ -95,7 +95,7 @@ func TestBindingsOfWithoutACopyOfTheTree(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	l := countsLoads{loads: filepath.Join(t.TempDir(), "loads")}
 
-	got, err := runner.BindingsOf(runner.Kept, git.Adapter{}, l, runner.LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covermap.Tree{})
+	got, err := runner.BindingsOf(Kept, git.Adapter{}, l, runner.LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covermap.Tree{})
 
 	if got != nil || err == nil {
 		t.Errorf("got %v (%v), want only an error", got, err)

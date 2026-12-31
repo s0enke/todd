@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The dirty run of a production edit on a green tree logs what its failed
@@ -17,7 +17,7 @@ func TestAfterGreenLogsTheDirtyRunsFailures(t *testing.T) {
 	c := config()
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 
-	_, _ = AfterGreen(runner.Kept, git.Adapter{}, failedDirty{toyCanned{dirty: toyRed, log: log}}, c, root, map[string]string{"calc.toy": toySub})
+	_, _ = AfterGreen(runwire.Kept, git.Adapter{}, failedDirty{toyCanned{dirty: toyRed, log: log}}, c, root, map[string]string{"calc.toy": toySub})
 
 	if got, want := failingOutputs(t, c.Log), []string{toyRed, ""}; !slices.Equal(got, want) {
 		t.Errorf("failing test outputs %q, want the dirty run's, then the plain run's: %q", got, want)

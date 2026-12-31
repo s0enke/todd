@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -73,7 +74,7 @@ func testReachKeyHits(t *testing.T, reach map[string]bool, files, edit map[strin
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add"}}}
-		if _, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, edit, facts), c, root, maps.Clone(edit), func(lang.Mutant) bool {
+		if _, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, k, BoundSelection(testruntest.MapOf(cov), k, c, root, edit, facts), c, root, maps.Clone(edit), func(lang.Mutant) bool {
 			return true
 		}); problem != "" {
 			t.Fatal(problem)

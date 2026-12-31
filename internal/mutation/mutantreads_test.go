@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -147,7 +148,7 @@ func (r *readsChecks) check(t *testing.T, l lang.Language) []string {
 		Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true},
 	}
 	targets := map[string]cycle.Target{"calc": {Funcs: []string{"add", "mul"}}}
-	if _, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, r.c, r.root, nil, facts), r.c, r.root, map[string]string{}, func(lang.Mutant) bool {
+	if _, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, r.c, r.root, nil, facts), r.c, r.root, map[string]string{}, func(lang.Mutant) bool {
 		return true
 	}); problem != "" {
 		t.Fatal(problem)
@@ -420,7 +421,7 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add", "sub"}}}
-		if _, problem := PassOneMappedBy(runner.Broker, repo, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool {
+		if _, problem := PassOneMappedBy(runwire.Broker, repo, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool {
 			return true
 		}); problem != "" {
 			t.Fatal(problem)

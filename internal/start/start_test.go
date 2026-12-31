@@ -19,6 +19,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -118,7 +119,7 @@ func (w was) save(t *testing.T, root string) {
 	if w.seen != nil {
 		save(t, root, "seen-tree.json", w.seen.code().hashes())
 	}
-	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}}); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -133,7 +134,7 @@ type kept struct {
 
 func keptOf(root string) (k kept) {
 	k.record, _ = base.Load(root)
-	k.cov, k.mapped = runner.Kept.LastGreen(root)
+	k.cov, k.mapped = runwire.Kept.LastGreen(root)
 	k.seen, _ = cachedir.Read[map[string]string](root, "seen-tree.json")
 	return k
 }
@@ -200,7 +201,7 @@ func TestBeforeOfATreeToddKnows(t *testing.T) {
 				tc.was.save(t, root)
 				before := keptOf(root)
 
-				got, started, problem := Before(runner.Kept, vcs, l, c, root)
+				got, started, problem := Before(runwire.Kept, vcs, l, c, root)
 
 				if started || problem != "" || !reflect.DeepEqual(got, judge.State{}) {
 					t.Errorf("got %+v, started %v, problem %q; want no start", got, started, problem)
@@ -250,7 +251,7 @@ func TestBeforeStarts(t *testing.T) {
 				l := canned{cov: tc.cov, log: filepath.Join(t.TempDir(), "log")}
 				tc.was.save(t, root)
 
-				got, started, problem := Before(runner.Kept, vcs, l, c, root)
+				got, started, problem := Before(runwire.Kept, vcs, l, c, root)
 
 				if !started || problem != "" || !reflect.DeepEqual(got, tc.want) {
 					t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, tc.want)
@@ -265,7 +266,7 @@ func TestBeforeStarts(t *testing.T) {
 				if lines := startLines(t, c); len(lines) != 1 || lines[0]["cause"] != tc.cause || lines[0]["result"] != tc.want.Result.String() {
 					t.Errorf("start lines %v, want one: %s, %q", lines, tc.want.Result, tc.cause)
 				}
-				if _, again, problem := Before(runner.Kept, vcs, l, c, root); again || problem != "" || l.ran() != 1 {
+				if _, again, problem := Before(runwire.Kept, vcs, l, c, root); again || problem != "" || l.ran() != 1 {
 					t.Errorf("started again %v, problem %q, after %d runs; want one run and no second start", again, problem, l.ran())
 				}
 			})
@@ -311,10 +312,10 @@ func TestBeforeRunsTheStaleUnitsOnly(t *testing.T) {
 		c := ownCache(t)
 		var asked [][]lang.UnitID
 		l := adaptive{full: ofA + ofB + "package c\nran c/calc.toy 2\npass test_add\n", stale: ofA + ofB, asked: &asked}
-		Before(runner.Kept, vcs, l, c, root)
+		Before(runwire.Kept, vcs, l, c, root)
 		fixture.WriteFile(t, filepath.Join(root, "a", "calc.toy"), sub)
 
-		got, started, problem := Before(runner.Kept, vcs, l, c, root)
+		got, started, problem := Before(runwire.Kept, vcs, l, c, root)
 
 		if !started || problem != "" || !reflect.DeepEqual(got, want) {
 			t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, want)
@@ -325,7 +326,7 @@ func TestBeforeRunsTheStaleUnitsOnly(t *testing.T) {
 		if lines := startLines(t, c); len(lines) != 2 || lines[1]["units"] != 2.0 {
 			t.Errorf("start lines %v, want two, the second of two units", lines)
 		}
-		if _, again, problem := Before(runner.Kept, vcs, l, c, root); again || problem != "" {
+		if _, again, problem := Before(runwire.Kept, vcs, l, c, root); again || problem != "" {
 			t.Errorf("started again %v, problem %q; want no third start", again, problem)
 		}
 		if !reflect.DeepEqual(asked, [][]lang.UnitID{nil, {inA, inB}}) {
@@ -344,7 +345,7 @@ func TestBeforeOfARunKilledAtItsLimit(t *testing.T) {
 	}
 	root, repo := vcstest.Committed(t, calc(add))
 
-	got, started, problem := Before(runner.Kept, repo, canned{argv: []string{"sleep", "60"}}, c, root)
+	got, started, problem := Before(runwire.Kept, repo, canned{argv: []string{"sleep", "60"}}, c, root)
 
 	if !started || problem != "" || got.Result != lang.Amber || got.Cause != "timeout" {
 		t.Errorf("got %+v, started %v, problem %q; want a start, amber timeout", got, started, problem)
@@ -375,7 +376,7 @@ func TestBeforeOfNoRun(t *testing.T) {
 			was{calc(sub), calc(sub)}.save(t, root)
 			before := keptOf(root)
 
-			got, started, problem := Before(runner.Kept, repo, canned{argv: tc.argv}, c, root)
+			got, started, problem := Before(runwire.Kept, repo, canned{argv: tc.argv}, c, root)
 
 			if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 				t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
@@ -444,7 +445,7 @@ func TestBeforeAfterAJudgedEdit(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, "calc.toy"), sub)
 			}
 
-			if _, started, problem := Before(runner.Kept, repo, l, c, root); started != tc.starts || problem != "" {
+			if _, started, problem := Before(runwire.Kept, repo, l, c, root); started != tc.starts || problem != "" {
 				t.Errorf("started %v, problem %q; want %v", started, problem, tc.starts)
 			}
 		})
@@ -463,10 +464,10 @@ func TestTwoRoots(t *testing.T) {
 
 	After(repoOne, l, runner.Config{Read: base.DiskFiles(repoOne, l, one)}, one, "calc.toy", add, false)
 
-	if _, started, _ := Before(runner.Kept, repoOne, l, c, one); started {
+	if _, started, _ := Before(runwire.Kept, repoOne, l, c, one); started {
 		t.Error("the root with the seen tree started")
 	}
-	if _, started, _ := Before(runner.Kept, repoTwo, l, c, two); !started {
+	if _, started, _ := Before(runwire.Kept, repoTwo, l, c, two); !started {
 		t.Error("the other root did not start")
 	}
 }
@@ -477,7 +478,7 @@ func TestStartLine(t *testing.T) {
 	c := ownCache(t)
 	root, repo := vcstest.Committed(t, calc(add))
 
-	Before(runner.Kept, repo, canned{cov: passes + "fail test_sub\n", log: filepath.Join(t.TempDir(), "log")}, c, root)
+	Before(runwire.Kept, repo, canned{cov: passes + "fail test_sub\n", log: filepath.Join(t.TempDir(), "log")}, c, root)
 
 	lines := startLines(t, c)
 	if len(lines) != 1 {

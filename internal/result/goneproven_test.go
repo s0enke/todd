@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A package run whole need not report a test that the tree no longer has
@@ -44,7 +44,7 @@ func TestProvenMapWithoutTheTestsGoneFromTheTree(t *testing.T) {
 
 			_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, c.units)
 
-			proven := runner.Kept.Proven(root)
+			proven := runwire.Kept.Proven(root)
 			if len(proven) != 1 {
 				t.Fatalf("%d proven maps, want 1", len(proven))
 			}

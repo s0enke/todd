@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -27,7 +28,7 @@ func TestSurvivorsByGivesPassOnesProblem(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	left, problem := SurvivorsBy(runner.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool {
+	left, problem := SurvivorsBy(runwire.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{}), c, root, nil, nil, targets, func(lang.Mutant) bool {
 		return true
 	})
 

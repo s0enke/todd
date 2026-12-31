@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test file edited since the skip base by a comment line alone changes
@@ -36,7 +36,7 @@ func TestSkipBaseJudgesATestOfACodeUnchangedFile(t *testing.T) {
 	}
 	put("# note\n" + test)
 
-	v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
+	v, ok := brokenSinceSkipBase(runwire.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, subtracts, addFails)
 
 	want := "test_add passed before the edits to calc.toy, calc_test.toy: if intended, change test_add first so it expects the new behaviour"
 	if !ok || v.Cause != "breaks-passing-test" || v.Reason != want {

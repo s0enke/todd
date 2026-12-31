@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A failing package's test changed since the skip base is not named broken
@@ -44,7 +44,7 @@ func TestSkipBaseLeavesOutAFailingPackagesChangedTest(t *testing.T) {
 			}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", ""}: false}}
 
-			v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
+			v, ok := brokenSinceSkipBase(runwire.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 			if tc.want == "" {
 				if ok {

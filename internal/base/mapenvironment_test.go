@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // toolchained is toy with a toolchain whose fingerprint is version.
@@ -50,17 +51,17 @@ func TestMapInEnvironment(t *testing.T) {
 				return covermap.Taken{Tree: covermap.Tree{Environment: environment}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}}}
 			}
 			if tc.last != "none" {
-				if err := runner.Kept.SaveLastGreen(root, built("TestLast", tc.last)); err != nil {
+				if err := runwire.Kept.SaveLastGreen(root, built("TestLast", tc.last)); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if tc.head != "none" {
-				if err := runner.Kept.SaveHead(root, built("TestHead", tc.head)); err != nil {
+				if err := runwire.Kept.SaveHead(root, built("TestHead", tc.head)); err != nil {
 					t.Fatal(err)
 				}
 			}
 
-			m, ok := Map(runner.Kept, l, c, root)
+			m, ok := Map(runwire.Kept, l, c, root)
 
 			got := ""
 			if len(m.Map.Units) > 0 {

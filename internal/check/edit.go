@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/start"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/testrun"
@@ -27,7 +28,7 @@ type readTree struct {
 
 // checkEdit is the verdict of judgeEdit.
 func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	v, _ := judgeEdit(runner.Broker, runner.Kept, vcs, l, c, root, file, content)
+	v, _ := judgeEdit(runwire.Broker, runwire.Kept, vcs, l, c, root, file, content)
 	return v
 }
 

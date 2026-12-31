@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The run takes the choice's gate and its package listing (#1768): one unit
@@ -31,7 +32,7 @@ func TestChosenRunTakesTheChoicesGateAndListing(t *testing.T) {
 	}
 	ch := choice{units: []lang.Unit{{Package: ".", Test: "test_add"}}, lastGreen: 100, wide: true, dir: dir}
 
-	_, _, problem = chosenRun(runner.Kept, git.Adapter{}, l, conf, root, nil, ch)
+	_, _, problem = chosenRun(runwire.Kept, git.Adapter{}, l, conf, root, nil, ch)
 
 	if problem != "" {
 		t.Error(problem)

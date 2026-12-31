@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -32,7 +32,7 @@ func TestStateTakesAPackageWithoutTestsForAChangedDataFile(t *testing.T) {
 	}
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+		err = runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units:    []lang.Unit{{Package: "q", Test: "test_edited", Read: &lang.Reads{}}},
 			Packages: map[string]string{"e": "e", "q": "q"},
 		}})
@@ -42,7 +42,7 @@ func TestStateTakesAPackageWithoutTestsForAChangedDataFile(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "e/data/in.txt"), "5\n")
 
-	s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 	units := map[lang.UnitID]bool{{"q", "test_edited"}: true}
 	if problem != "" || s.Result != lang.Green || s.Cause != "" || !maps.Equal(s.Units, units) {

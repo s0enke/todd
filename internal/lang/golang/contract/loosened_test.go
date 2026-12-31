@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test edit inspects the declarations its tests cover (#855): loosening
@@ -29,7 +30,7 @@ func TestLoosenedConstCheckIsWeakened(t *testing.T) {
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
 	c.Base = "HEAD"
 
-	got := refactor.OfGated(runner.Broker, runner.Kept, git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", test("n > 10"), judge.State{Result: lang.Green}, nil)
+	got := refactor.OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", test("n > 10"), judge.State{Result: lang.Green}, nil)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened", got.Verdict, got.Cause, got.Reason)

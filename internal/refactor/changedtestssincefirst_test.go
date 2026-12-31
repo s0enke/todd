@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The first changed test file that is not allowed gives the verdict: a
@@ -20,7 +20,7 @@ func TestChangedTestsSinceDeniesWeakenedFirstFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), ". ./calc.toy\ntest_sub() {\n\t[ \"$(sub 3 2)\" = 1 ] && [ \"$(sub 9 2)\" = 7 ]\n}\n")
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:2") {
 		t.Errorf("got %s: %s, want test-weakened naming calc.toy:2", got.Cause, got.Reason)

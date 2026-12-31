@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // buggyBase is toy whose test runs only read calc.toy: each fails if it
@@ -50,7 +51,7 @@ func TestBaseState(t *testing.T) {
 		cfg := runner.LoadConfig()
 		cfg.Base, cfg.TestTimeout = "HEAD", 10*time.Second
 
-		if got, problem := baseState(runner.Kept, git.Adapter{}, buggyBase{}, cfg, root); got.Result != c.want || problem != "" {
+		if got, problem := baseState(runwire.Kept, git.Adapter{}, buggyBase{}, cfg, root); got.Result != c.want || problem != "" {
 			t.Errorf("%s: got %v and the problem %q, want %v", c.name, got.Result, problem, c.want)
 		}
 	}

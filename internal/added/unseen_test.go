@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // copyRun is toy whose calc.toy also runs as a copy coverage can't see
@@ -47,7 +48,7 @@ func TestOfCountsAMutantOnlyACopyRuns(t *testing.T) {
 	c := runner.LoadConfig()
 	c.TestTimeout = time.Minute
 
-	kills, problem := Of(runner.Broker, git.Adapter{}, copyRun{}, c, root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
+	kills, problem := Of(runwire.Broker, git.Adapter{}, copyRun{}, c, root, "calc_test.toy", old+"test_twice() {\n\t[ \"$(double 3)\" = 6 ]\n}\n")
 
 	if problem != "" || !slices.ContainsFunc(kills, func(m lang.Mutant) bool { return m.Line == 3 }) {
 		t.Errorf("kills %v, problem %q; want test_twice's kill of a line-3 mutant", kills, problem)

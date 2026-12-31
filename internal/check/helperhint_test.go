@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test-passes deny of an edit of a testing helper names a way out that
@@ -61,7 +62,7 @@ func TestTestPassesOfAHelperEditNamesTheWayOut(t *testing.T) {
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, tc.content)
+			got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, tc.content)
 
 			hint := ". A testing helper is test code (Q104), so no red test earns its change: take the red test back, and any production code no test runs with it, change the helper while the tests are green, then add the test again (#1684)"
 			if tc.hint && !strings.HasPrefix(got.Reason, "test passes without new code") {

@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A two-file call the tree check keeps moves the record to the tree on
@@ -36,7 +37,7 @@ func TestJudgeBashOfTwoFilesKeptMovesTheRecord(t *testing.T) {
 				}
 			})
 
-			got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+			got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 			if got.Route != "tree" || got.Verdict.Verdict != "allow" || got.Verdict.Cause != tc.cause || got.Reason != "" {
 				t.Fatalf("got route %q, %s %q, put back %q; want tree, allow %s, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason, tc.cause)

@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -22,11 +23,11 @@ func TestLastGreenTestPackagesListsPastAMapWhoseListingFailed(t *testing.T) {
 	root, m := vcstest.Committed(t, map[string]string{"calc.toy": add})
 	fixture.WriteFile(t, filepath.Join(root, "helper", "h.toy"), markedHelper)
 	m.Paths = append(m.Paths, "helper/h.toy")
-	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{}); err != nil { // deps nil: the listing failed
+	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{}); err != nil { // deps nil: the listing failed
 		t.Fatal(err)
 	}
 
-	got, problem := LastGreenTestPackages(runner.Kept, m, toy.Toy{}, toy.Toy{}, runner.LoadConfig(), root)
+	got, problem := LastGreenTestPackages(runwire.Kept, m, toy.Toy{}, toy.Toy{}, runner.LoadConfig(), root)
 
 	if !slices.Equal(got, []string{"helper"}) || problem != "" {
 		t.Errorf("got %q, problem %q; want the tree's helper", got, problem)

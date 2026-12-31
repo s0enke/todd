@@ -9,7 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A production edit on a green tree whose dirty tests go red also runs the
@@ -43,7 +43,7 @@ func TestAfterGreenDirtyRed(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if s, problem := BeforeOf(runner.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
+			if s, problem := BeforeOf(runwire.Kept, git.Adapter{}, toyCanned{dirty: toyNone, all: toyGreen, cov: toyCovMap, log: log}, config(), root, nil); problem != "" || s.Result != lang.Green {
 				t.Fatalf("before: %v %q", s.Result, problem)
 			}
 			if err := os.Remove(log); err != nil {
@@ -66,7 +66,7 @@ func TestAfterGreenDirtyRed(t *testing.T) {
 				}
 			}
 
-			s, problem := AfterGreen(runner.Kept, git.Adapter{}, l, conf, root, map[string]string{"calc.toy": toySub})
+			s, problem := AfterGreen(runwire.Kept, git.Adapter{}, l, conf, root, map[string]string{"calc.toy": toySub})
 
 			if got := testRuns(t, log); (problem != "") != c.problem || !slices.Equal(got, c.runs) {
 				t.Fatalf("problem %q, runs %v; want a problem: %v, runs %v", problem, got, c.problem, c.runs)

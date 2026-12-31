@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // baseUnlisted is toy whose listing fails in a tree that holds the file
@@ -42,7 +43,7 @@ func TestCheckpointWhoseBaseListingFails(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fixture", "fixture.toy"), "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")
 
-	v := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, baseUnlisted{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, baseUnlisted{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "[ -e broken ]") || !strings.Contains(v.Reason, "git restore") {
 		t.Errorf("got %+v, want todd-error with the command and the way out", v)

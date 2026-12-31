@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -34,7 +34,7 @@ func TestStateAsksForThePackageOfAReaderGoneSinceTheMap(t *testing.T) {
 	root := fixture.Committed(t, files)
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+		err = runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units: []lang.Unit{
 				{Package: "p", Test: "test_edited", Read: &lang.Reads{}},
 				{Package: "p", Test: "test_reader", Read: &lang.Reads{Files: []string{"p/data/in.txt"}}},
@@ -49,7 +49,7 @@ func TestStateAsksForThePackageOfAReaderGoneSinceTheMap(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "p/data/in.txt"), "5\n")
 	var runs [][]lang.Unit
 
-	s, problem := State(runner.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"p/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"p/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 	asked := map[lang.UnitID]bool{}
 	for _, run := range runs {

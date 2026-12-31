@@ -36,7 +36,7 @@ func TestMapsBuildsEachOrderInOneCopy(t *testing.T) {
 	l.linking = linking{log: log, list: []string{"true"}}
 	for _, hash := range []string{"1", "2"} {
 		l.hash = hash
-		if a := runner.Maps(runner.Kept, repo, l, runner.LoadConfig()).Map(testrun.MapQ{Root: root}); a.Problem != "" {
+		if a := Maps(Kept, repo, l, runner.LoadConfig()).Map(testrun.MapQ{Root: root}); a.Problem != "" {
 			t.Fatalf("problem %q, want none", a.Problem)
 		}
 	}

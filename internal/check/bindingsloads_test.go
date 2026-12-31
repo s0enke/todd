@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // logsLoads is sourceBound whose command for the bindings adds a line to the
@@ -32,7 +33,7 @@ func TestACheckLoadsEachTreeOnce(t *testing.T) {
 	edited := strings.Replace(sumCode, "$1 + $2", "$2 + $1", 1)
 	edit := func(file, content string) func(t *testing.T, l lang.Language, c runner.Config, root string) {
 		return func(_ *testing.T, l lang.Language, c runner.Config, root string) {
-			Check(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, file, content)
+			Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, c, root, file, content)
 		}
 	}
 	for _, tc := range []struct {
@@ -43,7 +44,7 @@ func TestACheckLoadsEachTreeOnce(t *testing.T) {
 		{"a test edit", "check", edit("calc_test.toy", sumTest+more)},
 		{"a checkpoint", "checkpoint", func(t *testing.T, l lang.Language, c runner.Config, root string) {
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), edited)
-			CheckTree(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "HEAD")
+			CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, l, c, root, "HEAD")
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

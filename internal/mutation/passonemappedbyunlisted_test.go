@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -45,7 +46,7 @@ func TestPassOneMappedByChosenTestsAskNoListing(t *testing.T) {
 				problem = "panic: " + r.(string)
 			}
 		}()
-		left, problem = PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool {
+		left, problem = PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool {
 			return true
 		})
 	}()

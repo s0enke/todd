@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -30,7 +31,7 @@ func TestPassOneBySetByMatchesTheWrapper(t *testing.T) {
 	set := func(env []string, parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
 		t.Helper()
 		c := runner.ConfigFrom(env)
-		out, problem := mutation.SetBy(runner.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, nil)
+		out, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, nil)
 		if problem != "" {
 			t.Fatal(problem)
 		}

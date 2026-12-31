@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -84,7 +84,7 @@ func TestBeforeOfNoMapTakesThePlainRun(t *testing.T) {
 			was{calc(sub), calc(sub)}.save(t, root)
 			l := unmapped{cov: []string{"false"}, plain: []string{"printf", "%s", tc.plain}, runs: new([]string)}
 
-			got, started, problem := Before(runner.Kept, repo, l, c, root)
+			got, started, problem := Before(runwire.Kept, repo, l, c, root)
 
 			if !started || problem != "" || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, tc.want)
@@ -97,7 +97,7 @@ func TestBeforeOfNoMapTakesThePlainRun(t *testing.T) {
 			if len(lines) != 1 || lines[0]["result"] != tc.want.Result.String() || lines[0]["units"] != float64(len(tc.want.Units)) {
 				t.Errorf("start lines %v, want one: %v of %d units", lines, tc.want.Result, len(tc.want.Units))
 			}
-			if _, again, problem := Before(runner.Kept, repo, l, c, root); again || problem != "" {
+			if _, again, problem := Before(runwire.Kept, repo, l, c, root); again || problem != "" {
 				t.Errorf("started again %v, problem %q; want no second start", again, problem)
 			}
 			if want := []string{"coverage", "plain"}; !reflect.DeepEqual(*l.runs, want) {
@@ -114,7 +114,7 @@ func TestBeforeOfNoBuildMakesNoPlainRun(t *testing.T) {
 	root, repo := vcstest.Committed(t, calc(add))
 	l := unmapped{cov: []string{"printf", "%s", noBuild}, plain: []string{"echo", "pass test_add"}, runs: new([]string)}
 
-	got, started, problem := Before(runner.Kept, repo, l, c, root)
+	got, started, problem := Before(runwire.Kept, repo, l, c, root)
 
 	if !started || problem != "" || got.Result != lang.Amber || got.Cause != "compile-error" {
 		t.Errorf("got %+v, started %v, problem %q; want a start, amber compile-error", got, started, problem)
@@ -157,7 +157,7 @@ func TestBeforeOfAPlainRunThatSawNoTest(t *testing.T) {
 				c.Until = time.Now().Add(tc.until)
 			}
 
-			got, started, problem := Before(runner.Kept, repo, l, c, root)
+			got, started, problem := Before(runwire.Kept, repo, l, c, root)
 
 			if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 				t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
@@ -193,7 +193,7 @@ func TestBeforeOfAPlainRunCancelled(t *testing.T) {
 	l := goneInPlain{unmapped{cov: []string{"false"}, plain: []string{"echo", "pass test_add"}, runs: new([]string)}, make(chan struct{})}
 	c.Done = l.gone
 
-	got, started, problem := Before(runner.Kept, repo, l, c, root)
+	got, started, problem := Before(runwire.Kept, repo, l, c, root)
 
 	if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 		t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
@@ -212,12 +212,12 @@ func TestBeforeAfterAStartWithoutAMap(t *testing.T) {
 	c := ownCache(t)
 	root, repo := vcstest.Committed(t, with(add, unused))
 	broken := unmapped{cov: []string{"false"}, plain: []string{"echo", "pass test_add"}, runs: new([]string)}
-	if _, started, problem := Before(runner.Kept, repo, broken, c, root); !started || problem != "" || keptOf(root).mapped {
+	if _, started, problem := Before(runwire.Kept, repo, broken, c, root); !started || problem != "" || keptOf(root).mapped {
 		t.Fatalf("started %v, problem %q, mapped %v; want a start and no map", started, problem, keptOf(root).mapped)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "more.toy"), repaired)
 
-	got, started, problem := Before(runner.Kept, repo, toy.Toy{}, c, root)
+	got, started, problem := Before(runwire.Kept, repo, toy.Toy{}, c, root)
 
 	if !started || problem != "" || got.Result != lang.Green {
 		t.Errorf("got %+v, started %v, problem %q; want a start, green", got, started, problem)

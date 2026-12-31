@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -37,11 +38,11 @@ func TestMapTreeTakesTheBindingsOfTheKeptMap(t *testing.T) {
 	}
 	kept.Environment = runner.MapEnvironment(l, config(), root)
 	kept.Bindings = lang.Bindings{"calc.toy": {"add": {{Name: "x.F", Path: "good"}}}}
-	if err := runner.Kept.Save(root, covermap.Taken{Tree: kept}); err != nil {
+	if err := runwire.Kept.Save(root, covermap.Taken{Tree: kept}); err != nil {
 		t.Fatal(err)
 	}
 
-	now, unbound, err := mapTree(runner.Kept, git.Adapter{}, l, config(), root, tree)
+	now, unbound, err := mapTree(runwire.Kept, git.Adapter{}, l, config(), root, tree)
 
 	if unbound != "" || err != nil || !reflect.DeepEqual(now.Bindings, kept.Bindings) {
 		t.Errorf("bindings %v, problem %q, error %v; want %v", now.Bindings, unbound, err, kept.Bindings)

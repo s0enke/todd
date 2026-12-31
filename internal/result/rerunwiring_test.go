@@ -15,7 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A run that only a pre-existing failure makes red runs the counted tests of
@@ -32,7 +32,7 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 			{Package: ".", Test: "test_zero", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}},
 		}},
 	}
-	if err := runner.Kept.SaveLastGreen(root, head); err != nil { // T0 is HEAD's tree
+	if err := runwire.Kept.SaveLastGreen(root, head); err != nil { // T0 is HEAD's tree
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0
@@ -40,7 +40,7 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 	c := config().LogTo(log)
 	c.T0 = true
 
-	s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
+	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
 
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_zero passes again without test_add", s.Result, problem, s.Units)

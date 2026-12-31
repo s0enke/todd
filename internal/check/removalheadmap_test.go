@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A removal is judged by the last green, here a record or T0 whose tree is
@@ -31,7 +32,7 @@ func TestRemovalVerdictsWithoutAMapOfTheLastGreen(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 			root := fixture.Committed(t, map[string]string{"fee.toy": fee(""), "fee_test.toy": feeTest})
 			l, c := toy.Toy{}, runner.LoadConfig()
-			if m, _ := result.HeadMap(runner.Kept, git.Adapter{}, l, runner.WithProject(git.Adapter{}, c, root), root); len(m.Units) != 1 {
+			if m, _ := result.HeadMap(runwire.Kept, git.Adapter{}, l, runner.WithProject(git.Adapter{}, c, root), root); len(m.Units) != 1 {
 				t.Fatalf("HEAD's map has the units %v, want test_fee", m.Units)
 			}
 			fixture.WriteFiles(t, root, green)
@@ -47,7 +48,7 @@ func TestRemovalVerdictsWithoutAMapOfTheLastGreen(t *testing.T) {
 				if wiped {
 					cachedir.Remove(root, "head-map.json")
 				}
-				if v := Check(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, file, content); v.Verdict != "allow" || v.Cause != cause {
+				if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, c, root, file, content); v.Verdict != "allow" || v.Cause != cause {
 					t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, v.Verdict, v.Cause, v.Reason, cause)
 				}
 				fixture.WriteFile(t, filepath.Join(root, file), content)

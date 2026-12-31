@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -38,7 +39,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			root := fixture.Committed(t, files)
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 			c.Base = "HEAD"
-			cov, problem := testrun.UnitsMap(runner.Maps(runner.Kept, git.Adapter{}, golang.Go{}, c), root, nil)
+			cov, problem := testrun.UnitsMap(runwire.Maps(runwire.Kept, git.Adapter{}, golang.Go{}, c), root, nil)
 			if problem != "" {
 				t.Fatal(problem)
 			}
@@ -50,7 +51,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			for f, s := range files {
 				hashes[f] = covermap.FileHash([]byte(s))
 			}
-			if err := runner.Kept.SaveHead(root, covermap.Taken{
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: hashes, Environment: runner.MapEnvironment(golang.Go{}, c, root)},
 				Map:  cov,
 			}); err != nil {
@@ -58,7 +59,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "check_test.go"), tt.after)
 
-			got := refactor.ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1))
+			got := refactor.ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1))
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.go:") {
 				t.Errorf("got %+v, want test-weakened naming calc.go", got)

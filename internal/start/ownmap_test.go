@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -40,7 +40,7 @@ func TestBeforeSavesTheMapOfItsOwnRun(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, started, problem := Before(runner.Kept, repo, scripted{script: "echo ran calc.toy 2; echo pass test_add"}, c, root)
+	_, started, problem := Before(runwire.Kept, repo, scripted{script: "echo ran calc.toy 2; echo pass test_add"}, c, root)
 
 	k := keptOf(root)
 	if !started || problem != "" || !k.mapped || !maps.Equal(k.cov.Tree.Files, calc(add).hashes()) || !maps.Equal(k.units(), map[lang.UnitID]bool{{".", "test_add"}: true}) {
@@ -67,13 +67,13 @@ func TestBeforeSavesNothingOfATreeThatChanged(t *testing.T) {
 			c.Read = tc.read
 			l := scripted{script: "echo changed > '" + filepath.Join(root, "calc_test.toy") + "'; " + run}
 
-			_, started, problem := Before(runner.Kept, repo, l, c, root)
+			_, started, problem := Before(runwire.Kept, repo, l, c, root)
 
 			if after := keptOf(root); !started || problem != "" || !maps.Equal(after.record.Files, before.record.Files) || !maps.Equal(after.seen, before.seen) || !maps.Equal(after.units(), before.units()) {
 				t.Errorf("started %v, problem %q, kept %+v; want a start that leaves %+v", started, problem, after, before)
 			}
 			c.Read = nil
-			if _, again, _ := Before(runner.Kept, repo, scripted{script: run}, c, root); !again {
+			if _, again, _ := Before(runwire.Kept, repo, scripted{script: run}, c, root); !again {
 				t.Error("no start of the next check, want one")
 			}
 		})

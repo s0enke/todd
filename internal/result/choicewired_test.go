@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // oursCanned is toyCanned with the toolchain of the maps the tests build.
@@ -25,15 +26,15 @@ type check func(lang.Language, runner.Config, string, map[string]string) (judge.
 // onGreen, onRed and before are the checks of a production edit on a green
 // tree and on a red one, and the run for the state before an edit.
 func onGreen(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-	return AfterGreen(runner.Kept, git.Adapter{}, l, c, root, files)
+	return AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
 }
 
 func onRed(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-	return State(runner.Kept, git.Adapter{}, l, c, root, files, true)
+	return State(runwire.Kept, git.Adapter{}, l, c, root, files, true)
 }
 
 func before(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-	return State(runner.Kept, git.Adapter{}, l, c, root, files, false)
+	return State(runwire.Kept, git.Adapter{}, l, c, root, files, false)
 }
 
 // A production edit's coverage run asks for the units the choice names, on
@@ -58,10 +59,10 @@ func TestProductionEditRunsTheChoice(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
-			if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 5}.in(t, root)); err != nil {
+			if err := runwire.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 5}.in(t, root)); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 5, failed: c.failed}.in(t, root)); err != nil {
+			if err := runwire.Kept.SaveProven(root, built{name: "a", calc: toySwap, toolchain: "ours", ran: 5, failed: c.failed}.in(t, root)); err != nil {
 				t.Fatal(err)
 			}
 			conf := config()

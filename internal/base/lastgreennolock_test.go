@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -29,11 +30,11 @@ func (keptNoLock) Save(string, covermap.Taken) error { return errors.New("no loc
 func TestLastGreenMappedWithoutTheLockIsTheMapOfItsRun(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 
-	if problem := LastGreenMapped(keptNoLock{runner.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
+	if problem := LastGreenMapped(keptNoLock{runwire.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, ok := runner.Kept.LastGreen(root)
+	m, ok := runwire.Kept.LastGreen(root)
 	if !ok || len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_add" || m.Tree.Files["calc.toy"] == "" {
 		t.Errorf("the map of the last green %+v (%v), want test_add's of the tree with calc.toy", m, ok)
 	}

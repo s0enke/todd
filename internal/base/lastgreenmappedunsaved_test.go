@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A map of the last green that cannot be saved is a problem of the run: a
@@ -13,7 +14,7 @@ import (
 func TestLastGreenMappedSaysTheMapIsNotSaved(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 
-	if problem := LastGreenMapped(keptFull{runner.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
+	if problem := LastGreenMapped(keptFull{runwire.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); !strings.Contains(problem, "could not save the last green's map") {
 		t.Errorf("problem %q, want one that says the map is not saved", problem)
 	}
 }

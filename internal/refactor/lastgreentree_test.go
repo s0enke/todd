@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A removal's missed mutant is confirmed in the last green's own copy
@@ -44,7 +44,7 @@ func TestOfWithRemovalLastGreensTree(t *testing.T) {
 			if err := base.Save(root, record); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept.SaveHead(root, covermap.Taken{
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: record.Files},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
@@ -54,7 +54,7 @@ func TestOfWithRemovalLastGreensTree(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, nil)
+			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, nil)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

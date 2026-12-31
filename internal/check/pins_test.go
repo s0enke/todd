@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // Result prints a green project's result as JSON on stdout (#654): the
@@ -73,7 +74,7 @@ func TestTestEditAddingATest(t *testing.T) {
 			// saved first (#259), which the prefix would fail as well.
 			fixture.WriteFile(t, filepath.Join(root, "other_test.toy"), "")
 
-			got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", old+sub)
+			got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", old+sub)
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %+v, want %s %s", got, c.verdict, c.cause)

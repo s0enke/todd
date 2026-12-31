@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test deleted since the last green loses nothing if a test that is left
@@ -39,7 +39,7 @@ func TestChangedTestsSinceAllowsADeletedTestWhoseCheckAnotherHas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: record.Files, Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_ops", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}, {File: "calc.toy", From: 5, To: 5}}},
@@ -52,7 +52,7 @@ func TestChangedTestsSinceAllowsADeletedTestWhoseCheckAnotherHas(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {

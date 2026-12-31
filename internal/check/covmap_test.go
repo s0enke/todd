@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -28,18 +29,18 @@ func TestHeadMapIsOfTheCleanTree(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	l, c := toy.Toy{}, runner.LoadConfig()
-	if _, problem := testrun.UnitsMap(runner.Broker.For(git.Adapter{}, l, c), root, nil); problem != "" {
+	if _, problem := testrun.UnitsMap(runwire.Broker.For(git.Adapter{}, l, c), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	if _, problem := testrun.UnitsMap(runner.Broker.For(git.Adapter{}, l, c), root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
-		t.Fatal(problem)
-	}
-
-	if _, problem := result.BeforeOf(runner.Kept, git.Adapter{}, l, c, root, nil); problem != "" {
+	if _, problem := testrun.UnitsMap(runwire.Broker.For(git.Adapter{}, l, c), root, map[string]string{"calc.toy": calc("$2 * $1")}); problem != "" {
 		t.Fatal(problem)
 	}
 
-	head, ok := runner.Kept.Head(root)
+	if _, problem := result.BeforeOf(runwire.Kept, git.Adapter{}, l, c, root, nil); problem != "" {
+		t.Fatal(problem)
+	}
+
+	head, ok := runwire.Kept.Head(root)
 	sum := sha256.Sum256([]byte(calc("$1 * $2")))
 	if !ok || head.Tree.Files["calc.toy"] != hex.EncodeToString(sum[:]) {
 		t.Errorf("map of HEAD has calc.toy %q (found %v), want the clean tree's", head.Tree.Files["calc.toy"], ok)
@@ -58,12 +59,12 @@ func TestTestEditOnCleanTreeSavesHeadMap(t *testing.T) {
 	})
 	mulTest := ". ./calc.toy\ntest_mul() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"
 
-	v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
+	v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "mul_test.toy", mulTest)
 
 	if v.Verdict != "allow" {
 		t.Fatalf("test edit: %+v", v)
 	}
-	if _, ok := runner.Kept.Head(root); !ok {
+	if _, ok := runwire.Kept.Head(root); !ok {
 		t.Error("no map of HEAD after a test edit on a clean tree")
 	}
 }
@@ -84,7 +85,7 @@ func TestCheckpointBuildsHeadMap(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	v := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Verdict != "allow" {
 		t.Fatalf("checkpoint: %+v", v)
@@ -108,9 +109,9 @@ func TestCheckpointHeadMapHasIgnoredFiles(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Base = "HEAD"
 
-	headMap(runner.Kept, git.Adapter{}, toy.Toy{}, c, root)
+	headMap(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root)
 
-	if head, ok := runner.Kept.Head(root); !ok || head.Tree.Files[".env"] == "" {
+	if head, ok := runwire.Kept.Head(root); !ok || head.Tree.Files[".env"] == "" {
 		t.Errorf("map of HEAD (found %v) has files %v, want .env among them", ok, head.Tree.Files)
 	}
 }
@@ -123,13 +124,13 @@ func TestCheckpointKeepsHeadMap(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
-	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Files: map[string]string{"kept": "x"}}}); err != nil {
 		t.Fatal(err)
 	}
 
-	headMap(runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root)
+	headMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root)
 
-	if head, _ := runner.Kept.Head(root); head.Tree.Files["kept"] != "x" {
+	if head, _ := runwire.Kept.Head(root); head.Tree.Files["kept"] != "x" {
 		t.Errorf("map of HEAD has files %v, want the one saved before", head.Tree.Files)
 	}
 }
@@ -145,7 +146,7 @@ func TestCheckpointWithoutTempDir(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone"))
 
-	v := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	v := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if v.Cause != "todd-error" {
 		t.Errorf("got %+v, want todd-error", v)

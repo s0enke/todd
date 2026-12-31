@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A removal's allowed green end moves the last green to the tree as it is
@@ -31,17 +32,17 @@ func TestRemovalEndMovesTheLastGreen(t *testing.T) {
 	}
 	c := runner.WithProject(git.Adapter{}, runner.LoadConfig(), root)
 	removed := "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\n"
-	if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
+	if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee.toy", removed); v.Verdict != "allow" || v.Cause != "removal" {
 		t.Fatalf("deletion: got %+v, want allow removal", v)
 	}
 	if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(removed), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	v := checkTest(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
+	v := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", ". ./fee.toy\ntest_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n")
 
 	r, _ := base.Load(root)
-	m, _ := base.Map(runner.Kept, toy.Toy{}, c, root)
+	m, _ := base.Map(runwire.Kept, toy.Toy{}, c, root)
 	sum := sha256.Sum256([]byte(removed))
 	h := hex.EncodeToString(sum[:])
 	if v.Verdict != "allow" || r.Files["fee.toy"] != h || m.Tree.Files["fee.toy"] != h {

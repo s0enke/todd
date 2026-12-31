@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A unit outside the dirty run joins pass one at a removal's end only if
@@ -46,7 +46,7 @@ func TestOfWithRemovalLeavesOutFailingUnits(t *testing.T) {
 			if err := base.Save(root, record); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept.SaveHead(root, covermap.Taken{
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: record.Files},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_bad", Failed: tc.failed, Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
@@ -56,7 +56,7 @@ func TestOfWithRemovalLeavesOutFailingUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
+			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s: only the deleted test_sub detected add's mutant", got, tc.cause)

@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // sinceStrengthened is sinceTests with a check added to test_sub.
@@ -23,7 +23,7 @@ const sinceStrengthened = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\
 func behindRoot(t *testing.T) string {
 	t.Helper()
 	root := sinceRoot(t)
-	m, _ := runner.Kept.Head(root)
+	m, _ := runwire.Kept.Head(root)
 	source := []byte(strings.Replace(sinceTests, "sub 3 2", "sub 2 1", 1))
 	older, err := toy.Toy{}.Tests(source)
 	if err != nil {
@@ -31,7 +31,7 @@ func behindRoot(t *testing.T) string {
 	}
 	m.Tree.Files["calc_test.toy"] = covermap.FileHash(source)
 	m.Tree.Tests["calc_test.toy"] = covermap.TestFile{Tests: older}
-	if err := runner.Kept.SaveHead(root, m); err != nil {
+	if err := runwire.Kept.SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -44,12 +44,12 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	m, _ := runner.Kept.LastGreen(root)
+	m, _ := runwire.Kept.LastGreen(root)
 	if want, _ := (toy.Toy{}).Tests([]byte(sinceTests)); !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("last green's map holds %v, want the record's %v", m.Tree.Tests["calc_test.toy"].Tests, want)
 	}
@@ -61,12 +61,12 @@ func TestChangedTestsSinceMapsNothingWithAMapInStep(t *testing.T) {
 	root := sinceRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
 	}
-	if m, ok := runner.Kept.LastGreen(root); ok {
+	if m, ok := runwire.Kept.LastGreen(root); ok {
 		t.Errorf("last green's map written: %+v, want none", m)
 	}
 }
@@ -84,7 +84,7 @@ func TestChangedTestsSinceDeniesAMapRunsProblem(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, unmappable{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, unmappable{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") {
 		t.Errorf("got %+v, want todd-error naming the coverage map run", got)

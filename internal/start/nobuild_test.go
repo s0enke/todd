@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -102,7 +103,7 @@ func TestBeforeOfChangesInARow(t *testing.T) {
 			for i, s := range tc.steps {
 				fixture.WriteFiles(t, root, s.disk)
 
-				got, started, problem := Before(runner.Kept, repo, l, c, root)
+				got, started, problem := Before(runwire.Kept, repo, l, c, root)
 
 				if !started || problem != "" || !reflect.DeepEqual(got, s.want) {
 					t.Errorf("step %d: got %+v, started %v, problem %q; want a start: %+v", i, got, started, problem, s.want)
@@ -114,7 +115,7 @@ func TestBeforeOfChangesInARow(t *testing.T) {
 				if k.mapped != built || built && !maps.Equal(k.cov.Tree.Files, s.disk.hashes()) {
 					t.Errorf("step %d: map %+v (%v), want one of the disk: %v", i, k.cov, k.mapped, built)
 				}
-				if _, again, problem := Before(runner.Kept, repo, l, c, root); again || problem != "" {
+				if _, again, problem := Before(runwire.Kept, repo, l, c, root); again || problem != "" {
 					t.Errorf("step %d: started again %v, problem %q; want no second start", i, again, problem)
 				}
 				if want = append(want, s.asked); !reflect.DeepEqual(asked, want) {
@@ -159,13 +160,13 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				c.ExecPrefix = "sh " + prefix
 				root, repo := vcstest.Committed(t, with(add, unused))
 				l := building{asked: new([]string)}
-				Before(runner.Kept, repo, l, c, root)
+				Before(runwire.Kept, repo, l, c, root)
 				before, lines := keptOf(root), startLines(t, c)
-				older, _ := runner.Kept.Latest(root)
+				older, _ := runwire.Kept.Latest(root)
 				fixture.WriteFile(t, filepath.Join(root, "more.toy"), broken)
 				stop(t, &c, prefix)
 
-				got, started, problem := Before(runner.Kept, repo, l, c, root)
+				got, started, problem := Before(runwire.Kept, repo, l, c, root)
 
 				if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 					t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
@@ -180,7 +181,7 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				if after := keptOf(root); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(startLines(t, c), lines) {
 					t.Errorf("kept %+v, lines %v; want all as before: %+v, %v", after, startLines(t, c), before, lines)
 				}
-				if newest, _ := runner.Kept.Latest(root); !reflect.DeepEqual(newest, older) {
+				if newest, _ := runwire.Kept.Latest(root); !reflect.DeepEqual(newest, older) {
 					t.Errorf("newest kept map %+v, want it as before: %+v", newest, older)
 				}
 			})
@@ -193,12 +194,12 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 func TestBeforeOnToyOfAFileThatDoesNotParse(t *testing.T) {
 	c := ownCache(t)
 	root, repo := vcstest.Committed(t, with(add, unused))
-	if got, started, problem := Before(runner.Kept, repo, toy.Toy{}, c, root); !started || problem != "" || got.Result != lang.Green {
+	if got, started, problem := Before(runwire.Kept, repo, toy.Toy{}, c, root); !started || problem != "" || got.Result != lang.Green {
 		t.Fatalf("got %+v, started %v, problem %q; want a start, green", got, started, problem)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "more.toy"), doesNotParse)
 
-	got, started, problem := Before(runner.Kept, repo, toy.Toy{}, c, root)
+	got, started, problem := Before(runwire.Kept, repo, toy.Toy{}, c, root)
 
 	if !started || problem != "" || got.Result != lang.Amber || got.Cause != "compile-error" {
 		t.Errorf("got %+v, started %v, problem %q; want a start, amber compile-error", got, started, problem)

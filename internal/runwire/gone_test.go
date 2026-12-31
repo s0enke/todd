@@ -67,7 +67,7 @@ func TestCoverageMapForgetsGoneTest(t *testing.T) {
 
 			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc(tc.add), "calc_test.toy": tests("test_add")})
 
-			saved, _ := runner.Kept.Latest(root)
+			saved, _ := Kept.Latest(root)
 			for _, got := range []lang.CoverageMap{m, saved.Map} {
 				if problem != "" || len(got.Units) != 1 || got.Units[0].Test != "test_add" || !slices.Equal(asked, tc.asked) {
 					t.Errorf("map %v, problem %q, asked %v; want test_add alone, asked %v", got.Units, problem, asked, tc.asked)

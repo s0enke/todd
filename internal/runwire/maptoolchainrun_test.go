@@ -34,9 +34,9 @@ func TestCoverageRunToolchain(t *testing.T) {
 			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
-			saved, _ := runner.Kept.Latest(root)
+			saved, _ := Kept.Latest(root)
 			saved.Tree.Environment = tc.saved
-			if err := runner.Kept.Save(root, saved); err != nil {
+			if err := Kept.Save(root, saved); err != nil {
 				t.Fatal(err)
 			}
 

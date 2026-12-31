@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A production file an earlier cycle changed, as the last green has it,
@@ -32,7 +33,7 @@ func TestOfTestOnlySinceTheRecord(t *testing.T) {
 	cfg.TestTimeout = 10 * time.Second
 	cfg.Base = "HEAD"
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, cfg, root, "calc_test.toy", toyTests+"test_more() {\n\t:\n}\n", judge.State{Result: lang.Green}, nil)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, cfg, root, "calc_test.toy", toyTests+"test_more() {\n\t:\n}\n", judge.State{Result: lang.Green}, nil)
 
 	if ran := runs(t, k.log); got.Verdict != "allow" || got.Cause != "refactor" || !slices.Equal(ran, []string{"named+test_add+test_sub"}) {
 		t.Errorf("got %s %q (%s), runs %v; want allow refactor, runs [named+test_add+test_sub]", got.Verdict, got.Cause, got.Reason, ran)

@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -30,7 +31,7 @@ func TestPassOneMappedByPassingNoneRunsNone(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 
-	left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool {
+	left, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool {
 		return true
 	})
 

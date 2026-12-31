@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test edit that changes a helper a test of another file uses breaks
@@ -25,7 +26,7 @@ func TestTestEditBreaksAHelpersCaller(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"helpers_test.toy": helpers, "other_test.toy": other})
 
-			v := checkTest(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "helpers_test.toy", tc.edit)
+			v := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "helpers_test.toy", tc.edit)
 
 			named := tc.cause != "breaks-passing-test" || strings.Contains(v.Reason, "test_four")
 			if v.Cause != tc.cause || !named {

@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A retry that breaks a test the proven map carries as passed is red (Q140):
@@ -35,7 +35,7 @@ func TestRetryBreaksATestTheProvenMapCarries(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": test})
 			l := toy.Toy{}
 			base.Of(git.Adapter{}, l, root) // T0 (#560)
-			if m, timedOut := HeadMap(runner.Kept, git.Adapter{}, l, config(), root); timedOut || len(m.Units) != 3 {
+			if m, timedOut := HeadMap(runwire.Kept, git.Adapter{}, l, config(), root); timedOut || len(m.Units) != 3 {
 				t.Fatalf("the map of HEAD has %v, timed out %v; want 3 units", m.Units, timedOut)
 			}
 			conf := config()

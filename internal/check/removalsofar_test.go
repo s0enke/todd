@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A removal goes on over several edits (#1003): on a tree that isn't
@@ -34,7 +35,7 @@ func TestRemovalSoFar(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"a.toy": hash(a), "b.toy": hash(b)}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: []lang.Block{{File: "a.toy", From: 3, To: 3}}},
@@ -58,7 +59,7 @@ func TestRemovalSoFar(t *testing.T) {
 		"a changed token":   {"b() {\n\techo 5\n\techo 4\n}\n", false, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := removalSoFar(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "b.toy", tc.content, judge.State{Result: lang.Red})
+			got := removalSoFar(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "b.toy", tc.content, judge.State{Result: lang.Red})
 
 			if got.Result != lang.Red || got.Deletion != tc.deletion || !maps.Equal(got.RanDeleted, tc.ran) {
 				t.Errorf("got %+v, want deletion %v, ran %v", got, tc.deletion, tc.ran)

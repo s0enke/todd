@@ -19,13 +19,13 @@ func TestInitOrderOfABuildThatGivesNone(t *testing.T) {
 	l := ordering{script: "echo dep; sleep 60"}
 	l.log = filepath.Join(t.TempDir(), "log")
 
-	order, done := runner.InitOrders(git.Adapter{}, l, l, killed, testrun.MapQ{Root: t.TempDir()})
+	order, done := InitOrders(git.Adapter{}, l, l, killed, testrun.MapQ{Root: t.TempDir()})
 	defer done()
 	if got := order("."); got != nil {
 		t.Errorf("got %v of a killed build, want none", got)
 	}
 	l.script = "echo dep"
-	order, gone := runner.InitOrders(git.Adapter{}, l, l, runner.ConfigFrom(nil), testrun.MapQ{Root: filepath.Join(t.TempDir(), "gone")})
+	order, gone := InitOrders(git.Adapter{}, l, l, runner.ConfigFrom(nil), testrun.MapQ{Root: filepath.Join(t.TempDir(), "gone")})
 	defer gone()
 	if got := order("."); got != nil {
 		t.Errorf("got %v of a tree that is not there, want none", got)
@@ -39,7 +39,7 @@ func TestImportEdgesOfAListThatExitsOne(t *testing.T) {
 	for _, script := range []string{"echo x; exit 1", "exit 1"} {
 		l := hashing{linking: linking{list: []string{"sh", "-c", script}}, hash: "1"}
 
-		if edges, ok := runner.ImportEdges(l, l, runner.ConfigFrom(nil), t.TempDir()); edges != nil || ok {
+		if edges, ok := ImportEdges(l, l, runner.ConfigFrom(nil), t.TempDir()); edges != nil || ok {
 			t.Errorf("%s: got %v, %v; want no hash of a list that failed", script, edges, ok)
 		}
 	}
@@ -52,7 +52,7 @@ func TestImportEdgesOfAListKilledAtTheTimeout(t *testing.T) {
 	c.After = toytest.FireNow
 	l := hashing{linking: linking{list: []string{"sleep", "60"}}, hash: "1"}
 
-	if edges, ok := runner.ImportEdges(l, l, c, t.TempDir()); edges != nil || ok {
+	if edges, ok := ImportEdges(l, l, c, t.TempDir()); edges != nil || ok {
 		t.Errorf("got %v, %v; want no hash of a list that failed", edges, ok)
 	}
 }

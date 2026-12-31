@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The judging of the tests changed since the last green keys the answers
@@ -83,7 +84,7 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 
 			for _, e := range tc.edits {
 				c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
-				if v := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, readsKnown{}, c, root, e.file, e.content); v.Verdict != "allow" {
+				if v := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, readsKnown{}, c, root, e.file, e.content); v.Verdict != "allow" {
 					t.Fatalf("got %s %q (%s), want allow", v.Verdict, v.Cause, v.Reason)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)

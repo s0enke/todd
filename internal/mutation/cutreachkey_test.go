@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -68,7 +69,7 @@ func cutRunsAround(t *testing.T, change string) [][]string {
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{"calc": {Funcs: []string{"add", "mul", "sub"}}}
-		_, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, facts), c, root, map[string]string{}, func(lang.Mutant) bool {
+		_, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, facts), c, root, map[string]string{}, func(lang.Mutant) bool {
 			return true
 		})
 		if !strings.Contains(problem, "cut") {

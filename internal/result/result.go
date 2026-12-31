@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/testrun"
@@ -47,7 +48,7 @@ func BeforeOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Conf
 // HeadMap builds the coverage map of root's tree and saves it as the map of
 // HEAD, the tree root holds. A problem comes with an empty map, none saved.
 func HeadMap(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string) (m lang.CoverageMap, timedOut bool) {
-	a, now := runner.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root}) // now: HEAD's tree
+	a, now := runwire.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root}) // now: HEAD's tree
 	m = a.Map
 	if a.TimedOut {
 		return m, true

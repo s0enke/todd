@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A real Go table that hides a row and then shows it broken is red (#2060,
@@ -43,17 +44,17 @@ func TestAHiddenRowThatComesBackBrokenIsRed(t *testing.T) {
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_METRICS=" + metrics, "GOFLAGS="})
 	show("a b")
-	if _, problem := result.BeforeOf(runner.Kept, git.Adapter{}, golang.Go{}, c, root, nil); problem != "" { // HEAD's map
+	if _, problem := result.BeforeOf(runwire.Kept, git.Adapter{}, golang.Go{}, c, root, nil); problem != "" { // HEAD's map
 		t.Fatal(problem)
 	}
 
 	show("a")
-	hidden, problem := result.AfterGreen(runner.Kept, git.Adapter{}, golang.Go{}, c, root, map[string]string{"calc.go": calc("0 + 1", "0 + 2", "0 + 3")})
+	hidden, problem := result.AfterGreen(runwire.Kept, git.Adapter{}, golang.Go{}, c, root, map[string]string{"calc.go": calc("0 + 1", "0 + 2", "0 + 3")})
 	if problem != "" || hidden.Result != lang.Green {
 		t.Fatalf("the row hidden: %v %q, want green", hidden.Result, problem)
 	}
 	show("a b")
-	back, problem := result.AfterGreen(runner.Kept, git.Adapter{}, golang.Go{}, c, root, map[string]string{"calc.go": calc("0 + 1", "7", "0 + 3")})
+	back, problem := result.AfterGreen(runwire.Kept, git.Adapter{}, golang.Go{}, c, root, map[string]string{"calc.go": calc("0 + 1", "7", "0 + 3")})
 
 	passed, ran := back.Units[lang.UnitID{"example.com/calc", "TestTab/b"}]
 	if problem != "" || back.Result != lang.Red || !ran || passed {

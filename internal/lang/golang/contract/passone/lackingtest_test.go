@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
@@ -29,20 +30,20 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 	l := golang.Go{}
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
-	a := runner.Maps(runner.Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: root})
+	a := runwire.Maps(runwire.Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: root})
 	if a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
-	kept, ok := runner.Kept.Latest(root)
+	kept, ok := runwire.Kept.Latest(root)
 	if !ok {
 		t.Fatal("the port kept no map")
 	}
 	kept.Map.Units = slices.DeleteFunc(kept.Map.Units, func(u lang.Unit) bool { return u.Test == "TestNew" })
-	if err := runner.Kept.Save(root, kept); err != nil {
+	if err := runwire.Kept.Save(root, kept); err != nil {
 		t.Fatal(err)
 	}
 
-	survived, problem := mutation.SetBy(runner.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
+	survived, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(a.Map), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseSurvivors, root, "calc", nil, []string{"Add"})
 
 	if problem != "" || len(survived) != 0 {
 		t.Errorf("survived %v, problem %q; want none", survived, problem)

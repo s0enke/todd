@@ -20,7 +20,7 @@ func TestWiredBrokerGivesTheRealChainOverItsStore(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo 1\n}\n"})
 	kept := &testruntest.KeptMaps{}
-	var broker runner.MapsBroker = runner.WiredBroker{Kept: kept}
+	var broker runner.MapsBroker = WiredBroker{Kept: kept}
 
 	a := broker.For(git.Adapter{}, toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, runner.LoadConfig()).Map(testrun.MapQ{Root: root})
 

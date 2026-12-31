@@ -137,12 +137,12 @@ func TestRefreshBase(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 			root := fixture.Committed(t, map[string]string{"calc.toy": was, "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t:\n}\n"})
 			if c.kept != nil {
-				if err := runner.Kept.Save(root, c.kept.in(t, root)); err != nil {
+				if err := Kept.Save(root, c.kept.in(t, root)); err != nil {
 					t.Fatal(err)
 				}
 			}
 			for _, p := range c.proven {
-				if err := runner.Kept.SaveProven(root, p.in(t, root)); err != nil {
+				if err := Kept.SaveProven(root, p.in(t, root)); err != nil {
 					t.Fatal(err)
 				}
 			}

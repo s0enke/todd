@@ -16,7 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // funcsMutated is toy, noting the functions each mutation run mutates.
@@ -62,7 +62,7 @@ func TestOfGatedMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(b)},
 			Tests: map[string]covermap.TestFile{"b_test.toy": {Tests: tests}},
@@ -82,7 +82,7 @@ func TestOfGatedMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T) {
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 	var funcs []string
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "refactor" || !slices.Contains(funcs, "keep") || slices.Contains(funcs, "round") || slices.Contains(funcs, "half") {
 		t.Errorf("got %+v, mutated %v; want the gate's allow, keep mutated and no function of round.toy", got, funcs)

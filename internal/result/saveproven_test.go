@@ -7,7 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // saveProven takes no result of the chosen map for a unit the run was asked
@@ -23,9 +23,9 @@ func TestSaveProvenCarriesNoUnitTheRunWasAskedFor(t *testing.T) {
 	ch := choice{units: []lang.Unit{{Package: ".", Test: "test_tab"}, {Package: "other"}}, from: from}
 	list := func() ([]byte, int, bool, error) { return nil, 0, false, nil }
 
-	why := saveProven(runner.Kept, toy.Toy{}, list, root, covermap.Tree{}, ch, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
+	why := saveProven(runwire.Kept, toy.Toy{}, list, root, covermap.Tree{}, ch, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
 
-	proven := runner.Kept.Proven(root)
+	proven := runwire.Kept.Proven(root)
 	if why != "" || len(proven) != 1 {
 		t.Fatalf("%d proven maps (%q), want 1", len(proven), why)
 	}

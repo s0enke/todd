@@ -37,9 +37,9 @@ func TestCoverageRunEnvironment(t *testing.T) {
 				t.Fatal(problem)
 			}
 			if tc.before {
-				saved, _ := runner.Kept.Latest(root)
+				saved, _ := Kept.Latest(root)
 				saved.Tree.Environment = ""
-				if err := runner.Kept.Save(root, saved); err != nil {
+				if err := Kept.Save(root, saved); err != nil {
 					t.Fatal(err)
 				}
 			}

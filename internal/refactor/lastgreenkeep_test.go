@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // At the last green only the units keep keeps run a mutant (Q125, #1267):
@@ -32,7 +32,7 @@ func TestAtLastGreenOfKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := []lang.Block{{File: "keep.toy", From: 2, To: 2}}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: ran},
@@ -53,7 +53,7 @@ func TestAtLastGreenOfKeeps(t *testing.T) {
 		{"test_b", func(u lang.Unit) bool { return u.Test == "test_b" }, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			was, problem := atLastGreenOf(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, c.keep)
+			was, problem := atLastGreenOf(runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, c.keep)
 			if problem != "" || was[m] != c.want {
 				t.Errorf("was %v, problem %q; want detected %v", was, problem, c.want)
 			}

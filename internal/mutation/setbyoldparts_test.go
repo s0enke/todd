@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // TestOldPartsMissByKey through SetBy (#1362): a part stored under #982's
@@ -33,7 +34,7 @@ func TestSetByOldPartsMissByKey(t *testing.T) {
 		}, nil) // an old part that ran none
 	}
 
-	survived, problem := SetBy(runner.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
+	survived, problem := SetBy(runwire.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
 
 	if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "V"}) {
 		t.Errorf("survived %q, problem %q; want A, B, C, V, the old parts not reused", got, problem)

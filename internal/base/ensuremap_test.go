@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -44,15 +45,15 @@ func TestEnsureMapMapsTheBasesTree(t *testing.T) {
 				}
 			}
 			if tc.head {
-				if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
+				if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($1 + $2))\n}\n") // a removal goes on
 
-			EnsureMap(runner.Kept, repo, l, c, root)
+			EnsureMap(runwire.Kept, repo, l, c, root)
 
-			m, ok := Map(runner.Kept, l, c, root)
+			m, ok := Map(runwire.Kept, l, c, root)
 			ran := map[string]bool{}
 			for _, u := range m.Map.Units {
 				ran[u.Test] = len(u.Ran) > 0
@@ -71,13 +72,13 @@ func TestEnsureMapKeepsTheBasesMap(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	l, c := toy.Toy{}, runner.ForEdit(repo, runner.LoadConfig(), toy.Toy{}, root)
-	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_own"}}}}); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_own"}}}}); err != nil {
 		t.Fatal(err)
 	}
 
-	EnsureMap(runner.Kept, repo, l, c, root)
+	EnsureMap(runwire.Kept, repo, l, c, root)
 
-	if m, _ := Map(runner.Kept, l, c, root); len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_own" {
+	if m, _ := Map(runwire.Kept, l, c, root); len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_own" {
 		t.Errorf("got the units %v, want the map's own test_own", m.Map.Units)
 	}
 }
@@ -92,9 +93,9 @@ func TestEnsureMapWritesNoneForACommit(t *testing.T) {
 	c := runner.ForEdit(repo, runner.LoadConfig(), toy.Toy{}, root)
 	c.T0 = false
 
-	EnsureMap(runner.Kept, repo, toy.Toy{}, c, root)
+	EnsureMap(runwire.Kept, repo, toy.Toy{}, c, root)
 
-	if m, ok := runner.Kept.LastGreen(root); ok {
+	if m, ok := runwire.Kept.LastGreen(root); ok {
 		t.Errorf("got the map %+v, want none", m)
 	}
 }

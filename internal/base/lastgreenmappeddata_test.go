@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -38,9 +39,9 @@ func TestLastGreenMappedKeepsAChangedFileThatIsNoCode(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	problem := LastGreenMapped(runner.Kept, repo, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runwire.Kept, repo, dataDeps{}, runner.LoadConfig(), root)
 
-	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runwire.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	want, _ := toy.Toy{}.Tests([]byte(tests))
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"2\n"}}) || !reflect.DeepEqual(m.Tree.Tests["calc_test.toy"].Tests, want) {
 		t.Errorf("problem %q, map's deps %v, tests %v; want none, a.txt as on disk, the last green's %v", problem, m.Deps, m.Tree.Tests["calc_test.toy"].Tests, want)
@@ -62,9 +63,9 @@ func TestLastGreenMappedSetsBackAChangedProductionFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a.txt"), "2\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "add() {\n\techo $(($2 + $1))\n}\n")
 
-	problem := LastGreenMapped(runner.Kept, repo, dataDeps{}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runwire.Kept, repo, dataDeps{}, runner.LoadConfig(), root)
 
-	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runwire.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || m.Tree.Files["calc.toy"] != r.Files["calc.toy"] {
 		t.Errorf("problem %q, map's calc.toy %s; want none, the last green's %s", problem, m.Tree.Files["calc.toy"], r.Files["calc.toy"])
 	}

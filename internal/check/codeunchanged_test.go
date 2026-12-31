@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A code-unchanged edit (Q85) is allowed at once: only formatting or
@@ -28,7 +29,7 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc.toy", strings.Replace(calc, "add() {", "# add adds.\nadd() {", 1))
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc.toy", strings.Replace(calc, "add() {", "# add adds.\nadd() {", 1))
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
@@ -51,7 +52,7 @@ func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", strings.Replace(test, "test_add() {", "# test_add adds two ints.\ntest_add() {", 1))
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", strings.Replace(test, "test_add() {", "# test_add adds two ints.\ntest_add() {", 1))
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
@@ -94,7 +95,7 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 			conf := runner.LoadConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, "HEAD")
+			got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "HEAD")
 
 			if unchanged := got.Verdict == "allow" && got.Cause == "code-unchanged"; unchanged != c.unchanged {
 				t.Errorf("got %s %q (reason %q), want code-unchanged: %v", got.Verdict, got.Cause, got.Reason, c.unchanged)
@@ -124,11 +125,11 @@ func TestCodeUnchangedNotForUnbuiltFiles(t *testing.T) {
 		"testdata/a.toy": "a() {\n\t:\n}\n",
 	})
 
-	if got := Check(runner.Broker, runner.Kept, git.Adapter{}, unbuiltToy{}, runner.LoadConfig(), root, "testdata/a.toy", "# want x\na() {\n\t:\n}\n"); got.Cause == "code-unchanged" {
+	if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, unbuiltToy{}, runner.LoadConfig(), root, "testdata/a.toy", "# want x\na() {\n\t:\n}\n"); got.Cause == "code-unchanged" {
 		t.Errorf("got %+v, want it judged", got)
 	}
 	// An adapter that cannot tell (no lang.Unbuilt) sees code like any other.
-	if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "testdata/a.toy", "# want x\na() {\n\t:\n}\n"); got.Cause != "code-unchanged" {
+	if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "testdata/a.toy", "# want x\na() {\n\t:\n}\n"); got.Cause != "code-unchanged" {
 		t.Errorf("an adapter without Unbuilt: got %+v, want code-unchanged", got)
 	}
 }
@@ -143,7 +144,7 @@ func TestCodeUnchangedNeedsParsingFiles(t *testing.T) {
 		"other.toy": "other() {\n\t:\n}\n",
 	})
 
-	if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 -\n"); got.Cause == "code-unchanged" {
+	if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 -\n"); got.Cause == "code-unchanged" {
 		t.Errorf("got %+v, want it judged", got)
 	}
 }

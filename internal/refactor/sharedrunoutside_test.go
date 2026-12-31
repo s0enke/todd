@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // sharedRunOutside is a lastGreenRun that misses mutant, one outside every
@@ -57,7 +58,7 @@ func TestSharedRunJudgesLinesOutsideFunctions(t *testing.T) {
 	c, edited := headConfig(), map[string]string{}
 
 	run := sharedRun(fake, toy.Toy{}, c, root, edited, cov, []editedTests{a, b})
-	got := lostSinceOf(runner.Broker, git.Adapter{}, toy.Toy{}, run, c, root, edited, a.pkg, a.tests, cov, was, confirm)
+	got := lostSinceOf(runwire.Broker, git.Adapter{}, toy.Toy{}, run, c, root, edited, a.pkg, a.tests, cov, was, confirm)
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %s %s: %s, want test-weakened", got.Verdict, got.Cause, got.Reason)

@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // storedDeclared is declared with a fingerprint, so the outcome store keeps
@@ -42,7 +43,7 @@ func TestDeclarationsMetricsLineStored(t *testing.T) {
 	l := storedDeclared{declared{answered: &answered, named: &named}}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		OfGated(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
+		OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
 	}
 	check()
 

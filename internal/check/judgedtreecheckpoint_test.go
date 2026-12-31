@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The checkpoint takes a testing helper's kind from the listings of the tree
@@ -34,14 +35,14 @@ func TestCheckpointTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 				"fixture/fixture.toy": seed,
 			})
 			if tc.marked != nil {
-				if err := runner.Kept.SaveHead(root, covermap.Taken{TestPackages: tc.marked}); err != nil {
+				if err := runwire.Kept.SaveHead(root, covermap.Taken{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			fixture.WriteFile(t, filepath.Join(root, "fixture/fixture.toy"), seed+"three() {\n\techo 3\n}\n")
 			l := treeListed{testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}}
 
-			got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", got)

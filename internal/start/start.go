@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/toddignore"
 	"github.com/s0enke/todd/internal/vcs"
@@ -64,7 +65,7 @@ func Before(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 		}
 		cause = "unseen tree"
 	}
-	a, tree := runner.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
+	a, tree := runwire.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
 	s, ran := stateOf(a), len(a.Ran)
 	if a.Problem != "" && a.Cause == "" {
 		if a.TimedOut || a.Unbound {

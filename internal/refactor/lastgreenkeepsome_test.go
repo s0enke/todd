@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // Beside a mutant no kept unit ran at the last green, one a kept unit ran
@@ -31,7 +31,7 @@ func TestAtLastGreenOfKeepsSome(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},
@@ -44,7 +44,7 @@ func TestAtLastGreenOfKeepsSome(t *testing.T) {
 	kept := lang.Mutant{File: "keep.toy", Line: 3, Mutator: "statement/remove", ID: "keep.toy:3", Diff: "@@ -3 +3 @@\n-\techo more\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
 
-	was, problem := atLastGreenOf(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{unkept, kept}, same, func(u lang.Unit) bool { return u.Test == "test_b" })
+	was, problem := atLastGreenOf(runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{unkept, kept}, same, func(u lang.Unit) bool { return u.Test == "test_b" })
 
 	if problem != "" || was[unkept] || !was[kept] {
 		t.Errorf("was %v, problem %q; want only line 3's mutant detected", was, problem)

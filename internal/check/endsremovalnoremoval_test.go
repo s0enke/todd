@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // importOnlyToy is toy whose test file edits drop nothing beside the tests,
@@ -51,7 +52,7 @@ func TestEndsRemovalNeedsARemoval(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept.SaveHead(root, covermap.Taken{
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: map[string]string{"fee.toy": hash(fee)}},
 				Map: lang.CoverageMap{Units: []lang.Unit{
 					{Package: ".", Test: "test_fee", Ran: []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 6, To: 6}}},
@@ -63,7 +64,7 @@ func TestEndsRemovalNeedsARemoval(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(root, "fee.toy"), []byte(tc.prod), 0o644); err != nil {
 				t.Fatal(err)
 			}
-			if got := endsRemoval(runner.Kept, git.Adapter{}, importOnlyToy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content); got != tc.want {
+			if got := endsRemoval(runwire.Kept, git.Adapter{}, importOnlyToy{}, runner.Config{Base: "HEAD"}, root, "fee_test.toy", content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

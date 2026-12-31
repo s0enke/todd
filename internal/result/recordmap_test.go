@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -22,20 +22,20 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 	t.Run("affected tests", func(t *testing.T) {
 		root, log := toyProject(t)
 		l := toyCanned{dirty: toyGreen, all: toyGreen, units: toyRed, cov: toyCovMap, log: log}
-		if s, problem := BeforeOf(runner.Kept, git.Adapter{}, l, config(), root, nil); problem != "" || s.Result != lang.Green {
+		if s, problem := BeforeOf(runwire.Kept, git.Adapter{}, l, config(), root, nil); problem != "" || s.Result != lang.Green {
 			t.Fatalf("before: %v %q", s.Result, problem)
 		}
 		if err := os.Remove(log); err != nil {
 			t.Fatal(err)
 		}
-		head, _ := runner.Kept.Head(root) // test_add ran calc.toy
+		head, _ := runwire.Kept.Head(root) // test_add ran calc.toy
 		record := head
 		record.Map.Units = []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}}}
-		if err := runner.Kept.SaveLastGreen(root, record); err != nil {
+		if err := runwire.Kept.SaveLastGreen(root, record); err != nil {
 			t.Fatal(err)
 		}
 
-		s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, false)
+		s, problem := State(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, false)
 
 		if got := runs(t, log); problem != "" || s.Result != lang.Green || !slices.Equal(got, []string{"dirty"}) {
 			t.Errorf("got %v %q, runs %v; want green, runs [dirty]: no test of the record's map ran calc.toy", s.Result, problem, got)
@@ -52,8 +52,8 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			name, helpers string
 			save          func(covermap.Taken) error
 		}{
-			{"HEAD's", helpersFile, func(c covermap.Taken) error { return runner.Kept.SaveHead(root, c) }},
-			{"the record's", helpersThree, func(c covermap.Taken) error { return runner.Kept.SaveLastGreen(root, c) }},
+			{"HEAD's", helpersFile, func(c covermap.Taken) error { return runwire.Kept.SaveHead(root, c) }},
+			{"the record's", helpersThree, func(c covermap.Taken) error { return runwire.Kept.SaveLastGreen(root, c) }},
 		} {
 			tree := t.TempDir() // as a shadow copy has it: no .git
 			fixture.WriteFile(t, filepath.Join(tree, "helpers_test.toy"), m.helpers)
@@ -67,7 +67,7 @@ func TestStateReadsTheRecordsMap(t *testing.T) {
 			}
 		}
 
-		s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
+		s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
 
 		want := map[lang.UnitID]bool{{".", "test_two"}: true}
 		if problem != "" || s.Result != lang.Green || !maps.Equal(s.Units, want) {

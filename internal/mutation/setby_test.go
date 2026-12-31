@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -39,7 +40,7 @@ func TestSetByRunsTheChoice(t *testing.T) {
 	l := setBySeen{tests: &tests, limit: &limit}
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 
-	SetBy(runner.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, l.ParseSurvivors, root, ".", nil, []string{"add"})
+	SetBy(runwire.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, l.ParseSurvivors, root, ".", nil, []string{"add"})
 
 	if !slices.Equal(tests, []string{"test_add"}) || limit != runner.Limit(time.Second) {
 		t.Errorf("run of %q under %s, want test_add under %s", tests, limit, runner.Limit(time.Second))

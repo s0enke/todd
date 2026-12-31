@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test edit's mutants run on the tree after it, so a test that the edit
@@ -27,7 +27,7 @@ func TestADeletedTestIsInNoMutationRun(t *testing.T) {
 		root := fixture.Committed(t, map[string]string{"calc.toy": sinceCalc, "calc_test.toy": sinceTests + again})
 		var runs [][]string
 
-		v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceTests, judge.State{Result: lang.Green}, nil)
+		v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceTests, judge.State{Result: lang.Green}, nil)
 
 		if v.Verdict != "allow" || v.Cause != "refactor" {
 			t.Errorf("got %+v, want allow refactor", v)
@@ -42,7 +42,7 @@ func TestADeletedTestIsInNoMutationRun(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened+again)
 		var runs [][]string
 
-		v := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceStrengthened)
+		v := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceStrengthened)
 
 		if v.Verdict != "allow" {
 			t.Errorf("got %+v, want allow", v)
@@ -72,7 +72,7 @@ func TestOfTestOnlyPackageChoosesByTheMapOfTheTreeAfterTheEdit(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, c, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
+	v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

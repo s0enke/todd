@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -23,11 +24,11 @@ func (keptEdges) Of(_ string, now covermap.Tree) (covermap.Taken, bool) {
 func TestLastGreenMappedHasTheEdgesOfItsRun(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 
-	if problem := LastGreenMapped(keptEdges{runner.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
+	if problem := LastGreenMapped(keptEdges{runwire.Kept}, repo, toy.Toy{}, runner.LoadConfig(), root); problem != "" {
 		t.Fatal(problem)
 	}
 
-	m, _ := runner.Kept.LastGreen(root)
+	m, _ := runwire.Kept.LastGreen(root)
 	if !maps.Equal(m.Edges, map[string]string{"p": "hash"}) || !slices.Equal(m.Orders["p"], []string{"a", "b"}) {
 		t.Errorf("edges %v and orders %v, want the kept ones", m.Edges, m.Orders)
 	}

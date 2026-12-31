@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -37,7 +38,7 @@ func TestSetByRunsAPlainLanguagesOwnRun(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute}
 	s := BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{Passing: []lang.UnitID{{".", "test_add"}}})
 
-	if _, problem := SetBy(runner.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, ".", nil, []string{"add"}); problem != "" {
+	if _, problem := SetBy(runwire.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, ".", nil, []string{"add"}); problem != "" {
 		t.Fatal(problem)
 	}
 

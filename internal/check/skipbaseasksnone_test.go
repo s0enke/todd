@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // With no failing unit the skip base's judgement needs no changed test's
@@ -27,7 +28,7 @@ func TestSkipBaseAsksForNoPackageWithNothingFailing(t *testing.T) {
 	files := map[string]string{"sub/sub_test.toy": "test_add() {\n\ttrue\n}\n"}
 	after := judge.State{Result: lang.Green, Units: map[lang.UnitID]bool{{"sub", "test_add"}: true}}
 
-	v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, l, runner.ForEdit(git.Adapter{}, skipBaseConfig(), l, root), root, files, after)
+	v, ok := brokenSinceSkipBase(runwire.Kept, git.Adapter{}, l, runner.ForEdit(git.Adapter{}, skipBaseConfig(), l, root), root, files, after)
 
 	if ok || len(asked) > 0 {
 		t.Errorf("got %+v, %v, asked for %q; want no verdict and no ask", v, ok, asked)

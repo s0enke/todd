@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // startProbe is toy that notes, each time the check asks it for a tool's
@@ -78,7 +79,7 @@ func TestCheckLogsStartBeforeAnyRun(t *testing.T) {
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var seen []bool
 
-	Check(runner.Broker, runner.Kept, git.Adapter{}, startProbe{metrics: conf.Metrics, seen: &seen}, conf, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	Check(runwire.Broker, runwire.Kept, git.Adapter{}, startProbe{metrics: conf.Metrics, seen: &seen}, conf, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if len(seen) == 0 || slices.Contains(seen, false) {
 		t.Errorf("asked for argv %d times, start logged before each: %v; want it before the first", len(seen), seen)

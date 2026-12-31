@@ -17,6 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // slowResultsToy is toy with a toolchain fingerprint, so the check has an
@@ -76,7 +77,7 @@ func TestBackstopRetryHitsTheStore(t *testing.T) {
 	}
 	ended := make(chan judge.Verdict, 1)
 	go func() {
-		ended <- Check(runner.Broker, runner.Kept, git.Adapter{}, l, first, root, "calc_test.toy", edit)
+		ended <- Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, first, root, "calc_test.toy", edit)
 	}()
 	select {
 	case v := <-ended:
@@ -88,7 +89,7 @@ func TestBackstopRetryHitsTheStore(t *testing.T) {
 	}
 
 	retry := filepath.Join(t.TempDir(), "retry")
-	Check(runner.Broker, runner.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_DEADLINE=1h", "TODD_METRICS=" + retry}), root, "calc_test.toy", edit) // l blocks only once
+	Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_DEADLINE=1h", "TODD_METRICS=" + retry}), root, "calc_test.toy", edit) // l blocks only once
 
 	b, _ := os.ReadFile(retry)
 	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {

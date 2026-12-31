@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/parsing"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/start"
 )
 
@@ -39,12 +40,12 @@ func TestStartOfAPulledFileThatDoesNotParse(t *testing.T) {
 	} {
 		fixture.WriteFile(t, filepath.Join(root, "src/Pulled.php"), step.pulled)
 
-		s, started, problem := start.Before(runner.Kept, git.Adapter{}, l, c, root)
+		s, started, problem := start.Before(runwire.Kept, git.Adapter{}, l, c, root)
 
 		if !started || problem != "" || s.Result != lang.Green {
 			t.Errorf("%s: got %v %q, started %v, problem %q; want a start, green", step.name, s.Result, s.Cause, started, problem)
 		}
-		if _, mapped := runner.Kept.LastGreen(root); mapped != step.mapped {
+		if _, mapped := runwire.Kept.LastGreen(root); mapped != step.mapped {
 			t.Errorf("%s: mapped %v, want %v", step.name, mapped, step.mapped)
 		}
 	}

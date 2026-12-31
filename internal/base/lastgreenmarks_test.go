@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -49,7 +50,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 	}{
 		{name: "the map's, no listing", repo: true, disk: helper, setup: func(t *testing.T, root string) {
 			recorded(map[string]string{"helper/h.toy": helper})(t, root)
-			if err := runner.Kept.SaveLastGreen(root, covermap.Taken{Deps: map[string][]string{".": {"."}}, TestPackages: []string{"helper"}}); err != nil { // a map whose listing ran
+			if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{Deps: map[string][]string{".": {"."}}, TestPackages: []string{"helper"}}); err != nil { // a map whose listing ran
 				t.Fatal(err)
 			}
 		}, l: unlisted{}, want: []string{"helper"}},
@@ -61,7 +62,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 		{name: "no record: T0 does not mark it", repo: true, disk: helper, l: toy.Toy{}},
 		{name: "only HEAD's map marks it", repo: true, disk: helper, setup: func(t *testing.T, root string) {
 			recorded(map[string]string{"helper/h.toy": helper})(t, root)
-			if err := runner.Kept.SaveHead(root, covermap.Taken{TestPackages: []string{"helper"}}); err != nil {
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{TestPackages: []string{"helper"}}); err != nil {
 				t.Fatal(err)
 			}
 		}, l: toy.Toy{}},
@@ -88,7 +89,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 				tc.setup(t, root)
 			}
 
-			got, problem := LastGreenTestPackages(runner.Kept, repo, tc.l, tc.l, runner.LoadConfig(), root)
+			got, problem := LastGreenTestPackages(runwire.Kept, repo, tc.l, tc.l, runner.LoadConfig(), root)
 
 			if !slices.Equal(got, tc.want) || (tc.problem == "") != (problem == "") || !strings.Contains(problem, tc.problem) {
 				t.Errorf("got %q, problem %q; want %q, a problem with %q", got, problem, tc.want, tc.problem)

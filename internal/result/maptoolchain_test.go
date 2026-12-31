@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -34,14 +35,14 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 		t.Fatal(err)
 	}
 	head.Environment = runner.MapEnvironment(l, config(), root)
-	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {
 		t.Fatal(err)
 	}
 
-	units, _ := unitsAffected(runner.Kept, git.Adapter{}, l, config(), root, shadow)
+	units, _ := unitsAffected(runwire.Kept, git.Adapter{}, l, config(), root, shadow)
 
 	if units == nil || len(units) != 0 {
 		t.Errorf("got %v (all: %v), want none", units, units == nil)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // logic-in-another-file in a directory that is not a git repository
@@ -31,7 +32,7 @@ func TestCorpusWithoutRepository(t *testing.T) {
 	for i, step := range sc.Steps {
 		ch := fx.Steps[i]
 		content := applyChange(t, dir, ch)
-		got := check.Check(runner.Broker, runner.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, content)
+		got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, content)
 		if got.Verdict != step.Expect || got.Cause != step.Cause {
 			t.Errorf("step %d (%s): got %s %q, want %s %q (reason %q)", i+1, step.Does, got.Verdict, got.Cause, step.Expect, step.Cause, got.Reason)
 		}

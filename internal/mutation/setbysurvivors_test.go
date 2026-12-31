@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // TestSurvivorsPass2RunsTheAdapterNotTheMutationWrapper through SurvivorsBy
@@ -23,7 +24,7 @@ func TestSurvivorsByPass2RunsTheAdapterNotTheMutationWrapper(t *testing.T) {
 	})
 	l, c := firstFailures{n: &atomic.Int32{}}, runner.LoadConfig()
 
-	_, problem := SurvivorsBy(runner.Broker, git.Adapter{}, l, plainSelection(hiding{l}, c, root), c, root, map[string]string{}, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool {
+	_, problem := SurvivorsBy(runwire.Broker, git.Adapter{}, l, plainSelection(hiding{l}, c, root), c, root, map[string]string{}, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool {
 		return true
 	})
 
@@ -53,7 +54,7 @@ func TestSurvivorsByPassFails(t *testing.T) {
 			})
 			c := runner.LoadConfig()
 
-			left, problem := SurvivorsBy(runner.Broker, git.Adapter{}, toy.Toy{}, plainSelection(tc.mutator, c, root), c, root, nil, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool {
+			left, problem := SurvivorsBy(runwire.Broker, git.Adapter{}, toy.Toy{}, plainSelection(tc.mutator, c, root), c, root, nil, nil, map[string]cycle.Target{".": {Whole: true}}, func(lang.Mutant) bool {
 				return true
 			})
 

@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -31,7 +31,7 @@ func TestPassOneCheckOfAPackageWithoutTestsInTheMetrics(t *testing.T) {
 			s := BoundSelection(testruntest.MapOf(testlessCov()), l, cfg, root, nil, SelectionFacts{})
 
 			for range 2 {
-				if _, problem := PassOneBy(runner.Broker, git.Adapter{}, map[string]cycle.Target{"calc": c.target}, l, s, cfg, root, map[string]string{}, func(lang.Mutant) bool {
+				if _, problem := PassOneBy(runwire.Broker, git.Adapter{}, map[string]cycle.Target{"calc": c.target}, l, s, cfg, root, map[string]string{}, func(lang.Mutant) bool {
 					return true
 				}); problem != "" {
 					t.Fatal(problem)

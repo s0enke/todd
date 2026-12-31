@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // edgedToy is toy with a hash of the imports and an order of initialization.
@@ -42,11 +43,11 @@ func TestRemovalEndedRunDropsTheOrderOfAnotherHash(t *testing.T) {
 			config := runner.LoadConfig()
 			last.Tree.Environment = runner.MapEnvironment(edgedToy{}, config, root) // not empty with a TODD_EXEC
 			last.Edges, last.Orders = map[string]string{".": c.hash}, map[string][]string{".": {"dep"}}
-			if err := runner.Kept.SaveLastGreen(root, last); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, last); err != nil {
 				t.Fatal(err)
 			}
 
-			RemovalEndedRun(runner.Kept, feeRepo(t, root), edgedToy{}, config, root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+			RemovalEndedRun(runwire.Kept, feeRepo(t, root), edgedToy{}, config, root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 			saved, _ := feeEnded(t, root)
 			if reflect.DeepEqual(saved.Map, last.Map) {

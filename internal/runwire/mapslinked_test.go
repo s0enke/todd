@@ -81,7 +81,7 @@ func TestMapsListsWhatTheTreeLinks(t *testing.T) {
 			first := linking{log: log, list: works, links: []string{"."}}
 			second := linking{log: log, list: tc.list, links: tc.links, err: tc.err}
 
-			a, b := runner.Maps(runner.Kept, git.Adapter{}, first, runner.LoadConfig()).Map(q), runner.Maps(runner.Kept, git.Adapter{}, second, runner.LoadConfig()).Map(q)
+			a, b := Maps(Kept, git.Adapter{}, first, runner.LoadConfig()).Map(q), Maps(Kept, git.Adapter{}, second, runner.LoadConfig()).Map(q)
 
 			if a.Problem != "" || b.Problem != "" {
 				t.Fatalf("problems %q and %q, want none", a.Problem, b.Problem)
@@ -101,7 +101,7 @@ func TestLinkedOfAListKilledAtTheTimeout(t *testing.T) {
 	c.TestTimeout = time.Second
 	c.After = toytest.FireNow // the limit fires at once (#1081)
 
-	if links, ok := runner.Linked(linking{list: []string{"sleep", "60"}, links: []string{"."}}, c, t.TempDir()); links != nil || ok {
+	if links, ok := Linked(linking{list: []string{"sleep", "60"}, links: []string{"."}}, c, t.TempDir()); links != nil || ok {
 		t.Errorf("got %v, %v; want no links of a list that failed", links, ok)
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // After a removal since the last green, a test edit that deletes a test it
@@ -32,7 +33,7 @@ func TestEndsRemoval(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"fee.toy": hash(fee)}},
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: ".", Test: "test_fee", Ran: []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 6, To: 6}}},
@@ -55,7 +56,7 @@ func TestEndsRemoval(t *testing.T) {
 		"a test it left alone": {strings.Replace(tests, "test_fee() {\n\t[ \"$(fee 50)\" = 5 ]\n}\n", "", 1), false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			if got := endsRemoval(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
+			if got := endsRemoval(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "fee_test.toy", tc.content); got != tc.want {
 				t.Errorf("got %v, want %v", got, tc.want)
 			}
 		})

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -39,7 +40,7 @@ func TestTestEdited(t *testing.T) {
 			if err := Save(root, was); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept.SaveLastGreen(root, m); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, m); err != nil {
 				t.Fatal(err)
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), tc.prod)
@@ -53,7 +54,7 @@ func TestTestEdited(t *testing.T) {
 				want = atHead(repo, root, want, files) // the record names HEAD's commit (#1624)
 			}
 			got, _ := Load(root)
-			kept, _ := runner.Kept.LastGreen(root)
+			kept, _ := runwire.Kept.LastGreen(root)
 			if v != tc.v || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(kept, m) {
 				t.Errorf("got %v, record %v, map %v; want %v, record %v, map %v", v, got, kept, tc.v, want, m)
 			}

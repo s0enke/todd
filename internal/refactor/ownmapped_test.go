@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // sameIDs is toyScripted that gives each test its name as its id, so an
@@ -51,7 +52,7 @@ func TestOfTestEditBesideProductionTakesPassOneFromTheMap(t *testing.T) {
 			check := func(comment string) (judge.Verdict, bool) {
 				before := len(runs(t, k.log))
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-				v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1), judge.State{Result: lang.Green}, nil)
+				v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1), judge.State{Result: lang.Green}, nil)
 				return v, slices.Contains(runs(t, k.log)[before:], "tests-mutation-after+add")
 			}
 

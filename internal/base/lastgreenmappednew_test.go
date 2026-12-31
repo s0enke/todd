@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A code file new since the last green is not in the last green's tree
@@ -17,9 +18,9 @@ func TestLastGreenMappedLeavesOutACodeFileNewSince(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "new.toy"), "new\n")
 	repo.Paths = append(repo.Paths, "new.toy")
 
-	problem := LastGreenMapped(runner.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat new.toy || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runwire.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat new.toy || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runwire.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, no new.toy", problem, m.Deps)
 	}

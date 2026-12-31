@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A checkpoint of the staged tree in which git fails once to list the changes
@@ -29,25 +30,25 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 	}
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	root, tree := step(t)
-	right := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree)
+	right := CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree)
 	if right.Verdict != "deny" || right.Cause != "red" {
 		t.Fatalf("with a git that works: got %+v, want deny red", right)
 	}
-	if _, ok := runner.Kept.Head(root); !ok {
+	if _, ok := runwire.Kept.Head(root); !ok {
 		t.Fatal("with a git that works: no map of HEAD")
 	}
 	for at := 1; ; at++ {
 		root, tree := step(t)
 		asked, about := 0, ""
-		got := CheckTreeOf(runner.Broker, runner.Kept, failsAt{git.Adapter{}, at, &asked, &about}, toy.Toy{}, c, root, "HEAD", tree)
+		got := CheckTreeOf(runwire.Broker, runwire.Kept, failsAt{git.Adapter{}, at, &asked, &about}, toy.Toy{}, c, root, "HEAD", tree)
 		if asked < at {
 			break // each list has failed once
 		}
 		wantWithoutAList(t, at, got, right, about == root)
-		if _, ok := runner.Kept.Head(root); ok && about == root {
+		if _, ok := runwire.Kept.Head(root); ok && about == root {
 			t.Errorf("list %d failed: the project got a map of HEAD, want none", at)
 		}
-		if again := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree); again.Verdict != right.Verdict || again.Cause != right.Cause {
+		if again := CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree); again.Verdict != right.Verdict || again.Cause != right.Cause {
 			t.Errorf("list %d failed, the same step again: got %s %q, want %s %q", at, again.Verdict, again.Cause, right.Verdict, right.Cause)
 		}
 	}
