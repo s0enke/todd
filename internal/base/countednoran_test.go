@@ -8,7 +8,7 @@ import (
 )
 
 // A failed unit with no code it ran (a panic writes no coverage) counts as
-// running everything, as covcache's rule has it: any touched file touches it.
+// running everything, as staleness's rule has it: any touched file touches it.
 func TestCountedFailedWithoutRan(t *testing.T) {
 	m := lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_panics", Failed: true}}}
 	now := map[lang.UnitID]bool{{".", "test_panics"}: false}

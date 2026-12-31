@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
@@ -68,7 +68,7 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 			root := fixture.Committed(t, files)
 			record := base.Record{Files: map[string]string{}, Contents: map[string]string{}}
 			for f, s := range files {
-				hash := covcache.FileHash([]byte(s))
+				hash := covermap.FileHash([]byte(s))
 				record.Files[f], record.Contents[hash] = hash, s
 			}
 			if err := base.Save(root, record); err != nil {

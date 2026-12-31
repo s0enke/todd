@@ -7,14 +7,16 @@ import (
 	"path/filepath"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
 // BindingsOf are the bindings of now, the tree that todd scanned in dir, a
 // copy of the project at root: those that a kept map of root has for it
 // (#2234), else a load of a copy of dir.
-func BindingsOf(vcs vcs.VCS, l lang.Language, c Config, root, dir string, now covcache.Tree) (lang.Bindings, error) {
+func BindingsOf(vcs vcs.VCS, l lang.Language, c Config, root, dir string, now covermap.Tree) (lang.Bindings, error) {
 	b, ok := l.(lang.Binder)
 	if !ok {
 		return nil, nil
@@ -42,7 +44,7 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 		return nil, errors.New(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	if now, err := covcache.Scan(vcs, shadow, l); err == nil {
+	if now, err := staleness.Scan(vcs, shadow, l); err == nil {
 		now.Environment = MapEnvironment(l, c, root)
 		if kept := covcache.BindingsOf(root, now); kept != nil {
 			return kept, nil

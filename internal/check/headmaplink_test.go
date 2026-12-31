@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -32,7 +33,7 @@ func TestHeadMapHasTheLinksOfHead(t *testing.T) {
 	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
 	head, ok := covcache.LoadHead(root)
-	if want := covcache.FileHash([]byte("symlink cfg.a")); !ok || head.Tree.Files["link"] != want {
+	if want := covermap.FileHash([]byte("symlink cfg.a")); !ok || head.Tree.Files["link"] != want {
 		t.Errorf("map of HEAD has link %q (found %v), want the link to cfg.a, %q", head.Tree.Files["link"], ok, want)
 	}
 }

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -71,13 +71,13 @@ func TestZeroTestsRunCatchesNothing(t *testing.T) {
 	gone, kept := []lang.Unit{unit("TestGone")}, []lang.Unit{unit("TestKept")}
 	for _, c := range []struct {
 		name     string
-		plan     covcache.Plan
+		plan     covermap.Plan
 		survived bool
 	}{
-		{"planned tests gone", covcache.Plan{Rest: gone, Among: gone}, true},
-		{"killer hint gone", covcache.Plan{Alone: gone, Rest: kept, Among: kept}, true},
-		{"a test fails", covcache.Plan{Rest: []lang.Unit{unit("TestFails")}, Among: kept}, false},
-		{"no build", covcache.Plan{Rest: []lang.Unit{unit("TestBroken")}, Among: kept}, false},
+		{"planned tests gone", covermap.Plan{Rest: gone, Among: gone}, true},
+		{"killer hint gone", covermap.Plan{Alone: gone, Rest: kept, Among: kept}, true},
+		{"a test fails", covermap.Plan{Rest: []lang.Unit{unit("TestFails")}, Among: kept}, false},
+		{"no build", covermap.Plan{Rest: []lang.Unit{unit("TestBroken")}, Among: kept}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			cfg := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})

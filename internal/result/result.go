@@ -11,10 +11,12 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
@@ -34,7 +36,7 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
-		if covcache.Green(m) { // a problem comes with an empty map: not green
+		if covermap.Green(m) { // a problem comes with an empty map: not green
 			base.EnsureMap(vcs, l, c, root)
 			return judge.State{Result: lang.Green}, ""
 		}
@@ -215,7 +217,7 @@ func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, 
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 		return r, cause, results, problem
 	case !slices.ContainsFunc(ran, func(u lang.Unit) bool {
-		return units == nil || slices.ContainsFunc(units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
+		return units == nil || slices.ContainsFunc(units, func(a lang.Unit) bool { return covermap.Covers(a, u) })
 	}):
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
 		return r, cause, results, problem
@@ -293,7 +295,7 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 	return len(cycle.ChangedSince(vcs, l, root, b, lang.Production)) == 0
 }
 
-// unitsAffected are covcache.AffectedWith for the code in shadow against the
+// unitsAffected are staleness.AffectedWith for the code in shadow against the
 // map base.Map gives for root (ADR 0007, Q66, #559, #1422); empty for none,
 // nil for all: no map, shadow unreadable, or no usable map or package list.
 // A problem: no answer for the bindings of shadow (Q168).
@@ -313,15 +315,15 @@ func unitsAffected(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow s
 // root, may affect against the map's own tree: empty for none, nil for all.
 // The maps share one package listing, also if it fails (#1768). With a
 // problem there is no answer for the bindings of dir (Q168), and no function.
-func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covcache.Cache) []lang.Unit, string) {
+func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covermap.Taken) []lang.Unit, string) {
 	now, unbound, err := mapTree(vcs, l, c, root, dir)
 	if unbound != "" {
 		return nil, unbound
 	}
 	deps := sync.OnceValues(func() (test, build map[string][]string) { return splitDeps(l, c, dir) })
-	return func(m covcache.Cache) []lang.Unit {
+	return func(m covermap.Taken) []lang.Unit {
 		if err == nil {
-			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
+			return staleness.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
 		}
 		return nil
 	}, ""
@@ -332,8 +334,8 @@ func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir st
 // coverage run records them. unbound is the problem of a tree without an
 // answer for the bindings (Q168); err is a file that todd cannot read or
 // parse, such as one below testdata, with no bindings asked for.
-func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (now covcache.Tree, unbound string, err error) {
-	now, err = covcache.Scan(vcs, shadow, l)
+func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (now covermap.Tree, unbound string, err error) {
+	now, err = staleness.Scan(vcs, shadow, l)
 	now.Environment = runner.MapEnvironment(l, c, root) // another environment's map is stale
 	if err != nil {
 		return now, "", err
@@ -369,7 +371,7 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 
 // helpersRun is s, the dirty run of a test edit, with the run of each
 // package its edit changes more than tests in (#755, Q59): as the map
-// base.Map gives says (covcache.StaleThrough), or without one or beside a
+// base.Map gives says (staleness.StaleThrough), or without one or beside a
 // file that todd cannot read or parse (all), the packages of the dirty tests if an edited file's other declarations
 // differ from b, the base the dirty tests are found against. If a data file
 // changed since the map, it runs the other stale tests too, among them the
@@ -391,12 +393,12 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	var stale []lang.Unit
 	all := err != nil // a part of the tree, without bindings: the map cannot say (#2232)
 	if !all {
-		head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
+		head.Map = covermap.Forget(head.Map, staleness.Gone(head, now))
 		// an unseen file through standing lines (#920)
-		stale, all = covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
+		stale, all = staleness.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	}
 	if all {
-		for u := range covcache.Rereads(head, now) { // the map still knows these (#1528)
+		for u := range staleness.Rereads(head, now) { // the map still knows these (#1528)
 			stale = append(stale, lang.Unit{Package: u[0], Test: u[1]})
 		}
 		for f, content := range files {
@@ -410,7 +412,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 			}
 		}
 	}
-	data := s.Result != lang.Red && len(covcache.ChangedData(head.Tree, now)) > 0 // red stays red without them
+	data := s.Result != lang.Red && len(staleness.ChangedData(head.Tree, now)) > 0 // red stays red without them
 	units := slices.DeleteFunc(stale, func(u lang.Unit) bool {
 		_, ran := s.Units[lang.UnitID{u.Package, u.Test}] // the dirty run has its result
 		return u.Test != "" && (ran || !data)

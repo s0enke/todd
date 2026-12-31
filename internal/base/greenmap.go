@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -31,7 +31,7 @@ import (
 //     map stays and is checked against T0; refactor's unchangedSince asks
 //     Stale only with a record.
 type GreenMap struct {
-	covcache.Cache
+	covermap.Taken
 	held  bool // there is a map
 	l     lang.Language
 	root  string
@@ -42,7 +42,7 @@ type GreenMap struct {
 // to check against since.
 func MapAgainst(l lang.Language, c runner.Config, root string, since cycle.Base) GreenMap {
 	m, ok := Map(l, c, root)
-	return GreenMap{Cache: m, held: ok, l: l, root: root, since: since}
+	return GreenMap{Taken: m, held: ok, l: l, root: root, since: since}
 }
 
 // MapInStep is MapAgainst for a reader that judges tests by the map: a map
@@ -143,7 +143,7 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 		if !ok {
 			return lang.CoverageMap{}, f + " has changed by more than deletions since the last green"
 		}
-		cov = covcache.Kept(cov, filepath.ToSlash(f), kept)
+		cov = covermap.Kept(cov, filepath.ToSlash(f), kept)
 	}
 	return cov, ""
 }
@@ -154,7 +154,7 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 // (#1382); of one new since the map, each, if its package is one of those
 // units' or of the changed files, or one the map can't tell (#1318). That
 // package is the one at the file's own dir (testedit.PackageOf): the
-// nearest dir above, as covcache.PackageOf gives, may be another package.
+// nearest dir above, as covermap.PackageOf gives, may be another package.
 // A test with a unit is matched by name only, so a changed test that shares
 // its name with one of another package that ran a changed file is unread too.
 func (g GreenMap) unread(vcs vcs.VCS, changed map[string]string) string {
@@ -189,7 +189,7 @@ func (g GreenMap) unread(vcs vcs.VCS, changed map[string]string) string {
 func (g GreenMap) readBy(changed map[string]string) (tests, pkgs map[string]bool) {
 	tests, pkgs = map[string]bool{}, map[string]bool{}
 	for f := range changed {
-		if pkg, ok := covcache.PackageOf(g.Map.Packages, filepath.ToSlash(f)); ok {
+		if pkg, ok := covermap.PackageOf(g.Map.Packages, filepath.ToSlash(f)); ok {
 			pkgs[pkg] = true
 		}
 	}

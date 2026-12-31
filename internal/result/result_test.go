@@ -13,12 +13,14 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // toy's run records of the calc project.
@@ -365,12 +367,12 @@ func TestStateAffectedReadsHeadMap(t *testing.T) {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	edited, err := covcache.Scan(git.Adapter{}, shadow, l)
+	edited, err := staleness.Scan(git.Adapter{}, shadow, l)
 	if err != nil {
 		t.Fatal(err)
 	}
 	head, _ := covcache.LoadHead(root)
-	if err := covcache.Save(root, covcache.Cache{Tree: edited, Map: head.Map}); err != nil {
+	if err := covcache.Save(root, covermap.Taken{Tree: edited, Map: head.Map}); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Remove(log); err != nil {

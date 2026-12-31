@@ -6,10 +6,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // If the only reader of a changed data file is gone since the map was made,
@@ -30,9 +32,9 @@ func TestStateAsksForThePackageOfAReaderGoneSinceTheMap(t *testing.T) {
 	}
 	files["p/reader_test.toy"] = "test_stays() {\n\t[ 1 = 1 ]\n}\n"
 	root := fixture.Committed(t, files)
-	head, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
+	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
+		err = covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units: []lang.Unit{
 				{Package: "p", Test: "test_edited", Read: &lang.Reads{}},
 				{Package: "p", Test: "test_reader", Read: &lang.Reads{Files: []string{"p/data/in.txt"}}},

@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // converting is toy whose lines outside functions are type declarations
@@ -65,11 +67,11 @@ func TestAffectedUnitsOfChangedType(t *testing.T) {
 		}
 	}
 	l := converting{}
-	head, err := covcache.Scan(git.Adapter{}, root, l)
+	head, err := staleness.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 		Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},

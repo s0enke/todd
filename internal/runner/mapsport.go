@@ -5,8 +5,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
@@ -30,10 +31,10 @@ func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
 
 // MapOf is the answer of Maps(vcs, l, c) to q, with the tree that its run
 // read: a start saves the map of its own run (#1700).
-func MapOf(vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA, covcache.Tree) {
+func MapOf(vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA, covermap.Tree) {
 	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
 	if problem != "" {
-		return testrun.MapA{Problem: problem}, covcache.Tree{}
+		return testrun.MapA{Problem: problem}, covermap.Tree{}
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
 	return mapIn(vcs, l, c, shadow, q)
@@ -41,14 +42,14 @@ func MapOf(vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA
 
 // mapIn answers q in shadow, a copy of q's tree that no test ran in yet and
 // that the caller removes. now is the tree it scanned there.
-func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covcache.Tree) {
-	now, unread := covcache.Scan(vcs, shadow, l)
+func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covermap.Tree) {
+	now, unread := staleness.Scan(vcs, shadow, l)
 	now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
 	// Asked before the map: a problem of its Scan can end as an amber cause
 	// (#2065), and no bindings are no fact about the tests (#2231).
 	bindings, err := BindingsOf(vcs, l, c, q.Root, shadow, now)
 	if err != nil {
-		return testrun.MapA{Problem: "todd could not read the bindings of the code (" + err.Error() + ")", Unbound: true}, covcache.Tree{}
+		return testrun.MapA{Problem: "todd could not read the bindings of the code (" + err.Error() + ")", Unbound: true}, covermap.Tree{}
 	}
 	now.Bindings = bindings
 	check := cacheOf(vcs, c)
@@ -206,7 +207,7 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 // now is the tree it scanned in shadow: ran's results are of that tree
 // (#1767). The "coverage map" line's ms is this call's time, without the
 // making of the copy, its scan and the load of its bindings (#2234).
-func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covcache.Tree, ran []lang.Unit, timedOut bool, problem string) {
+func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covermap.Tree, ran []lang.Unit, timedOut bool, problem string) {
 	a, now := mapIn(vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
 	return a.Map, now, a.Ran, a.TimedOut, a.Problem
 }

@@ -6,10 +6,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // unanswered is pinned whose command for the bindings fails.
@@ -54,12 +56,12 @@ func TestStateOfAHelperWithoutItsBindings(t *testing.T) {
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
 	l := unanswered{pinned{toolchain: "ours", log: os.DevNull}}
-	tree, err := covcache.Scan(git.Adapter{}, dir, l)
+	tree, err := staleness.Scan(git.Adapter{}, dir, l)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
-	if err := covcache.SaveHead(root, covcache.Cache{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
 		t.Fatal(err)
 	}
 

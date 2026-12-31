@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -54,7 +54,7 @@ func TestCoverageRunInGivesItsTree(t *testing.T) {
 		if problem != "" || timedOut || len(m.Units) != 1 || !slices.Equal(names, tc.ran) {
 			t.Errorf("%s: map %v, ran %v, timed out %v, problem %q; want ran %v", tc.name, m.Units, names, timedOut, problem, tc.ran)
 		}
-		if tree.Files["calc.toy"] != covcache.FileHash([]byte(edited)) || tree.Environment != MapEnvironment(l, c, root) {
+		if tree.Files["calc.toy"] != covermap.FileHash([]byte(edited)) || tree.Environment != MapEnvironment(l, c, root) {
 			t.Errorf("%s: calc.toy %q, environment %q; want those of the copy", tc.name, tree.Files["calc.toy"], tree.Environment)
 		}
 		if _, err := os.Stat(shadow); err != nil {

@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -32,7 +33,7 @@ func TestSkipBaseRunsNothingWithNothingToAsk(t *testing.T) {
 			if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
 				t.Fatal(err)
 			}
-			if err := covcache.SaveHead(root, covcache.Cache{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}); err != nil {
+			if err := covcache.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}); err != nil {
 				t.Fatal(err)
 			}
 			files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}

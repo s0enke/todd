@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -43,7 +45,7 @@ func feeRepo(t *testing.T, root string) vcstest.Memory {
 // moved through the step's deletion: they ran none of the guard's lines.
 // The file that is no code is in a dir with no package: a map that lost it
 // would be stale.
-func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.CoverageMap) {
+func feeStarted(t *testing.T) (root string, last covermap.Taken, moved lang.CoverageMap) {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -55,12 +57,12 @@ func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.Cove
 	if err := Save(root, r); err != nil {
 		t.Fatal(err)
 	}
-	tree, err := covcache.Scan(feeRepo(t, root), root, toy.Toy{})
+	tree, err := staleness.Scan(feeRepo(t, root), root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	guard := []lang.Block{{File: "fee.toy", From: 2, To: 2}, {File: "fee.toy", From: 3, To: 3}, {File: "fee.toy", From: 4, To: 4}}
-	last = covcache.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	last = covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_fee", Ran: guard},
 		{Package: ".", Test: "test_fee_cap", Ran: guard},
 		{Package: ".", Test: "test_fee_free", Ran: guard},
@@ -75,11 +77,11 @@ func feeStarted(t *testing.T) (root string, last covcache.Cache, moved lang.Cove
 
 // feeEnded is root after the removal end of feeStarted: the map beside
 // the record, and the tree with the end on disk.
-func feeEnded(t *testing.T, root string) (covcache.Cache, covcache.Tree) {
+func feeEnded(t *testing.T, root string) (covermap.Taken, covermap.Tree) {
 	t.Helper()
-	saved, _ := covcache.Read[covcache.Cache](root, mapFile)
+	saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
-	now, err := covcache.Scan(feeRepo(t, root), root, toy.Toy{})
+	now, err := staleness.Scan(feeRepo(t, root), root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,11 +109,11 @@ func TestRemovalEndedRunListsTheNewCode(t *testing.T) {
 
 	saved, _ := feeEnded(t, root)
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), "fee() {\n\tbase $1\n}\nbase() {\n\techo $(($1 / 5))\n}\n")
-	edited, err := covcache.Scan(repo, root, toy.Toy{})
+	edited, err := staleness.Scan(repo, root, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stale, all := covcache.StaleThrough(saved, edited, root, noStanding)
+	stale, all := staleness.StaleThrough(saved, edited, root, noStanding)
 	if all || !slices.ContainsFunc(stale, func(u lang.Unit) bool { return u.Test == "test_fee" }) {
 		t.Errorf("stale %v (all %v), want test_fee", stale, all)
 	}
@@ -125,13 +127,13 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	// The latest map is of the tree at the end: only the units the end
 	// asks for run.
 	end, endRepo := vcstest.Committed(t, map[string]string{"docs/fee.txt": "a tenth\n", "fee.toy": feeRemoved, "fee_test.toy": feeEnd})
-	tree, err := covcache.Scan(endRepo, end, toy.Toy{})
+	tree, err := staleness.Scan(endRepo, end, toy.Toy{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.LoadConfig(), root)
 	line2 := []lang.Block{{File: "fee.toy", From: 2, To: 2}}
-	if err := covcache.Save(root, covcache.Cache{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
+	if err := covcache.Save(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -157,7 +159,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	if !reflect.DeepEqual(saved.Tree.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests) {
 		t.Errorf("map's tests %v, want the tree's %v", saved.Tree.Tests["fee_test.toy"].Tests, now.Tests["fee_test.toy"].Tests)
 	}
-	if stale, all := covcache.StaleThrough(saved, now, root, noStanding); all || len(stale) > 0 {
+	if stale, all := staleness.StaleThrough(saved, now, root, noStanding); all || len(stale) > 0 {
 		t.Errorf("stale %v (all %v), want none", stale, all)
 	}
 }
@@ -186,7 +188,7 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			got := RemovalEndedRun(feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
-			saved, _ := covcache.Read[covcache.Cache](root, mapFile)
+			saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 			_, latest := covcache.Load(root)
 			if got != tc.v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest != tc.ran {
 				t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, latest map %v", got, r, saved, latest, tc.v, tc.ran)

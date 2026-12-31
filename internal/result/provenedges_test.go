@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -26,7 +26,7 @@ func (l edged) ParseImportEdges([]byte) (map[string]string, error) { return l.ha
 // (unasked) gets none.
 func TestSaveProvenKeepsTheOrderOfItsResults(t *testing.T) {
 	order := []string{"dep"}
-	from := covcache.Cache{
+	from := covermap.Taken{
 		Map:    lang.CoverageMap{Units: []lang.Unit{{Package: "same", Test: "test_a"}}, Packages: map[string]string{"same": "same"}},
 		Edges:  map[string]string{"same": "1", "whole": "1", "part": "1", "wholesame": "1", "unasked": "1"},
 		Orders: map[string][]string{"same": order, "whole": order, "part": order, "wholesame": order},
@@ -49,7 +49,7 @@ func TestSaveProvenKeepsTheOrderOfItsResults(t *testing.T) {
 			ran := []lang.Unit{{Package: "whole", Test: "test_a"}}
 			list := func() ([]byte, int, bool, error) { return nil, 0, false, nil }
 
-			why := saveProven(l, list, root, covcache.Tree{Environment: c.env}, choice{units: c.units, from: from}, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
+			why := saveProven(l, list, root, covermap.Tree{Environment: c.env}, choice{units: c.units, from: from}, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
 
 			proven := provenIn(root)
 			if why != "" || len(proven) != 1 {

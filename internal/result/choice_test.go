@@ -10,10 +10,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // pinned is toy with the toolchain fingerprint toolchain, whose package
@@ -38,7 +40,7 @@ type built struct {
 }
 
 // in is b as a map of the project at root.
-func (b built) in(t *testing.T, root string) covcache.Cache {
+func (b built) in(t *testing.T, root string) covermap.Taken {
 	t.Helper()
 	l := pinned{toolchain: b.toolchain}
 	dir, problem := runner.ShadowWith(git.Adapter{}, root, map[string]string{"calc.toy": b.calc})
@@ -46,7 +48,7 @@ func (b built) in(t *testing.T, root string) covcache.Cache {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	tree, err := covcache.Scan(git.Adapter{}, dir, l)
+	tree, err := staleness.Scan(git.Adapter{}, dir, l)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +63,7 @@ func (b built) in(t *testing.T, root string) covcache.Cache {
 	for i := range b.idle {
 		units = append(units, lang.Unit{Package: ".", Test: fmt.Sprintf("idle_%d", i)})
 	}
-	return covcache.Cache{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}
+	return covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}
 }
 
 // choiceRow is an "affected choice" row of the guard's log.

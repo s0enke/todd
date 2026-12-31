@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -12,15 +12,15 @@ import (
 // A proven map that notes a data set as missing hides no older one without
 // notes: the refresh starts from that one (#2060).
 func TestRefreshBaseReadsOnAfterAProvenMapWithAMissingDataSet(t *testing.T) {
-	noted := covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{ran("TestNoted", 1)}}, Missing: []lang.UnitID{{"p", "TestTab/b"}}}
-	older := covcache.Cache{Map: lang.CoverageMap{Units: []lang.Unit{ran("TestOlder", 1), ran("TestSub", 5)}}}
-	store := &mapList{kept: []covcache.Cache{{Map: wasMap}}, proven: []covcache.Cache{noted, older}}
+	noted := covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{ran("TestNoted", 1)}}, Missing: []lang.UnitID{{"p", "TestTab/b"}}}
+	older := covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{ran("TestOlder", 1), ran("TestSub", 5)}}}
+	store := &mapList{kept: []covermap.Taken{{Map: wasMap}}, proven: []covermap.Taken{noted, older}}
 	left := map[string]int{"TestNoted": 0, "TestOlder": 1, "TestAdd": 2} // by the map's first test
-	staleOf := func(c covcache.Cache) staleness {
-		return staleness{units: c.Map.Units[:left[c.Map.Units[0].Test]]}
+	staleOf := func(c covermap.Taken) leftStale {
+		return leftStale{units: c.Map.Units[:left[c.Map.Units[0].Test]]}
 	}
 
-	from, _ := refreshBase(store, func(string, ...any) {}, "/root", covcache.Tree{}, staleOf)
+	from, _ := refreshBase(store, func(string, ...any) {}, "/root", covermap.Tree{}, staleOf)
 
 	if got := names(from.Map.Units); !slices.Equal(got, []string{"p.TestOlder:1", "p.TestSub:5"}) {
 		t.Errorf("started from the map of %v, want the older proven map", got)
@@ -33,9 +33,9 @@ func TestRefreshBaseReadsOnAfterAProvenMapWithAMissingDataSet(t *testing.T) {
 func TestRefreshTakesNoProvenMapWithAMissingDataSet(t *testing.T) {
 	now := calc(1, "sub2", "add", "new")
 	a, b := ran("TestTab/a", 9), ran("TestTab/b", 9)
-	kept := covcache.Cache{Tree: was, Map: lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 1), ran("TestSub", 5), a, b, oldQ}, Packages: packages}}
-	proven := covcache.Cache{Tree: now, Map: lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 1), ran("TestSub", 5), a, oldQ}, Packages: packages}, Missing: []lang.UnitID{{"p", "TestTab/b"}}}
-	store := &mapList{kept: []covcache.Cache{kept}, proven: []covcache.Cache{proven}}
+	kept := covermap.Taken{Tree: was, Map: lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 1), ran("TestSub", 5), a, b, oldQ}, Packages: packages}}
+	proven := covermap.Taken{Tree: now, Map: lang.CoverageMap{Units: []lang.Unit{ran("TestAdd", 1), ran("TestSub", 5), a, oldQ}, Packages: packages}, Missing: []lang.UnitID{{"p", "TestTab/b"}}}
+	store := &mapList{kept: []covermap.Taken{kept}, proven: []covermap.Taken{proven}}
 	rerun := []lang.Unit{ran("TestSub", 5), oldQ}
 	run := &cannedRun{a: testrun.MapA{Map: lang.CoverageMap{Units: rerun, Packages: packages}, Ran: rerun}}
 	m, lines := asking(now, run, store)

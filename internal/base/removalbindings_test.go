@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -59,7 +60,7 @@ func TestRemovalEndedRunKeepsTheBindings(t *testing.T) {
 
 			RemovalEndedRun(feeRepo(t, root), bindsTo{now: now}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
-			saved, _ := covcache.Read[covcache.Cache](root, mapFile)
+			saved, _ := covcache.Read[covermap.Taken](root, mapFile)
 			if reflect.DeepEqual(saved.Tree.Files, last.Tree.Files) {
 				t.Fatal("the map is that of the last green, want the one after the end")
 			}

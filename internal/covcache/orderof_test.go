@@ -3,6 +3,8 @@ package covcache
 import (
 	"reflect"
 	"testing"
+
+	"github.com/s0enke/todd/internal/covermap"
 )
 
 // The hashes and the orders are those of a kept map of the same files and the
@@ -16,7 +18,7 @@ func TestOrderOf(t *testing.T) {
 	moved.Environment = "go2"
 	for _, c := range []struct {
 		name   string
-		now    Tree
+		now    covermap.Tree
 		edges  map[string]string
 		orders map[string][]string
 	}{

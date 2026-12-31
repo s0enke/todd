@@ -5,20 +5,20 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
 // linkStore holds one kept map and notes the maps saved.
 type linkStore struct {
-	kept  covcache.Cache
-	saved []covcache.Cache
+	kept  covermap.Taken
+	saved []covermap.Taken
 }
 
-func (s *linkStore) Nearest(string, covcache.Tree) (covcache.Cache, bool) { return s.kept, true }
-func (s *linkStore) Proven(string) []covcache.Cache                       { return nil }
-func (s *linkStore) Save(_ string, c covcache.Cache) error {
+func (s *linkStore) Nearest(string, covermap.Tree) (covermap.Taken, bool) { return s.kept, true }
+func (s *linkStore) Proven(string) []covermap.Taken                       { return nil }
+func (s *linkStore) Save(_ string, c covermap.Taken) error {
 	s.saved = append(s.saved, c)
 	return nil
 }
@@ -51,7 +51,7 @@ func linkMap() lang.CoverageMap {
 // than the kept map knows, and keeps the new map with the links of its tree
 // (Q66, #2229). A tree that cannot be listed runs every unit.
 func TestMapsRunsARelinkedPackageWhole(t *testing.T) {
-	tree := covcache.Tree{Files: map[string]string{"app/a.go": "1", "core/c.go": "1"}}
+	tree := covermap.Tree{Files: map[string]string{"app/a.go": "1", "core/c.go": "1"}}
 	same := map[string][]string{"m/app": {"m/app", "m/core"}, "m/core": {"m/core"}}
 	more := map[string][]string{"m/app": {"m/app", "m/core", "m/side"}, "m/core": {"m/core"}}
 	for _, c := range []struct {
@@ -68,7 +68,7 @@ func TestMapsRunsARelinkedPackageWhole(t *testing.T) {
 		{"a tree that cannot be listed", same, nil, false, []string{"every"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			store := &linkStore{kept: covcache.Cache{Tree: tree, Map: linkMap(), Deps: c.known}}
+			store := &linkStore{kept: covermap.Taken{Tree: tree, Map: linkMap(), Deps: c.known}}
 			run := &linkRun{}
 			lists := 0
 			m := Maps{
@@ -104,13 +104,13 @@ func TestMapsRunsARelinkedPackageWhole(t *testing.T) {
 // The coverage map line says how many units ran because they ran the code
 // of a relinked package (#1015, #2229).
 func TestMapsLogsTheUnitsOfARelinkedPackage(t *testing.T) {
-	tree := covcache.Tree{Files: map[string]string{"app/a.go": "1", "core/c.go": "1"}}
+	tree := covermap.Tree{Files: map[string]string{"app/a.go": "1", "core/c.go": "1"}}
 	kept := linkMap()
 	kept.Units[1].Ran = kept.Units[0].Ran // TestF runs app as a child
 	var line []any
 	m := Maps{
 		Inner: &linkRun{},
-		Kept:  &linkStore{kept: covcache.Cache{Tree: tree, Map: kept, Deps: map[string][]string{"m/app": nil, "m/core": nil}}},
+		Kept:  &linkStore{kept: covermap.Taken{Tree: tree, Map: kept, Deps: map[string][]string{"m/app": nil, "m/core": nil}}},
 		Scan: func(testrun.MapQ) (Scanned, string) {
 			return Scanned{Now: tree, Deps: func() (map[string][]string, bool) {
 				return map[string][]string{"m/app": {"m/side"}, "m/core": nil}, true

@@ -12,6 +12,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -180,8 +181,8 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			if err := base.Save(root, record); err != nil {
 				t.Fatal(err)
 			}
-			if err := covcache.SaveHead(root, covcache.Cache{
-				Tree: covcache.Tree{Files: record.Files},
+			if err := covcache.SaveHead(root, covermap.Taken{
+				Tree: covermap.Tree{Files: record.Files},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					unit("test_add", 2), unit(tc.deleted[0], tc.ran),
 				}},

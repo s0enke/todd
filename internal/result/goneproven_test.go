@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -54,7 +54,7 @@ func TestProvenMapWithoutTheTestsGoneFromTheTree(t *testing.T) {
 			if !maps.Equal(got, c.want) {
 				t.Errorf("units (passed) %v, want %v", got, c.want)
 			}
-			if _, has := proven[0].Tree.Files[c.gone]; has || proven[0].Tree.Files["calc.toy"] != covcache.FileHash([]byte(toyCalc)) {
+			if _, has := proven[0].Tree.Files[c.gone]; has || proven[0].Tree.Files["calc.toy"] != covermap.FileHash([]byte(toyCalc)) {
 				t.Errorf("the proven map is of the files %v, want those without %s", proven[0].Tree.Files, c.gone)
 			}
 		})

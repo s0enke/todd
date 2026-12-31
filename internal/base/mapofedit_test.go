@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -21,7 +22,7 @@ func TestMapReadsHeadsForACommitOnly(t *testing.T) {
 			root, _ := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 			l, c := toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root)
 			c.T0 = edit
-			if err := covcache.SaveHead(root, covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
+			if err := covcache.SaveHead(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
 				t.Fatal(err)
 			}
 

@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // wideRun is toy whose coverage run prints cov, or hangs, and whose package
@@ -48,22 +50,22 @@ func (k wideRun) WithTestPackages([]string) lang.Language { return k }
 // finds its affected tests against.
 func lastGreenOf(t *testing.T, l lang.Language, root string, units []lang.Unit) {
 	t.Helper()
-	tree, err := covcache.Scan(git.Adapter{}, root, l)
+	tree, err := staleness.Scan(git.Adapter{}, root, l)
 	if err != nil {
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
-	if err := covcache.SaveHead(root, covcache.Cache{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": ".", "other": "other"}}}); err != nil {
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": ".", "other": "other"}}}); err != nil {
 		t.Fatal(err)
 	}
 }
 
 // provenIn are the proven maps of root, newest first.
-func provenIn(root string) []covcache.Cache {
-	var proven []covcache.Cache
+func provenIn(root string) []covermap.Taken {
+	var proven []covermap.Taken
 	idx, _ := covcache.Read[[]struct{ File string }](root, "proven-maps.json")
 	for _, e := range idx {
-		if c, ok := covcache.Read[covcache.Cache](root, e.File); ok {
+		if c, ok := covcache.Read[covermap.Taken](root, e.File); ok {
 			proven = append(proven, c)
 		}
 	}
@@ -220,12 +222,12 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 				t.Fatal(problem)
 			}
 			defer func() { _ = os.RemoveAll(shadow) }()
-			kept, err := covcache.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
+			kept, err := staleness.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
 			if err != nil {
 				t.Fatal(err)
 			}
 			kept.Environment = runner.MapEnvironment(l, config(), root)
-			if err := covcache.Save(root, covcache.Cache{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}); err != nil {
+			if err := covcache.Save(root, covermap.Taken{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -304,7 +306,7 @@ func TestProvenMapIsOfTheRunsCopy(t *testing.T) {
 	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, nil)
 
 	proven := provenIn(root)
-	if len(proven) != 1 || proven[0].Tree.Files["calc.toy"] != covcache.FileHash([]byte(toySwap)) {
+	if len(proven) != 1 || proven[0].Tree.Files["calc.toy"] != covermap.FileHash([]byte(toySwap)) {
 		t.Errorf("%d proven maps, want one of the tree with the change", len(proven))
 	}
 	if listed, _ := os.ReadFile(log); string(listed) != toySwap {
@@ -411,13 +413,13 @@ func TestProvenMapHasNoKeptResults(t *testing.T) {
 		t.Fatal(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	tree, err := covcache.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
+	tree, err := staleness.Scan(git.Adapter{}, shadow, l) // the run's tree: root has .git too
 	if err != nil {
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
 	kept := lang.CoverageMap{Units: []lang.Unit{add, {Package: ".", Test: "test_keep", Failed: true}, {Package: ".", Test: "test_kept_only"}}, Packages: map[string]string{".": "."}}
-	if err := covcache.Save(root, covcache.Cache{Tree: tree, Map: kept, Deps: map[string][]string{".": {"."}}}); err != nil {
+	if err := covcache.Save(root, covermap.Taken{Tree: tree, Map: kept, Deps: map[string][]string{".": {"."}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -469,7 +471,7 @@ func TestProvenMapHoldsTheRunsTree(t *testing.T) {
 		t.Errorf("units %v, want %v", got, want)
 	}
 	tree := proven[0].Tree
-	if tree.Files["calc.toy"] != covcache.FileHash([]byte(content)) || tree.Environment == "" || tree.Environment != runner.MapEnvironment(l, config(), root) {
+	if tree.Files["calc.toy"] != covermap.FileHash([]byte(content)) || tree.Environment == "" || tree.Environment != runner.MapEnvironment(l, config(), root) {
 		t.Errorf("calc.toy %q, environment %q; want those of the run's tree", tree.Files["calc.toy"], tree.Environment)
 	}
 	if deps := proven[0].Deps; !slices.Equal(deps["."], []string{"."}) || !slices.Equal(proven[0].TestPackages, []string{"kit"}) {

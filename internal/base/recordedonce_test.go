@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -40,7 +40,7 @@ func TestRecordedIsOfTheFilesThatTheCheckRead(t *testing.T) {
 	Recorded(changesAfterList{repo, new(int)}, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 	r, _ := Load(root)
-	if r.Files["calc_test.toy"] != covcache.FileHash([]byte(tested)) || r.Files["calc.toy"] != covcache.FileHash([]byte(add+mul)) || read["calc.toy"] != add {
+	if r.Files["calc_test.toy"] != covermap.FileHash([]byte(tested)) || r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) || read["calc.toy"] != add {
 		t.Errorf("record %v, read %v; want the record of the read files with the edit, and the read files as they were", r.Files, read)
 	}
 }

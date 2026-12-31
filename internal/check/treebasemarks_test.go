@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -26,7 +27,7 @@ func TestCheckpointTakesTheMarksOfTheBasesTree(t *testing.T) {
 		"calc_test.toy":       ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 		"fixture/fixture.toy": seed,
 	})
-	if err := covcache.SaveHead(root, covcache.Cache{TestPackages: []string{"fixture"}}); err != nil { // stale: HEAD's tree marks no dir
+	if err := covcache.SaveHead(root, covermap.Taken{TestPackages: []string{"fixture"}}); err != nil { // stale: HEAD's tree marks no dir
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fixture", "fixture.toy"), "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")

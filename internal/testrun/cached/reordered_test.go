@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -15,10 +15,10 @@ import (
 // orderStore is a linkStore with proven maps.
 type orderStore struct {
 	linkStore
-	proven []covcache.Cache
+	proven []covermap.Taken
 }
 
-func (s *orderStore) Proven(string) []covcache.Cache { return s.proven }
+func (s *orderStore) Proven(string) []covermap.Taken { return s.proven }
 
 // orderLog notes the metrics lines, each as message and fields.
 type orderLog struct {
@@ -46,16 +46,16 @@ func (l *orderLog) of(msg string) (lines []map[string]any) {
 
 // orderTree links app and core, each package's hash in orderEdges.
 var (
-	orderTree  = covcache.Tree{Files: map[string]string{"app/a.go": "1", "core/c.go": "1"}, Environment: "go1"}
+	orderTree  = covermap.Tree{Files: map[string]string{"app/a.go": "1", "core/c.go": "1"}, Environment: "go1"}
 	orderLinks = map[string][]string{"m/app": {"m/app", "m/core"}, "m/core": {"m/core"}}
 	orderEdges = map[string]string{"m/app": "a1", "m/core": "c1"}
 )
 
 // orderKept is a map of orderTree, its edges with those of changed, and orders.
-func orderKept(changed map[string]string, orders map[string][]string) covcache.Cache {
+func orderKept(changed map[string]string, orders map[string][]string) covermap.Taken {
 	edges := maps.Clone(orderEdges)
 	maps.Copy(edges, changed)
-	return covcache.Cache{Tree: orderTree, Map: linkMap(), Deps: orderLinks, Edges: edges, Orders: orders}
+	return covermap.Taken{Tree: orderTree, Map: linkMap(), Deps: orderLinks, Edges: edges, Orders: orders}
 }
 
 // The refresh asks for the order of initialization of each package whose edge
@@ -77,8 +77,8 @@ func TestMapsRunsAReorderedPackageWhole(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name   string
-		kept   covcache.Cache
-		proven []covcache.Cache
+		kept   covermap.Taken
+		proven []covermap.Taken
 		answer []string
 		asked  []string // for its order
 		ran    []string
@@ -100,7 +100,7 @@ func TestMapsRunsAReorderedPackageWhole(t *testing.T) {
 			nil, []string{"m/app:", "m/core:"}, map[string][]string{}, unknown("no-edge-hash", "m/app", "m/core"), []any{"stale"}},
 		{"a map of another environment", other, nil, order,
 			nil, []string{"every"}, nil, nil, []any{"full"}},
-		{"a proven map with the order: asked once", orderKept(app, nil), []covcache.Cache{orderKept(app, known)}, order,
+		{"a proven map with the order: asked once", orderKept(app, nil), []covermap.Taken{orderKept(app, known)}, order,
 			[]string{"m/app"}, nil, known, nil, []any{"kept"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

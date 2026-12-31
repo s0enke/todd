@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -14,8 +15,8 @@ import (
 // so the changed test_add in . leaves it out.
 func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
-	last, _ := covcache.Read[covcache.Cache](root, "last-green-map.json")
-	if err := covcache.Write(root, "last-green-map.json", covcache.Cache{}); err != nil {
+	last, _ := covcache.Read[covermap.Taken](root, "last-green-map.json")
+	if err := covcache.Write(root, "last-green-map.json", covermap.Taken{}); err != nil {
 		t.Fatal(err)
 	}
 	c := config()

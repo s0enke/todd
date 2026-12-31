@@ -6,9 +6,11 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // relinked is unparsed for which no edit changes a declaration, as an import
@@ -30,14 +32,14 @@ func TestStateOfAnImportBesideAFileThatDoesNotParse(t *testing.T) {
 	for f, content := range files {
 		fixture.WriteFile(t, filepath.Join(tree, f), content)
 	}
-	head, err := covcache.Scan(git.Adapter{}, tree, l)
+	head, err := staleness.Scan(git.Adapter{}, tree, l)
 	if err != nil {
 		t.Fatal(err)
 	}
 	head.Bindings = lang.Bindings{}
 	files["zbroken.toy"] = "broken() {\n\techo 1\n}\n" // it came after the map
 	root := fixture.Committed(t, files)
-	if err := covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

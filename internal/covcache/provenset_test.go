@@ -5,13 +5,14 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
 // provenOf is the proven map of a tree of one file with this content hash:
 // one unit named after it.
-func provenOf(h string) Cache {
-	return Cache{Tree: Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
+func provenOf(h string) covermap.Taken {
+	return covermap.Taken{Tree: covermap.Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
 }
 
 // provenTests are the unit names of the proven maps on disk that the index
@@ -21,7 +22,7 @@ func provenTests(root string) []string {
 	idx, _ := Read[[]entry](root, "proven-maps.json")
 	for _, e := range idx {
 		name := ""
-		if c, ok := Read[Cache](root, e.File); ok {
+		if c, ok := Read[covermap.Taken](root, e.File); ok {
 			name = c.Map.Units[0].Test
 		}
 		tests = append(tests, name)

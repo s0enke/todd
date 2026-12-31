@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -36,7 +36,7 @@ func TestBindingsOfWithoutACopyOfTheTree(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	l := countsLoads{loads: filepath.Join(t.TempDir(), "loads")}
 
-	got, err := BindingsOf(git.Adapter{}, l, LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covcache.Tree{})
+	got, err := BindingsOf(git.Adapter{}, l, LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covermap.Tree{})
 
 	if got != nil || err == nil {
 		t.Errorf("got %v (%v), want only an error", got, err)

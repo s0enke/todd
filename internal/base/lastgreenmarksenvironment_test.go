@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -27,8 +28,8 @@ func TestLastGreenTestPackagesInEnvironment(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "helper/h.toy": helper})
 			c := runner.LoadConfig()
-			m := covcache.Cache{
-				Tree:         covcache.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)},
+			m := covermap.Taken{
+				Tree:         covermap.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)},
 				Deps:         map[string][]string{".": {"."}},
 				TestPackages: []string{"helper"},
 			}

@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -24,7 +24,7 @@ func DeclarationMutants(vcs vcs.VCS, l lang.Language, c runner.Config, root stri
 	if standing == nil {
 		return nil, ""
 	}
-	ran := covcache.RanBy(cov.Units, pkg, tests)
+	ran := covermap.RanBy(cov.Units, pkg, tests)
 	var lines []lang.Line
 	of := map[lang.Line]string{} // the dir of each line
 	for _, dir := range dirs {
@@ -42,7 +42,7 @@ func DeclarationMutants(vcs vcs.VCS, l lang.Language, c runner.Config, root stri
 			}
 		}
 	}
-	covering, _, err := covcache.CoveringTests(cov, lines, standing)
+	covering, _, err := covermap.CoveringTests(cov, lines, standing)
 	if err != nil {
 		return nil, "todd could not tell which lines stand for the declarations the edited tests reach (" + err.Error() + ")"
 	}

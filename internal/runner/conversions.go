@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// Conversions is l's conversion answer for covcache.StaleWith (#1443), run
+// Conversions is l's conversion answer for staleness.StaleWith (#1443), run
 // in a shadow copy of root with files set; nil if l has none. A command
 // that exits non-zero or times out is no answer, whatever it printed
 // (#1481).

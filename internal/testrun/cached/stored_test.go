@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -32,7 +32,7 @@ func TestMapsTakesStoredPassesOfFreshUnits(t *testing.T) {
 	failedDiv.Failed = true
 	for _, c := range []struct {
 		name   string
-		now    covcache.Tree
+		now    covermap.Tree
 		kept   []lang.Unit
 		also   []lang.Unit
 		all    bool
@@ -97,7 +97,7 @@ func TestMapsTakesStoredPassesOfFreshUnits(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			run := &cannedRun{a: testrun.MapA{Map: lang.CoverageMap{Units: c.run, Packages: packages}, Ran: c.run}}
-			store := &mapList{kept: []covcache.Cache{{Tree: was, Map: lang.CoverageMap{Units: c.kept, Packages: packages}}}}
+			store := &mapList{kept: []covermap.Taken{{Tree: was, Map: lang.CoverageMap{Units: c.kept, Packages: packages}}}}
 			m, lines := asking(c.now, run, store)
 			m.Stored = func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 				known := map[lang.UnitID]bool{}

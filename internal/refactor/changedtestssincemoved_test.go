@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -38,8 +39,8 @@ func TestChangedTestsSinceAllowsADeletedTestWhoseCheckAnotherHas(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: record.Files, Tests: map[string]covcache.TestFile{"calc_test.toy": {Tests: tests}}},
+	if err := covcache.SaveHead(root, covermap.Taken{
+		Tree: covermap.Tree{Files: record.Files, Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_ops", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}, {File: "calc.toy", From: 5, To: 5}}},
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 5, To: 5}}},

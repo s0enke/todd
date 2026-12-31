@@ -5,17 +5,19 @@ import (
 	"os"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // treeOf is a tree of one file with this content hash, and its map: one
 // unit named after it.
-func treeOf(h string) Cache {
-	return Cache{Tree: Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
+func treeOf(h string) covermap.Taken {
+	return covermap.Taken{Tree: covermap.Tree{Files: map[string]string{"calc.go": h}}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: "p", Test: "Test" + h}}}}
 }
 
 // test is the one unit of a map, or "" for none.
-func test(c Cache, ok bool) string {
+func test(c covermap.Taken, ok bool) string {
 	if !ok || len(c.Map.Units) != 1 {
 		return ""
 	}
@@ -33,7 +35,7 @@ func TestMapSet(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
 		set           func(root string) error
-		now           Tree
+		now           covermap.Tree
 		nearest, load string
 		maps          int // in the index
 	}{
@@ -58,7 +60,7 @@ func TestMapSet(t *testing.T) {
 			if test(nearest, ok) != tc.nearest || load != tc.load || len(idx) != tc.maps {
 				t.Errorf("nearest %q, load %q, %d maps; want %q, %q, %d", test(nearest, ok), load, len(idx), tc.nearest, tc.load, tc.maps)
 			}
-			if stale, all := StaleThrough(nearest, tc.now, "", nil); tc.nearest == "Testa" && tc.now.Files["calc.go"] == "a" && (all || len(stale) > 0) {
+			if stale, all := staleness.StaleThrough(nearest, tc.now, "", nil); tc.nearest == "Testa" && tc.now.Files["calc.go"] == "a" && (all || len(stale) > 0) {
 				t.Errorf("stale %v, all %v; want none against its own tree", stale, all)
 			}
 		})
@@ -84,7 +86,7 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 	}
 }
 
-func saves(root string, cs ...Cache) error {
+func saves(root string, cs ...covermap.Taken) error {
 	for _, c := range cs {
 		if err := Save(root, c); err != nil {
 			return err

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -27,12 +27,12 @@ func TestCoverageMapLineSplitsTheRunsTime(t *testing.T) {
 	split := `"build_ms":3000,"tests_ms":2000,"sets_ms":1000,"package_times":[{"package":"p","build_ms":2500,"list_ms":40}]`
 	for _, c := range []struct {
 		name  string
-		kept  []covcache.Cache
+		kept  []covermap.Taken
 		times *lang.MapTimes
 		want  string
 	}{
 		{"full", nil, times, `{"cached":"full",` + split + `}`},
-		{"stale", []covcache.Cache{{Tree: was, Map: wasMap}}, times, `{"by_test":1,"cached":"stale",` + split + `}`},
+		{"stale", []covermap.Taken{{Tree: was, Map: wasMap}}, times, `{"by_test":1,"cached":"stale",` + split + `}`},
 		{"not measured", nil, nil, `{"cached":"full"}`},
 	} {
 		t.Run(c.name, func(t *testing.T) {

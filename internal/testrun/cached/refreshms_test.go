@@ -6,13 +6,13 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 )
 
 // slowMaps is a store whose nearest kept map takes a second to read.
 type slowMaps struct{ sizedMaps }
 
-func (s slowMaps) Nearest(root string, now covcache.Tree) (covcache.Cache, bool) {
+func (s slowMaps) Nearest(root string, now covermap.Tree) (covermap.Taken, bool) {
 	time.Sleep(time.Second)
 	return s.sizedMaps.Nearest(root, now)
 }
@@ -33,12 +33,12 @@ func TestRefreshLineSaysHowLongTheStaleListsTook(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				store, row := slowMaps{sizedMaps{&sized{"kept", 4, 2, false}, c.proven}}, ""
 				log := func(msg string, args ...any) { row += fmt.Sprint(msg, " ", args) }
-				staleOf := func(from covcache.Cache) staleness {
+				staleOf := func(from covermap.Taken) leftStale {
 					time.Sleep(20 * time.Millisecond)
 					return store.staleOf(from)
 				}
 
-				refreshBase(store, log, "/root", covcache.Tree{}, staleOf)
+				refreshBase(store, log, "/root", covermap.Tree{}, staleOf)
 
 				if row != c.want {
 					t.Errorf("log %q, want %q", row, c.want)

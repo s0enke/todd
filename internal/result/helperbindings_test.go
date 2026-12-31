@@ -7,10 +7,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // bindsHelper is toy whose helper two uses the package that the last line of
@@ -50,12 +52,12 @@ func TestStateSeesTheBindingsOfAHelper(t *testing.T) {
 			for f, content := range files {
 				fixture.WriteFile(t, filepath.Join(tree, f), content)
 			}
-			head, err := covcache.Scan(git.Adapter{}, tree, l)
+			head, err := staleness.Scan(git.Adapter{}, tree, l)
 			if err != nil {
 				t.Fatal(err)
 			}
 			head.Bindings, _ = l.ParseBindings([]byte("# good\n"))
-			if err := covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
+			if err := covcache.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 				Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 				Packages: map[string]string{".": "."},
 			}}); err != nil {

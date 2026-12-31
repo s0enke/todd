@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -56,7 +56,7 @@ func FilesOnDisk(l lang.Language, root string) func(dir string) (map[string][]by
 // reachedIn is Reached with the test files of file's dir as filesOf gives
 // them; an error: whole, since what they name is unknown (#1864).
 func reachedIn(l lang.Language, units []lang.Unit, pkg, file string, e lang.TestFileEdit, filesOf func(dir string) (map[string][]byte, error)) (tests []string, whole bool) {
-	tests = covcache.Reaching(units, pkg, file, e.Helpers)
+	tests = covermap.Reaching(units, pkg, file, e.Helpers)
 	if len(e.Decls) == 0 {
 		return tests, false
 	}
@@ -72,7 +72,7 @@ func reachedIn(l lang.Language, units []lang.Unit, pkg, file string, e lang.Test
 	}
 	tests = append(tests, named...)
 	for f, lines := range helpers {
-		tests = append(tests, covcache.Reaching(units, pkg, f, lines)...)
+		tests = append(tests, covermap.Reaching(units, pkg, f, lines)...)
 	}
 	return tests, false
 }
@@ -101,7 +101,7 @@ func newOnlyAdds(l lang.Language, root, file, content string) bool {
 		}
 	}
 	is, _ := d.Decls([]byte(content)) // does not parse: none, so not only adds
-	return covcache.NewOnlyAdds(is, used)
+	return covermap.NewOnlyAdds(is, used)
 }
 
 // OldTestsKept: the edit to an existing test file keeps every old test and
@@ -292,7 +292,7 @@ func RanTargetsOf(l lang.Language, root string, cov lang.CoverageMap, pkg string
 // content), of which cov's lines are (#1579).
 func RanTargetsIn(l lang.Language, root string, cov lang.CoverageMap, pkg string, tests []string, edited map[string]string) (map[string]cycle.Target, map[string]string) {
 	targets, sources := map[string]cycle.Target{}, map[string]string{}
-	for f, lines := range covcache.RanBy(cov.Units, pkg, tests) {
+	for f, lines := range covermap.RanBy(cov.Units, pkg, tests) {
 		if l.Classify(f) != lang.Production {
 			continue // a test file the tests ran (#224): mutation mutates production code only
 		}

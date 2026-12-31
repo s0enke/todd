@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -22,18 +23,18 @@ func greenMapOf(t *testing.T, green, mapped map[string]string, units []lang.Unit
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := t.TempDir()
-	m := covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{}, Tests: map[string]covcache.TestFile{}},
+	m := covermap.Taken{
+		Tree: covermap.Tree{Files: map[string]string{}, Tests: map[string]covermap.TestFile{}},
 		Map:  lang.CoverageMap{Units: units},
 	}
 	for f, src := range mapped {
-		m.Tree.Files[f] = covcache.FileHash([]byte(src))
+		m.Tree.Files[f] = covermap.FileHash([]byte(src))
 		if (toy.Toy{}).Classify(f) == lang.Test {
 			tests, err := toy.Toy{}.Tests([]byte(src))
 			if err != nil {
 				t.Fatal(err)
 			}
-			m.Tree.Tests[f] = covcache.TestFile{Tests: tests}
+			m.Tree.Tests[f] = covermap.TestFile{Tests: tests}
 		}
 	}
 	if err := covcache.SaveHead(root, m); err != nil {

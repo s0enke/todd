@@ -6,11 +6,13 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/staleness"
 )
 
 // loadFails is toy whose command for the bindings fails: a load is a problem.
@@ -30,13 +32,13 @@ func TestMapTreeTakesTheBindingsOfTheKeptMap(t *testing.T) {
 	root, tree := t.TempDir(), t.TempDir()
 	fixture.WriteFile(t, filepath.Join(tree, "calc.toy"), toyCalc)
 	l := loadFails{}
-	kept, err := covcache.Scan(git.Adapter{}, tree, l)
+	kept, err := staleness.Scan(git.Adapter{}, tree, l)
 	if err != nil {
 		t.Fatal(err)
 	}
 	kept.Environment = runner.MapEnvironment(l, config(), root)
 	kept.Bindings = lang.Bindings{"calc.toy": {"add": {{Name: "x.F", Path: "good"}}}}
-	if err := covcache.Save(root, covcache.Cache{Tree: kept}); err != nil {
+	if err := covcache.Save(root, covermap.Taken{Tree: kept}); err != nil {
 		t.Fatal(err)
 	}
 

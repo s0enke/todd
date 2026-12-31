@@ -14,7 +14,8 @@ linters:
     - gocognit
     - gocritic # only ruleguard: todd's own rules, see settings
     - gocyclo
-  # The debt list of the rule in internal/lint/vcs.go (#2165, Q156): the old
+  # The depguard entries belong to the rule adapter-tests (Q118). The gocritic
+  # entries are the debt list of the rule in internal/lint/vcs.go (#2165, Q156): the old
   # places that drop the failure of a VCS answer, each by its source line. It
   # may only shrink: repair a place and delete its entry, never add one. The
   # linter warns about an entry that no place matches.
@@ -75,6 +76,22 @@ linters:
       - linters: [gocritic]
         path: ^internal/result/result\.go$
         source: 'old, _ := b\.File\(vcs, root, f\)'
+      # An old test of an adapter whose import a move renamed: the entry goes when the test leaves the core packages (#2300).
+      - linters: [depguard]
+        path: ^internal/lang/golang/contract/changedhelper_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/golang/contract/ranremoved_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/php/contract/standingrows_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/php/contract/start_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/php/contract/usesrows_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -70,7 +71,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	if len(proven) != 2 {
 		t.Fatalf("%d proven maps, want the one chosen and the new one", len(proven))
 	}
-	if files := proven[0].Tree.Files; files["calc.toy"] != covcache.FileHash([]byte(toySwap)) || files["more.toy"] != "" {
+	if files := proven[0].Tree.Files; files["calc.toy"] != covermap.FileHash([]byte(toySwap)) || files["more.toy"] != "" {
 		t.Errorf("the saved map is of the files %v, want those of the choice", files)
 	}
 	units := map[string]bool{}

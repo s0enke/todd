@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -18,8 +18,8 @@ type sized struct {
 }
 
 // cache is m as a coverage map, its units named after it.
-func (m sized) cache() covcache.Cache {
-	var c covcache.Cache
+func (m sized) cache() covermap.Taken {
+	var c covermap.Taken
 	for i := range m.units {
 		c.Map.Units = append(c.Map.Units, lang.Unit{Package: "p", Test: fmt.Sprintf("%s%d", m.name, i)})
 	}
@@ -27,11 +27,11 @@ func (m sized) cache() covcache.Cache {
 }
 
 // staleness is what m leaves stale: its first units.
-func (m sized) staleness() staleness {
+func (m sized) staleness() leftStale {
 	if m.every {
-		return staleness{every: true}
+		return leftStale{every: true}
 	}
-	return staleness{units: m.cache().Map.Units[:m.stale]}
+	return leftStale{units: m.cache().Map.Units[:m.stale]}
 }
 
 // sizedMaps is a store of kept, none if it is nil, and proven.
@@ -40,14 +40,14 @@ type sizedMaps struct {
 	proven []sized
 }
 
-func (s sizedMaps) Nearest(string, covcache.Tree) (covcache.Cache, bool) {
+func (s sizedMaps) Nearest(string, covermap.Tree) (covermap.Taken, bool) {
 	if s.kept == nil {
-		return covcache.Cache{}, false
+		return covermap.Taken{}, false
 	}
 	return s.kept.cache(), true
 }
 
-func (s sizedMaps) Proven(string) (proven []covcache.Cache) {
+func (s sizedMaps) Proven(string) (proven []covermap.Taken) {
 	for _, p := range s.proven {
 		proven = append(proven, p.cache())
 	}
@@ -55,23 +55,23 @@ func (s sizedMaps) Proven(string) (proven []covcache.Cache) {
 }
 
 // staleOf finds the map of the store that from is, and what it leaves.
-func (s sizedMaps) staleOf(from covcache.Cache) staleness {
+func (s sizedMaps) staleOf(from covermap.Taken) leftStale {
 	for _, m := range s.proven {
 		if reflect.DeepEqual(m.cache(), from) {
 			return m.staleness()
 		}
 	}
 	if s.kept == nil {
-		return staleness{every: true}
+		return leftStale{every: true}
 	}
 	return s.kept.staleness()
 }
 
-// No stale units, as covcache.StaleWith gives them (nil), are none of the
+// No stale units, as staleness.StaleWith gives them (nil), are none of the
 // map's; every unit is all of them.
 func TestStalenessSizeOfNoUnits(t *testing.T) {
 	from := sized{name: "kept", units: 2}.cache()
-	if none, every := (staleness{}).size(from), (staleness{every: true}).size(from); none != 0 || every != 2 {
+	if none, every := (leftStale{}).size(from), (leftStale{every: true}).size(from); none != 0 || every != 2 {
 		t.Errorf("no units: %d, every unit: %d; want 0 and 2", none, every)
 	}
 }
@@ -107,9 +107,9 @@ func TestRefreshBasePicksTheMap(t *testing.T) {
 				row += fmt.Sprint(msg, " ", args)
 			}
 
-			from, stale := refreshBase(store, log, "/root", covcache.Tree{}, store.staleOf)
+			from, stale := refreshBase(store, log, "/root", covermap.Tree{}, store.staleOf)
 
-			want, left := covcache.Cache{}, staleness{every: true}
+			want, left := covermap.Taken{}, leftStale{every: true}
 			if c.want != nil {
 				want, left = c.want.cache(), c.want.staleness()
 			}
