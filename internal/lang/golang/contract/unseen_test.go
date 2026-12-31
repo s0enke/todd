@@ -30,10 +30,16 @@ var builds = map[string]string{
 // for the contract rows (#166).
 func unseenRun(t *testing.T, dir string, argv []string) []byte {
 	t.Helper()
-	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: []string{"GOFLAGS="}}
-	out, _, timedOut, err := e.Run(dir, 5*time.Minute, argv)
+	return analysisRun(t, dir, &lang.Analysis{Argv: argv})
+}
+
+// analysisRun is unseenRun for the command of a, with its stdin.
+func analysisRun(t *testing.T, dir string, a *lang.Analysis) []byte {
+	t.Helper()
+	e := runner.Exec{ExecPrefix: os.Getenv("TODD_EXEC"), Env: []string{"GOFLAGS="}, Stdin: a.Stdin}
+	out, _, timedOut, err := e.Run(dir, 5*time.Minute, a.Argv)
 	if err != nil || timedOut {
-		t.Fatalf("%v: timed out %v (%v)\n%s", argv, timedOut, err, out)
+		t.Fatalf("%v: timed out %v (%v)\n%s", a.Argv, timedOut, err, out)
 	}
 	return out
 }
@@ -52,7 +58,7 @@ func unseenIn(t *testing.T, files map[string]string) (string, error) {
 	for name, content := range all {
 		write(t, filepath.Join(dir, name), content)
 	}
-	_, err := golang.Go{}.ParseUnits(unseenRun(t, dir, a.Argv))
+	_, err := golang.Go{}.ParseUnits(analysisRun(t, dir, a))
 	return dir, err
 }
 
@@ -119,7 +125,7 @@ func TestUnseenTreeWithoutAPackageBuilds(t *testing.T) {
 					write(t, filepath.Join(dir, name), string(content))
 				}
 
-				m, err := golang.Go{}.ParseUnits(unseenRun(t, dir, a.Argv))
+				m, err := golang.Go{}.ParseUnits(analysisRun(t, dir, a))
 
 				if err != nil || len(m.Units) != 0 || len(m.Packages) != 0 {
 					t.Errorf("%s: units %v, packages %v (%v); want an empty map", way, m.Units, m.Packages, err)

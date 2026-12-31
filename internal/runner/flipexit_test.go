@@ -30,8 +30,8 @@ func TestFlipOfACommandWithoutAnAnswer(t *testing.T) {
 		"failed":    {ConfigFrom(nil), []string{"sh", "-c", `echo '{"box":"noflip"}'; exit 1`}},
 		"timed out": {cut, []string{"sleep", "60"}},
 	} {
-		if got, err := Flip(git.Adapter{}, flipperBy{argv: run.argv}, run.c, t.TempDir(), nil)("pkg", nil); err == nil {
-			t.Errorf("%s: got %v, want an error", name, got)
+		if got, err := Flip(git.Adapter{}, flipperBy{argv: run.argv}, run.c, t.TempDir(), nil)("pkg", nil); err == nil || got != nil {
+			t.Errorf("%s: got %v (%v), want an error alone", name, got, err)
 		}
 	}
 }
