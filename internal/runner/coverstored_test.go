@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
-// brokenUnits is askedUnits whose broken_ test does not build, as toy
+// brokenUnits is toytest.AskedUnits whose broken_ test does not build, as toy
 // reports it: the run is amber.
 type brokenUnits struct{ toytest.AskedUnits }
 

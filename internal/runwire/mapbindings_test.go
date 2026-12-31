@@ -15,7 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// bindsAndRuns is passesAsked whose command for the bindings is argv, with a
+// bindsAndRuns is toytest.PassesAsked whose command for the bindings is argv, with a
 // file of its own.
 type bindsAndRuns struct {
 	toytest.PassesAsked

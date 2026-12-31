@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
-// copyUnits is askedUnits for the tests of two copies of a project: its own
+// copyUnits is toytest.AskedUnits for the tests of two copies of a project: its own
 // type, so the shared fake stays as it is.
 type copyUnits struct{ toytest.AskedUnits }
 

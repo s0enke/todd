@@ -16,7 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// countsLoads is passesAsked whose command for the bindings adds a line to
+// countsLoads is toytest.PassesAsked whose command for the bindings adds a line to
 // the file loads.
 type countsLoads struct {
 	toytest.PassesAsked

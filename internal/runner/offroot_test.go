@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
-// offRootUnits is askedUnits for the off-root store test: its own type, so
+// offRootUnits is toytest.AskedUnits for the off-root store test: its own type, so
 // the shared fake stays as it is.
 type offRootUnits struct{ toytest.AskedUnits }
 

@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// asksFirst is askedUnits with a run that stops at the first passing
+// asksFirst is toytest.AskedUnits with a run that stops at the first passing
 // package (lang.FirstPass): it asks for first_<package> after its units.
 type asksFirst struct{ toytest.AskedUnits }
 

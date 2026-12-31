@@ -1,3 +1,5 @@
+// Package toytest holds the fakes over toy that the tests of the run package,
+// of the plain adapter and of the wiring share (#1729).
 package toytest
 
 import (
@@ -13,7 +15,7 @@ import (
 )
 
 // PassesAsked is toy whose coverage run reports a pass of each unit it is
-// asked for, test_all if asked for every unit, and notes in log the dir it
+// asked for, test_all if asked for every unit, and notes in Log the dir it
 // ran in and what calc.toy holds there.
 type PassesAsked struct {
 	toy.Toy
@@ -144,7 +146,7 @@ func (SeenOnly) Units(time.Duration, []lang.Unit) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"echo", "pass test_seen"}}
 }
 
-// TellsUnseen is seenOnly with a command of its own for an unseen tree,
+// TellsUnseen is SeenOnly with a command of its own for an unseen tree,
 // which does not build. It notes what that command was asked for.
 type TellsUnseen struct {
 	SeenOnly

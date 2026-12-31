@@ -264,7 +264,8 @@ linters:
               desc: the core keeps nothing in the cache directory itself; ask a port
         # The adapters of the test run port and their wiring (#1729, Q177): one rule
         # for each denied package, each with its own debt list in the exclusions
-        # above. Test files are exempt.
+        # above. Test files are exempt. The plain adapter may name the caching one:
+        # plain.PassesStored wraps the interface cached.Runs.
         run-cached:
           files:
             - $all
@@ -275,7 +276,7 @@ linters:
             - "!$test"
           deny:
             - pkg: github.com/s0enke/todd/internal/testrun/cached$
-              desc: only the wiring names the caching adapter and its file store; ask the test run port (testrun.Maps, testrun.Results, testrun.KeptMaps)
+              desc: only the wiring and the plain adapter name the caching adapter and its file store; ask the test run port (testrun.Maps, testrun.Results, testrun.KeptMaps)
         run-plain:
           files:
             - $all

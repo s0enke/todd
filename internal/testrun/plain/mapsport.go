@@ -13,8 +13,8 @@ import (
 
 // Maps is the coverage run with nothing kept: each unit asked for runs
 // alone with coverage in dir, a shadow copy of the tree. dir already is the
-// question's root with its files set (mapIn's caller makes it), so Units
-// reads neither.
+// question's root with its files set (the caller makes it), so Units reads
+// neither.
 type Maps struct {
 	L   lang.Language
 	C   runner.Config
