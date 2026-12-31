@@ -18,7 +18,7 @@ func TestCoveredRemoved(t *testing.T) {
 		"calc_test.go": "package m\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fail()\n\t}\n}\n",
 	})
 
-	funcs, problem := Covered(runner.Kept, git.Adapter{}, golang.Go{}, runner.LoadConfig(), root, ".", "calc_test.go", runner.Removed)
+	funcs, problem := Covered(git.Adapter{}, golang.Go{}, runner.LoadConfig(), root, ".", "calc_test.go", runner.Removed)
 
 	if funcs != nil || problem != "" {
 		t.Errorf("got %v, problem %q; want nil (the whole package), no problem", funcs, problem)

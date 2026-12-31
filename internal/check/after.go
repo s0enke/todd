@@ -38,7 +38,7 @@ func judgeAfter(kept testrun.KeptMaps, vcs vcs.VCS, before judge.State, after ju
 	}
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
-	v := gateOf(kept, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
+	v := gateOf(vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	// Mutants judge them, so nothing does with mutants off (#2260).
@@ -52,14 +52,14 @@ func judgeAfter(kept testrun.KeptMaps, vcs vcs.VCS, before judge.State, after ju
 
 // gate is gateOf, whose allow moves the record.
 func gate(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(kept, vcs, l, c, root, file, content, files, green))
+	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(vcs, l, c, root, file, content, files, green))
 }
 
 // gateOf is the cycle-end gate (Q57) on files, the production changed since
 // the last green, after the edit of file to content: every changed line
 // runs, and no mutant of it survives (with mutants off, #2260, none runs).
 // green: the tests passed before, a refactor.
-func gateOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
+func gateOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, files map[string]string, green bool) judge.Verdict {
 	// The tests run with file set to content: a test edit's file is no
 	// production file (#1147).
 	tree := maps.Clone(files)

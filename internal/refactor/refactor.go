@@ -243,7 +243,7 @@ func unchangedSince(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
 	for _, e := range judged {
-		if v = lostSinceOf(kept, vcs, l, run, c, root, edited, e.pkg, e.tests, cov, was, confirm); v.Verdict != "allow" {
+		if v = lostSinceOf(vcs, l, run, c, root, edited, e.pkg, e.tests, cov, was, confirm); v.Verdict != "allow" {
 			return v
 		}
 	}
@@ -383,18 +383,18 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
 	}
 	if !production {
-		return testOnlyRefactor(kept, vcs, l, c, root, file, content)
+		return testOnlyRefactor(vcs, l, c, root, file, content)
 	}
 	if !tested {
 		// No tests before the edit: they detected no mutant, none is lost.
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	funcs, problem := testedit.Covered(kept, vcs, l, c, root, pkg, file, content)
+	funcs, problem := testedit.Covered(vcs, l, c, root, pkg, file, content)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
 	if funcs != nil && len(funcs) == 0 {
-		return testOnlyRefactor(kept, vcs, l, c, root, file, content) // what they ran is elsewhere (#484)
+		return testOnlyRefactor(vcs, l, c, root, file, content) // what they ran is elsewhere (#484)
 	}
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so only the rest, if any, run before it, each alone (#960).
@@ -423,9 +423,9 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	// file can't be read or parsed (no statement lines), and so do all if
 	// todd can't build the map, as rerunLost does. ponytail: those lines
 	// could go through their standing lines (Q102).
-	dropUnran(missed, kept, vcs, l, c, root, file, content)
+	dropUnran(missed, vcs, l, c, root, file, content)
 	// The declarations the edited tests reach (#855): lost ones deny alone.
-	gone, caught, problem := declarationsIn(kept, vcs, l, c, root, file, content, []string{pkg})
+	gone, caught, problem := declarationsIn(vcs, l, c, root, file, content, []string{pkg})
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -435,7 +435,7 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	if len(missed) == 0 {
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	was, problem := rerunLost(kept, vcs, l, c, root, pkg, missed, missed) // each alone, before the edit (Q89, #960)
+	was, problem := rerunLost(vcs, l, c, root, pkg, missed, missed) // each alone, before the edit (Q89, #960)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -444,7 +444,7 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 
 // dropUnran deletes from missed the mutants on statements that the edited
 // tests do not run. Without a map of the tree it deletes none.
-func dropUnran(missed map[lang.Mutant]bool, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string) {
+func dropUnran(missed map[lang.Mutant]bool, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) {
 	if len(missed) > 0 {
 		if cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil); problem == "" {
 			in, tests := testedit.EditedTests(cov, file, root, l, content)
@@ -465,7 +465,7 @@ func dropUnran(missed map[lang.Mutant]bool, kept testrun.KeptMaps, vcs vcs.VCS, 
 // (#180): its mutants are in the code the edited tests ran, in other
 // packages. A mutant is lost if a test detected it before the edit and none
 // does after it.
-func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.Route = "test-only"
 	cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
@@ -523,7 +523,7 @@ func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c run
 	// The declarations the edited tests reach there (#855): lost ones deny alone.
 	var declGone, declWas map[lang.Mutant]bool
 	if problem == "" {
-		declGone, declWas, problem = declarationsIn(kept, vcs, l, c, root, file, content, slices.Sorted(maps.Keys(targets)))
+		declGone, declWas, problem = declarationsIn(vcs, l, c, root, file, content, slices.Sorted(maps.Keys(targets)))
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -539,7 +539,7 @@ func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c run
 // the map, and mutation.ConfirmLost reruns them, as mutago counts a timeout
 // as a kill. A map todd can't build is its problem: with no tests to run,
 // every mutant would stay lost (#960).
-func rerunLost(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
+func rerunLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
 	cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil)
 	if problem != "" {
 		return nil, problem

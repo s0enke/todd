@@ -86,7 +86,7 @@ func checkTest(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	if c.MutantsOff || v.Cause != "refactor" || !adds {
 		return testEdited(kept, vcs, l, c, root, file, content, v)
 	}
-	kills, problem := added.Of(kept, vcs, l, c, root, file, content)
+	kills, problem := added.Of(vcs, l, c, root, file, content)
 	return testEdited(kept, vcs, l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
 }
 

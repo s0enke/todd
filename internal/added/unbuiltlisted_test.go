@@ -52,7 +52,7 @@ func TestOfCountsNoMutantThatDoesNotBuild(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne = true
 
-	kills, problem := Of(runner.Kept, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", old+"test_sign() {\n\tsign -5\n}\n")
+	kills, problem := Of(git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", old+"test_sign() {\n\tsign -5\n}\n")
 
 	if problem != "" || len(kills) != 0 {
 		t.Errorf("kills %v, problem %q; want none", kills, problem)
