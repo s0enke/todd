@@ -4,6 +4,7 @@
 package outcomes
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -68,6 +70,7 @@ type Fingerprinter interface {
 // Run is everything that decides a run's outcome.
 type Run struct {
 	Root        string
+	Project     string            // the project Root is a copy of (vcs.VCS.Project); "" = none: Root's path counts
 	Tree        Tree              // the project root's files
 	Files       map[string]string // set on top of Tree: path -> content (the check's files, the mutant)
 	Fingerprint string            // the toolchain fingerprint's stdout
@@ -95,7 +98,7 @@ func (r Run) treeState() hash.Cloner {
 		tree[f] = sum([]byte(content))
 	}
 	h := sha256.New().(hash.Cloner) // the standard library's hashes clone
-	field(h, r.Root)
+	field(h, cmp.Or(r.Project, r.Root))
 	for _, f := range slices.Sorted(maps.Keys(tree)) {
 		field(h, f)
 		field(h, tree[f])
@@ -105,11 +108,15 @@ func (r Run) treeState() hash.Cloner {
 }
 
 // environment writes what the run's tools run in to h: the inputs of the
-// key that are neither the project nor the command.
+// key that are neither the project nor the command. TODD_ROOT counts with
+// the project, if there is one, in place of the path (#2079).
 func (r Run) environment(h hash.Hash) {
 	field(h, r.Fingerprint)
 	field(h, r.ExecPrefix)
 	for _, kv := range r.Env {
+		if r.Project != "" && strings.HasPrefix(kv, "TODD_ROOT=") {
+			kv = "TODD_ROOT=" + r.Project
+		}
 		field(h, kv)
 	}
 }
