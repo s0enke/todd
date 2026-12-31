@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // The map of HEAD is of the files as a checkout of HEAD has them (#1963): a
@@ -32,7 +31,7 @@ func TestHeadMapHasTheLinksOfHead(t *testing.T) {
 
 	headMap(git.Adapter{}, toy.Toy{}, c, root)
 
-	head, ok := cached.LoadHead(root)
+	head, ok := runner.Kept.Head(root)
 	if want := covermap.FileHash([]byte("symlink cfg.a")); !ok || head.Tree.Files["link"] != want {
 		t.Errorf("map of HEAD has link %q (found %v), want the link to cfg.a, %q", head.Tree.Files["link"], ok, want)
 	}

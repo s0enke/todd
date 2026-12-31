@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 const (
@@ -46,7 +46,7 @@ func twoFilesRoot(t *testing.T) string {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
 		{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 5, To: 5}}},
 	}}}); err != nil {

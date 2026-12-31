@@ -41,7 +41,7 @@ func TestProductionEditSavesAProvenMap(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := redTree(t)
-			if got := provenIn(root); len(got) != 0 {
+			if got := runner.Kept.Proven(root); len(got) != 0 {
 				t.Fatalf("%d proven maps after the state before the edit, want none", len(got))
 			}
 
@@ -50,7 +50,7 @@ func TestProductionEditSavesAProvenMap(t *testing.T) {
 			if problem != "" || s.Result != c.result {
 				t.Errorf("got %v %q, want %v", s.Result, problem, c.result)
 			}
-			proven := provenIn(root)
+			proven := runner.Kept.Proven(root)
 			if len(proven) != c.saved {
 				t.Fatalf("%d proven maps, want %d", len(proven), c.saved)
 			}

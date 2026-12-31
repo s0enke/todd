@@ -11,8 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // plain is an adapter whose .x files are production code, shaped by their
@@ -94,7 +94,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = cached.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+			err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 				Units: []lang.Unit{
 					{Package: "app", Test: "TestApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},
 					{Package: "web", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},

@@ -10,12 +10,12 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A run that only a pre-existing failure makes red runs the counted tests of
@@ -32,7 +32,7 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 			{Package: ".", Test: "test_zero", Ran: []lang.Block{{File: "zero.toy", From: 1, To: 3}}},
 		}},
 	}
-	if err := cachedir.Write(root, "last-green-map.json", head); err != nil { // T0 is HEAD's tree
+	if err := runner.Kept.SaveLastGreen(root, head); err != nil { // T0 is HEAD's tree
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0

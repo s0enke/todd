@@ -4,9 +4,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -29,7 +28,7 @@ func TestBeforeSavesTheBindingsOfItsOwnRun(t *testing.T) {
 
 	_, started, problem := Before(repo, binds{scripted{script: "echo ran calc.toy 2; echo pass test_add"}, want}, c, root)
 
-	got, _ := cachedir.Read[covermap.Taken](root, "last-green-map.json")
+	got, _ := runner.Kept.LastGreen(root)
 	if !started || problem != "" || !reflect.DeepEqual(got.Tree.Bindings, want) {
 		t.Errorf("started %v, problem %q, bindings %v; want a start with %v", started, problem, got.Tree.Bindings, want)
 	}

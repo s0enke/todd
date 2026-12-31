@@ -27,7 +27,7 @@ func test(c covermap.Taken, ok bool) string {
 
 func saves(root string, cs ...covermap.Taken) error {
 	for _, c := range cs {
-		if err := Save(root, c); err != nil {
+		if err := (Files{}).Save(root, c); err != nil {
 			return err
 		}
 	}
@@ -35,8 +35,8 @@ func saves(root string, cs ...covermap.Taken) error {
 }
 
 // The maps of the last trees are kept (#763): Nearest gives the one of the
-// tree closest to now, so after a denied edit nothing runs again; Load
-// the latest. The oldest goes beyond three; a tree saved again is one map.
+// tree closest to now, so after a denied edit nothing runs again; Latest
+// the one saved last. The oldest goes beyond three; a tree saved again is one map.
 // Without an index, the map older versions kept is the only one.
 func TestMapSet(t *testing.T) {
 	a, b, c, d := treeOf("a"), treeOf("b"), treeOf("c"), treeOf("d")
@@ -63,8 +63,8 @@ func TestMapSet(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			nearest, ok := Nearest(root, tc.now)
-			load := test(Load(root))
+			nearest, ok := (Files{}).Nearest(root, tc.now)
+			load := test((Files{}).Latest(root))
 
 			idx, _ := cachedir.Read[[]entry](root, "maps.json")
 			if test(nearest, ok) != tc.nearest || load != tc.load || len(idx) != tc.maps {
@@ -87,7 +87,7 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 	idx, _ := cachedir.Read[[]entry](root, "maps.json")
 	oldest, _ := cachedir.Path(root, idx[len(idx)-1].File)
 
-	if err := Save(root, treeOf("d")); err != nil {
+	if err := (Files{}).Save(root, treeOf("d")); err != nil {
 		t.Fatal(err)
 	}
 
@@ -101,7 +101,7 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 func TestMapSetLeavesOutAnUnwrittenMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := t.TempDir()
-	if err := Save(root, treeOf("a")); err != nil {
+	if err := (Files{}).Save(root, treeOf("a")); err != nil {
 		t.Fatal(err)
 	}
 	idx, _ := cachedir.Read[[]entry](root, "maps.json")
@@ -111,7 +111,7 @@ func TestMapSetLeavesOutAnUnwrittenMap(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err := Save(root, treeOf("a"))
+	err := (Files{}).Save(root, treeOf("a"))
 
 	if _, ok := cachedir.Read[[]entry](root, "maps.json"); err == nil || ok {
 		t.Errorf("err %v, index written %v; want an error and no index", err, ok)

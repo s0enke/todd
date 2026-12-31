@@ -18,7 +18,6 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // wideRun is toy whose coverage run prints cov, or hangs, and whose package
@@ -56,21 +55,9 @@ func lastGreenOf(t *testing.T, l lang.Language, root string, units []lang.Unit) 
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
-	if err := cached.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": ".", "other": "other"}}}); err != nil {
+	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": ".", "other": "other"}}}); err != nil {
 		t.Fatal(err)
 	}
-}
-
-// provenIn are the proven maps of root, newest first.
-func provenIn(root string) []covermap.Taken {
-	var proven []covermap.Taken
-	idx, _ := cachedir.Read[[]struct{ File string }](root, "proven-maps.json")
-	for _, e := range idx {
-		if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok {
-			proven = append(proven, c)
-		}
-	}
-	return proven
 }
 
 // provenRow is a "proven map" row of the guard's log.
@@ -176,7 +163,7 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 			if got := provenRows(t, conf.Metrics); !slices.Equal(got, []provenRow{c.want}) {
 				t.Errorf("log %+v, want %+v", got, c.want)
 			}
-			if got := len(provenIn(root)); (got == 1) != c.want.Saved {
+			if got := len(runner.Kept.Proven(root)); (got == 1) != c.want.Saved {
 				t.Errorf("%d proven maps, want one: %v", got, c.want.Saved)
 			}
 			if got := len(runs(t, log)); got != c.listings {
@@ -228,7 +215,7 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 			kept.Environment = runner.MapEnvironment(l, config(), root)
-			if err := cached.Save(root, covermap.Taken{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}); err != nil {
+			if err := runner.Kept.Save(root, covermap.Taken{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -279,7 +266,7 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 			if got := provenRows(t, conf.Metrics); !slices.Equal(got, []provenRow{c.want}) {
 				t.Errorf("log %+v, want %+v", got, c.want)
 			}
-			if got := provenIn(root); len(got) != 0 {
+			if got := runner.Kept.Proven(root); len(got) != 0 {
 				t.Errorf("%d proven maps, want none", len(got))
 			}
 		})
@@ -306,7 +293,7 @@ func TestProvenMapIsOfTheRunsCopy(t *testing.T) {
 
 	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, nil)
 
-	proven := provenIn(root)
+	proven := runner.Kept.Proven(root)
 	if len(proven) != 1 || proven[0].Tree.Files["calc.toy"] != covermap.FileHash([]byte(toySwap)) {
 		t.Errorf("%d proven maps, want one of the tree with the change", len(proven))
 	}
@@ -342,7 +329,7 @@ func TestProvenMapTakesTheChecksListing(t *testing.T) {
 
 	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, nil)
 
-	if got := len(provenIn(root)); got != 1 {
+	if got := len(runner.Kept.Proven(root)); got != 1 {
 		t.Errorf("%d proven maps, want 1", got)
 	}
 	if got := len(runs(t, log)); got != 1 {
@@ -396,7 +383,7 @@ func TestCoverageRunTakesTheLastGreenFromBeforeIt(t *testing.T) {
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
 		t.Errorf("log %+v, want %+v", got, want)
 	}
-	if proven := provenIn(root); len(proven) != 1 || len(proven[0].Map.Units) != 100 {
+	if proven := runner.Kept.Proven(root); len(proven) != 1 || len(proven[0].Map.Units) != 100 {
 		t.Errorf("%d proven maps, want one with the 100 units of the last green before the run", len(proven))
 	}
 }
@@ -420,13 +407,13 @@ func TestProvenMapHasNoKeptResults(t *testing.T) {
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
 	kept := lang.CoverageMap{Units: []lang.Unit{add, {Package: ".", Test: "test_keep", Failed: true}, {Package: ".", Test: "test_kept_only"}}, Packages: map[string]string{".": "."}}
-	if err := cached.Save(root, covermap.Taken{Tree: tree, Map: kept, Deps: map[string][]string{".": {"."}}}); err != nil {
+	if err := runner.Kept.Save(root, covermap.Taken{Tree: tree, Map: kept, Deps: map[string][]string{".": {"."}}}); err != nil {
 		t.Fatal(err)
 	}
 
 	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, nil, []lang.Unit{add})
 
-	proven := provenIn(root)
+	proven := runner.Kept.Proven(root)
 	if len(proven) != 1 {
 		t.Fatalf("%d proven maps, want 1", len(proven))
 	}
@@ -454,7 +441,7 @@ func TestProvenMapHoldsTheRunsTree(t *testing.T) {
 
 	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": content}, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_tab"}, {Package: "other"}})
 
-	proven := provenIn(root)
+	proven := runner.Kept.Proven(root)
 	if len(proven) != 1 {
 		t.Fatalf("%d proven maps, want 1", len(proven))
 	}

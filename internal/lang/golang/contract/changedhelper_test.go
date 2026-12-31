@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A Go test helper that checks nothing since the last green reaches the
@@ -51,7 +50,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			for f, s := range files {
 				hashes[f] = covermap.FileHash([]byte(s))
 			}
-			if err := cached.SaveHead(root, covermap.Taken{
+			if err := runner.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: hashes, Environment: runner.MapEnvironment(golang.Go{}, c, root)},
 				Map:  cov,
 			}); err != nil {

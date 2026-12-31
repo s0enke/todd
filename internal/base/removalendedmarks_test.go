@@ -5,8 +5,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -20,7 +18,7 @@ func TestRemovalEndedRunMarksTheTreesTestPackages(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root, last, moved := feeStarted(t)
 	last.TestPackages = []string{"helper"} // the old map's: the tree has no dir helper
-	if err := cachedir.Write(root, mapFile, last); err != nil {
+	if err := runner.Kept.SaveLastGreen(root, last); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "tool", "tool.toy"), "#toy:testing\ntool() {\n\techo 1\n}\n")
@@ -29,7 +27,7 @@ func TestRemovalEndedRunMarksTheTreesTestPackages(t *testing.T) {
 
 	RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
-	saved, _ := cachedir.Read[covermap.Taken](root, mapFile)
+	saved, _ := runner.Kept.LastGreen(root)
 	if slices.Contains(saved.TestPackages, "helper") || !slices.Contains(saved.TestPackages, "tool") {
 		t.Errorf("map's test packages %v, want the tree's: tool, not helper", saved.TestPackages)
 	}

@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // With no unit failing after the step but the changed test's own, which is
@@ -33,7 +33,7 @@ func TestSkipBaseRunsNothingWithNothingToAsk(t *testing.T) {
 			if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
 				t.Fatal(err)
 			}
-			if err := cached.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}); err != nil {
+			if err := runner.Kept.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": "."}}}); err != nil {
 				t.Fatal(err)
 			}
 			files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}

@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // unreadOther is a second package's production file and test, which the
@@ -49,7 +48,7 @@ func unreadHead(t *testing.T, root string) {
 			{Package: ".", Test: "test_mul", Ran: []lang.Block{{File: "other.toy", From: 2, To: 2}}},
 		}},
 	}
-	if err := cached.SaveHead(root, head); err != nil {
+	if err := runner.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 }

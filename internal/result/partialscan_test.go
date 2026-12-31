@@ -9,8 +9,8 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // relinked is unparsed for which no edit changes a declaration, as an import
@@ -39,7 +39,7 @@ func TestStateOfAnImportBesideAFileThatDoesNotParse(t *testing.T) {
 	head.Bindings = lang.Bindings{}
 	files["zbroken.toy"] = "broken() {\n\techo 1\n}\n" // it came after the map
 	root := fixture.Committed(t, files)
-	if err := cached.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

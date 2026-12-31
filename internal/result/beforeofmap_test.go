@@ -5,11 +5,10 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The before-state of an edit leaves the map of the last green's own tree,
@@ -28,7 +27,7 @@ func TestBeforeOfMapsTheLastGreen(t *testing.T) {
 
 			_, problem := BeforeOf(git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc.toy": toySub})
 
-			m, ok := cachedir.Read[covermap.Taken](root, "last-green-map.json")
+			m, ok := runner.Kept.LastGreen(root)
 			if problem != "" || !ok || !m.Tree.Holds("calc_test.toy", []byte(toyTest)) || len(m.Map.Units) != 1 || m.Map.Units[0].Failed {
 				t.Errorf("got %q, the map (%v) of units %v; want T0's, with test_add passed", problem, ok, m.Map.Units)
 			}

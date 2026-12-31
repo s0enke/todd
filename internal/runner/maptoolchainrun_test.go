@@ -6,7 +6,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // coverPrinted is toy with a toolchain fingerprint.
@@ -34,9 +33,9 @@ func TestCoverageRunToolchain(t *testing.T) {
 			if _, _, problem := CoverageMap(git.Adapter{}, l, c, root, nil); problem != "" {
 				t.Fatal(problem)
 			}
-			saved, _ := cached.Load(root)
+			saved, _ := Kept.Latest(root)
 			saved.Tree.Environment = tc.saved
-			if err := cached.Save(root, saved); err != nil {
+			if err := Kept.Save(root, saved); err != nil {
 				t.Fatal(err)
 			}
 

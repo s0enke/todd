@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A proven map's answer asks for a data set as its top-level test, whole: a
@@ -38,12 +37,12 @@ func TestChooseAsksAProvenMapForWholeTests(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 			root, log := toyProject(t)
-			if err := cached.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}.in(t, root)); err != nil {
+			if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}.in(t, root)); err != nil {
 				t.Fatal(err)
 			}
 			p := built{name: "proven", calc: c.calc, toolchain: "ours"}.in(t, root)
 			p.Map.Units = c.proven
-			if err := cached.SaveProven(root, p); err != nil {
+			if err := runner.Kept.SaveProven(root, p); err != nil {
 				t.Fatal(err)
 			}
 			conf := config()

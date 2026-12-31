@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // readsBindings is pinned whose function add uses the package that the last
@@ -39,7 +39,7 @@ func TestChooseSeesTheBindingsOfTheEdit(t *testing.T) {
 			l := readsBindings{pinned{toolchain: "ours", log: log}}
 			green := built{name: "green", calc: toyCalc + "# good\n", toolchain: "ours", ran: 1, idle: 1}.in(t, root)
 			green.Tree.Bindings, _ = l.ParseBindings([]byte("# good\n"))
-			if err := cached.SaveHead(root, green); err != nil {
+			if err := runner.Kept.SaveHead(root, green); err != nil {
 				t.Fatal(err)
 			}
 

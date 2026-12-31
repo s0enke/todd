@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // treePrint is toy with a toolchain that a file of the tree names, as go.mod
@@ -34,7 +33,7 @@ func TestCheckTreeStampsHeadsMapWithHeadsToolchain(t *testing.T) {
 
 	CheckTree(git.Adapter{}, treePrint{}, c, root, "HEAD")
 
-	head, ok := cached.LoadHead(root)
+	head, ok := runner.Kept.Head(root)
 	if !ok || head.Tree.Environment != want {
 		t.Errorf("HEAD's map (there: %v) has environment %q; want HEAD's, %q", ok, head.Tree.Environment, want)
 	}

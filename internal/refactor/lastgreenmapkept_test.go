@@ -14,7 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // The last green's map moves through a production file's deletion
@@ -33,7 +32,7 @@ func TestLastGreenMapDropsADeletedLine(t *testing.T) {
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},
 		}},
 	}
-	if err := cached.SaveHead(root, head); err != nil {
+	if err := runner.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)

@@ -26,23 +26,18 @@ func savedCalc() covermap.Taken {
 	}
 }
 
-// The cache lives in the user's cache dir, one per project root.
+// Each part of a map comes back from its file as it was saved. The other rules
+// of a save are rows of testruntest.KeptRows.
 func TestSaveLoad(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
-	a, b := t.TempDir(), t.TempDir()
-	if _, ok := Load(a); ok {
-		t.Fatal("cache before any save")
-	}
-	if err := Save(a, savedCalc()); err != nil {
+	root := t.TempDir()
+	if err := (Files{}).Save(root, savedCalc()); err != nil {
 		t.Fatal(err)
 	}
-	got, ok := Load(a)
-	if !ok || !reflect.DeepEqual(got, savedCalc()) {
-		t.Errorf("loaded %+v (ok %v), want what was saved", got, ok)
-	}
-	if _, ok := Load(b); ok {
-		t.Error("another project's root sees the cache")
+
+	if got, _ := (Files{}).Latest(root); !reflect.DeepEqual(got, savedCalc()) {
+		t.Errorf("loaded %+v, want what was saved", got)
 	}
 }
 
@@ -53,14 +48,14 @@ func TestSaveLoadRelativeRoot(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	a, b := t.TempDir(), t.TempDir()
 	t.Chdir(a)
-	if err := Save(".", savedCalc()); err != nil {
+	if err := (Files{}).Save(".", savedCalc()); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := Load(a); !ok {
+	if _, ok := (Files{}).Latest(a); !ok {
 		t.Error(`the project's absolute root does not see the cache saved as "."`)
 	}
 	t.Chdir(b)
-	if _, ok := Load("."); ok {
+	if _, ok := (Files{}).Latest("."); ok {
 		t.Error(`another project's "." sees the cache`)
 	}
 }
@@ -73,7 +68,7 @@ func TestSaveWithoutCacheDir(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
 
-	if err := Save(".", savedCalc()); err == nil {
+	if err := (Files{}).Save(".", savedCalc()); err == nil {
 		t.Error("saved without a cache dir")
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 0 {

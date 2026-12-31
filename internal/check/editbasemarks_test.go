@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // The edit check takes the last green's marks from the base's own tree,
@@ -26,7 +25,7 @@ func TestEditCheckTakesTheMarksOfTheBasesTree(t *testing.T) {
 		"calc_test.toy":       ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 		"fixture/fixture.toy": seed,
 	})
-	if err := cached.SaveHead(root, covermap.Taken{TestPackages: []string{"fixture"}}); err != nil {
+	if err := runner.Kept.SaveHead(root, covermap.Taken{TestPackages: []string{"fixture"}}); err != nil {
 		t.Fatal(err)
 	}
 	l := toy.Toy{}

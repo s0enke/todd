@@ -35,11 +35,11 @@ func TestProven(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir()) // macOS: UserCacheDir ignores XDG_CACHE_HOME
 			root := t.TempDir()
-			if err := Save(root, provenOf("kept")); err != nil {
+			if err := (Files{}).Save(root, provenOf("kept")); err != nil {
 				t.Fatal(err)
 			}
 			for _, h := range []string{"a", "b", "c"} {
-				if err := SaveProven(root, provenOf(h)); err != nil {
+				if err := (Files{}).SaveProven(root, provenOf(h)); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -48,7 +48,7 @@ func TestProven(t *testing.T) {
 			}
 
 			var got []string
-			for _, c := range Proven(root) {
+			for _, c := range (Files{}).Proven(root) {
 				got = append(got, c.Map.Units[0].Test)
 			}
 

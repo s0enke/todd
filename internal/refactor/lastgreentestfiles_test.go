@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -43,7 +43,7 @@ func slackRoot(t *testing.T, slack string) string {
 		hashes[f] = covermap.FileHash([]byte(s))
 	}
 	check := lang.Block{File: "check_test.toy", From: 2, To: 2}
-	if err := cached.SaveHead(root, covermap.Taken{
+	if err := runner.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: hashes, Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}, check}},

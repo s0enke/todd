@@ -3,26 +3,34 @@ package base
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// The older map is gone before a start writes its own: if that write fails, no
-// map of an older tree is beside the new record (#1700). The dependency
-// command runs between the two, and fails if the older map is there.
+// asksOlder is listsWhile that notes whether a map of the last green is kept
+// just before the deps are listed.
+type asksOlder struct {
+	listsWhile
+	root  string
+	older *bool
+}
+
+func (a asksOlder) DepsCommand() []string {
+	_, *a.older = runner.Kept.LastGreen(a.root)
+	return a.listsWhile.DepsCommand()
+}
+
+// The older map is gone before a start lists the deps and writes its own map:
+// if that write fails, no map of an older tree is beside the new record (#1700).
 func TestSaveStartRemovesTheOlderMapFirst(t *testing.T) {
 	root, repo, disk := startRepo(t)
-	t.Setenv("TODD_EXEC", "") // the command reads the cache of this process
-	path, err := cachedir.Path(root, mapFile)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, older := runner.Kept.LastGreen(root)
+	fillKept(t)
 	own := mapWith("test_own", add)
+	during := true // stays true if nothing lists the deps
 
-	saved := SaveStart(repo, listsWhile{script: "test ! -e '" + path + "'"}, runner.LoadConfig(), root, disk, &own)
+	saved := SaveStart(repo, asksOlder{listsWhile{script: "true"}, root, &during}, runner.LoadConfig(), root, disk, &own)
 
-	if m, ok := cachedir.Read[covermap.Taken](root, mapFile); !saved || !ok || m.Deps == nil {
-		t.Errorf("saved %v, map %v (%v); want one with deps: the older map gone before them", saved, m, ok)
+	if m, ok := runner.Kept.LastGreen(root); !older || during || !saved || ok {
+		t.Errorf("an older map %v, during the listing %v, saved %v, then the map %v (%v); want an older map, none during the listing, a saved record and no map", older, during, saved, m, ok)
 	}
 }

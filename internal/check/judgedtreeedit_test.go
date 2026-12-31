@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // The edit check takes a testing helper's kind from the listings of the
@@ -34,7 +33,7 @@ func TestEditCheckTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 				"fixture/fixture.toy": seed,
 			})
 			if tc.marked != nil {
-				if err := cached.SaveHead(root, covermap.Taken{TestPackages: tc.marked}); err != nil {
+				if err := runner.Kept.SaveHead(root, covermap.Taken{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}

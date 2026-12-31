@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A new import lands with no check, as from a merge: a imports b, which the
@@ -40,7 +39,7 @@ func TestTheStartIsRedAfterAnImportThatChangesTheOrder(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
 	before := check.Check(git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
-	kept, _ := cached.Load(dir)
+	kept, _ := runner.Kept.Latest(dir)
 	if passed := slices.ContainsFunc(kept.Map.Units, func(u lang.Unit) bool { return u.Test == "TestSnap" && !u.Failed }); !passed || kept.Edges["example.com/m/p"] == "" {
 		t.Fatalf("the first check kept the units %v and the hashes %v, want TestSnap as passed and a hash for p: without them the second check runs all tests", kept.Map.Units, kept.Edges)
 	}

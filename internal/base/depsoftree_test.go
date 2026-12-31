@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -42,7 +40,7 @@ func TestDepsOfATreeThatChangedAreNotKept(t *testing.T) {
 
 		saved := SaveStart(repo, l, c, root, disk, &own)
 
-		if m, ok := cachedir.Read[covermap.Taken](root, mapFile); !saved || !ok || (m.Deps == nil) != changes {
+		if m, ok := runner.Kept.LastGreen(root); !saved || !ok || (m.Deps == nil) != changes {
 			t.Errorf("the tree changes: %v: saved %v, map %v (%v); want the map, with deps only of an unchanged tree", changes, saved, m, ok)
 		}
 	}

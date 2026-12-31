@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // chosenToy is pinned whose coverage run prints cov, and whose package
@@ -37,10 +37,10 @@ func (k chosenToy) DepsCommand() []string {
 func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	root, log := toyProject(t)
 	l := chosenToy{pinned{toolchain: "ours", log: log}, "pass failed_0\n"}
-	if err := cached.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 5}.in(t, root)); err != nil {
+	if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 5}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveProven(root, built{name: "proven", calc: toySub, toolchain: "ours", failed: 1, idle: 1}.in(t, root)); err != nil {
+	if err := runner.Kept.SaveProven(root, built{name: "proven", calc: toySub, toolchain: "ours", failed: 1, idle: 1}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	conf := config()
@@ -54,7 +54,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "more.toy"), []byte("Y=1\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, built{name: "moved", calc: toyCalc, toolchain: "ours", idle: 3}.in(t, root)); err != nil {
+	if err := runner.Kept.SaveHead(root, built{name: "moved", calc: toyCalc, toolchain: "ours", idle: 3}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -67,7 +67,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
 		t.Errorf("log %+v, want %+v", got, want)
 	}
-	proven := provenIn(root)
+	proven := runner.Kept.Proven(root)
 	if len(proven) != 2 {
 		t.Fatalf("%d proven maps, want the one chosen and the new one", len(proven))
 	}

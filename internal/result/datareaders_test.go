@@ -10,8 +10,8 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A data file changed outside the guard breaks a test that read it. The next
@@ -34,7 +34,7 @@ func TestStateRunsTheReadersOfAChangedDataFile(t *testing.T) {
 	}
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = cached.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+		err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units: []lang.Unit{
 				{Package: ".", Test: "test_edited", Read: &lang.Reads{}},
 				{Package: ".", Test: "test_reader", Read: &lang.Reads{Files: []string{"data/in.txt"}}},

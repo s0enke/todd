@@ -87,23 +87,67 @@ linters:
         path: ^internal/lang/php/contract/standingrows_test\.go$
         source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
       - linters: [depguard]
-        path: ^internal/lang/php/contract/start_test\.go$
-        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
-      - linters: [depguard]
         path: ^internal/lang/php/contract/usesrows_test\.go$
         source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
       - linters: [depguard]
-        path: ^internal/lang/golang/contract/changedhelper_test\.go$
-        source: '"github\.com/s0enke/todd/internal/testrun/cached"' # #2300
-      - linters: [depguard]
-        path: ^internal/lang/golang/contract/passone/lackingtest_test\.go$
-        source: '"github\.com/s0enke/todd/internal/testrun/cached"' # #2300
-      - linters: [depguard]
         path: ^internal/lang/golang/contract/startreordered_test\.go$
-        source: '"github\.com/s0enke/todd/internal/(cachedir|testrun/cached)"' # #2300
-      - linters: [depguard]
-        path: ^internal/lang/php/contract/start_test\.go$
         source: '"github\.com/s0enke/todd/internal/cachedir"' # #2300
+      # The debt list of the rule core-files (#1726): the files of the core that
+      # imported the file system or the cache directory when the rule came. It may
+      # only shrink: a file leaves it when it asks a port; never add one.
+      - {linters: [depguard], path: ^internal/base/mapfile\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/base/record\.go$, source: '"github\.com/s0enke/todd/internal/cachedir"'}
+      - {linters: [depguard], path: ^internal/base/since\.go$, source: '"(io/fs|os|github\.com/s0enke/todd/internal/cachedir)"'}
+      - {linters: [depguard], path: ^internal/base/skipbase\.go$, source: '"github\.com/s0enke/todd/internal/cachedir"'}
+      - {linters: [depguard], path: ^internal/base/testpackages\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/base/touched\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/base/tree\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/base/unread\.go$, source: '"io/fs"'}
+      - {linters: [depguard], path: ^internal/bracket/judge\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/check/bashwrite\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/check/changedunits\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/check/check\.go$, source: '"(os|github\.com/s0enke/todd/internal/cachedir)"'}
+      - {linters: [depguard], path: ^internal/check/edit\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/check/judgebash\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/check/printresult\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/check/testable\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/check/testedit\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/check/testnotbuilt\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/check/testpackages\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/check/treeview\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/check/treeviewcopy\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/check/watched\.go$, source: '"io/fs"'}
+      - {linters: [depguard], path: ^internal/cycle/cycle\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/cycle/unchanged\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/mutation/declarations\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/mutation/detectionmap\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/mutation/mutation\.go$, source: '"(os|github\.com/s0enke/todd/internal/cachedir)"'}
+      - {linters: [depguard], path: ^internal/mutation/reach\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/mutation/selectionmodule\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/mutation/standing\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/mutation/testless\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/mutation/testsmapped\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/outcomes/outcomes\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/outcomes/store\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/parsing/parsing\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/refactor/declarations\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/refactor/lastgreen\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/refactor/owntests\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/refactor/packageentries\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/refactor/refactor\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/result/aftergreen\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/result/atbase\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/result/choice\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/result/result\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/result/unnamed\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/staleness/stale\.go$, source: '"(io/fs|os)"'}
+      - {linters: [depguard], path: ^internal/start/start\.go$, source: '"(os|github\.com/s0enke/todd/internal/cachedir)"'}
+      - {linters: [depguard], path: ^internal/testedit/covered\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/testedit/flipunused\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/testedit/keptin\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/testedit/testedit\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/toddignore/toddignore\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/weakened/weakened\.go$, source: '"os"'}
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only
@@ -159,6 +203,33 @@ linters:
           deny:
             - pkg: github.com/s0enke/todd/internal/git$
               desc: in production code only the Configurator imports the Git adapter (test files are exempt); the core asks the VCS port (internal/vcs)
+        # The core reads and writes no file: it asks a port (#1726, Q175). The core is
+        # each package under internal/ that is no adapter, no wiring (runner) and
+        # no test support. The debt list is in the exclusions above.
+        core-files:
+          files:
+            - "**/internal/**"
+            - "!**/internal/lang/*/**"
+            - "!**/internal/testrun/cached/**"
+            - "!**/internal/testrun/testruntest/**"
+            - "!**/internal/vcs/*/**"
+            - "!**/internal/git/**"
+            - "!**/internal/runner/**"
+            - "!**/internal/cachedir/**"
+            - "!**/internal/fixture/**"
+            - "!**/internal/corpus/**"
+            - "!$test"
+          deny:
+            - pkg: os$
+              desc: the core reads and writes no file; ask a port
+            - pkg: io/fs$
+              desc: the core reads and writes no file; ask a port
+            - pkg: io/ioutil$
+              desc: the core reads and writes no file; ask a port
+            - pkg: github.com/s0enke/todd/internal/cachedir$
+              desc: the core keeps nothing in the cache directory itself; ask a port
+            - pkg: github.com/s0enke/todd/internal/testrun/cached$
+              desc: only the wiring names the file store; ask testrun.KeptMaps
         # Only the adapters, the runner and test support (fixture) start a process.
         process:
           files:

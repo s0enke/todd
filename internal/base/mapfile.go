@@ -7,20 +7,14 @@ import (
 	"path/filepath"
 	"slices"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
-
-// The coverage map of the last green lives beside the record: it is too
-// big to read on every check that only needs the record.
-const mapFile = "last-green-map.json"
 
 // Recorded writes the record of root's tree, with file set to content,
 // after v, a verdict of the green gate, which judged every production
@@ -37,9 +31,9 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := cached.Nearest(root, covermap.Tree{Files: r.Files}); ok {
+	if m, ok := runner.Kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = cachedir.Write(root, mapFile, m) // not saved: an older map stays, or with none EnsureMap builds one
+		_ = runner.Kept.SaveLastGreen(root, m) // not saved: an older map stays, or with none EnsureMap builds one
 	}
 	return v
 }
@@ -108,9 +102,9 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 	if _, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, files); problem != "" {
 		return problem
 	}
-	m, _ := cached.Load(root) // the run saved it: of the last green's tree
+	m, _ := runner.Kept.Latest(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
-	if err := cachedir.Write(root, mapFile, m); err != nil { // the map stays behind (#1197)
+	if err := runner.Kept.SaveLastGreen(root, m); err != nil { // the map stays behind (#1197)
 		return "todd could not save the last green's map (" + err.Error() + ")"
 	}
 	return ""
@@ -206,12 +200,12 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	rerun.Units = ran
 	m.Map = covermap.Merge(covermap.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
-	edges, _ := cached.OrderOf(root, now) // the run kept them with its map (#2233)
-	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return edges[pkg] != m.Edges[pkg] })
-	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return edges[pkg] != hash })
+	kept, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233)
+	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return kept.Edges[pkg] != m.Edges[pkg] })
+	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return kept.Edges[pkg] != hash })
 	// the tree's own listing, never the old map's (#1684)
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-	_ = cachedir.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
+	_ = runner.Kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
 	return v
 }
 
@@ -295,7 +289,7 @@ func Map(l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
 	if m, ok := ownMap(environment, root); ok || c.T0 {
 		return m, ok
 	}
-	if m, ok := cached.LoadHead(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+	if m, ok := runner.Kept.Head(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Taken{}, false
@@ -304,7 +298,7 @@ func Map(l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
 // ownMap is the map beside the last green, if environment built it (#1833)
 // and it is not from before Layout (#1648).
 func ownMap(environment, root string) (covermap.Taken, bool) {
-	if m, ok := cachedir.Read[covermap.Taken](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+	if m, ok := runner.Kept.LastGreen(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Taken{}, false

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // edged is toy with the hashes of the imports for each package.
@@ -51,7 +52,7 @@ func TestSaveProvenKeepsTheOrderOfItsResults(t *testing.T) {
 
 			why := saveProven(l, list, root, covermap.Tree{Environment: c.env}, choice{units: c.units, from: from}, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
 
-			proven := provenIn(root)
+			proven := runner.Kept.Proven(root)
 			if why != "" || len(proven) != 1 {
 				t.Fatalf("%d proven maps (%q), want 1", len(proven), why)
 			}

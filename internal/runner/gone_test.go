@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // mapRun is toy whose coverage map run prints a canned map instead of
@@ -67,7 +66,7 @@ func TestCoverageMapForgetsGoneTest(t *testing.T) {
 
 			m, _, problem := CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc(tc.add), "calc_test.toy": tests("test_add")})
 
-			saved, _ := cached.Load(root)
+			saved, _ := Kept.Latest(root)
 			for _, got := range []lang.CoverageMap{m, saved.Map} {
 				if problem != "" || len(got.Units) != 1 || got.Units[0].Test != "test_add" || !slices.Equal(asked, tc.asked) {
 					t.Errorf("map %v, problem %q, asked %v; want test_add alone, asked %v", got.Units, problem, asked, tc.asked)

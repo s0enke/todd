@@ -7,7 +7,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -37,7 +36,7 @@ func greenMapOf(t *testing.T, green, mapped map[string]string, units []lang.Unit
 			m.Tree.Tests[f] = covermap.TestFile{Tests: tests}
 		}
 	}
-	if err := cached.SaveHead(root, m); err != nil {
+	if err := runner.Kept.SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
 	record, _ := Next(toy.Toy{}, Record{}, green, Step{})
