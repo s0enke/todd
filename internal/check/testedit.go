@@ -51,7 +51,7 @@ func checkTest(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, conten
 		after.ProdAtLastGreen = base.ProdSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
 		last, _ := r.File(vcs, root, file) // not there at the last green: none
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		if cycle.BackTo(l, last, old, []byte(content)) { // the cycle's own tests taken back (#1147)
+		if after.Result == lang.Green && cycle.BackTo(l, last, old, []byte(content)) { // the cycle's own tests taken back (#1147); read only on green
 			rebound, err := cycle.ReboundBeside(l, file, last, old, []byte(content), func() (was, is lang.Bindings, err error) {
 				if was, err = runner.Bindings(vcs, l, c, root, nil); err == nil {
 					is, err = runner.Bindings(vcs, l, c, root, map[string]string{file: content})
