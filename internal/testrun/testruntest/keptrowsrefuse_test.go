@@ -21,16 +21,22 @@ func (s *sharesTheSaved) SaveHead(_ string, c covermap.Taken) error {
 func (s *sharesTheSaved) Head(string) (covermap.Taken, bool) { return copied(s.head), true }
 
 // sharesTheAnswer hands out the latest map that it keeps, not a copy.
-type sharesTheAnswer struct{ KeptMaps }
-
-func (s *sharesTheAnswer) Latest(root string) (covermap.Taken, bool) {
-	return s.maps[slot{root, "saved"}][0], true
+type sharesTheAnswer struct {
+	KeptMaps
+	latest covermap.Taken
 }
+
+func (s *sharesTheAnswer) Save(root string, c covermap.Taken) error {
+	s.latest = copied(c)
+	return s.KeptMaps.Save(root, c)
+}
+
+func (s *sharesTheAnswer) Latest(string) (covermap.Taken, bool) { return s.latest, true }
 
 // dropsEachRoot drops the maps of every project.
 type dropsEachRoot struct{ KeptMaps }
 
-func (d *dropsEachRoot) DropLastGreen(string) { d.maps = nil }
+func (d *dropsEachRoot) DropLastGreen(string) { d.KeptMaps = KeptMaps{} }
 
 // The rows refuse a store that shares memory with its caller, and one whose
 // drop reaches another project (#1726).

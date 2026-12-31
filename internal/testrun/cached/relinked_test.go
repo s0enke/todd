@@ -17,7 +17,7 @@ type linkStore struct {
 }
 
 func (s *linkStore) Nearest(string, covermap.Tree) (covermap.Taken, bool) { return s.kept, true }
-func (s *linkStore) Proven(string) []covermap.Taken                       { return nil }
+func (s *linkStore) NearestProven(string, covermap.Tree) []covermap.Taken { return nil }
 func (s *linkStore) Save(_ string, c covermap.Taken) error {
 	s.saved = append(s.saved, c)
 	return nil

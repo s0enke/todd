@@ -51,7 +51,7 @@ func (s *mapList) Save(root string, c covermap.Taken) error {
 	return nil
 }
 
-func (s *mapList) Proven(string) []covermap.Taken { return s.proven }
+func (s *mapList) NearestProven(string, covermap.Tree) []covermap.Taken { return s.proven }
 
 // names are units as package.test, each with the first line it ran.
 func names(units []lang.Unit) (out []string) {

@@ -54,7 +54,7 @@ func (s *sharedMaps) Save(root string, c covermap.Taken) error {
 	return s.list.Save(root, c)
 }
 
-func (s *sharedMaps) Proven(string) []covermap.Taken { return nil }
+func (s *sharedMaps) NearestProven(string, covermap.Tree) []covermap.Taken { return nil }
 
 // inFlight is an adapter of its own over run and store, as each asker gets
 // one, with the questions in flight of its check.

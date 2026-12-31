@@ -54,6 +54,10 @@ func (s sizedMaps) Proven(string) (proven []covermap.Taken) {
 	return proven
 }
 
+func (s sizedMaps) NearestProven(root string, _ covermap.Tree) []covermap.Taken {
+	return s.Proven(root)
+}
+
 // staleOf finds the map of the store that from is, and what it leaves.
 func (s sizedMaps) staleOf(from covermap.Taken) leftStale {
 	for _, m := range s.proven {
