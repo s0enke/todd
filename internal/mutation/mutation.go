@@ -938,12 +938,16 @@ func logProgress(c runner.Config, pkg, path string) {
 		if d.Decode(&rec) != nil {
 			return
 		}
-		args := []any{"package", pkg}
-		for _, k := range slices.Sorted(maps.Keys(rec)) {
-			args = append(args, k, rec[k])
-		}
-		c.LogLine("pass 1 progress", args...)
+		logProgressLine(pkg, rec, c)
 	}
+}
+
+func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
+	args := []any{"package", pkg}
+	for _, k := range slices.Sorted(maps.Keys(rec)) {
+		args = append(args, k, rec[k])
+	}
+	c.LogLine("pass 1 progress", args...)
 }
 
 // Report is the report of SetBy's tool run: mutator's mutation run in a

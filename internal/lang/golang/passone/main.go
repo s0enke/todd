@@ -899,10 +899,14 @@ func main() {
 		rep, problem = run(plan, listing, cfg.Pkg, cfg.Workers, runnerFor(root, cfg))
 	}
 	if problem != "" {
-		_, _ = os.Stderr.WriteString(problem + "\n")
-		os.Exit(1)
+		fail(problem)
 	}
 	f, _ := os.Create(".todd-passone/report.json")
 	_ = json.NewEncoder(f).Encode(rep)
 	_ = f.Close()
+}
+
+func fail(problem string) {
+	_, _ = os.Stderr.WriteString(problem + "\n")
+	os.Exit(1)
 }
