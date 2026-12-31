@@ -1,10 +1,9 @@
-package covcache
+package covermap
 
 import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -15,7 +14,7 @@ func TestMergeTakesTheRerunsEmbedded(t *testing.T) {
 	old := lang.CoverageMap{Unseen: []string{"a/gone.txt"}}
 	rerun := lang.CoverageMap{Unseen: []string{"b/main.go"}}
 
-	got := covermap.Merge(old, rerun)
+	got := Merge(old, rerun)
 
 	if !slices.Equal(got.Unseen, rerun.Unseen) {
 		t.Errorf("got %v, want %v", got.Unseen, rerun.Unseen)

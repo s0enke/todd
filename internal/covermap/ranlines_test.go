@@ -1,10 +1,9 @@
-package covcache
+package covermap
 
 import (
 	"maps"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -19,7 +18,7 @@ func TestRanLines(t *testing.T) {
 		{Package: "p", Test: "TestE", Ran: []lang.Block{{File: "calc.go", From: 1, To: 2}}},
 	}
 
-	got := covermap.RanLines(units, "calc.go", map[int]bool{5: true, 6: true})
+	got := RanLines(units, "calc.go", map[int]bool{5: true, 6: true})
 
 	if want := map[lang.UnitID]bool{{"p", "TestA"}: true, {"p", "TestB"}: true}; !maps.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)

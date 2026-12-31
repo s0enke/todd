@@ -1,4 +1,4 @@
-package covcache
+package covermap
 
 import (
 	"fmt"
@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -21,11 +20,11 @@ func TestUnitIndex(t *testing.T) {
 		{Package: "a", Test: "TestC", Ran: []lang.Block{{File: "./a.go", From: 3, To: 4}}},
 		{Package: "b", Test: "TestA", Ran: []lang.Block{{File: "b.go", From: 5, To: 6}}},
 	}
-	x := covermap.IndexOf(units)
+	x := IndexOf(units)
 
 	for _, file := range []string{"a.go", "./a.go", "b.go", "c.go"} {
 		for n := range 8 {
-			if got, want := x.Covering(file, n), covermap.Covering(units, lang.Mutant{File: file, Line: n}); !reflect.DeepEqual(got, want) {
+			if got, want := x.Covering(file, n), Covering(units, lang.Mutant{File: file, Line: n}); !reflect.DeepEqual(got, want) {
 				t.Errorf("covering(%s, %d) = %v, want %v", file, n, got, want)
 			}
 		}

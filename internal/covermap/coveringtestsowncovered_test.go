@@ -1,9 +1,8 @@
-package covcache
+package covermap
 
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -16,7 +15,7 @@ func TestCoveringTestsOwnUnitsAskNothing(t *testing.T) {
 		return nil, nil
 	}
 
-	if _, _, err := covermap.CoveringTests(cov, []lang.Line{{File: "p.go", Line: 10}}, standing); err != nil {
+	if _, _, err := CoveringTests(cov, []lang.Line{{File: "p.go", Line: 10}}, standing); err != nil {
 		t.Fatal(err)
 	}
 }

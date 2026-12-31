@@ -1,10 +1,9 @@
-package covcache
+package covermap
 
 import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -15,7 +14,7 @@ func TestKeptChild(t *testing.T) {
 		{File: "calc.go", From: 5, To: 5},
 	}}}}
 
-	got := covermap.Kept(m, "calc.go", map[int]int{3: 2, 5: 4}).Units[0].Ran
+	got := Kept(m, "calc.go", map[int]int{3: 2, 5: 4}).Units[0].Ran
 
 	if want := []lang.Block{{File: "calc.go", From: 2, To: 2, Child: true}, {File: "calc.go", From: 4, To: 4}}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)

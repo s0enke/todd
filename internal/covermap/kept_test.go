@@ -1,10 +1,9 @@
-package covcache
+package covermap
 
 import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -18,7 +17,7 @@ func TestKept(t *testing.T) {
 		{Package: "p", Test: "TestC", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}, {File: "other.go", From: 1, To: 1}}},
 	}}
 
-	got := covermap.Kept(m, "calc.go", map[int]int{1: 1, 3: 3, 5: 4, 6: 5})
+	got := Kept(m, "calc.go", map[int]int{1: 1, 3: 3, 5: 4, 6: 5})
 
 	want := []lang.Unit{
 		{Package: "p", Test: "TestA", Ran: []lang.Block{{File: "calc.go", From: 3, To: 3}, {File: "calc.go", From: 4, To: 4}}},
