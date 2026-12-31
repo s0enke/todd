@@ -118,7 +118,9 @@ func (w was) save(t *testing.T, root string) {
 	if w.seen != nil {
 		save(t, root, "seen-tree.json", w.seen.code().hashes())
 	}
-	save(t, root, "last-green-map.json", covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}})
+	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_older"}}}}); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // kept is what the cache dir holds of a root.

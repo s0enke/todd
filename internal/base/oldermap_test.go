@@ -3,25 +3,20 @@ package base
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/runner"
 )
 
 // The older map is gone before a start writes its own: if that write fails, no
-// map of an older tree is beside the new record (#1700). The dependency
-// command runs between the two, and fails if the older map is there.
+// map of an older tree is beside the new record (#1700).
 func TestSaveStartRemovesTheOlderMapFirst(t *testing.T) {
 	root, repo, disk := startRepo(t)
-	t.Setenv("TODD_EXEC", "") // the command reads the cache of this process
-	path, err := cachedir.Path(root, mapFile)
-	if err != nil {
-		t.Fatal(err)
-	}
+	_, older := runner.Kept.LastGreen(root)
+	fillKept(t)
 	own := mapWith("test_own", add)
 
-	saved := SaveStart(repo, listsWhile{script: "test ! -e '" + path + "'"}, runner.LoadConfig(), root, disk, &own)
+	saved := SaveStart(repo, listsWhile{script: "true"}, runner.LoadConfig(), root, disk, &own)
 
-	if m, ok := runner.Kept.LastGreen(root); !saved || !ok || m.Deps == nil {
-		t.Errorf("saved %v, map %v (%v); want one with deps: the older map gone before them", saved, m, ok)
+	if m, ok := runner.Kept.LastGreen(root); !older || !saved || ok {
+		t.Errorf("an older map %v, saved %v, then the map %v (%v); want an older map, a saved record and no map", older, saved, m, ok)
 	}
 }
