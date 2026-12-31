@@ -34,15 +34,15 @@ func module(t *testing.T, files map[string]string) string {
 // with toy.
 func TestRows(t *testing.T) {
 	module(t, map[string]string{
-		"testdata/corpus/catalogue.yaml":      "s:\n  steps:\n    - {kind: edit, expect: allow, cause: red, after: red}\n    - {kind: edit, expect: deny, cause: over-implemented, after: red}\n",
-		"testdata/corpus/toy/base/calc.yaml":  "files:\n  calc.toy: |\n    add() {\n    \techo $(($1 + $2))\n    }\n  calc_test.toy: |\n    . ./calc.toy\n    test_add() {\n    \t[ \"$(add 2 3)\" = 5 ]\n    }\n",
-		"testdata/corpus/toy/fixtures/s.yaml": "base: calc\nsteps:\n  - {file: calc_test.toy, old: \"= 5\", new: \"= 6\"}\n  - {file: calc_test.toy, old: \"= 6\", new: \"= 5\"}\n",
+		"testdata/corpus/catalogue/g/s.yaml":    "g/s:\n  steps:\n    - {kind: edit, expect: allow, cause: red, after: red}\n    - {kind: edit, expect: deny, cause: over-implemented, after: red}\n",
+		"testdata/corpus/toy/base/calc.yaml":    "files:\n  calc.toy: |\n    add() {\n    \techo $(($1 + $2))\n    }\n  calc_test.toy: |\n    . ./calc.toy\n    test_add() {\n    \t[ \"$(add 2 3)\" = 5 ]\n    }\n",
+		"testdata/corpus/toy/fixtures/g/s.yaml": "base: calc\nsteps:\n  - {file: calc_test.toy, old: \"= 5\", new: \"= 6\"}\n  - {file: calc_test.toy, old: \"= 6\", new: \"= 5\"}\n",
 	})
 
-	rows, err := Rows("toy", []string{"s"})
+	rows, err := Rows("toy", []string{"g/s"})
 
-	if err != nil || len(rows) != 2 || rows[0].Name != "s/step1" || rows[1].Name != "s/step2" || rows[1].Want != "red" {
-		t.Fatalf("rows %+v, %v; want s/step1 and s/step2, after red", rows, err)
+	if err != nil || len(rows) != 2 || rows[0].Name != "g/s/step1" || rows[1].Name != "g/s/step2" || rows[1].Want != "red" {
+		t.Fatalf("rows %+v, %v; want g/s/step1 and g/s/step2, after red", rows, err)
 	}
 	for _, r := range rows {
 		if err := r.Check(toy.Toy{}, t.TempDir(), nil); err != nil {
@@ -58,20 +58,20 @@ func TestRowsUnread(t *testing.T) {
 		name  string
 		files map[string]string
 	}{
-		{"no catalogue", map[string]string{"testdata/corpus/toy/fixtures/s.yaml": "base: calc\n", "testdata/corpus/toy/base/calc.yaml": "files: {}\n"}},
-		{"no fixture", map[string]string{"testdata/corpus/catalogue.yaml": "s: {}\n"}},
-		{"no base", map[string]string{"testdata/corpus/catalogue.yaml": "s: {}\n", "testdata/corpus/toy/fixtures/s.yaml": "base: gone\n"}},
+		{"no catalogue", map[string]string{"testdata/corpus/toy/fixtures/g/s.yaml": "base: calc\n", "testdata/corpus/toy/base/calc.yaml": "files: {}\n"}},
+		{"no fixture", map[string]string{"testdata/corpus/catalogue/g/s.yaml": "g/s: {}\n"}},
+		{"no base", map[string]string{"testdata/corpus/catalogue/g/s.yaml": "g/s: {}\n", "testdata/corpus/toy/fixtures/g/s.yaml": "base: gone\n"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			module(t, tc.files)
-			if rows, err := Rows("toy", []string{"s"}); err == nil {
+			if rows, err := Rows("toy", []string{"g/s"}); err == nil {
 				t.Errorf("rows %+v, no error", rows)
 			}
 		})
 	}
 	t.Run("no module", func(t *testing.T) {
 		t.Chdir(t.TempDir())
-		if rows, err := Rows("toy", []string{"s"}); err == nil {
+		if rows, err := Rows("toy", []string{"g/s"}); err == nil {
 			t.Errorf("rows %+v, no error", rows)
 		}
 	})
