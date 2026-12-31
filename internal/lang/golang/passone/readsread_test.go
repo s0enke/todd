@@ -11,7 +11,8 @@ import (
 
 // The adapter reads the records from the report as the helper writes it
 // (#2068): each side has a struct of its own for them, and this test joins
-// them. The record of a mutant that read nothing stays a record.
+// them. The record of a mutant that read nothing (b) stays a record, and a
+// mutant without a record (c) has none.
 func TestTheAdapterReadsTheHelpersRecords(t *testing.T) {
 	rep, problem := run([]mutant{{N: 1, ID: "a"}, {N: 2, ID: "b"}, {N: 3, ID: "c"}}, []entry{raw(`{"ID":"a"}`), raw(`{"ID":"b"}`), raw(`{"ID":"c"}`)}, "calc", 1, runner{
 		mutant: func(mutant, entry, string) string { return "killed" },
