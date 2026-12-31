@@ -170,22 +170,8 @@ func unchangedSince(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 	// The other test files changed since then too, as they are on disk (#1192).
 	edits := map[string][]byte{filepath.ToSlash(file): []byte(content)}
 	addChangedTests(since, vcs, root, edits, l)
-	for _, f := range slices.Sorted(maps.Keys(edits)) {
-		was, err := since.File(vcs, root, f)
-		if !m.Held() && err == nil && l.Classify(f) == lang.Test { // which tests its helpers reach is unknown (#1833)
-			if adds, err := testedit.OnlyAdds(l, was, edits[f]); !adds || err != nil {
-				return judge.Denied("todd-error", "todd has no map of the last green to judge "+f+" against, changed since then (#1833)"+mapWayOut(vcs, l, root, file, since))
-			}
-		}
-		named, _ := l.Tests(was)
-		is, _ := l.Tests(edits[f])
-		for _, name := range m.Lacks(vcs, f) {
-			// A test of the last green changed or removed is judged on the map's
-			// coverage of it: none (no map) or an older one's is not the last green's.
-			if is[name] != named[name] {
-				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)"+mapWayOut(vcs, l, root, file, since))
-			}
-		}
+	if v, denied := lacksMap(edits, since, vcs, root, m, l, file); denied {
+		return v
 	}
 	// A changed file keeps the lines the line diff leaves, moved to disk; its
 	// changed lines are the gate's (#1194). A new file has none in the map,
@@ -262,6 +248,29 @@ func unchangedSince(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 		}
 	}
 	return v
+}
+
+// lacksMap denies, and says so, if the map m of the last green cannot judge
+// a test file of edits that changed since then.
+func lacksMap(edits map[string][]byte, since cycle.Base, vcs vcs.VCS, root string, m base.GreenMap, l lang.Language, file string) (judge.Verdict, bool) {
+	for _, f := range slices.Sorted(maps.Keys(edits)) {
+		was, err := since.File(vcs, root, f)
+		if !m.Held() && err == nil && l.Classify(f) == lang.Test { // which tests its helpers reach is unknown (#1833)
+			if adds, err := testedit.OnlyAdds(l, was, edits[f]); !adds || err != nil {
+				return judge.Denied("todd-error", "todd has no map of the last green to judge "+f+" against, changed since then (#1833)"+mapWayOut(vcs, l, root, file, since)), true
+			}
+		}
+		named, _ := l.Tests(was)
+		is, _ := l.Tests(edits[f])
+		for _, name := range m.Lacks(vcs, f) {
+			// A test of the last green changed or removed is judged on the map's
+			// coverage of it: none (no map) or an older one's is not the last green's.
+			if is[name] != named[name] {
+				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)"+mapWayOut(vcs, l, root, file, since)), true
+			}
+		}
+	}
+	return judge.Verdict{}, false
 }
 
 // spanningMutantReason is the todd-error for a mutant of a kept line that
@@ -412,20 +421,7 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	// file can't be read or parsed (no statement lines), and so do all if
 	// todd can't build the map, as rerunLost does. ponytail: those lines
 	// could go through their standing lines (Q102).
-	if len(missed) > 0 {
-		if cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil); problem == "" {
-			in, tests := testedit.EditedTests(cov, file, root, l, content)
-			ran := covermap.RanBy(cov.Units, in, tests)
-			for m := range missed {
-				f := filepath.Clean(m.File)
-				src, _ := os.ReadFile(filepath.Join(root, f))
-				stmts, _ := l.StatementLines(src)
-				if s, ok := stmts[m.Line]; ok && !ran[f][s] {
-					delete(missed, m)
-				}
-			}
-		}
-	}
+	dropUnran(missed, kept, vcs, l, c, root, file, content)
 	// The declarations the edited tests reach (#855): lost ones deny alone.
 	gone, caught, problem := declarationsIn(kept, vcs, l, c, root, file, content, []string{pkg})
 	if problem != "" {
@@ -442,6 +438,25 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 		return judge.Denied("todd-error", problem)
 	}
 	return judge.RefactorLost(slices.Collect(maps.Keys(missed)), slices.Collect(maps.Keys(was)))
+}
+
+// dropUnran deletes from missed the mutants on statements that the edited
+// tests do not run.
+func dropUnran(missed map[lang.Mutant]bool, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string) {
+	if len(missed) > 0 {
+		if cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil); problem == "" {
+			in, tests := testedit.EditedTests(cov, file, root, l, content)
+			ran := covermap.RanBy(cov.Units, in, tests)
+			for m := range missed {
+				f := filepath.Clean(m.File)
+				src, _ := os.ReadFile(filepath.Join(root, f))
+				stmts, _ := l.StatementLines(src)
+				if s, ok := stmts[m.Line]; ok && !ran[f][s] {
+					delete(missed, m)
+				}
+			}
+		}
+	}
 }
 
 // testOnlyRefactor judges a test edit in a package without production code
