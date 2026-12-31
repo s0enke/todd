@@ -116,7 +116,7 @@ func TestSaveCacheDirMode(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	path, err := file(root, "killers.json")
+	path, err := Path(root, "killers.json")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,7 +138,7 @@ func TestLoadKillersCorrupt(t *testing.T) {
 	if err := SaveKillers(root, map[string]lang.UnitID{"m1": {"calc", "TestAdd"}}); err != nil {
 		t.Fatal(err)
 	}
-	path, err := file(root, "killers.json")
+	path, err := Path(root, "killers.json")
 	if err != nil {
 		t.Fatal(err)
 	}

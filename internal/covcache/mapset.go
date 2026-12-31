@@ -17,12 +17,12 @@ import (
 const keptMaps = 3
 
 // index lists the kept maps, newest first, with their trees' file hashes,
-// so Nearest picks one without reading every map. legacy is the one map
-// older versions kept: without an index, it is the only one.
-const (
-	index  = "maps.json"
-	legacy = "coverage-map.json"
-)
+// so Nearest picks one without reading every map.
+const index = "maps.json"
+
+// legacy is the one map older versions kept: without an index, it is the
+// only one.
+const legacy = "coverage-map.json"
 
 // entry is a kept map: its file in the cache dir and its tree's files.
 type entry struct {
@@ -125,7 +125,7 @@ func saveIn(root, index, prefix string, c covermap.Taken) error {
 		case len(idx) < keptMaps:
 			idx = append(idx, e)
 		default:
-			if path, err := file(root, e.File); err == nil {
+			if path, err := Path(root, e.File); err == nil {
 				_ = os.Remove(path)
 			}
 		}

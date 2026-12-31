@@ -89,7 +89,7 @@ func TestSaveProvenRemovesTheOldest(t *testing.T) {
 	if len(idx) != 1 {
 		t.Fatalf("%d proven maps, want 1", len(idx))
 	}
-	oldest, _ := file(root, idx[0].File)
+	oldest, _ := Path(root, idx[0].File)
 
 	for _, h := range []string{"b", "c", "d"} {
 		if err := SaveProven(root, provenOf(h)); err != nil {

@@ -14,9 +14,9 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// file is where the cache of the project at root lives: in the user's cache
-// dir (like Go's build cache), never in the project.
-func file(root, name string) (string, error) {
+// Path is where the file name of the cache of the project at root lives: in the
+// user's cache dir (like Go's build cache), never in the project.
+func Path(root, name string) (string, error) {
 	dir, err := os.UserCacheDir()
 	abs, err2 := filepath.Abs(root) // "." is the project of the working dir (#306)
 	if err = errors.Join(err, err2); err != nil {
@@ -26,20 +26,15 @@ func file(root, name string) (string, error) {
 	return filepath.Join(dir, "todd", hex.EncodeToString(sum[:]), name), nil
 }
 
-// Path is where the file name of the cache of the project at root lives.
-func Path(root, name string) (string, error) {
-	return file(root, name)
-}
-
 // Drop deletes the cache of the project at root.
 func Drop(root string) {
-	dir, _ := file(root, "") // no cache dir: "", which RemoveAll leaves alone
+	dir, _ := Path(root, "") // no cache dir: "", which RemoveAll leaves alone
 	_ = os.RemoveAll(dir)
 }
 
 // Remove deletes the file name of the cache of the project at root.
 func Remove(root, name string) {
-	path, _ := file(root, name) // no cache dir: "", which Remove leaves alone
+	path, _ := Path(root, name) // no cache dir: "", which Remove leaves alone
 	_ = os.Remove(path)
 }
 
@@ -71,7 +66,7 @@ func SaveKillers(root string, m map[string]lang.UnitID) error {
 }
 
 func Read[T any](root, name string) (v T, ok bool) {
-	path, err := file(root, name)
+	path, err := Path(root, name)
 	if err != nil {
 		return v, false
 	}
@@ -86,7 +81,7 @@ func Read[T any](root, name string) (v T, ok bool) {
 // Write renames a complete temp file into place, so a check running at the
 // same time never reads half a cache.
 func Write(root, name string, c any) error {
-	path, err := file(root, name)
+	path, err := Path(root, name)
 	if err != nil {
 		return err
 	}

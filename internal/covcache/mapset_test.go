@@ -75,7 +75,7 @@ func TestMapSetRemovesTheOldest(t *testing.T) {
 		t.Fatal(err)
 	}
 	idx, _ := Read[[]entry](root, "maps.json")
-	oldest, _ := file(root, idx[len(idx)-1].File)
+	oldest, _ := Path(root, idx[len(idx)-1].File)
 
 	if err := Save(root, treeOf("d")); err != nil {
 		t.Fatal(err)
@@ -104,8 +104,8 @@ func TestMapSetLeavesOutAnUnwrittenMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	idx, _ := Read[[]entry](root, "maps.json")
-	path, _ := file(root, idx[0].File)
-	index, _ := file(root, "maps.json")
+	path, _ := Path(root, idx[0].File)
+	index, _ := Path(root, "maps.json")
 	if err := errors.Join(os.Remove(path), os.Remove(index), os.Mkdir(path, 0o755)); err != nil {
 		t.Fatal(err)
 	}

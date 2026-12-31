@@ -21,7 +21,7 @@ func TestProven(t *testing.T) {
 		}, []string{"Testc", "Testa"}},
 		{"one gone", func(root string) error {
 			idx, _ := Read[[]entry](root, "proven-maps.json")
-			path, err := file(root, idx[0].File)
+			path, err := Path(root, idx[0].File)
 			if err != nil {
 				return err
 			}
