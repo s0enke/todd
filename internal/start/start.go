@@ -34,9 +34,10 @@ const seenFile = "seen-tree.json"
 // one (#1700). The tree on disk is what the check read at its start (c.Read;
 // nil: what Before reads): if a file changed since, or the check's deadline is
 // past, nothing is saved, and the next check starts again (Q157).
-// Without a start s is the zero State. A coverage run of no unit that timed
-// out, or a plain run that saw no test, as when it did not take place or was
-// stopped, is a problem and no start: nothing is written.
+// Without a start s is the zero State. A tree without an answer for its
+// bindings (#2231), a coverage run of no unit that timed out, or a plain run
+// that saw no test, as when it did not take place or was stopped, is a problem
+// and no start: nothing is written.
 func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge.State, started bool, problem string) {
 	begin := time.Now()
 	if c.Read == nil {
@@ -65,7 +66,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	a, tree := runner.MapOf(vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
 	s, ran := stateOf(a), len(a.Ran)
 	if a.Problem != "" && a.Cause == "" {
-		if a.TimedOut {
+		if a.TimedOut || a.Unbound {
 			return judge.State{}, false, a.Problem
 		}
 		p := runner.UnitsRun(vcs, l, c, testrun.UnitsQ{Root: root})

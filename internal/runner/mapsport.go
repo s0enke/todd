@@ -42,6 +42,12 @@ func MapOf(vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA
 // mapIn answers q in shadow, a copy of q's tree that no test ran in yet and
 // that the caller removes. now is the tree it scanned there.
 func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covcache.Tree) {
+	// Asked before the map: a problem of its Scan can end as an amber cause
+	// (#2065), and no bindings are no fact about the tests (#2231).
+	bindings, err := Bindings(vcs, l, c, q.Root, q.Files)
+	if err != nil {
+		return testrun.MapA{Problem: "todd could not read the bindings of the code (" + err.Error() + ")", Unbound: true}, covcache.Tree{}
+	}
 	check := cacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // cached.Maps logs the hits
 	plain := plainMaps{l, c, shadow}
@@ -63,6 +69,7 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 			if now, err = covcache.Scan(vcs, shadow, l); err != nil {
 				return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
 			}
+			now.Bindings = bindings
 			now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
 			s := cached.Scanned{
 				Now: now, Dir: shadow, Standing: Standing(vcs, l, c, q.Root, q.Files), Conversions: Conversions(vcs, l, c, q.Root, q.Files),

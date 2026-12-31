@@ -26,12 +26,15 @@ type MapQ struct {
 // the amber cause of a Problem that is a fact about the tree (compile-error,
 // timeout), "" if the run did not take place, the check's deadline stopped it
 // (#2044), or it was of no unit and killed at its limit: no test ran (#2065).
+// Unbound says that the Problem is that the adapter gave no bindings of the
+// tree: no test ran, and a run without a map is no way out (#2231).
 type MapA struct {
 	Map      lang.CoverageMap
 	Ran      []lang.Unit
 	TimedOut bool
 	Problem  string
 	Cause    string
+	Unbound  bool
 }
 
 // Maps answers for the coverage map of a tree.
