@@ -15,10 +15,9 @@ import (
 func TestRunLeavesOutGoneDataSet(t *testing.T) {
 	dir := t.TempDir()
 	for name, content := range map[string]string{
-		"go.mod":                "module example.com/calc\n\ngo 1.24\n",
-		"calc.go":               "package calc\n",
-		"calc_test.go":          "package calc\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tt.Run(\"x\", func(t *testing.T) {})\n}\n",
-		".todd-units/only.json": `[{"Package":"example.com/calc","Test":"TestA/x"},{"Package":"example.com/calc","Test":"TestA/gone"}]`,
+		"go.mod":       "module example.com/calc\n\ngo 1.24\n",
+		"calc.go":      "package calc\n",
+		"calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestA(t *testing.T) {\n\tt.Run(\"x\", func(t *testing.T) {})\n}\n",
 	} {
 		path := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -29,6 +28,7 @@ func TestRunLeavesOutGoneDataSet(t *testing.T) {
 		}
 	}
 	t.Chdir(dir)
+	stdin(t, `[{"Package":"example.com/calc","Test":"TestA/x"},{"Package":"example.com/calc","Test":"TestA/gone"}]`)
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

@@ -14,17 +14,17 @@ func TestRunTellsEmbedding(t *testing.T) {
 	dir := t.TempDir()
 	embed := "\n\nimport _ \"embed\"\n\n//go:embed in.txt\nvar in string\n"
 	writeFiles(t, dir, map[string]string{
-		"go.mod":                "module example.com/m\n\ngo 1.24\n",
-		"code/code.go":          "package code" + embed,
-		"code/in.txt":           "in\n",
-		"none/none_test.go":     "package none\n\nimport \"testing\"\n\nfunc TestNone(t *testing.T) {}\n",
-		"test/in.txt":           "in\n",
-		"test/test_test.go":     "package test" + embed,
-		"xtest/in.txt":          "in\n",
-		"xtest/xtest_test.go":   "package xtest_test" + embed,
-		".todd-units/only.json": `[{"Package": "example.com/m/none", "Test": "TestNone"}]`,
+		"go.mod":              "module example.com/m\n\ngo 1.24\n",
+		"code/code.go":        "package code" + embed,
+		"code/in.txt":         "in\n",
+		"none/none_test.go":   "package none\n\nimport \"testing\"\n\nfunc TestNone(t *testing.T) {}\n",
+		"test/in.txt":         "in\n",
+		"test/test_test.go":   "package test" + embed,
+		"xtest/in.txt":        "in\n",
+		"xtest/xtest_test.go": "package xtest_test" + embed,
 	})
 	t.Chdir(dir)
+	stdin(t, `[{"Package": "example.com/m/none", "Test": "TestNone"}]`)
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

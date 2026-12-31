@@ -19,6 +19,7 @@ func TestRunTellsEmbedsAndReadsOnce(t *testing.T) {
 		"in/in_test.go": "package in\n\nimport (\n\t_ \"embed\"\n\t\"os\"\n\t\"testing\"\n)\n\n//go:embed b.txt\nvar b string\n\nfunc TestIn(t *testing.T) {\n\tfor _, f := range []string{\"b.txt\", \"z.txt\"} {\n\t\tif _, err := os.ReadFile(f); err != nil {\n\t\t\tt.Fatal(err)\n\t\t}\n\t}\n}\n",
 	})
 	t.Chdir(dir)
+	stdin(t, "null")
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

@@ -9,10 +9,17 @@ import (
 	"testing"
 )
 
-// printed is what run writes to stdout in dir, and its error.
+// printed is what run of every test writes to stdout in dir, and its error.
 func printed(t *testing.T, dir string) (string, error) {
 	t.Helper()
+	return printedOf(t, dir, "null")
+}
+
+// printedOf is printed for the list on stdin.
+func printedOf(t *testing.T, dir, list string) (string, error) {
+	t.Helper()
 	t.Chdir(dir)
+	stdin(t, list)
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
@@ -67,13 +74,12 @@ func TestRunOfAnUnseenTree(t *testing.T) {
 func TestRunOfAnUnseenTreeOnlyBuilds(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
-		"go.mod":                "module example.com/m\n\ngo 1.24\n",
-		"a/a_test.go":           "package a\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(*testing.M) {\n\t_ = os.WriteFile(\"ran\", nil, 0o644)\n\tos.Exit(1)\n}\n",
-		".todd-units/unseen":    "",
-		".todd-units/only.json": "[]",
+		"go.mod":             "module example.com/m\n\ngo 1.24\n",
+		"a/a_test.go":        "package a\n\nimport (\n\t\"os\"\n\t\"testing\"\n)\n\nfunc TestMain(*testing.M) {\n\t_ = os.WriteFile(\"ran\", nil, 0o644)\n\tos.Exit(1)\n}\n",
+		".todd-units/unseen": "",
 	})
 
-	out, err := printed(t, dir)
+	out, err := printedOf(t, dir, "[]")
 
 	if err != nil || strings.Contains(out, "NoBuild") {
 		t.Errorf("run: %v, output %q; want the usual answer", err, out)

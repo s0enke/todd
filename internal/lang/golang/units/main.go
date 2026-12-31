@@ -7,6 +7,10 @@
 //
 //	go run ./.todd-units/main.go <test timeout>
 //
+// The standard input is the list of the tests and data sets to run,
+// [{"Package", "Test"}], or null for every test. An input that does not
+// decode ends it with exit code 1 and the problem on stderr (#1808).
+//
 // If .todd-units/unseen is there, todd has not run this tree: a package that
 // does not build, needed by a test or not, is then the whole answer,
 // {"NoBuild": "<package>"} (#2059).
@@ -118,6 +122,20 @@ func answers(in io.Reader, out io.Writer) error {
 }
 
 func run(timeout string) error {
+	// Only these tests and data sets, by package, if todd lists them (#145);
+	// a package listed with test "" runs whole. null is every test.
+	b, _ := io.ReadAll(os.Stdin) // an input that is cut short does not decode
+	var names []struct{ Package, Test string }
+	if err := json.Unmarshal(b, &names); err != nil {
+		return fmt.Errorf("units: the tests to run on stdin: %w", err)
+	}
+	var only map[string][]string
+	if names != nil {
+		only = map[string][]string{}
+	}
+	for _, n := range names {
+		only[n.Package] = append(only[n.Package], n.Test)
+	}
 	tmp, err := os.MkdirTemp("", "todd-units-")
 	if err != nil {
 		return err
@@ -139,19 +157,6 @@ func run(timeout string) error {
 	out, err := exec.Command("go", "list", "-json", "./...").Output()
 	if err != nil {
 		return fmt.Errorf("go list: %w", err)
-	}
-	// Only these tests and data sets, by package, if todd lists them (#145);
-	// a package listed with test "" runs whole.
-	var only map[string][]string
-	if b, err := os.ReadFile(".todd-units/only.json"); err == nil {
-		var names []struct{ Package, Test string }
-		if err := json.Unmarshal(b, &names); err != nil {
-			return fmt.Errorf("only.json: %w", err)
-		}
-		only = map[string][]string{}
-		for _, n := range names {
-			only[n.Package] = append(only[n.Package], n.Test)
-		}
 	}
 	dirs := map[string]string{} // import path -> dir relative to root
 	var units, listed []*unit   // listed: data sets todd named

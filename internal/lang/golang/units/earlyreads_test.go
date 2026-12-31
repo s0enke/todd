@@ -291,6 +291,7 @@ func earlyReads(t *testing.T, files map[string]string) map[string]*earlyRead {
 	dir := t.TempDir()
 	writeFiles(t, dir, files)
 	t.Chdir(dir)
+	stdin(t, "null")
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)

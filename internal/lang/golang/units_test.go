@@ -306,16 +306,15 @@ func TestClassifyGoFiles(t *testing.T) {
 	}
 }
 
-// With only, Units hands the helper those units' packages and names in
-// .todd-units/only.json; without, there is no list and the helper runs
-// every test.
+// With only, Units hands the helper those units' packages and names on
+// stdin; without, there is no list and the helper runs every test.
 func TestUnitsOnlyList(t *testing.T) {
-	if _, ok := (Go{}).Units(time.Minute, nil).Files[".todd-units/only.json"]; ok {
-		t.Error("only.json without only")
+	if got := string(Go{}.Units(time.Minute, nil).Stdin); got != "null" {
+		t.Errorf("stdin %s without only, want null", got)
 	}
-	got := string(Go{}.Units(time.Minute, []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "q", Test: "TestB/x"}}).Files[".todd-units/only.json"])
+	got := string(Go{}.Units(time.Minute, []lang.Unit{{Package: "p", Test: "TestA"}, {Package: "q", Test: "TestB/x"}}).Stdin)
 	if want := `[{"Package":"p","Test":"TestA"},{"Package":"q","Test":"TestB/x"}]`; got != want {
-		t.Errorf("only.json %s, want %s", got, want)
+		t.Errorf("stdin %s, want %s", got, want)
 	}
 }
 

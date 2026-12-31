@@ -16,12 +16,12 @@ import (
 func TestRunRunsTheListedTestsOnly(t *testing.T) {
 	dir := t.TempDir()
 	writeFiles(t, dir, map[string]string{
-		"go.mod":                "module example.com/m\n\ngo 1.24\n",
-		"a/a_test.go":           "package a\n\nimport \"testing\"\n\nfunc TestListed(t *testing.T) {}\n\nfunc TestOther(t *testing.T) {}\n",
-		"b/b_test.go":           "package b\n\nimport \"testing\"\n\nfunc TestWhole(t *testing.T) {}\n",
-		".todd-units/only.json": `[{"Package":"example.com/m/a","Test":"TestListed"},{"Package":"example.com/m/b","Test":""}]`,
+		"go.mod":      "module example.com/m\n\ngo 1.24\n",
+		"a/a_test.go": "package a\n\nimport \"testing\"\n\nfunc TestListed(t *testing.T) {}\n\nfunc TestOther(t *testing.T) {}\n",
+		"b/b_test.go": "package b\n\nimport \"testing\"\n\nfunc TestWhole(t *testing.T) {}\n",
 	})
 	t.Chdir(dir)
+	stdin(t, `[{"Package":"example.com/m/a","Test":"TestListed"},{"Package":"example.com/m/b","Test":""}]`)
 	r, w, err := os.Pipe()
 	if err != nil {
 		t.Fatal(err)
