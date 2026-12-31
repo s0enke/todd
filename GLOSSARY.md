@@ -156,6 +156,10 @@ _Avoid_: target, package (the tool's unit, not the domain's), affected code
 The nearest folder above an edited file that holds a language manifest (`go.mod`; later `todd.yaml` first). todd's verdicts are always about one project root.
 _Avoid_: repo, workspace, cwd
 
+**Project** (as the owner of stored results):
+The code base that a project root is a copy of. Two clones or worktrees of one repository hold the same project; two project roots in one repository are two projects. The VCS port names it (Q174).
+_Avoid_: project root (that is the folder of one copy), repo, clone
+
 **Language adapter**:
 Everything todd knows about one language: test vs production files, project manifest, test command, result parsing (later mutation, coverage, linter). Built into todd.
 _Avoid_: plugin, driver, runner
@@ -168,7 +172,7 @@ An interface that the core owns for one thing it asks of the outside: a language
 _Avoid_: the Port (that word is the kind, not this one port)
 
 **VCS port**:
-`internal/vcs`: what the core asks of the version control system, as two interfaces. `vcs.VCS` has one method per question: about commits (`Head`, `UpstreamBase`, `Knows`), the content at a revision (`Blobs`, `File`), what changed (`Changed`, `ChangedInRepo`, `ChangedIn`, `Differs`, `OffHead`, `Delivered`), the project's files (`Files`) and what is ignored (`Ignored`, `IgnoredBy`, `Excludes`). One of its methods is a command: `ReadTree` writes a tree's files into an empty dir and leaves the repository as it is (#978). `Changed`, `ChangedIn`, `Differs`, `File`, `Ignored` and `ReadTree` can fail: they answer with an error. `ChangedInRepo` and `Files` can fail too: they answer false. Three errors of `File` are answers and no failure: the revision has no such path, the path is no file there (`vcs.ErrNoFile`), and the repository does not have the commit (`vcs.ErrNoCommit`). A checkpoint in which `Changed`, `ChangedIn`, `Differs`, `File` or `Ignored` fails for the judged tree ends in `todd-error` (Q155). `vcs.Store` is the Bracket's store: it snapshots the tree before a Bash call, compares the tree after it, puts the call's code changes back and redoes them (#1667). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
+`internal/vcs`: what the core asks of the version control system, as two interfaces. `vcs.VCS` has one method per question: about commits (`Head`, `UpstreamBase`, `Knows`), the content at a revision (`Blobs`, `File`), what changed (`Changed`, `ChangedInRepo`, `ChangedIn`, `Differs`, `OffHead`, `Delivered`), the project's name (`Project`) and files (`Files`) and what is ignored (`Ignored`, `IgnoredBy`, `Excludes`). One of its methods is a command: `ReadTree` writes a tree's files into an empty dir and leaves the repository as it is (#978). `Changed`, `ChangedIn`, `Differs`, `File`, `Ignored` and `ReadTree` can fail: they answer with an error. `ChangedInRepo` and `Files` can fail too: they answer false. Three errors of `File` are answers and no failure: the revision has no such path, the path is no file there (`vcs.ErrNoFile`), and the repository does not have the commit (`vcs.ErrNoCommit`). A checkpoint in which `Changed`, `ChangedIn`, `Differs`, `File` or `Ignored` fails for the judged tree ends in `todd-error` (Q155). `vcs.Store` is the Bracket's store: it snapshots the tree before a Bash call, compares the tree after it, puts the call's code changes back and redoes them (#1667). It imports nothing else of todd's. The core gets it as a parameter, never from a package variable (Q138).
 _Avoid_: git wrapper, git helpers (those are the Git adapter's insides)
 
 **Git adapter**:
