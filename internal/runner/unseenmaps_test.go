@@ -69,7 +69,7 @@ func TestUnseenMapsAsksForTheUnitsOnce(t *testing.T) {
 	l := tellsUnseen{limit: new(time.Duration), only: new([]lang.Unit)}
 	add := lang.Unit{Package: ".", Test: "test_add"}
 
-	unseenMaps{plainMaps{l, c, t.TempDir()}, l}.Units("", nil, []lang.Unit{add, add})
+	UnseenMaps{PlainMaps{l, c, t.TempDir()}, l}.Units("", nil, []lang.Unit{add, add})
 
 	if *l.limit != c.TestTimeout || !slices.Equal(namesOf(*l.only), []string{"test_add"}) {
 		t.Errorf("asked with limit %v for %v, want %v and test_add once", *l.limit, *l.only, c.TestTimeout)

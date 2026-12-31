@@ -24,8 +24,8 @@ func TestPassesStoredKeepsNoneOfAnotherRoot(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: lookedUp{}, Root: root}
 	takenAfter := func(ranOn string) map[lang.UnitID]bool {
-		passesStored{onePass{}, git.Adapter{}, c}.Units(ranOn, nil, nil)
-		known, _ := cacheOf(git.Adapter{}, c).Take(testrun.UnitsQ{Root: root, Units: []lang.Unit{{Package: ".", Test: "test_add"}}})
+		PassesStored{onePass{}, git.Adapter{}, c}.Units(ranOn, nil, nil)
+		known, _ := CacheOf(git.Adapter{}, c).Take(testrun.UnitsQ{Root: root, Units: []lang.Unit{{Package: ".", Test: "test_add"}}})
 		return known
 	}
 

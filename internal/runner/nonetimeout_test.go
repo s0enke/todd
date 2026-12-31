@@ -28,7 +28,7 @@ func TestPlainMapsOfNoUnitKilledAtItsLimit(t *testing.T) {
 				return at
 			}
 
-			a := plainMaps{unitsBy{script: "sleep 60"}, conf, t.TempDir()}.Units("", nil, c.only)
+			a := PlainMaps{unitsBy{script: "sleep 60"}, conf, t.TempDir()}.Units("", nil, c.only)
 
 			if !a.TimedOut || a.Problem == "" || a.Cause != c.cause {
 				t.Errorf("got %+v, want a problem of a run that timed out, cause %q", a, c.cause)

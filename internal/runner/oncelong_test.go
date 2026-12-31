@@ -17,10 +17,10 @@ func TestOnceTakesALongListInLinearAllocations(t *testing.T) {
 		units = append(units, lang.Unit{Package: fmt.Sprintf("p%d", i%2), Test: fmt.Sprintf("TestAUnitWithALongEnoughName%d/x%d", i%50, i%3)})
 	}
 
-	if got := len(once(units)); got != 150 { // 50 tests (each in one package) × 3 data sets
+	if got := len(Once(units)); got != 150 { // 50 tests (each in one package) × 3 data sets
 		t.Errorf("once kept %d units, want 150", got)
 	}
-	if allocs := testing.AllocsPerRun(1, func() { once(units) }); allocs > float64(len(units)) {
+	if allocs := testing.AllocsPerRun(1, func() { Once(units) }); allocs > float64(len(units)) {
 		t.Errorf("once made %v allocations on %d units, want at most %d", allocs, len(units), len(units))
 	}
 }

@@ -15,7 +15,7 @@ import (
 // package's own unit gets no result. A package with no stored pass, a named
 // unit and every unit of a confirmation run (Q89) are left to run.
 func PackagesPassed(vcs vcs.VCS, c Config, files map[string]string, units []lang.Unit, cov lang.CoverageMap) (passed map[lang.UnitID]bool, rest []lang.Unit) {
-	check := cacheOf(vcs, c)
+	check := CacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // the package pass logs its own line
 	passed = map[lang.UnitID]bool{}
 	hits := 0

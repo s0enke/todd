@@ -33,7 +33,7 @@ func TestFlightIsTheChecks(t *testing.T) {
 		{"a confirmation run", Config{Flight: f, Confirm: true}, nil},
 		{"outside a check", Config{}, nil},
 	} {
-		if got := tc.c.flight(); got != tc.want {
+		if got := tc.c.FlightGroup(); got != tc.want {
 			t.Errorf("%s: got %p, want %p", tc.name, got, tc.want)
 		}
 	}

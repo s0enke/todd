@@ -42,7 +42,7 @@ func TestPlainMapsCauseIsAFactAboutTheTree(t *testing.T) {
 		c := LoadConfig()
 		c.Done, c.After = tc.done, tc.after
 
-		a := plainMaps{l: coverageBy{argv: tc.argv}, c: c, dir: t.TempDir()}.Units("", nil, nil)
+		a := PlainMaps{L: coverageBy{argv: tc.argv}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 
 		if a.Cause != tc.cause || a.TimedOut != tc.timedOut || (a.Problem != "") != tc.problem {
 			t.Errorf("%s: got %+v, want cause %q, timed out %v, a problem %v", tc.name, a, tc.cause, tc.timedOut, tc.problem)

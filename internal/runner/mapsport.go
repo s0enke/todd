@@ -60,17 +60,17 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, shadow
 		return testrun.MapA{Problem: "todd could not read the bindings of the code (" + err.Error() + ")", Unbound: true}, covermap.Tree{}
 	}
 	now.Bindings = bindings
-	check := cacheOf(vcs, c)
+	check := CacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // cached.Maps logs the hits
-	plain := plainMaps{l, c, shadow}
+	plain := PlainMaps{l, c, shadow}
 	var inner cached.Runs = plain
 	if b, ok := l.(lang.UnseenBuilder); ok && q.Unseen {
-		inner = unseenMaps{plain, b}
+		inner = UnseenMaps{plain, b}
 	}
 	built := func() {} // removes the copy that the orders were built in
 	defer func() { built() }()
 	a = cached.Maps{
-		Inner: passesStored{inner, vcs, c},
+		Inner: PassesStored{inner, vcs, c},
 		Kept:  kept,
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
@@ -96,7 +96,7 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, shadow
 			return s, ""
 		},
 		Log:    c.LogLine,
-		Flight: c.flight(),
+		Flight: c.FlightGroup(),
 	}.Map(q)
 	return a, now
 }
@@ -154,18 +154,18 @@ func linked(l lang.Language, c Config, dir string) (links map[string][]string, o
 	return links, true
 }
 
-// plainMaps is the coverage run with nothing kept: each unit asked for runs
+// PlainMaps is the coverage run with nothing kept: each unit asked for runs
 // alone with coverage in dir, a shadow copy of the tree. dir already is the
 // question's root with its files set (mapIn's caller makes it), so Units
 // reads neither.
-type plainMaps struct {
-	l   lang.Language
-	c   Config
-	dir string
+type PlainMaps struct {
+	L   lang.Language
+	C   Config
+	Dir string
 }
 
-func (p plainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testrun.MapA {
-	werr, timedOut, err, cov, perr := CoverageUnits(p.l, p.c, only, p.dir)
+func (p PlainMaps) Units(_ string, _ map[string]string, only []lang.Unit) testrun.MapA {
+	werr, timedOut, err, cov, perr := CoverageUnits(p.L, p.C, only, p.Dir)
 	return answerOf(werr, err, perr, timedOut, only, cov)
 }
 
@@ -174,7 +174,7 @@ func answerOf(werr error, err error, perr error, timedOut bool, only []lang.Unit
 	if err := errors.Join(werr, err, perr); err != nil || timedOut {
 		cause := ""
 		switch {
-		case errors.Is(err, errAtDeadline): // no fact about the tree
+		case errors.Is(err, ErrAtDeadline): // no fact about the tree
 		case timedOut && only != nil && len(only) == 0: // nor this: no test ran (#2065)
 		case timedOut:
 			cause = "timeout"
@@ -186,23 +186,23 @@ func answerOf(werr error, err error, perr error, timedOut bool, only []lang.Unit
 	return testrun.MapA{Map: cov, Ran: cov.Units}
 }
 
-// passesStored is inner with the passes of each run stored: a pass is the
+// PassesStored is inner with the passes of each run stored: a pass is the
 // tree's too (Q98); a failure may be a panic, which a units run tells.
-type passesStored struct {
-	inner cached.Runs
-	vcs   vcs.VCS
-	c     Config
+type PassesStored struct {
+	Inner cached.Runs
+	VCS   vcs.VCS
+	C     Config
 }
 
-func (p passesStored) Units(root string, files map[string]string, only []lang.Unit) testrun.MapA {
-	a := p.inner.Units(root, files, only)
+func (p PassesStored) Units(root string, files map[string]string, only []lang.Unit) testrun.MapA {
+	a := p.Inner.Units(root, files, only)
 	passed := map[lang.UnitID]bool{}
 	for _, u := range a.Ran { // none if a has a problem
 		if !u.Failed {
 			passed[lang.UnitID{u.Package, u.Test}] = true
 		}
 	}
-	cacheOf(p.vcs, p.c).Put(testrun.UnitsQ{Root: root, Files: files}, testrun.UnitsA{Results: passed})
+	CacheOf(p.VCS, p.C).Put(testrun.UnitsQ{Root: root, Files: files}, testrun.UnitsA{Results: passed})
 	return a
 }
 
