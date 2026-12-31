@@ -6,14 +6,20 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
 
 // Each scenario of the proven maps (#1770, Q140) picks its affected tests
 // against a proven map on at least one step, by the log's fields: one that
-// always asks the last green's map would pin nothing of the reuse.
+// always asks the last green's map would pin nothing of the reuse. The ids
+// are the catalogue's, so one without a toy fixture fails its subtest.
 func TestProvenScenariosPickAProvenMap(t *testing.T) {
-	for _, id := range toyScenarios(t) {
+	ids, err := corpus.IDs(corpusDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range ids {
 		if !strings.HasPrefix(id, "proven/") {
 			continue
 		}
