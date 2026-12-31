@@ -1,4 +1,9 @@
 version: "2"
+# The files of the PHP adapter's contract suite have the tag php: without it no
+# linter reads them (#2206). The linter does not read a file with !php (none today).
+run:
+  build-tags:
+    - php
 # Default linters: errcheck, govet, ineffassign, staticcheck, unused.
 # Complexity and duplicates gate new code only (#625): the findings main
 # already has are debt, listed in the issue.
