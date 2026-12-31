@@ -13,9 +13,9 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// Kept is the store of the kept maps as todd wires it (#1726): the file store.
-// It is a package variable until the composition root gives it to each
-// function that asks it (#1727).
+// Kept is the file store of the kept maps as a package variable (#1726). The
+// core gets its store as a parameter from the Configurator (#1727). Only
+// check.checkEdit and tests still read the variable, until #1598.
 var Kept testrun.KeptMaps = cached.Files{}
 
 // Maps is the test run port's coverage map as todd wires it (#1597): the
@@ -37,7 +37,7 @@ func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
 	return a
 }
 
-// MapOf is the answer of Maps(vcs, l, c) to q, with the tree that its run
+// MapOf is the answer of Maps(kept, vcs, l, c) to q, with the tree that its run
 // read: a start saves the map of its own run (#1700).
 func MapOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA, covermap.Tree) {
 	shadow, problem := ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
