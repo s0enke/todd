@@ -174,8 +174,7 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // its type check removed does not compile, so it is caught and done.
 // caughtCountedIn calls it only when the coverage map or a green timing run
 // says that the mutants' units pass, as the helper
-// does not run the tests of the run unmutated (#1205, #1904, #2058); only the child
-// tests in the copy of the tree still run once so (#1740). A run's report goes
+// does not run the tests of the run unmutated (#1205, #1904, #2058). A run's report goes
 // through the outcome store of the check's own root, keyed by caughtCommand:
 // a stored one runs no helper, and a report is stored once it reads with no
 // open timeout (#1096, Q74). The key is of the package's whole group, also of

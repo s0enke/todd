@@ -33,9 +33,4 @@ func TestPassOnePlanByChild(t *testing.T) {
 	if problem != "" || len(run) != 2 || !slices.Equal(run[0].Tests, []string{"test_add", "test_binary"}) || !slices.Equal(run[1].Tests, []string{"test_binary"}) {
 		t.Fatalf("run %+v, problem %q; want m1 against test_add and test_binary, m2 against test_binary", run, problem)
 	}
-	for _, m := range run {
-		if len(m.ByChild) != 0 {
-			t.Errorf("%s by child %v; want none", m.Mutant.ID, m.ByChild)
-		}
-	}
 }

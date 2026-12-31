@@ -8,8 +8,7 @@ import "time"
 // the coverage run, as the test run port's answer says (#1790) or the units of
 // the map that a caller gives mutation.Caught (#2058), or in
 // its timing run of the mutants' units (#1205). The helper does not
-// run these tests unmutated (#1904); only the child tests in the copy of the
-// tree still run once so (#1740). Each mutant runs against Tests (nil: all the
+// run these tests unmutated (#1904). Each mutant runs against Tests (nil: all the
 // package's tests), stopped after Limit, which core always sets: Q84's limit for the
 // answer's times, or a selection's (#1102, #497, #1135).
 // Mutants, set with Listing left nil, are the run's mutants, each against its
@@ -40,12 +39,10 @@ type PassOneRun struct {
 // PassOneMutant is a mutant of a pass-one run with the tests it runs against
 // (#1148) and the limit its run stops at (#1094); zero: the run's Limit.
 // CPULimit is its CPU limit from those tests' CPU times (#1439); zero: the
-// run's CPULimit. ByChild are those of Tests that reach the mutant through a
-// child process (#1740): the mutant must be in what the child runs too.
+// run's CPULimit.
 type PassOneMutant struct {
 	Mutant   Mutant
 	Tests    []string
-	ByChild  []string
 	Limit    time.Duration
 	CPULimit time.Duration
 }
