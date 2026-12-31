@@ -67,8 +67,12 @@ func TestTreeMovedTo(t *testing.T) {
 // The identity of a declaration leaves out its kind, its lines and its
 // names, and keeps all else.
 func TestDeclIdentity(t *testing.T) {
-	d := lang.Decl{Kind: "type", Lines: [2]int{3, 5}, Source: "type T int", Removable: true, Addable: true, Type: "T", Names: "T"}
-	if got, want := DeclIdentity(d), (lang.Decl{Source: "type T int", Removable: true, Addable: true, Type: "T"}); got != want {
+	d := lang.Decl{ // each field set, whether they fit together or not
+		Kind: "type", Lines: [2]int{3, 5}, Names: "T",
+		Source: "type T int", Removable: true, Addable: true, Import: "strings", Receiver: "R", Type: "T", Func: "F",
+	}
+	want := lang.Decl{Source: "type T int", Removable: true, Addable: true, Import: "strings", Receiver: "R", Type: "T", Func: "F"}
+	if got := DeclIdentity(d); got != want {
 		t.Errorf("DeclIdentity = %+v, want %+v", got, want)
 	}
 }

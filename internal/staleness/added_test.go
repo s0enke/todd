@@ -13,7 +13,7 @@ import (
 // new and changed tests (Q95): no old test runs that code. Code that may
 // run for old tests, an import of a path no test file of the dir imported,
 // a changed or gone declaration, a gone test, a file that does not parse,
-// a cache or an adapter without declarations, and a new file in a dir the
+// a taken map or an adapter without declarations, and a new file in a dir the
 // map has no package of re-run the package whole.
 func TestStaleAddedOnly(t *testing.T) {
 	pkg := lang.Decl{Source: "package calc", Removable: true, Addable: true}
@@ -33,8 +33,8 @@ func TestStaleAddedOnly(t *testing.T) {
 		dir      string      // new_test.go's dir; "": the package's
 		blank    bool        // new_test.go is new without declarations (the adapter can't tell)
 		unparsed bool        // new_test.go is new and does not parse
-		declless bool        // the cache holds no declarations of calc_test.go
-		sub      []lang.Decl // sub/sub_test.go's in the cache
+		declless bool        // the taken map holds no declarations of calc_test.go
+		sub      []lang.Decl // sub/sub_test.go's in the taken map
 		stale    []string
 	}{
 		{name: "a new file of tests, helpers, types, consts and used imports", fresh: []lang.Decl{pkg, imp, more, fake, n}, stale: []string{"calc:TestNew"}},
@@ -53,8 +53,8 @@ func TestStaleAddedOnly(t *testing.T) {
 		{name: "a helper added, a test gone", now: plus(more), gone: true, stale: []string{"calc:"}},
 		{name: "a new file that does not parse", unparsed: true, stale: []string{"calc:"}},
 		{name: "a new file the adapter can't split", blank: true, stale: []string{"calc:"}},
-		{name: "a cache without declarations", now: []lang.Decl{pkg, helper, more}, declless: true, stale: []string{"calc:"}},
-		{name: "a new file without imports, the cache without declarations", fresh: []lang.Decl{pkg, more}, declless: true, stale: []string{"calc:TestNew"}},
+		{name: "a taken map without declarations", now: []lang.Decl{pkg, helper, more}, declless: true, stale: []string{"calc:"}},
+		{name: "a new file without imports, the taken map without declarations", fresh: []lang.Decl{pkg, more}, declless: true, stale: []string{"calc:TestNew"}},
 		{name: "a new file in a dir the map has no package of", fresh: []lang.Decl{pkg, more}, dir: "only", stale: []string{"calc:"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

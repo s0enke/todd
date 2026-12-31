@@ -477,15 +477,7 @@ func changes(c covermap.Taken, now covermap.Tree) (whole, dirs map[string]bool, 
 			if !found {
 				return nil, nil, nil, nil, nil, nil, true
 			}
-			embedding := embeddingOf(c, now, p)
-			for _, e := range embedding {
-				if slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == e }) { // else it has nothing to run again
-					whole[e] = true
-				}
-			}
-			if len(embedding) > 0 || !readersTold(c, now, p, pkg) { // else StaleThrough re-runs its readers (#1528)
-				testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
-			}
+			otherFileChanges(c, now, p, whole, pkg, inNow, inOld, tests)
 		case !ok: // a new production file
 			if dir := path.Dir(p); !slices.Contains(slices.Collect(maps.Values(c.Map.Packages)), dir) {
 				pkg, found := newPackage(c.Map.Packages, dir)
@@ -506,6 +498,20 @@ func changes(c covermap.Taken, now covermap.Tree) (whole, dirs map[string]bool, 
 		reboundLines(c, now, p, consts, types)
 	}
 	return whole, dirs, changed, tests, consts, types, false
+}
+
+// otherFileChanges adds to tests or whole what the change of the file p of
+// pkg, no production file, changes: the packages that embed it run whole.
+func otherFileChanges(c covermap.Taken, now covermap.Tree, p string, whole map[string]bool, pkg string, inNow bool, inOld bool, tests map[lang.UnitID]bool) {
+	embedding := embeddingOf(c, now, p)
+	for _, e := range embedding {
+		if slices.ContainsFunc(c.Map.Units, func(u lang.Unit) bool { return u.Package == e }) { // else it has nothing to run again
+			whole[e] = true
+		}
+	}
+	if len(embedding) > 0 || !readersTold(c, now, p, pkg) { // else StaleThrough re-runs its readers (#1528)
+		testFileChanges(c, p, now, inNow, pkg, inOld, tests, whole)
+	}
 }
 
 // reboundLines adds the lines, in now, of the consts and the types of the

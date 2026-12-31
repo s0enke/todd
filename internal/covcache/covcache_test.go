@@ -4,7 +4,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"testing"
 
 	"github.com/s0enke/todd/internal/covermap"
@@ -40,8 +40,7 @@ func TestSaveLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok := Load(a)
-	if !ok || !slices.EqualFunc(got.Map.Units, savedCalc().Map.Units, func(x, y lang.Unit) bool { return x.Test == y.Test && slices.Equal(x.Ran, y.Ran) }) ||
-		got.Tree.Shapes["calc.go"].Funcs["Sub"] != savedCalc().Tree.Shapes["calc.go"].Funcs["Sub"] || got.Tree.Files["README"] != "r1" {
+	if !ok || !reflect.DeepEqual(got, savedCalc()) {
 		t.Errorf("loaded %+v (ok %v), want what was saved", got, ok)
 	}
 	if _, ok := Load(b); ok {

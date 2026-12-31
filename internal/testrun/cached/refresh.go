@@ -9,7 +9,7 @@ import (
 )
 
 // leftStale is what a map leaves to run again for a tree, as
-// staleness.StaleWith says it.
+// staleness.StaleLinked says it.
 type leftStale struct {
 	units []lang.Unit
 	by    map[string]int

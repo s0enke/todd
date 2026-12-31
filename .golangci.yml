@@ -75,6 +75,16 @@ linters:
       - linters: [gocritic]
         path: ^internal/result/result\.go$
         source: 'old, _ := b\.File\(vcs, root, f\)'
+      # An old test of an adapter whose import a move renamed: the entry goes when the test leaves the core packages (#2300).
+      - linters: [depguard]
+        path: ^internal/lang/golang/contract/changedhelper_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/golang/contract/ranremoved_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/php/contract/standingrows_test\.go$
+        source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only

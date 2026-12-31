@@ -38,7 +38,7 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 	for _, c := range []struct {
 		name   string
 		change func(s *lang.Shape)
-		noWas  bool // no shape in the cached tree
+		noWas  bool // no shape in the tree of the taken map
 		noNow  bool // no shape now
 		want   []string
 	}{
