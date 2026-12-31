@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -129,12 +129,12 @@ func brokenBy(t *testing.T, change func(m covermap.Taken)) []string {
 	if found := append(s.play(t, calcEdit("name the sum", "\techo $(($1 + $2))\n", "\tlocal sum=$(($1 + $2))\n\techo $sum\n")), s.broken(t)...); len(found) > 0 {
 		t.Fatalf("got %q before the map changed, want nothing", found)
 	}
-	m, ok := covcache.Read[covermap.Taken](s.root, "last-green-map.json")
+	m, ok := cachedir.Read[covermap.Taken](s.root, "last-green-map.json")
 	if !ok {
 		t.Fatal("no map of the last green after an allowed edit")
 	}
 	change(m)
-	if err := covcache.Write(s.root, "last-green-map.json", m); err != nil {
+	if err := cachedir.Write(s.root, "last-green-map.json", m); err != nil {
 		t.Fatal(err)
 	}
 	return s.broken(t)
@@ -257,7 +257,7 @@ func newStory(t *testing.T, start string, fx corpus.Fixture) *story {
 	}
 	s := &story{l: storedToy{}, root: gitRepo(t, files), cache: t.TempDir(), metrics: filepath.Join(t.TempDir(), "metrics.jsonl"), did: []string{start}}
 	t.Logf("start: %s", start)
-	t.Cleanup(func() { covcache.Drop(s.root) })
+	t.Cleanup(func() { cachedir.Drop(s.root) })
 	recordGreenBase(t, s.l, "toy", s.root, fx)
 	return s
 }
@@ -280,10 +280,10 @@ func (s *story) fromScratch(t *testing.T) (string, runner.Config) {
 	if err := os.CopyFS(clone, os.DirFS(s.root)); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { covcache.Drop(clone) })
+	t.Cleanup(func() { cachedir.Drop(clone) })
 	for _, name := range propertyState {
-		if raw, ok := covcache.Read[json.RawMessage](s.root, name); ok {
-			if err := covcache.Write(clone, name, raw); err != nil {
+		if raw, ok := cachedir.Read[json.RawMessage](s.root, name); ok {
+			if err := cachedir.Write(clone, name, raw); err != nil {
 				t.Fatal(err)
 			}
 		}
