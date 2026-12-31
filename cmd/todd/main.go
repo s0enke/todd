@@ -38,11 +38,13 @@ func main() {
 	}
 	if (len(os.Args) == 3 || len(os.Args) == 4) && os.Args[1] == "check-tree" {
 		l, _ := languageAt(".")
+		c := runner.WithProject(vcsPort(), runner.LoadConfig(), ".")
+		kept := keptMapsOf(l, c)
 		var v judge.Verdict
 		if len(os.Args) == 4 { // a tree-ish, e.g. the staged tree (#280)
-			v = check.CheckTreeOf(mapsBroker(), keptMaps(), vcsPort(), l, runner.LoadConfig(), ".", os.Args[2], os.Args[3])
+			v = check.CheckTreeOf(mapsBroker(kept), kept, vcsPort(), l, c, ".", os.Args[2], os.Args[3])
 		} else {
-			v = check.CheckTree(mapsBroker(), keptMaps(), vcsPort(), l, runner.LoadConfig(), ".", os.Args[2])
+			v = check.CheckTree(mapsBroker(kept), kept, vcsPort(), l, c, ".", os.Args[2])
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		if v.Cause == "todd-error" {
@@ -56,7 +58,7 @@ func main() {
 	switch strings.Join(os.Args[1:], " ") {
 	case "hook pre":
 	case "hook post":
-		hookPost(mapsBroker(), keptMaps(), vcsPort())
+		hookPost(vcsPort())
 		return
 	case "hook stop":
 		return // no rules yet: allow
@@ -74,7 +76,9 @@ type checker func(vcs.VCS, lang.Language, runner.Config, string, string, string)
 // wiredCheck is check.Check as a checker, on the maps broker and the kept maps
 // of the Configurator.
 func wiredCheck(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	return check.Check(mapsBroker(), keptMaps(), vcs, l, c, root, file, content)
+	c = runner.WithProject(vcs, c, root)
+	kept := keptMapsOf(l, c)
+	return check.Check(mapsBroker(kept), kept, vcs, l, c, root, file, content)
 }
 
 func hookPre(checkEdit checker, vcs vcs.VCS) bool {

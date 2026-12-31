@@ -35,7 +35,7 @@ func bashPre(id, cwd string) {
 // check allows is answered as an allowed Write: the hint as context, the
 // check's log as systemMessage (#1545). A change the tree check keeps
 // gets its cause as context, with no log.
-func hookPost(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS) {
+func hookPost(vcs vcs.VCS) {
 	var in struct {
 		HookEventName string `json:"hook_event_name"`
 		ToolName      string `json:"tool_name"`
@@ -46,7 +46,7 @@ func hookPost(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS) {
 	if in.ToolName != "Bash" {
 		return
 	}
-	a := bashPost(broker, kept, vcs, in.ToolUseID, in.Cwd)
+	a := bashPost(vcs, in.ToolUseID, in.Cwd)
 	switch {
 	case a.reason != "":
 		answerPost(in.HookEventName, a.reason)
@@ -69,12 +69,14 @@ type bashAnswer struct{ reason, context, log string }
 // against the tree before (#1469). Its reason says why they went back,
 // "" when they stay; a failure is a todd-error. A call that changed code
 // writes one metrics line.
-func bashPost(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, id, cwd string) bashAnswer {
+func bashPost(vcs vcs.VCS, id, cwd string) bashAnswer {
 	root, s, language, ok, err := bashStore(cwd)
 	if !ok {
 		return bashAnswer{}
 	}
-	return judgeBash(broker, kept, vcs, root, s, language, runner.LoadConfig(), id, err)
+	c := runner.WithProject(vcs, runner.LoadConfig(), root)
+	store := keptMapsOf(language, c)
+	return judgeBash(mapsBroker(store), store, vcs, root, s, language, c, id, err)
 }
 
 // judgeBash is bashPost on store s of the project at root in language,

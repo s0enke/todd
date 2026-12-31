@@ -28,13 +28,10 @@ var _ vcs.Store = git.Store{} // the Git adapter's store implements the port's S
 // adapter's, for the work tree at root, with its own data in dir.
 func bracketStore(root, dir string) vcs.Store { return git.Store{Root: root, Dir: dir} }
 
-// keptMaps is the store of the kept maps that main gives the core: the file
-// store.
-func keptMaps() testrun.KeptMaps { return cached.Files{} }
+// mapsBroker is the broker that main gives the core: the real chain over
+// kept, the store of the kept maps that the core gets beside it.
+func mapsBroker(kept testrun.KeptMaps) runner.MapsBroker { return runner.WiredBroker{Kept: kept} }
 
-// mapsBroker is the broker that main gives the core: the real chain over the
-// store of the kept maps.
-func mapsBroker() runner.MapsBroker { return runner.WiredBroker{Kept: keptMaps()} }
 // keptMapsOf is the store of the kept maps that main gives the core for the
 // project of c in l: the file store, which the clones of the project share
 // (#2081). A map does not say what is installed in a vendor folder (Q78), so
