@@ -9,9 +9,8 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// The plan keeps a mutant's tests that reach it through a child process apart
-// (#1740): the helper runs them in its copy of the tree, by patterns of their
-// own, and the others as before.
+// The plan names no test of a mutant "by child" (#2019): the helper runs all
+// of the mutant's tests in one way, those that start a child process too.
 func TestPassOneForByChild(t *testing.T) {
 	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{
 		{Mutant: lang.Mutant{ID: "both"}, Tests: []string{"TestA", "TestB/x", "TestC"}, ByChild: []string{"TestB/x", "TestC"}},
@@ -28,13 +27,13 @@ func TestPassOneForByChild(t *testing.T) {
 	if err := json.Unmarshal(fm[".todd-passone/plan.json"], &plan); err != nil || len(plan) != 3 {
 		t.Fatalf("plan %+v, %v; want three entries", plan, err)
 	}
-	for i, want := range []struct{ runs, child []string }{
-		{[]string{"^(TestA)$"}, []string{"^(TestB)$/^(x)$", "^(TestC)$"}},
-		{nil, []string{"^(TestC)$"}},
-		{[]string{"^(TestA)$"}, nil},
+	for i, want := range [][]string{
+		{"^(TestA|TestC)$", "^(TestB)$/^(x)$"},
+		{"^(TestC)$"},
+		{"^(TestA)$"},
 	} {
-		if !slices.Equal(plan[i].Runs, want.runs) || !slices.Equal(plan[i].ChildRuns, want.child) {
-			t.Errorf("mutant %d: runs %q, child %q; want %q, %q", i+1, plan[i].Runs, plan[i].ChildRuns, want.runs, want.child)
+		if !slices.Equal(plan[i].Runs, want) || len(plan[i].ChildRuns) != 0 {
+			t.Errorf("mutant %d: runs %q, child %q; want %q, none", i+1, plan[i].Runs, plan[i].ChildRuns, want)
 		}
 	}
 }
