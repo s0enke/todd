@@ -3,12 +3,14 @@ package contract
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -37,6 +39,10 @@ func TestTheStartIsRedAfterAnImportThatChangesTheOrder(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
 	before := check.Check(git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
+	kept, _ := covcache.Load(dir)
+	if passed := slices.ContainsFunc(kept.Map.Units, func(u lang.Unit) bool { return u.Test == "TestSnap" && !u.Failed }); !passed || kept.Edges["example.com/m/p"] == "" {
+		t.Fatalf("the first check kept the units %v and the hashes %v, want TestSnap as passed and a hash for p: without them the second check runs all tests", kept.Map.Units, kept.Edges)
+	}
 	fixture.WriteFile(t, filepath.Join(dir, "a/a.go"), "package a\n\nimport (\n\t_ \"example.com/m/b\"\n\t\"example.com/m/reg\"\n)\n\n// Snap is the value that a finds.\nvar Snap = reg.Val\n")
 	after := check.Check(git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)
 

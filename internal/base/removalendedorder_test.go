@@ -38,13 +38,16 @@ func TestRemovalEndedRunDropsTheOrderOfAnotherHash(t *testing.T) {
 		{"before", nil, nil},
 	} {
 		t.Run(c.hash, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 			root, last, moved := feeStarted(t)
+			config := runner.LoadConfig()
+			last.Tree.Environment = runner.MapEnvironment(edgedToy{}, config, root) // not empty with a TODD_EXEC
 			last.Edges, last.Orders = map[string]string{".": c.hash}, map[string][]string{".": {"dep"}}
 			if err := covcache.Write(root, mapFile, last); err != nil {
 				t.Fatal(err)
 			}
 
-			RemovalEndedRun(feeRepo(t, root), edgedToy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+			RemovalEndedRun(feeRepo(t, root), edgedToy{}, config, root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 			saved, _ := feeEnded(t, root)
 			if reflect.DeepEqual(saved.Map, last.Map) {
