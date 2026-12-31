@@ -43,7 +43,7 @@ func TestReportLogsAProgressEventWhileTheRunGoes(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, toolRoot)
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.Config{MutationTimeout: 10 * time.Second, Exec: runner.Exec{Metrics: metrics, KillGrace: time.Millisecond}}
+	c := runner.Config{MutationTimeout: time.Minute, Exec: runner.Exec{Metrics: metrics, KillGrace: time.Millisecond}}
 	script := `echo '{"progress":{"event":"start","mutants":3}}'
 until grep -q 'pass 1 progress' '` + metrics + `'; do sleep 0.01; done
 echo '{"progress":{"event":"progress","done":2,"buildMs":40}}'

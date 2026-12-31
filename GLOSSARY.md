@@ -208,7 +208,7 @@ A temporary copy of the project root in which todd runs tests and mutants, so th
 _Avoid_: sandbox, temp dir, scratch copy
 
 **Stream event**:
-One line that the pass-one helper writes on its stdout while it runs: a JSON object with one key, which names the kind of the event (`verdict`, `progress` or `report`). todd reads each event when it arrives (Q148).
+One line that the pass-one helper writes on its stdout while it runs: a JSON object with one key, which names the kind of the event (`verdict`, `progress` or `report`). todd reads each event when it arrives (Q148). Today the helper sends only `progress`; the verdicts (#1811) and the report (#1812) still cross in files.
 _Avoid_: message, progress line (that is one kind only)
 
 **.toddignore**:
