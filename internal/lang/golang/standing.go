@@ -12,12 +12,13 @@ var standingSrc []byte
 
 // StandingCommand runs the embedded standing helper (#852, Q102) on
 // lines: what stands for each line of a declaration, its uses. The asked
-// lines go in .todd-standing/lines.json.
+// lines go on stdin.
 func (Go) StandingCommand(lines []lang.Line) *lang.Analysis {
 	asked, _ := json.Marshal(lines) // strings and ints: cannot fail
 	return &lang.Analysis{
-		Files: map[string][]byte{".todd-standing/main.go": standingSrc, ".todd-standing/lines.json": asked},
+		Files: map[string][]byte{".todd-standing/main.go": standingSrc},
 		Argv:  trimpath("go", "run", "./.todd-standing/main.go"),
+		Stdin: asked,
 	}
 }
 
