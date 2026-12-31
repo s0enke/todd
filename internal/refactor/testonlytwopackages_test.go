@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // toyHelpedAtOnce is toyHelped as a lang.Resolver, so pass one runs two
@@ -28,8 +27,8 @@ func (toyHelpedAtOnce) Resolve(report []byte, _ map[string][]byte) ([]byte, erro
 }
 
 // A test edit in a package without production code that runs two packages
-// takes both through pass one, in one run each (#2102). Both ask for the
-// coverage map of the edited tree, and its tests run once (#2067).
+// takes both through pass one, in one run each (#2102). The selection maps the
+// edited tree once, and no run of a package maps it again.
 func TestOfTestOnlyPackageTakesTwoPackagesThroughPassOne(t *testing.T) {
 	own := func(name string) string {
 		return ". ./" + name + "/" + name + ".toy\ntest_" + name + "() {\n\t[ \"$(add_" + name + " 2 3)\" = 5 ]\n}\n"
@@ -57,7 +56,7 @@ func TestOfTestOnlyPackageTakesTwoPackagesThroughPassOne(t *testing.T) {
 			}
 			root := fixture.Committed(t, files)
 			c := headConfig()
-			c.PassOne, c.Flight, c.Metrics = true, &runner.Flight{}, filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 
 			got := OfGated(git.Adapter{}, toyHelpedAtOnce{}, c, root, "e2e/both_test.toy", both("4", "7"), judge.State{Result: lang.Green}, nil)
 
@@ -72,14 +71,12 @@ func TestOfTestOnlyPackageTakesTwoPackagesThroughPassOne(t *testing.T) {
 			if !slices.Equal(runs, tc.runs) {
 				t.Errorf("pass 1 runs %q, want %q", runs, tc.runs)
 			}
-			var edited []map[string]any // the map of the tree before the edit is a full one
+			var mapped []string // the tree before the edit in full, then what the edit made stale
 			for _, m := range helpedLines(t, c.Metrics, "coverage map") {
-				if m["cached"] == "stale" {
-					edited = append(edited, m)
-				}
+				mapped = append(mapped, fmt.Sprint(m["cached"]))
 			}
-			if len(edited) != 1 {
-				t.Errorf("%d map runs of the edited tree, want 1: %v", len(edited), edited)
+			if want := []string{"full", "stale"}; !slices.Equal(mapped, want) {
+				t.Errorf("map runs %q, want %q", mapped, want)
 			}
 		})
 	}
