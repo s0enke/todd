@@ -718,6 +718,17 @@ func writeEvent(out io.Writer, kind string, v any, failed func(problem string)) 
 	}
 }
 
+// writeVerdict writes the final verdict v of the mutant with listing entry e to
+// out as a stream event (#1811), with the test that caught it (#2134); empty:
+// no test is known. A write that fails goes to failed as a problem.
+func writeVerdict(out io.Writer, v string, e entry, test string, failed func(problem string)) {
+	writeEvent(out, "verdict", struct {
+		Verdict string `json:"verdict"`
+		Entry   entry  `json:"entry"`
+		Test    string `json:"test,omitempty"`
+	}{v, e, test}, failed)
+}
+
 // realRunner wires run's steps to the toolchain: a per-mutant build from its
 // overlay (under root) then a run of the built binary under the mutant's
 // limit.
@@ -788,9 +799,6 @@ func realRunner(root string) runner {
 			return o
 		}
 	}
-	// The verdicts as run has them (#1732), afresh: no verdict of an earlier
-	// run. The helper holds the file open until it ends.
-	verdicts, _ := os.Create(filepath.Join(root, ".todd-passone", "verdicts.jsonl"))
 	return runner{
 		idleCut: func(n int) bool {
 			mu.Lock()
@@ -804,7 +812,7 @@ func realRunner(root string) runner {
 			_ = json.Unmarshal(e, &id)
 			mu.Lock()
 			defer mu.Unlock()
-			writeVerdict(v, e, names, id, verdicts) // one whole line per write
+			writeVerdict(os.Stdout, v, e, names[id.ID], fail)
 		},
 		mutant: func(m mutant, _ entry, pkg string) string {
 			n := strconv.Itoa(m.N)
@@ -868,15 +876,6 @@ func realRunner(root string) runner {
 			return v
 		},
 	}
-}
-
-func writeVerdict(v string, e entry, names map[string]string, id struct{ID string}, verdicts *os.File) {
-	b, _ := json.Marshal(struct {
-		Verdict string `json:"verdict"`
-		Entry   entry  `json:"entry"`
-		Test    string `json:"test,omitempty"` // that caught it (#2134)
-	}{v, e, names[id.ID]})
-	_, _ = verdicts.Write(append(b, '\n'))
 }
 
 // runnerFor wires run's steps to the toolchain for cfg. In a run that only
