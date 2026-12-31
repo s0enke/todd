@@ -28,7 +28,7 @@ func Of(saved, asking string) Clone {
 func Joined(parts []Clone) Clone {
 	joined := Unknown
 	for i, c := range parts {
-		if i == 0 || c == Other || c == Unknown && joined == Own {
+		if i == 0 || c == Other || joined == Own {
 			joined = c
 		}
 	}
