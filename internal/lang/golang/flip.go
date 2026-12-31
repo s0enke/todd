@@ -12,15 +12,16 @@ var flipSrc []byte
 
 // FlipCommand runs the embedded interface-flip analyzer (#1054) on the edited
 // package at dir, for the method names the edit adds to each old type. The
-// program source and the asked input go in .todd-flip/.
+// program source goes in .todd-flip/, the asked input on stdin.
 func (Go) FlipCommand(dir string, methods map[string][]string) *lang.Analysis {
 	in, _ := json.Marshal(struct {
 		Dir     string
 		Methods map[string][]string
 	}{dir, methods}) // strings and slices of strings: cannot fail
 	return &lang.Analysis{
-		Files: map[string][]byte{".todd-flip/main.go": flipSrc, ".todd-flip/input.json": in},
+		Files: map[string][]byte{".todd-flip/main.go": flipSrc},
 		Argv:  trimpath("go", "run", "./.todd-flip/main.go"),
+		Stdin: in,
 	}
 }
 

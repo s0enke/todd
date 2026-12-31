@@ -71,11 +71,11 @@ func TestFlipsToolchainFailureIsUnknown(t *testing.T) {
 func TestMainWritesStdout(t *testing.T) {
 	dir := t.TempDir()
 	writeTree(t, dir, map[string]string{
-		"go.mod":                "module example.com/s\n\ngo 1.24\n",
-		"s.go":                  "package s\n\ntype Greeter interface {\n\tGreet() string\n}\n",
-		".todd-flip/input.json": `{"Dir":".","Methods":{"box":["Greet"]}}`,
+		"go.mod": "module example.com/s\n\ngo 1.24\n",
+		"s.go":   "package s\n\ntype Greeter interface {\n\tGreet() string\n}\n",
 	})
 	t.Chdir(dir)
+	stdin(t, `{"Dir":".","Methods":{"box":["Greet"]}}`)
 
 	out := filepath.Join(dir, "out.json")
 	f, err := os.Create(out)
