@@ -5,8 +5,9 @@ import "github.com/s0enke/todd/internal/covermap"
 // KeptMaps is the side of the test run port that keeps taken maps between
 // checks (#1597), by the root of a project. An answer is false if there is no
 // such map, and the caller may change what it gets: the kept map stays. A store
-// may drop the older maps of Save and SaveProven, never the one saved last: a
-// caller must take no map from Of, and a map farther from now from Nearest.
+// keeps the maps of at least the two trees saved last, for Save and for
+// SaveProven each, and may drop older ones. A caller must therefore expect that
+// Of has no map, and that Nearest gives one that is farther from now.
 type KeptMaps interface {
 	// Latest is the map that Save kept last.
 	Latest(root string) (covermap.Taken, bool)

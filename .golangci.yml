@@ -203,7 +203,7 @@ linters:
           deny:
             - pkg: github.com/s0enke/todd/internal/git$
               desc: in production code only the Configurator imports the Git adapter (test files are exempt); the core asks the VCS port (internal/vcs)
-        # The core reads and writes no file: it asks a port (#1726). The core is
+        # The core reads and writes no file: it asks a port (#1726, Q175). The core is
         # each package under internal/ that is no adapter, no wiring (runner) and
         # no test support. The debt list is in the exclusions above.
         core-files:
@@ -211,6 +211,7 @@ linters:
             - "**/internal/**"
             - "!**/internal/lang/*/**"
             - "!**/internal/testrun/cached/**"
+            - "!**/internal/testrun/testruntest/**"
             - "!**/internal/vcs/*/**"
             - "!**/internal/git/**"
             - "!**/internal/runner/**"

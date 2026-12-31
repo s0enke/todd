@@ -7,16 +7,16 @@ import (
 )
 
 // asksOlder is listsWhile that notes whether a map of the last green is kept
-// while the deps are listed.
+// just before the deps are listed.
 type asksOlder struct {
 	listsWhile
 	root  string
 	older *bool
 }
 
-func (a asksOlder) ParseDeps(out []byte) (map[string][]string, error) {
+func (a asksOlder) DepsCommand() []string {
 	_, *a.older = runner.Kept.LastGreen(a.root)
-	return a.listsWhile.ParseDeps(out)
+	return a.listsWhile.DepsCommand()
 }
 
 // The older map is gone before a start lists the deps and writes its own map:
