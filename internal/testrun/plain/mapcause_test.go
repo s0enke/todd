@@ -1,4 +1,4 @@
-package runner
+package plain
 
 import (
 	"testing"
@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // coverageBy is toy whose coverage run is argv.
@@ -40,10 +41,10 @@ func TestPlainMapsCauseIsAFactAboutTheTree(t *testing.T) {
 		{name: "a failed command", argv: []string{"false"}, problem: true},
 		{name: "cancelled", argv: []string{"echo", "build-failed calc.toy"}, done: gone, problem: true},
 	} {
-		c := LoadConfig()
+		c := runner.LoadConfig()
 		c.Done, c.After = tc.done, tc.after
 
-		a := PlainMaps{L: coverageBy{argv: tc.argv}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
+		a := runner.PlainMaps{L: coverageBy{argv: tc.argv}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 
 		if a.Cause != tc.cause || a.TimedOut != tc.timedOut || (a.Problem != "") != tc.problem {
 			t.Errorf("%s: got %+v, want cause %q, timed out %v, a problem %v", tc.name, a, tc.cause, tc.timedOut, tc.problem)

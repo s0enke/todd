@@ -1,4 +1,4 @@
-package runner
+package plain
 
 import (
 	"testing"
@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -21,12 +22,12 @@ func (onePass) Units(string, map[string]string, []lang.Unit) testrun.MapA {
 // the check's root would take it as its own (#1295).
 func TestPassesStoredKeepsNoneOfAnotherRoot(t *testing.T) {
 	root, other := fixture.Committed(t, map[string]string{"calc.toy": "a\n"}), fixture.Committed(t, map[string]string{"calc.toy": "b\n"})
-	c := LoadConfig()
+	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
-	c.Outcomes = &OutcomeCache{Lang: toytest.LookedUp{}, Root: root}
+	c.Outcomes = &runner.OutcomeCache{Lang: toytest.LookedUp{}, Root: root}
 	takenAfter := func(ranOn string) map[lang.UnitID]bool {
-		PassesStored{onePass{}, git.Adapter{}, c}.Units(ranOn, nil, nil)
-		known, _ := CacheOf(git.Adapter{}, c).Take(testrun.UnitsQ{Root: root, Units: []lang.Unit{{Package: ".", Test: "test_add"}}})
+		runner.PassesStored{onePass{}, git.Adapter{}, c}.Units(ranOn, nil, nil)
+		known, _ := runner.CacheOf(git.Adapter{}, c).Take(testrun.UnitsQ{Root: root, Units: []lang.Unit{{Package: ".", Test: "test_add"}}})
 		return known
 	}
 

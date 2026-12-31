@@ -1,4 +1,4 @@
-package runner
+package plain
 
 import (
 	"path/filepath"
@@ -12,14 +12,29 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 )
+
+// brokenBuild is toy whose coverage run does not build.
+type brokenBuild struct{ toy.Toy }
+
+func (brokenBuild) Units(time.Duration, []lang.Unit) *lang.Analysis {
+	return &lang.Analysis{Argv: []string{"echo", "build-failed calc.toy"}}
+}
+
+// ranBoth is an inner run in which test_add passed and test_sub failed.
+type ranBoth struct{}
+
+func (ranBoth) Units(string, map[string]string, []lang.Unit) testrun.MapA {
+	return testrun.MapA{Ran: []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_sub", Failed: true}}}
+}
 
 // The plain run keeps nothing: asked twice, it runs twice, and its map holds
 // the units it ran.
 func TestPlainMapsRunsWhatItIsAsked(t *testing.T) {
 	t.Parallel()
-	p := PlainMaps{L: toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, C: LoadConfig(), Dir: t.TempDir()}
+	p := runner.PlainMaps{L: toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, C: runner.LoadConfig(), Dir: t.TempDir()}
 	for _, tc := range []struct {
 		name string
 		only []lang.Unit
@@ -37,18 +52,11 @@ func TestPlainMapsRunsWhatItIsAsked(t *testing.T) {
 	}
 }
 
-// brokenBuild is toy whose coverage run does not build.
-type brokenBuild struct{ toy.Toy }
-
-func (brokenBuild) Units(time.Duration, []lang.Unit) *lang.Analysis {
-	return &lang.Analysis{Argv: []string{"echo", "build-failed calc.toy"}}
-}
-
 // A plain run that builds no map is a problem that says why, with no unit.
 func TestPlainMapsOfABrokenBuildIsAProblem(t *testing.T) {
 	t.Parallel()
 
-	a := PlainMaps{L: brokenBuild{}, C: LoadConfig(), Dir: t.TempDir()}.Units("", nil, nil)
+	a := runner.PlainMaps{L: brokenBuild{}, C: runner.LoadConfig(), Dir: t.TempDir()}.Units("", nil, nil)
 
 	if !strings.Contains(a.Problem, "calc.toy") || a.TimedOut || a.Ran != nil || a.Map.Units != nil {
 		t.Errorf("got %+v, want only a problem that names calc.toy", a)
@@ -59,22 +67,15 @@ func TestPlainMapsOfABrokenBuildIsAProblem(t *testing.T) {
 // if what it printed parses.
 func TestPlainMapsKilledAtTimeoutIsAProblem(t *testing.T) {
 	t.Parallel()
-	c := LoadConfig()
+	c := runner.LoadConfig()
 	c.TestTimeout = time.Second
 	c.After = toytest.FireNow // the limit fires at once (#1081)
 
-	a := PlainMaps{L: toytest.EmptyOnTimeout{}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
+	a := runner.PlainMaps{L: toytest.EmptyOnTimeout{}, C: c, Dir: t.TempDir()}.Units("", nil, nil)
 
 	if !a.TimedOut || a.Problem == "" {
 		t.Errorf("got %+v, want a timeout and a problem", a)
 	}
-}
-
-// ranBoth is an inner run in which test_add passed and test_sub failed.
-type ranBoth struct{}
-
-func (ranBoth) Units(string, map[string]string, []lang.Unit) testrun.MapA {
-	return testrun.MapA{Ran: []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_sub", Failed: true}}}
 }
 
 // A coverage run's pass is stored for its tree; a failure is not, as it may
@@ -82,16 +83,16 @@ func (ranBoth) Units(string, map[string]string, []lang.Unit) testrun.MapA {
 func TestPassesStoredKeepsOnlyPasses(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo 1\n}\n"})
-	c := LoadConfig()
+	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
-	c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root}
+	c.Outcomes = &runner.OutcomeCache{Lang: toytest.AskedUnits{}, Root: root}
 
 	files := map[string]string{"calc.toy": "edited\n"}
 
-	a := PassesStored{ranBoth{}, git.Adapter{}, c}.Units(root, files, nil)
+	a := runner.PassesStored{ranBoth{}, git.Adapter{}, c}.Units(root, files, nil)
 
-	c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
-	stored := CacheOf(git.Adapter{}, c)
+	c.Outcomes = &runner.OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
+	stored := runner.CacheOf(git.Adapter{}, c)
 	known, rest := stored.Take(testrun.UnitsQ{Root: root, Files: files, Units: a.Ran})
 	if !known[lang.UnitID{".", "test_add"}] || !slices.Equal(toytest.NamesOf(rest), []string{"test_sub"}) {
 		t.Errorf("stored %v, not stored %v; want the pass stored and test_sub not", known, toytest.NamesOf(rest))

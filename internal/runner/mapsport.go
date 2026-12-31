@@ -62,15 +62,15 @@ func MapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, shadow
 	now.Bindings = bindings
 	check := CacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // cached.Maps logs the hits
-	plain := PlainMaps{l, c, shadow}
+	plain := PlainMaps{L: l, C: c, Dir: shadow}
 	var inner cached.Runs = plain
 	if b, ok := l.(lang.UnseenBuilder); ok && q.Unseen {
-		inner = UnseenMaps{plain, b}
+		inner = UnseenMaps{PlainMaps: plain, B: b}
 	}
 	built := func() {} // removes the copy that the orders were built in
 	defer func() { built() }()
 	a = cached.Maps{
-		Inner: PassesStored{inner, vcs, c},
+		Inner: PassesStored{Inner: inner, VCS: vcs, C: c},
 		Kept:  kept,
 		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
 			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})

@@ -1,4 +1,4 @@
-package runner
+package plain
 
 import (
 	"testing"
@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A coverage run of no unit that is killed at its own limit ran no test, so
@@ -22,14 +23,14 @@ func TestPlainMapsOfNoUnitKilledAtItsLimit(t *testing.T) {
 		"one unit":   {[]lang.Unit{{Package: ".", Test: "test_a"}}, "timeout"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			conf := ConfigFrom(nil)
+			conf := runner.ConfigFrom(nil)
 			conf.After = func(time.Duration) <-chan time.Time {
 				at := make(chan time.Time, 1)
 				at <- time.Now()
 				return at
 			}
 
-			a := PlainMaps{toytest.UnitsBy{Script: "sleep 60"}, conf, t.TempDir()}.Units("", nil, c.only)
+			a := runner.PlainMaps{toytest.UnitsBy{Script: "sleep 60"}, conf, t.TempDir()}.Units("", nil, c.only)
 
 			if !a.TimedOut || a.Problem == "" || a.Cause != c.cause {
 				t.Errorf("got %+v, want a problem of a run that timed out, cause %q", a, c.cause)
