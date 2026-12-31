@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -31,8 +32,8 @@ func TestAtLastGreenOfKeeps(t *testing.T) {
 		t.Fatal(err)
 	}
 	ran := []lang.Block{{File: "keep.toy", From: 2, To: 2}}
-	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
+	if err := covcache.SaveHead(root, covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_a", Ran: ran},
 			{Package: ".", Test: "test_b", Ran: ran},

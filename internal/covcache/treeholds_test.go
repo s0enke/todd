@@ -1,11 +1,14 @@
 package covcache
 
-import "testing"
+import (
+	"github.com/s0enke/todd/internal/covermap"
+	"testing"
+)
 
 // A tree holds a file's version by its content (#1331): another content or
 // a file it does not have is none, an empty one included.
 func TestTreeHolds(t *testing.T) {
-	tree := Tree{Files: map[string]string{"calc.toy": FileHash([]byte("add")), "empty.toy": FileHash(nil)}}
+	tree := covermap.Tree{Files: map[string]string{"calc.toy": covermap.FileHash([]byte("add")), "empty.toy": covermap.FileHash(nil)}}
 	for _, tc := range []struct {
 		file, content string
 		want          bool

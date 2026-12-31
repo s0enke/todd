@@ -3,6 +3,7 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -16,7 +17,7 @@ func TestDeclsCompareByIdentity(t *testing.T) {
 	if !removedOnly(stored, now) {
 		t.Error("removedOnly: the same const at other lines counts as new")
 	}
-	if !AddedOnly(stored, now, false, nil) {
+	if !covermap.AddedOnly(stored, now, false, nil) {
 		t.Error("addedOnly: the same const at other lines counts as changed")
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
@@ -25,7 +26,7 @@ func TestMapAgainstInEnvironment(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			c := runner.LoadConfig()
-			m := covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)}}
+			m := covermap.Cache{Tree: covermap.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)}}
 			if err := covcache.Write(root, mapFile, m); err != nil {
 				t.Fatal(err)
 			}

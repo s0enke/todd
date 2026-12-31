@@ -1,4 +1,4 @@
-package covcache
+package covermap
 
 import (
 	"path/filepath"
@@ -15,28 +15,6 @@ type UnitIndex struct {
 	failed []int                    // the units that failed: they cover every line
 	ran    map[string]map[int][]int // clean file -> line -> the units that ran it
 	named  map[lang.UnitID][]int    // package, test -> the units of that name
-}
-
-// IndexOf indexes units.
-func IndexOf(units []lang.Unit) UnitIndex {
-	x := UnitIndex{units: units, ran: map[string]map[int][]int{}, named: map[lang.UnitID][]int{}}
-	for i, u := range units {
-		if u.Failed {
-			x.failed = append(x.failed, i)
-		}
-		k := lang.UnitID{u.Package, u.Test}
-		x.named[k] = append(x.named[k], i)
-		for _, b := range u.Ran {
-			f := filepath.Clean(b.File)
-			if x.ran[f] == nil {
-				x.ran[f] = map[int][]int{}
-			}
-			for n := b.From; n <= b.To; n++ {
-				x.ran[f][n] = append(x.ran[f][n], i)
-			}
-		}
-	}
-	return x
 }
 
 // Covering is Covering of a mutant on line n of file.
@@ -61,4 +39,26 @@ func (x UnitIndex) of(lists ...[]int) []lang.Unit {
 		out = append(out, x.units[i])
 	}
 	return out
+}
+
+// IndexOf indexes units.
+func IndexOf(units []lang.Unit) UnitIndex {
+	x := UnitIndex{units: units, ran: map[string]map[int][]int{}, named: map[lang.UnitID][]int{}}
+	for i, u := range units {
+		if u.Failed {
+			x.failed = append(x.failed, i)
+		}
+		k := lang.UnitID{u.Package, u.Test}
+		x.named[k] = append(x.named[k], i)
+		for _, b := range u.Ran {
+			f := filepath.Clean(b.File)
+			if x.ran[f] == nil {
+				x.ran[f] = map[int][]int{}
+			}
+			for n := b.From; n <= b.To; n++ {
+				x.ran[f][n] = append(x.ran[f][n], i)
+			}
+		}
+	}
+	return x
 }

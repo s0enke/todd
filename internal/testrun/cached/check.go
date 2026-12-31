@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/testrun"
@@ -106,5 +106,5 @@ func settled(results map[lang.UnitID]bool) lang.Result {
 // whole test.
 func ofDataSet(id lang.UnitID, units []lang.Unit) bool {
 	test := lang.Unit{Package: id[0], Test: id[1]}
-	return slices.ContainsFunc(units, func(u lang.Unit) bool { return u.Test != test.Test && covcache.Covers(test, u) })
+	return slices.ContainsFunc(units, func(u lang.Unit) bool { return u.Test != test.Test && covermap.Covers(test, u) })
 }

@@ -3,7 +3,7 @@ package cached
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -13,13 +13,13 @@ import (
 // runs whole, and two changed files ask for that. It held before #1964 too:
 // new tests and whole packages come from sets.
 func TestRefreshCountsAUnitOutsideTheMapOnce(t *testing.T) {
-	tree := func(data string) covcache.Tree {
+	tree := func(data string) covermap.Tree {
 		c := calc(1, "sub", "add", "old")
 		c.Files["r/one.txt"], c.Files["r/two.txt"] = data, data
 		return c
 	}
-	before := covcache.Cache{Tree: tree("old"), Map: lang.CoverageMap{Units: wasMap.Units, Packages: map[string]string{"p": "p", "q": "q", "r": "r"}}}
-	store := &mapList{kept: []covcache.Cache{before}, proven: []covcache.Cache{before}}
+	before := covermap.Cache{Tree: tree("old"), Map: lang.CoverageMap{Units: wasMap.Units, Packages: map[string]string{"p": "p", "q": "q", "r": "r"}}}
+	store := &mapList{kept: []covermap.Cache{before}, proven: []covermap.Cache{before}}
 	run := &cannedRun{a: testrun.MapA{Map: before.Map}}
 	m, lines := asking(tree("new"), run, store)
 

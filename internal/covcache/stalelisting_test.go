@@ -3,14 +3,15 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
 // A new file in a dir both trees have changes the listing of that dir alone:
 // a unit that lists the dir above does not re-run (#1528).
 func TestStaleReadsNotOfTheListingAbove(t *testing.T) {
-	was := Cache{
-		Tree: Tree{Files: map[string]string{"p/p.s": "h", "q/q.s": "h", "p/testdata/a": "h"}},
+	was := covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{"p/p.s": "h", "q/q.s": "h", "p/testdata/a": "h"}},
 		Map: lang.CoverageMap{
 			Packages: map[string]string{"m/p": "p", "m/q": "q"},
 			Units: []lang.Unit{
@@ -19,7 +20,7 @@ func TestStaleReadsNotOfTheListingAbove(t *testing.T) {
 			},
 		},
 	}
-	now := Tree{Files: map[string]string{"p/p.s": "h", "q/q.s": "h", "p/testdata/a": "h", "p/testdata/b": "h"}}
+	now := covermap.Tree{Files: map[string]string{"p/p.s": "h", "q/q.s": "h", "p/testdata/a": "h", "p/testdata/b": "h"}}
 
 	stale, _, all := StaleWith(was, now, "", nil, nil)
 

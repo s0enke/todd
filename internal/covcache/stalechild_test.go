@@ -3,6 +3,7 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -19,14 +20,14 @@ func TestStaleMapFromBeforeChild(t *testing.T) {
 	old.Children = false
 	for _, c := range []struct {
 		name string
-		was  Tree
+		was  covermap.Tree
 		all  bool
 	}{
 		{"a map from before Child", old, true},
 		{"a map of today", now, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, all := StaleThrough(Cache{Tree: c.was}, now, "", func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil })
+			_, all := StaleThrough(covermap.Cache{Tree: c.was}, now, "", func([]lang.Line) (map[lang.Line]lang.Stand, error) { return nil, nil })
 
 			if all != c.all {
 				t.Errorf("rebuild the map: %v, want %v", all, c.all)

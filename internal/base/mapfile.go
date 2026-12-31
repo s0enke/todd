@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -35,7 +36,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := covcache.Nearest(root, covcache.Tree{Files: r.Files}); ok {
+	if m, ok := covcache.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 		_ = covcache.Write(root, mapFile, m) // not saved: an older map stays, or with none EnsureMap builds one
 	}
@@ -152,7 +153,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	for _, u := range ran {
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
-	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
+	tree := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
 	if m.Tree.Bindings != nil {
 		tree.Bindings = lang.Bindings{}
 		for f, b := range m.Tree.Bindings {
@@ -167,7 +168,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 		}
 	}
 	for f, tf := range now.Tests {
-		pkg, _ := covcache.PackageOf(cov.Packages, f)
+		pkg, _ := covermap.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {
 			if fresh[lang.UnitID{pkg, name}] {
 				was := tree.Tests[f]
@@ -202,7 +203,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	rerun := cov
 	rerun.Units = ran
-	m.Map = covcache.Merge(covcache.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
+	m.Map = covermap.Merge(covermap.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
 	edges, _ := covcache.OrderOf(root, now) // the run kept them with its map (#2233)
 	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return edges[pkg] != m.Edges[pkg] })
@@ -288,7 +289,7 @@ func deps(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[
 // tree. A check with a commit as its base (#562) then has HEAD's (#194). A
 // map is none if another environment than the check's built it
 // (runner.MapEnvironment, #1833), as is one from before Layout (#1648).
-func Map(l lang.Language, c runner.Config, root string) (covcache.Cache, bool) {
+func Map(l lang.Language, c runner.Config, root string) (covermap.Cache, bool) {
 	environment := runner.MapEnvironment(l, c, root)
 	if m, ok := ownMap(environment, root); ok || c.T0 {
 		return m, ok
@@ -296,16 +297,16 @@ func Map(l lang.Language, c runner.Config, root string) (covcache.Cache, bool) {
 	if m, ok := covcache.LoadHead(root); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
-	return covcache.Cache{}, false
+	return covermap.Cache{}, false
 }
 
 // ownMap is the map beside the last green, if environment built it (#1833)
 // and it is not from before Layout (#1648).
-func ownMap(environment, root string) (covcache.Cache, bool) {
-	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+func ownMap(environment, root string) (covermap.Cache, bool) {
+	if m, ok := covcache.Read[covermap.Cache](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
-	return covcache.Cache{}, false
+	return covermap.Cache{}, false
 }
 
 // EnsureMap builds the map of the last green for an edit's check (c.T0)
@@ -325,7 +326,7 @@ func EnsureMap(vcs vcs.VCS, l lang.Language, c runner.Config, root string) {
 // preLayout says whether a function of t has no Layout: t is from before
 // Layout, and its map's blocks may be off by a comment edit inside a
 // function (#1648). Each adapter gives every function a Layout.
-func preLayout(t covcache.Tree) bool {
+func preLayout(t covermap.Tree) bool {
 	for _, s := range t.Shapes {
 		for _, f := range s.Funcs {
 			if f.Layout == "" {

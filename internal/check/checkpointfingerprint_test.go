@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -36,7 +37,7 @@ func TestCheckTreeRunsTheFingerprintOnce(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(test, "= 5 ]", "-eq 5 ]", 1))
 	l := loggedPrint{log: filepath.Join(t.TempDir(), "log")}
-	if err := covcache.SaveHead(root, covcache.Cache{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
+	if err := covcache.SaveHead(root, covermap.Cache{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
 		t.Fatal(err)
 	}
 

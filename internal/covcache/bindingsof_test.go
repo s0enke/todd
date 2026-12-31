@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -21,7 +22,7 @@ func TestBindingsOf(t *testing.T) {
 	moved.Environment = "go2"
 	for _, c := range []struct {
 		name string
-		now  Tree
+		now  covermap.Tree
 		want lang.Bindings
 	}{
 		{"the tree", kept.Tree, kept.Tree.Bindings},
@@ -33,7 +34,7 @@ func TestBindingsOf(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir())
 			root := t.TempDir()
-			for _, m := range []Cache{kept, newer} {
+			for _, m := range []covermap.Cache{kept, newer} {
 				if err := Save(root, m); err != nil {
 					t.Fatal(err)
 				}

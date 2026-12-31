@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -40,7 +41,7 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 		ch.missing = missing
 		why = saveProven(l, list, root, now, ch, ran, m)
 	}
-	c.LogLine("proven map", "gate", gate, "asked", covcache.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why, "missing", len(ch.missing))
+	c.LogLine("proven map", "gate", gate, "asked", covermap.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why, "missing", len(ch.missing))
 	return ran, timedOut, problem
 }
 
@@ -53,27 +54,27 @@ func chosenRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 // asked for whole has no result at all, its own or one of a data set. A new
 // top-level test cannot be missed: the adapters that list packages run each
 // one in its own process.
-func unreported(ch choice, now covcache.Tree, ran []lang.Unit) (missing []lang.UnitID, lost bool) {
+func unreported(ch choice, now covermap.Tree, ran []lang.Unit) (missing []lang.UnitID, lost bool) {
 	has := map[lang.UnitID]bool{}
 	for _, u := range ran {
 		has[lang.UnitID{u.Package, u.Test}] = true
 	}
 	asked := func(u lang.Unit) bool {
-		return ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
+		return ch.units == nil || slices.ContainsFunc(ch.units, func(a lang.Unit) bool { return covermap.Covers(a, u) })
 	}
 	known := lang.CoverageMap{Units: slices.Clone(ch.from.Map.Units)}
 	for _, id := range ch.from.Missing {
 		known.Units = append(known.Units, lang.Unit{Package: id[0], Test: id[1]})
 	}
 	replaced := func(u lang.Unit) bool { // saveProven forgets it for its table's own result, asked for or not
-		return slices.ContainsFunc(ran, func(r lang.Unit) bool { return covcache.Covers(r, u) })
+		return slices.ContainsFunc(ran, func(r lang.Unit) bool { return covermap.Covers(r, u) })
 	}
-	for _, u := range covcache.Forget(known, covcache.Gone(ch.from, now)).Units {
+	for _, u := range covermap.Forget(known, covcache.Gone(ch.from, now)).Units {
 		if has[lang.UnitID{u.Package, u.Test}] || !asked(u) && !replaced(u) {
 			continue
 		}
 		top := lang.Unit{Package: u.Package, Test: lang.TopTest(u.Test)}
-		if asked(top) && !slices.ContainsFunc(ran, func(r lang.Unit) bool { return covcache.Covers(top, r) }) {
+		if asked(top) && !slices.ContainsFunc(ran, func(r lang.Unit) bool { return covermap.Covers(top, r) }) {
 			return nil, true
 		}
 		if u.Test != top.Test {
@@ -104,7 +105,7 @@ func depsListed(l lang.Language, list func() ([]byte, int, bool, error)) (map[st
 // lists: the results of ran, which m has too, and the chosen map's for the
 // units not affected, with ch's missing data sets noted. It says why it could
 // not, "" if it did.
-func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covcache.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
+func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root string, now covermap.Tree, ch choice, ran []lang.Unit, m lang.CoverageMap) (why string) {
 	stdout, exit, timedOut, err := list()
 	deps, testPackages := depsListed(l, func() ([]byte, int, bool, error) { return stdout, exit, timedOut, err })
 	if deps == nil {
@@ -124,10 +125,10 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 		// m has kept results of other trees: only its run's count here.
 		rerun := m
 		rerun.Units = ran
-		m = covcache.Merge(covcache.Moved(covcache.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
+		m = covermap.Merge(covcache.Moved(covermap.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
 	edges, orders := provenEdges(ch, now, hashes, whole)
-	if covcache.SaveProven(root, covcache.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
+	if covcache.SaveProven(root, covermap.Cache{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
 		return "write"
 	}
 	return ""
@@ -139,7 +140,7 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 // A package has none if its hash changed and it did not run whole: the choice
 // of the units does not read the hash, so some of its results are of the
 // order before. A refresh from the map then runs it whole.
-func provenEdges(ch choice, now covcache.Tree, hashes map[string]string, whole []string) (edges map[string]string, orders map[string][]string) {
+func provenEdges(ch choice, now covermap.Tree, hashes map[string]string, whole []string) (edges map[string]string, orders map[string][]string) {
 	edges, orders = map[string]string{}, map[string][]string{}
 	for pkg, hash := range hashes {
 		same := ch.from.Edges[pkg] == hash && ch.from.Tree.Environment == now.Environment
@@ -158,6 +159,6 @@ func provenEdges(ch choice, now covcache.Tree, hashes map[string]string, whole [
 // by name may have none (#2060).
 func complete(units, ran []lang.Unit) bool {
 	return len(ran) > 0 && !slices.ContainsFunc(units, func(a lang.Unit) bool {
-		return a.Test != "" && a.Test == lang.TopTest(a.Test) && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covcache.Covers(a, u) })
+		return a.Test != "" && a.Test == lang.TopTest(a.Test) && !slices.ContainsFunc(ran, func(u lang.Unit) bool { return covermap.Covers(a, u) })
 	})
 }

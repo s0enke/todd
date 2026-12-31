@@ -1,7 +1,7 @@
 package check
 
 import (
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -12,7 +12,7 @@ import (
 // a lang.Deleter or a map of another version of the file judges nothing,
 // so the verdict is as before (#1002); an edit that does more is judged no
 // deletion.
-func removal(l lang.Language, m covcache.Cache, file string, old, new []byte, after judge.State) judge.State {
+func removal(l lang.Language, m covermap.Cache, file string, old, new []byte, after judge.State) judge.State {
 	d, ok := l.(lang.Deleter)
 	if !ok {
 		return after
@@ -31,6 +31,6 @@ func removal(l lang.Language, m covcache.Cache, file string, old, new []byte, af
 		return after
 	}
 	after.Deletion = true
-	after.RanDeleted = covcache.RanLines(m.Map.Units, file, lines)
+	after.RanDeleted = covermap.RanLines(m.Map.Units, file, lines)
 	return after
 }

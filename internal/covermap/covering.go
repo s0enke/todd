@@ -1,4 +1,4 @@
-package covcache
+package covermap
 
 import (
 	"maps"

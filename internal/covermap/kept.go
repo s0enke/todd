@@ -1,4 +1,4 @@
-package covcache
+package covermap
 
 import "github.com/s0enke/todd/internal/lang"
 

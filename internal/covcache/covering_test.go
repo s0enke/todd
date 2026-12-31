@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -26,7 +27,7 @@ func TestCovering(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			var got []string
-			for _, u := range Covering([]lang.Unit{ran, failed}, c.m) {
+			for _, u := range covermap.Covering([]lang.Unit{ran, failed}, c.m) {
 				got = append(got, u.Test)
 			}
 			if !slices.Equal(got, c.want) {
@@ -52,7 +53,7 @@ func TestUnrun(t *testing.T) {
 		{"new file: every statement", nil, []int{7, 8, 12}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := Unrun(units, "./calc.go", c.changed, stmts); !slices.Equal(got, c.want) {
+			if got := covermap.Unrun(units, "./calc.go", c.changed, stmts); !slices.Equal(got, c.want) {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
@@ -96,7 +97,7 @@ func TestPlanFor(t *testing.T) {
 		{"unseen file, no unit ran its line: skip, killer or not", lang.Mutant{File: "web/page.html", Line: 5}, lang.UnitID{"calc", "TestMul"}, true, "nil", "nil", "nil"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			p := PlanAgainst(Covering(cov.Units, c.m), c.killer)
+			p := covermap.PlanAgainst(covermap.Covering(cov.Units, c.m), c.killer)
 			if got := [4]any{p.Skip, show(p.Alone), show(p.Rest), show(p.Among)}; got != [4]any{c.skip, c.alone, c.rest, c.among} {
 				t.Errorf("got skip, alone, rest, among %v, want %v", got, [4]any{c.skip, c.alone, c.rest, c.among})
 			}
@@ -109,7 +110,7 @@ func TestPlanFor(t *testing.T) {
 func TestPlanForEmbeddedLoneKiller(t *testing.T) {
 	killer := lang.Unit{Package: "calc", Test: "TestAdd"}
 
-	p := PlanAgainst(Covering(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}.Units, lang.Mutant{File: "page.html", Line: 1}), lang.UnitID{"calc", "TestAdd"})
+	p := covermap.PlanAgainst(covermap.Covering(lang.CoverageMap{Units: []lang.Unit{killer}, Unseen: []string{"page.html"}}.Units, lang.Mutant{File: "page.html", Line: 1}), lang.UnitID{"calc", "TestAdd"})
 
 	if !p.Skip || p.Alone != nil || p.Rest != nil || p.Among != nil {
 		t.Errorf("skip %v, alone %v, rest %v, among %v; want it skipped", p.Skip, p.Alone, p.Rest, p.Among)
@@ -135,7 +136,7 @@ func TestRanBy(t *testing.T) {
 		{"no unit of that name", []string{"TestC"}, map[string]map[int]bool{}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			got := RanBy(units, "e2e", c.tests)
+			got := covermap.RanBy(units, "e2e", c.tests)
 			if !maps.EqualFunc(got, c.want, maps.Equal) {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
@@ -156,7 +157,7 @@ func TestReaching(t *testing.T) {
 		{Package: "calc", Test: "TestE", Ran: []lang.Block{{File: "./helpers_test.go", From: 7, To: 7}}},
 	}
 
-	got := Reaching(units, "calc", "helpers_test.go", map[int]bool{6: true, 7: true, 8: true})
+	got := covermap.Reaching(units, "calc", "helpers_test.go", map[int]bool{6: true, 7: true, 8: true})
 
 	if want := []string{"TestA", "TestE"}; !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
@@ -178,7 +179,7 @@ func TestGreen(t *testing.T) {
 		{"one failed", []lang.Unit{passed, failed}, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := Green(lang.CoverageMap{Units: c.units}); got != c.want {
+			if got := covermap.Green(lang.CoverageMap{Units: c.units}); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})
@@ -198,7 +199,7 @@ func TestFirstFailed(t *testing.T) {
 		{"a failed unit not among units", map[lang.UnitID]bool{{"other", "TestA"}: false, {"calc", "TestC"}: false}, lang.UnitID{"calc", "TestC"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := FirstFailed(units, c.results); got != c.want {
+			if got := covermap.FirstFailed(units, c.results); got != c.want {
 				t.Errorf("got %v, want %v", got, c.want)
 			}
 		})

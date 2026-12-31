@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -12,7 +12,7 @@ import (
 // The coverage map line counts the units that a changed data file made
 // stale, because they read it (#1528).
 func TestCoverageMapLineCountsReaders(t *testing.T) {
-	tree := func(data string) covcache.Tree {
+	tree := func(data string) covermap.Tree {
 		c := calc(1, "sub", "add", "old")
 		c.Files["p/testdata/in.txt"] = data
 		return c
@@ -20,9 +20,9 @@ func TestCoverageMapLineCountsReaders(t *testing.T) {
 	reader := ran("TestAdd", 1)
 	reader.Read = &lang.Reads{Files: []string{"p/testdata/in.txt"}}
 	quiet := lang.Unit{Package: "q", Test: "TestOld", Read: &lang.Reads{}}
-	before := covcache.Cache{Tree: tree("old"), Map: lang.CoverageMap{Units: []lang.Unit{reader, quiet}, Packages: packages}}
+	before := covermap.Cache{Tree: tree("old"), Map: lang.CoverageMap{Units: []lang.Unit{reader, quiet}, Packages: packages}}
 	run := &cannedRun{a: testrun.MapA{Map: before.Map}}
-	m, _ := asking(tree("new"), run, &mapList{kept: []covcache.Cache{before}})
+	m, _ := asking(tree("new"), run, &mapList{kept: []covermap.Cache{before}})
 	var line []any
 	m.Log = func(msg string, args ...any) {
 		if msg == "coverage map" {

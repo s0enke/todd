@@ -4,7 +4,7 @@ import (
 	"maps"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -14,7 +14,7 @@ import (
 // the run's result or none.
 func TestSaveProvenCarriesNoUnitTheRunWasAskedFor(t *testing.T) {
 	root, _ := toyProject(t)
-	from := covcache.Cache{Map: lang.CoverageMap{
+	from := covermap.Cache{Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_keep"}, {Package: ".", Test: "test_tab/a"}, {Package: ".", Test: "test_tab/b"}, {Package: "other", Test: "test_old"}},
 		Packages: map[string]string{".": ".", "other": "other"},
 	}}
@@ -22,7 +22,7 @@ func TestSaveProvenCarriesNoUnitTheRunWasAskedFor(t *testing.T) {
 	ch := choice{units: []lang.Unit{{Package: ".", Test: "test_tab"}, {Package: "other"}}, from: from}
 	list := func() ([]byte, int, bool, error) { return nil, 0, false, nil }
 
-	why := saveProven(toy.Toy{}, list, root, covcache.Tree{}, ch, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
+	why := saveProven(toy.Toy{}, list, root, covermap.Tree{}, ch, ran, lang.CoverageMap{Units: ran, Packages: from.Map.Packages})
 
 	proven := provenIn(root)
 	if why != "" || len(proven) != 1 {

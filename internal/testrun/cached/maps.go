@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -27,7 +28,7 @@ type Runs interface {
 // lines are read from, and the language's answers about its lines, nil if it
 // has none.
 type Scanned struct {
-	Now         covcache.Tree
+	Now         covermap.Tree
 	Dir         string
 	Standing    func([]lang.Line) (map[lang.Line]lang.Stand, error)
 	Conversions func([]lang.Line) ([]lang.Line, error)
@@ -76,7 +77,7 @@ func (m Maps) taken(q testrun.MapQ, kept lang.CoverageMap, stale []lang.Unit) ma
 	}
 	var fresh []lang.Unit
 	for _, u := range q.Also {
-		covers := func(a lang.Unit) bool { return covcache.Covers(a, u) }
+		covers := func(a lang.Unit) bool { return covermap.Covers(a, u) }
 		wider := func(a lang.Unit) bool { return a.Test != u.Test && covers(a) }
 		if mapped[lang.UnitID{u.Package, u.Test}] && !slices.ContainsFunc(stale, covers) && !slices.ContainsFunc(q.Also, wider) {
 			fresh = append(fresh, u)
@@ -142,26 +143,26 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	all := q.All
 	// The stale entries by cause, for the coverage map line (#1015).
 	var causes []any
-	var kept covcache.Cache // not read if all
+	var kept covermap.Cache // not read if all
 	var taken map[lang.UnitID]bool
 	var links map[string][]string // what the packages of the tree link (Q66)
 	listed := true
 	if s.Deps != nil {
 		links, listed = s.Deps()
 	}
-	now := covcache.Cache{Tree: s.Now, Deps: links} // the map to keep
+	now := covermap.Cache{Tree: s.Now, Deps: links} // the map to keep
 	if s.Edges != nil && listed {
 		now.Edges, listed = s.Edges()
 	}
 	asked := &orders{ask: s.Order}
 	if !all {
 		var stale staleness
-		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covcache.Cache) (left staleness) {
+		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covermap.Cache) (left staleness) {
 			if !listed {
 				return staleness{every: true}
 			}
 			// a deleted test tells nothing about who reads a file (#1528)
-			from.Map = covcache.Forget(from.Map, covcache.Gone(from, s.Now))
+			from.Map = covermap.Forget(from.Map, covcache.Gone(from, s.Now))
 			if now.Edges != nil && from.Tree.Environment == s.Now.Environment { // of another one every unit is stale: no build for its orders
 				left.order = covcache.Reordered(from, links, now.Edges, asked.of)
 			}
@@ -181,7 +182,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		only = append(only, stale.units...)
 		failed := 0
 		if q.Unseen && !all {
-			for _, u := range covcache.Forget(kept.Map, covcache.Gone(kept, s.Now)).Units {
+			for _, u := range covermap.Forget(kept.Map, covcache.Gone(kept, s.Now)).Units {
 				if u.Failed { // in another tree: this one's result is not known (#2095)
 					u.Test = lang.TopTest(u.Test) // it may now fail before it comes to the data set
 					only = append(only, u)
@@ -231,7 +232,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 				whole = append(whole, u.Package)
 			}
 		}
-		a.Map = covcache.Merge(covcache.Moved(covcache.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
+		a.Map = covermap.Merge(covcache.Moved(covermap.Forget(kept.Map, only), kept.Tree, s.Now), a.Map, whole...) // a data set gone leaves the map (#227)
 	}
 	now.Map = a.Map
 	_ = m.Kept.Save(q.Root, now) // no cache: the next map is built in full

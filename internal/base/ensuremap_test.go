@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -44,7 +45,7 @@ func TestEnsureMapMapsTheBasesTree(t *testing.T) {
 				}
 			}
 			if tc.head {
-				if err := covcache.SaveHead(root, covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
+				if err := covcache.SaveHead(root, covermap.Cache{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_head"}}}}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -71,7 +72,7 @@ func TestEnsureMapKeepsTheBasesMap(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root, repo := vcstest.Committed(t, map[string]string{"calc.toy": add, "calc_test.toy": tested})
 	l, c := toy.Toy{}, runner.ForEdit(runner.LoadConfig(), toy.Toy{}, root)
-	if err := covcache.Write(root, mapFile, covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_own"}}}}); err != nil {
+	if err := covcache.Write(root, mapFile, covermap.Cache{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_own"}}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,7 +95,7 @@ func TestEnsureMapWritesNoneForACommit(t *testing.T) {
 
 	EnsureMap(repo, toy.Toy{}, c, root)
 
-	if m, ok := covcache.Read[covcache.Cache](root, mapFile); ok {
+	if m, ok := covcache.Read[covermap.Cache](root, mapFile); ok {
 		t.Errorf("got the map %+v, want none", m)
 	}
 }

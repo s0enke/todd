@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -49,7 +50,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 	}{
 		{name: "the map's, no listing", repo: true, disk: helper, setup: func(t *testing.T, root string) {
 			recorded(map[string]string{"helper/h.toy": helper})(t, root)
-			if err := covcache.Write(root, mapFile, covcache.Cache{Deps: map[string][]string{".": {"."}}, TestPackages: []string{"helper"}}); err != nil { // a map whose listing ran
+			if err := covcache.Write(root, mapFile, covermap.Cache{Deps: map[string][]string{".": {"."}}, TestPackages: []string{"helper"}}); err != nil { // a map whose listing ran
 				t.Fatal(err)
 			}
 		}, l: unlisted{}, want: []string{"helper"}},
@@ -61,7 +62,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 		{name: "no record: T0 does not mark it", repo: true, disk: helper, l: toy.Toy{}},
 		{name: "only HEAD's map marks it", repo: true, disk: helper, setup: func(t *testing.T, root string) {
 			recorded(map[string]string{"helper/h.toy": helper})(t, root)
-			if err := covcache.SaveHead(root, covcache.Cache{TestPackages: []string{"helper"}}); err != nil {
+			if err := covcache.SaveHead(root, covermap.Cache{TestPackages: []string{"helper"}}); err != nil {
 				t.Fatal(err)
 			}
 		}, l: toy.Toy{}},

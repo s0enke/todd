@@ -7,6 +7,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -29,8 +30,8 @@ func TestAffectedWithEachUnitOnce(t *testing.T) {
 	}
 
 	type input struct {
-		c           Cache
-		now         Tree
+		c           covermap.Cache
+		now         covermap.Tree
 		root        string
 		standing    func([]lang.Line) (map[lang.Line]lang.Stand, error)
 		conversions func([]lang.Line) ([]lang.Line, error)
@@ -61,12 +62,12 @@ func TestAffectedWithEachUnitOnce(t *testing.T) {
 			return in
 		}, []string{"calc:TestSub"}, map[string]int{"by_decl": 1}},
 		{"two unseen lines", func() input {
-			c := Cache{
-				Tree: Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
+			c := covermap.Cache{
+				Tree: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
 				Map: lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."},
 					Units: []lang.Unit{{Package: "calc", Test: "TestA", Ran: []lang.Block{{File: "calc.go", From: 3, To: 5}}}}},
 			}
-			now := Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{}}
+			now := covermap.Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{}}
 			standing := func([]lang.Line) (map[lang.Line]lang.Stand, error) {
 				return map[lang.Line]lang.Stand{{File: "helper.go", Line: 1}: at(4), {File: "helper.go", Line: 2}: at(4)}, nil
 			}

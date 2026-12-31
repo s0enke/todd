@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -36,7 +37,7 @@ func TestMapTreeTakesTheBindingsOfTheKeptMap(t *testing.T) {
 	}
 	kept.Environment = runner.MapEnvironment(l, config(), root)
 	kept.Bindings = lang.Bindings{"calc.toy": {"add": {{Name: "x.F", Path: "good"}}}}
-	if err := covcache.Save(root, covcache.Cache{Tree: kept}); err != nil {
+	if err := covcache.Save(root, covermap.Cache{Tree: kept}); err != nil {
 		t.Fatal(err)
 	}
 

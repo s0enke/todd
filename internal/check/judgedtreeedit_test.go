@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
@@ -33,7 +34,7 @@ func TestEditCheckTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 				"fixture/fixture.toy": seed,
 			})
 			if tc.marked != nil {
-				if err := covcache.SaveHead(root, covcache.Cache{TestPackages: tc.marked}); err != nil {
+				if err := covcache.SaveHead(root, covermap.Cache{TestPackages: tc.marked}); err != nil {
 					t.Fatal(err)
 				}
 			}

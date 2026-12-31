@@ -3,6 +3,7 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -26,7 +27,7 @@ func TestWeight(t *testing.T) {
 		{"one twice", []lang.Unit{unit("b", "tab"), unit("b", "tab")}, 1},
 		{"a new test beside a known one", []lang.Unit{unit("b", "new"), unit("b", "tab")}, 2},
 	} {
-		if got := Weight(c.units, m); got != c.want {
+		if got := covermap.Weight(c.units, m); got != c.want {
 			t.Errorf("%s: weight %d, want %d", c.name, got, c.want)
 		}
 	}
@@ -38,7 +39,7 @@ func TestWide(t *testing.T) {
 		asks, total int
 		want        bool
 	}{{0, 0, false}, {1, 100, false}, {1, 99, true}, {2, 200, false}, {2, 199, true}} {
-		if got := Wide(c.asks, c.total); got != c.want {
+		if got := covermap.Wide(c.asks, c.total); got != c.want {
 			t.Errorf("%d of %d: wide %v, want %v", c.asks, c.total, got, c.want)
 		}
 	}

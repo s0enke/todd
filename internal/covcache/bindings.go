@@ -4,15 +4,15 @@ import (
 	"maps"
 	"path"
 	"slices"
-	"strings"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
 // preBindings says whether was is the tree of a map from before the bindings
 // (#2231) while now has them: an import change in it would show nowhere, so
 // the map is rebuilt whole, once.
-func preBindings(was, now Tree) bool { return was.Bindings == nil && now.Bindings != nil }
+func preBindings(was, now covermap.Tree) bool { return was.Bindings == nil && now.Bindings != nil }
 
 // reboundDecl is a declaration that two trees have and whose bindings
 // differ: its key, and its file in each tree.
@@ -25,7 +25,7 @@ type reboundDecl struct{ key, was, now string }
 // only one tree has is changed code already; one that neither tree names, as
 // an init of a test file, counts. None if now has no bindings; if only was
 // has none, preBindings has rebuilt the map already.
-func rebound(was, now Tree, p string) []reboundDecl {
+func rebound(was, now covermap.Tree, p string) []reboundDecl {
 	if now.Bindings == nil {
 		return nil
 	}
@@ -60,39 +60,9 @@ func rebound(was, now Tree, p string) []reboundDecl {
 	return out
 }
 
-// Declares says whether the file p of t has a declaration with this key.
-func (t Tree) Declares(p, key string) bool {
-	_, isFunc := t.Shapes[p].Funcs[key]
-	_, isTest := t.Tests[p].Tests[key]
-	return isFunc || isTest || len(t.DeclsOf(p, key)) > 0
-}
-
-// DeclsOf are the declarations with this key in the file p of t.
-func (t Tree) DeclsOf(p, key string) []lang.Decl {
-	return slices.DeleteFunc(slices.Concat(t.Decls[p], t.Tests[p].Decls), func(d lang.Decl) bool {
-		return d.Func != key && !slices.Contains(strings.Fields(d.Names), key)
-	})
-}
-
-// MovedTo are the files in the dir of p that have in t the declaration that
-// other has in p under this key, the same by its identity.
-func (t Tree) MovedTo(other Tree, p, key string) []string {
-	same := map[lang.Decl]bool{}
-	for _, d := range other.DeclsOf(p, key) {
-		same[DeclIdentity(d)] = true
-	}
-	var files []string
-	for _, q := range slices.Sorted(maps.Keys(t.Files)) {
-		if path.Dir(q) == path.Dir(p) && slices.ContainsFunc(t.DeclsOf(q, key), func(d lang.Decl) bool { return same[DeclIdentity(d)] }) {
-			files = append(files, q)
-		}
-	}
-	return files
-}
-
 // knownBindings says whether both trees know the bindings of the file p: then
 // a changed import of it acts only through them (#2231).
-func knownBindings(was, now Tree, p string) bool {
+func knownBindings(was, now covermap.Tree, p string) bool {
 	return was.Bindings[p] != nil && now.Bindings[p] != nil
 }
 
@@ -101,7 +71,7 @@ func knownBindings(was, now Tree, p string) bool {
 // outside function bodies, but for a const or a type, which reboundLines
 // answers. A changed import of a file whose bindings are not known counts as
 // such a change too, if the trees have bindings.
-func bindingChanges(c Cache, p string, now Tree, dirs map[string]bool, changed []lang.Block) []lang.Block {
+func bindingChanges(c covermap.Cache, p string, now covermap.Tree, dirs map[string]bool, changed []lang.Block) []lang.Block {
 	was, ok := c.Tree.Shapes[p]
 	is, ok2 := now.Shapes[p]
 	if ok && ok2 && now.Bindings != nil && !knownBindings(c.Tree, now, p) && was.Imports != is.Imports {
@@ -121,9 +91,9 @@ func bindingChanges(c Cache, p string, now Tree, dirs map[string]bool, changed [
 // testBindingChanges adds what the changed bindings of the test file p change:
 // a test counts as changed, and any other declaration re-runs the package
 // whole.
-func testBindingChanges(c Cache, p string, now Tree, tests map[lang.UnitID]bool, whole map[string]bool) {
+func testBindingChanges(c covermap.Cache, p string, now covermap.Tree, tests map[lang.UnitID]bool, whole map[string]bool) {
 	for _, d := range rebound(c.Tree, now, p) {
-		pkg, found := PackageOf(c.Map.Packages, p)
+		pkg, found := covermap.PackageOf(c.Map.Packages, p)
 		if !found {
 			return // no package runs it; changes rebuilds the map if its content changed
 		}

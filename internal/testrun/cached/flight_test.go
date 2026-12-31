@@ -10,7 +10,7 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -42,19 +42,19 @@ type sharedMaps struct {
 	list mapList
 }
 
-func (s *sharedMaps) Nearest(root string, now covcache.Tree) (covcache.Cache, bool) {
+func (s *sharedMaps) Nearest(root string, now covermap.Tree) (covermap.Cache, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.list.Nearest(root, now)
 }
 
-func (s *sharedMaps) Save(root string, c covcache.Cache) error {
+func (s *sharedMaps) Save(root string, c covermap.Cache) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.list.Save(root, c)
 }
 
-func (s *sharedMaps) Proven(string) []covcache.Cache { return nil }
+func (s *sharedMaps) Proven(string) []covermap.Cache { return nil }
 
 // inFlight is an adapter of its own over run and store, as each asker gets
 // one, with the questions in flight of its check.
@@ -64,7 +64,7 @@ func inFlight(run Runs, store Store, flight *singleflight.Group) Maps {
 		Kept:   store,
 		Flight: flight,
 		Scan: func(q testrun.MapQ) (Scanned, string) {
-			return Scanned{Now: covcache.Tree{Files: q.Files}}, ""
+			return Scanned{Now: covermap.Tree{Files: q.Files}}, ""
 		},
 		Log: func(string, ...any) {},
 	}
@@ -83,14 +83,14 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 		change(&q)
 		return q
 	}
-	scanned := func() covcache.Tree { // onDisk is a file the question does not set
-		return covcache.Tree{Files: map[string]string{"f": "hash", "g": "hash", "onDisk": "hash"}, Environment: "go"}
+	scanned := func() covermap.Tree { // onDisk is a file the question does not set
+		return covermap.Tree{Files: map[string]string{"f": "hash", "g": "hash", "onDisk": "hash"}, Environment: "go"}
 	}
 	check := &singleflight.Group{}
 	for _, c := range []struct {
 		name          string
 		second        testrun.MapQ
-		tree          covcache.Tree // the second asker's
+		tree          covermap.Tree // the second asker's
 		flight, other *singleflight.Group
 		problem       string
 		runs          int
@@ -102,15 +102,15 @@ func TestMapsRunsAQuestionInFlightOnce(t *testing.T) {
 		{"a unit of another package", with(func(q *testrun.MapQ) { q.Also[0].Package = "q" }), scanned(), check, check, "", 2},
 		{"every unit", with(func(q *testrun.MapQ) { q.All = true }), scanned(), check, check, "", 2},
 		{"another root", with(func(q *testrun.MapQ) { q.Root = "/other" }), scanned(), check, check, "", 2},
-		{"another scanned tree", question(), covcache.Tree{Files: map[string]string{"f": "hash", "g": "hash", "onDisk": "other"}, Environment: "go"}, check, check, "", 2},
-		{"another environment", question(), covcache.Tree{Files: scanned().Files, Environment: "other"}, check, check, "", 2},
+		{"another scanned tree", question(), covermap.Tree{Files: map[string]string{"f": "hash", "g": "hash", "onDisk": "other"}, Environment: "go"}, check, check, "", 2},
+		{"another environment", question(), covermap.Tree{Files: scanned().Files, Environment: "other"}, check, check, "", 2},
 		{"another check", question(), scanned(), check, &singleflight.Group{}, "", 2},
 		{"outside a check", question(), scanned(), nil, nil, "", 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				run, store := &heldRun{open: make(chan struct{}), problem: c.problem}, &sharedMaps{}
-				asker := func(flight *singleflight.Group, now covcache.Tree) Maps {
+				asker := func(flight *singleflight.Group, now covermap.Tree) Maps {
 					m := inFlight(run, store, flight)
 					m.Scan = func(testrun.MapQ) (Scanned, string) { return Scanned{Now: now}, "" }
 					return m

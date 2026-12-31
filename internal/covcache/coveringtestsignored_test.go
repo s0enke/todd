@@ -3,6 +3,7 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -14,7 +15,7 @@ func TestCoveringTestsIgnoredHasNoKey(t *testing.T) {
 		return map[lang.Line]lang.Stand{unused: {}}, nil
 	}
 
-	got, ignored, err := CoveringTests(lang.CoverageMap{}, []lang.Line{unused}, standing)
+	got, ignored, err := covermap.CoveringTests(lang.CoverageMap{}, []lang.Line{unused}, standing)
 
 	if _, keyed := got[unused]; err != nil || keyed || !ignored[unused] {
 		t.Errorf("got %v, ignored %v (%v); want %v ignored, no key", got, ignored, err, unused)

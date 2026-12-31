@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -22,7 +23,7 @@ func TestLastGreenTestPackagesListsPastAMapWhoseListingFailed(t *testing.T) {
 	root, m := vcstest.Committed(t, map[string]string{"calc.toy": add})
 	fixture.WriteFile(t, filepath.Join(root, "helper", "h.toy"), markedHelper)
 	m.Paths = append(m.Paths, "helper/h.toy")
-	if err := covcache.Write(root, mapFile, covcache.Cache{}); err != nil { // deps nil: the listing failed
+	if err := covcache.Write(root, mapFile, covermap.Cache{}); err != nil { // deps nil: the listing failed
 		t.Fatal(err)
 	}
 

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -28,7 +29,7 @@ func TestRemovalEndedRunMarksTheTreesTestPackages(t *testing.T) {
 
 	RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
-	saved, _ := covcache.Read[covcache.Cache](root, mapFile)
+	saved, _ := covcache.Read[covermap.Cache](root, mapFile)
 	if slices.Contains(saved.TestPackages, "helper") || !slices.Contains(saved.TestPackages, "tool") {
 		t.Errorf("map's test packages %v, want the tree's: tool, not helper", saved.TestPackages)
 	}

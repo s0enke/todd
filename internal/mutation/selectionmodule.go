@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -374,7 +374,7 @@ func (s Selection) ranFuncs(u lang.Unit, pkg string, funcs []string) bool {
 
 // funcsRan is what unit u ran of pkg's production files, read anew.
 func (s Selection) funcsRan(u lang.Unit, pkg string) (ran funcsRan) {
-	for f, lines := range covcache.RanBy([]lang.Unit{u}, u.Package, nil) {
+	for f, lines := range covermap.RanBy([]lang.Unit{u}, u.Package, nil) {
 		if filepath.Dir(f) != pkg || s.l.Classify(f) != lang.Production {
 			continue
 		}

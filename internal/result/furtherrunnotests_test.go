@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -41,7 +42,7 @@ func TestStateRunsAllTestsForAFurtherRunWithoutTests(t *testing.T) {
 			}
 			head, err := covcache.Scan(git.Adapter{}, tree, toy.Toy{})
 			if err == nil {
-				err = covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
+				err = covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 					Units:    []lang.Unit{{Package: "q", Test: "test_edited", Read: &lang.Reads{}}},
 					Packages: map[string]string{"e": "e", "q": "q"},
 				}})

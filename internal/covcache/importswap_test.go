@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -35,14 +36,14 @@ func TestStaleImportSwap(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			was := cached()
-			was.Tree.Tests["calc_test.go"] = TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}, Decls: []lang.Decl{pkg, imp("os"), helper}}
+			was.Tree.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1", "TestSub": "ts1"}, Decls: []lang.Decl{pkg, imp("os"), helper}}
 			was.Tree.Files["other_test.go"] = "o1"
-			was.Tree.Tests["other_test.go"] = TestFile{NonTests: "o1", Tests: map[string]string{}, Decls: []lang.Decl{pkg, imp("os"), imp("strings")}}
+			was.Tree.Tests["other_test.go"] = covermap.TestFile{NonTests: "o1", Tests: map[string]string{}, Decls: []lang.Decl{pkg, imp("os"), imp("strings")}}
 			now := cached().Tree
 			now.Files["other_test.go"] = "o1"
 			now.Tests["other_test.go"] = was.Tree.Tests["other_test.go"]
 			now.Files["calc_test.go"] = "t2"
-			now.Tests["calc_test.go"] = TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1"}, Decls: c.now}
+			now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n2", Tests: map[string]string{"TestAdd": "ta2", "TestSub": "ts1"}, Decls: c.now}
 			if c.prod != nil {
 				now.Decls = map[string][]lang.Decl{"calc.go": c.prod}
 			}
@@ -78,9 +79,9 @@ func TestWithoutImports(t *testing.T) {
 // The paths a dir's test binary imports directly are those of all its
 // files, tests and production code, and of no other dir's (#731).
 func TestLinked(t *testing.T) {
-	tree := Tree{
+	tree := covermap.Tree{
 		Decls: map[string][]lang.Decl{"calc.go": {{Source: "package calc"}, {Source: `"os"`, Import: "os"}}},
-		Tests: map[string]TestFile{
+		Tests: map[string]covermap.TestFile{
 			"calc_test.go":    {Decls: []lang.Decl{{Source: "package calc"}, {Source: `"strings"`, Import: "strings"}}},
 			"sub/sub_test.go": {Decls: []lang.Decl{{Source: `"time"`, Import: "time"}}},
 		},

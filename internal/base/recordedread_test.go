@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -45,7 +45,7 @@ func TestRecordedSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			Recorded(repo, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			r, ok := Load(root)
-			if ok != tc.moves || ok && r.Files["calc.toy"] != covcache.FileHash([]byte(add+mul)) {
+			if ok != tc.moves || ok && r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) {
 				t.Errorf("record %v (%v), want one of the edit: %v", r, ok, tc.moves)
 			}
 		})

@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -41,7 +41,7 @@ func (l telling) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
 	for _, name := range slices.Sorted(maps.Keys(*l.now)) {
 		pkg, test, _ := strings.Cut(name, " ")
 		u := lang.Unit{Package: pkg, Test: test}
-		if only != nil && !slices.ContainsFunc(only, func(a lang.Unit) bool { return covcache.Covers(a, u) }) {
+		if only != nil && !slices.ContainsFunc(only, func(a lang.Unit) bool { return covermap.Covers(a, u) }) {
 			continue
 		}
 		result := "fail"

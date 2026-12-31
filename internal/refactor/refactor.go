@@ -15,6 +15,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -203,7 +204,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 			now = []byte(content)
 		}
 		kept[f] = cycle.Kept(was, now)
-		cov = covcache.Kept(cov, f, kept[f])
+		cov = covermap.Kept(cov, f, kept[f])
 	}
 	// back holds where each of was's mutants sits at the last green, for confirm.
 	back := map[lang.Mutant]lang.Mutant{}
@@ -414,7 +415,7 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	if len(missed) > 0 {
 		if cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, nil); problem == "" {
 			in, tests := testedit.EditedTests(cov, file, root, l, content)
-			ran := covcache.RanBy(cov.Units, in, tests)
+			ran := covermap.RanBy(cov.Units, in, tests)
 			for m := range missed {
 				f := filepath.Clean(m.File)
 				src, _ := os.ReadFile(filepath.Join(root, f))
@@ -452,7 +453,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	cov, problem := testrun.UnitsMap(runner.Maps(vcs, l, c), root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
-	ran := covcache.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
+	ran := covermap.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
 	after := maps.Clone(sources)
 	after[file] = content
 	var missed []lang.Mutant

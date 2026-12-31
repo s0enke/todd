@@ -7,12 +7,13 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
 // tableMissing is a map that knows the data set TestTab/a, which ran Sub,
 // and notes TestTab/b as missing.
-func tableMissing() Cache {
+func tableMissing() covermap.Cache {
 	c := cached()
 	c.Tree.Tests["calc_test.go"].Tests["TestTab"] = "tt1"
 	c.Map.Units = append(c.Map.Units, lang.Unit{Package: "calc", Test: "TestTab/a", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}})
@@ -52,11 +53,11 @@ func TestStaleMissingTableAloneForAnUnseenFile(t *testing.T) {
 func TestAffectedMissingTableAloneWhenADataSetFailed(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		change func(*Tree)
+		change func(*covermap.Tree)
 		want   []string
 	}{
-		{"nothing changed", func(*Tree) {}, []string{"TestTab"}},
-		{"its test is gone", func(n *Tree) {
+		{"nothing changed", func(*covermap.Tree) {}, []string{"TestTab"}},
+		{"its test is gone", func(n *covermap.Tree) {
 			n.Files["calc_test.go"] = "t2"
 			delete(n.Tests["calc_test.go"].Tests, "TestTab")
 		}, nil},
@@ -87,22 +88,22 @@ func TestStaleRunsTheTableOfAMissingDataSet(t *testing.T) {
 	for _, c := range []struct {
 		name    string
 		missing []lang.UnitID
-		change  func(*Tree)
+		change  func(*covermap.Tree)
 		stale   []string
 		by      map[string]int
 	}{
-		{"none missing", nil, func(*Tree) {}, nil, map[string]int{}},
-		{"one", []lang.UnitID{{"calc", "TestTab/b"}}, func(*Tree) {}, []string{"calc:TestTab"}, map[string]int{"by_missing": 1}},
-		{"two of one table", []lang.UnitID{{"calc", "TestTab/b"}, {"calc", "TestTab/c/d"}}, func(*Tree) {}, []string{"calc:TestTab"}, map[string]int{"by_missing": 1}},
-		{"another ran the changed code", []lang.UnitID{{"calc", "TestTab/b"}}, func(n *Tree) {
+		{"none missing", nil, func(*covermap.Tree) {}, nil, map[string]int{}},
+		{"one", []lang.UnitID{{"calc", "TestTab/b"}}, func(*covermap.Tree) {}, []string{"calc:TestTab"}, map[string]int{"by_missing": 1}},
+		{"two of one table", []lang.UnitID{{"calc", "TestTab/b"}, {"calc", "TestTab/c/d"}}, func(*covermap.Tree) {}, []string{"calc:TestTab"}, map[string]int{"by_missing": 1}},
+		{"another ran the changed code", []lang.UnitID{{"calc", "TestTab/b"}}, func(n *covermap.Tree) {
 			n.Files["calc.go"] = "h2"
 			n.Shapes["calc.go"].Funcs["Sub"] = lang.Func{Body: "sub2", From: 7, To: 10}
 		}, []string{"calc:TestSub", "calc:TestTab"}, map[string]int{"by_func": 1, "by_missing": 1}},
-		{"its test is gone", []lang.UnitID{{"calc", "TestTab/b"}}, func(n *Tree) {
+		{"its test is gone", []lang.UnitID{{"calc", "TestTab/b"}}, func(n *covermap.Tree) {
 			n.Files["calc_test.go"] = "t2"
 			delete(n.Tests["calc_test.go"].Tests, "TestTab")
 		}, nil, map[string]int{}},
-		{"its package runs whole", []lang.UnitID{{"calc", "TestTab/b"}}, func(n *Tree) {
+		{"its package runs whole", []lang.UnitID{{"calc", "TestTab/b"}}, func(n *covermap.Tree) {
 			n.Files["README"] = "r2" // no test file: package calc runs whole
 		}, []string{"calc:"}, map[string]int{"whole_pkgs": 1}},
 	} {

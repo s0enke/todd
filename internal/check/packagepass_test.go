@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -51,8 +52,8 @@ func TestTransitionTakesAStoredPackagePass(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: passing{pass: true, ran: ran}, Root: root}
-	if err := covcache.Write(root, "last-green-map.json", covcache.Cache{
-		Tree: covcache.Tree{Environment: runner.MapEnvironment(passing{ran: ran}, c, root)},
+	if err := covcache.Write(root, "last-green-map.json", covermap.Cache{
+		Tree: covermap.Tree{Environment: runner.MapEnvironment(passing{ran: ran}, c, root)},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_other"}}},
 	}); err != nil {
 		t.Fatal(err)

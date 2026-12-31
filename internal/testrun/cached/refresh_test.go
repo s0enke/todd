@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -18,8 +18,8 @@ type sized struct {
 }
 
 // cache is m as a coverage map, its units named after it.
-func (m sized) cache() covcache.Cache {
-	var c covcache.Cache
+func (m sized) cache() covermap.Cache {
+	var c covermap.Cache
 	for i := range m.units {
 		c.Map.Units = append(c.Map.Units, lang.Unit{Package: "p", Test: fmt.Sprintf("%s%d", m.name, i)})
 	}
@@ -40,14 +40,14 @@ type sizedMaps struct {
 	proven []sized
 }
 
-func (s sizedMaps) Nearest(string, covcache.Tree) (covcache.Cache, bool) {
+func (s sizedMaps) Nearest(string, covermap.Tree) (covermap.Cache, bool) {
 	if s.kept == nil {
-		return covcache.Cache{}, false
+		return covermap.Cache{}, false
 	}
 	return s.kept.cache(), true
 }
 
-func (s sizedMaps) Proven(string) (proven []covcache.Cache) {
+func (s sizedMaps) Proven(string) (proven []covermap.Cache) {
 	for _, p := range s.proven {
 		proven = append(proven, p.cache())
 	}
@@ -55,7 +55,7 @@ func (s sizedMaps) Proven(string) (proven []covcache.Cache) {
 }
 
 // staleOf finds the map of the store that from is, and what it leaves.
-func (s sizedMaps) staleOf(from covcache.Cache) staleness {
+func (s sizedMaps) staleOf(from covermap.Cache) staleness {
 	for _, m := range s.proven {
 		if reflect.DeepEqual(m.cache(), from) {
 			return m.staleness()
@@ -107,9 +107,9 @@ func TestRefreshBasePicksTheMap(t *testing.T) {
 				row += fmt.Sprint(msg, " ", args)
 			}
 
-			from, stale := refreshBase(store, log, "/root", covcache.Tree{}, store.staleOf)
+			from, stale := refreshBase(store, log, "/root", covermap.Tree{}, store.staleOf)
 
-			want, left := covcache.Cache{}, staleness{every: true}
+			want, left := covermap.Cache{}, staleness{every: true}
 			if c.want != nil {
 				want, left = c.want.cache(), c.want.staleness()
 			}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -48,10 +49,10 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			}
 			hashes := map[string]string{}
 			for f, s := range files {
-				hashes[f] = covcache.FileHash([]byte(s))
+				hashes[f] = covermap.FileHash([]byte(s))
 			}
-			if err := covcache.SaveHead(root, covcache.Cache{
-				Tree: covcache.Tree{Files: hashes, Environment: runner.MapEnvironment(golang.Go{}, c, root)},
+			if err := covcache.SaveHead(root, covermap.Cache{
+				Tree: covermap.Tree{Files: hashes, Environment: runner.MapEnvironment(golang.Go{}, c, root)},
 				Map:  cov,
 			}); err != nil {
 				t.Fatal(err)

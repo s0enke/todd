@@ -3,7 +3,7 @@ package cached
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -19,7 +19,7 @@ func (unbuilt) Units(string, map[string]string, []lang.Unit) testrun.MapA {
 func TestMapsHandsOnTheCause(t *testing.T) {
 	m := Maps{
 		Inner: unbuilt{},
-		Scan:  func(testrun.MapQ) (Scanned, string) { return Scanned{Now: covcache.Tree{}}, "" },
+		Scan:  func(testrun.MapQ) (Scanned, string) { return Scanned{Now: covermap.Tree{}}, "" },
 		Log:   func(string, ...any) {},
 	}
 

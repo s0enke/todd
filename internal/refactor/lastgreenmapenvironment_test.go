@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -32,14 +33,14 @@ func mapElsewhere(t *testing.T, files map[string]string, units []lang.Unit) stri
 	if err := base.Save(root, last); err != nil {
 		t.Fatal(err)
 	}
-	m := covcache.Cache{
-		Tree: covcache.Tree{Files: map[string]string{}, Tests: map[string]covcache.TestFile{}, Environment: "another"},
+	m := covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{}, Tests: map[string]covermap.TestFile{}, Environment: "another"},
 		Map:  lang.CoverageMap{Packages: map[string]string{".": "."}, Units: units},
 	}
 	for f, s := range files {
-		m.Tree.Files[f] = covcache.FileHash([]byte(s))
+		m.Tree.Files[f] = covermap.FileHash([]byte(s))
 		if tests, _ := (toy.Toy{}).Tests([]byte(s)); len(tests) > 0 {
-			m.Tree.Tests[f] = covcache.TestFile{Tests: tests}
+			m.Tree.Tests[f] = covermap.TestFile{Tests: tests}
 		}
 	}
 	if err := covcache.Write(root, "last-green-map.json", m); err != nil {

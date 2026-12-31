@@ -11,6 +11,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -56,7 +57,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 				return false
 			}
 			b, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-			return err == nil && covcache.FileHash(b) == hash && !hidden()[f]
+			return err == nil && covermap.FileHash(b) == hash && !hidden()[f]
 		})
 		if saw && maps.Equal(now, seen) || maps.Equal(now, onlyCode(l, r.Files)) {
 			return judge.State{}, false, ""
@@ -75,9 +76,9 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		}
 		s, ran = judge.State{Result: p.Result, Cause: p.Cause, Units: p.Results}, len(p.Results)
 	}
-	var own *covcache.Cache // nil: the run gave no map
+	var own *covermap.Cache // nil: the run gave no map
 	if a.Problem == "" {
-		own = &covcache.Cache{Tree: tree, Map: a.Map}
+		own = &covermap.Cache{Tree: tree, Map: a.Map}
 		own.Edges, own.Orders = covcache.OrderOf(root, tree) // the run kept them with its map (#2233)
 	}
 	saved := base.SaveStart(vcs, l, c, root, c.Read, own)
@@ -124,7 +125,7 @@ func stateOf(a testrun.MapA) judge.State {
 		s.Result, s.Cause = lang.Amber, "timeout"
 	case broke["package-failed"]:
 		s.Cause = "package-failed"
-	case covcache.Green(a.Map):
+	case covermap.Green(a.Map):
 		s.Result = lang.Green
 	}
 	return s

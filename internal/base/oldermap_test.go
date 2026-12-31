@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -21,7 +22,7 @@ func TestSaveStartRemovesTheOlderMapFirst(t *testing.T) {
 
 	saved := SaveStart(repo, listsWhile{script: "test ! -e '" + path + "'"}, runner.LoadConfig(), root, disk, &own)
 
-	if m, ok := covcache.Read[covcache.Cache](root, mapFile); !saved || !ok || m.Deps == nil {
+	if m, ok := covcache.Read[covermap.Cache](root, mapFile); !saved || !ok || m.Deps == nil {
 		t.Errorf("saved %v, map %v (%v); want one with deps: the older map gone before them", saved, m, ok)
 	}
 }

@@ -5,16 +5,17 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
 // readMap is a map whose units say what they read (#1528), but old's.
-func readMap() Cache {
-	return Cache{
-		Tree: Tree{Files: map[string]string{
+func readMap() covermap.Cache {
+	return covermap.Cache{
+		Tree: covermap.Tree{Files: map[string]string{
 			"go.mod": "h", "p/p.s": "h", "old/old.s": "h", "p/testdata/a": "h", "p/testdata/b": "h", "p/testdata/unread": "h", "p/testdata/link": "h",
 			"q/q.s": "h", "old/testdata/o": "h", "old/testdata/far": "h", "p/testdata/x_test.go": "h", "p/assets/x": "h",
-		}, Tests: map[string]TestFile{"p/testdata/x_test.go": {NonTests: "n1"}}},
+		}, Tests: map[string]covermap.TestFile{"p/testdata/x_test.go": {NonTests: "n1"}}},
 		Map: lang.CoverageMap{
 			Packages: map[string]string{"m": ".", "m/p": "p", "m/q": "q", "m/old": "old"},
 			Unseen:   []string{"p/assets/x"},
@@ -39,11 +40,11 @@ func readMap() Cache {
 // a package whose units don't say what they read rerun that package whole
 // too; a unit that reads everything reruns for each.
 func TestStaleReads(t *testing.T) {
-	set := func(p, h string) func(*Tree) { return func(n *Tree) { n.Files[p] = h } }
-	gone := func(p string) func(*Tree) { return func(n *Tree) { delete(n.Files, p) } }
+	set := func(p, h string) func(*covermap.Tree) { return func(n *covermap.Tree) { n.Files[p] = h } }
+	gone := func(p string) func(*covermap.Tree) { return func(n *covermap.Tree) { delete(n.Files, p) } }
 	for _, c := range []struct {
 		name   string
-		change func(*Tree)
+		change func(*covermap.Tree)
 		want   []string
 		reads  int
 	}{
@@ -60,15 +61,15 @@ func TestStaleReads(t *testing.T) {
 		{"new beside an unseen file, of no package that embeds", set("p/assets/y", "h"), []string{"m/p:TestAssets", "m/q:TestAll"}, 2},
 		{"an unseen file gone, of no package that embeds", gone("p/assets/x"), []string{"m/p:TestAssets", "m/q:TestAll"}, 2},
 		{"of a package that does not say", set("old/testdata/far", "h2"), []string{"m/old:", "m/q:TestAll", "m/q:TestFar"}, 2},
-		{"a test file", func(n *Tree) {
+		{"a test file", func(n *covermap.Tree) {
 			n.Files["p/testdata/x_test.go"] = "h2"
-			n.Tests["p/testdata/x_test.go"] = TestFile{NonTests: "n2"}
+			n.Tests["p/testdata/x_test.go"] = covermap.TestFile{NonTests: "n2"}
 		}, []string{"m/p:"}, 0},
-		{"a new test file in a listed dir", func(n *Tree) {
+		{"a new test file in a listed dir", func(n *covermap.Tree) {
 			n.Files["p/testdata/y_test.go"] = "h"
-			n.Tests["p/testdata/y_test.go"] = TestFile{NonTests: "n1"}
+			n.Tests["p/testdata/y_test.go"] = covermap.TestFile{NonTests: "n1"}
 		}, []string{"m/p:"}, 0},
-		{"new production code in a listed dir: a package of its own", func(n *Tree) {
+		{"new production code in a listed dir: a package of its own", func(n *covermap.Tree) {
 			n.Files["p/testdata/a.go"] = "h"
 			n.Shapes = map[string]lang.Shape{"p/testdata/a.go": {}}
 		}, []string{"m/p/testdata:"}, 0},

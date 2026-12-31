@@ -11,6 +11,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -34,7 +35,7 @@ func BeforeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files 
 		if timedOut {
 			return judge.State{Result: lang.Amber, Cause: "timeout"}, "" // running the tests again would only time out again
 		}
-		if covcache.Green(m) { // a problem comes with an empty map: not green
+		if covermap.Green(m) { // a problem comes with an empty map: not green
 			base.EnsureMap(vcs, l, c, root)
 			return judge.State{Result: lang.Green}, ""
 		}
@@ -215,7 +216,7 @@ func coverageResult(vcs vcs.VCS, l lang.Language, c runner.Config, root string, 
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, units)
 		return r, cause, results, problem
 	case !slices.ContainsFunc(ran, func(u lang.Unit) bool {
-		return units == nil || slices.ContainsFunc(units, func(a lang.Unit) bool { return covcache.Covers(a, u) })
+		return units == nil || slices.ContainsFunc(units, func(a lang.Unit) bool { return covermap.Covers(a, u) })
 	}):
 		r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
 		return r, cause, results, problem
@@ -313,13 +314,13 @@ func unitsAffected(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow s
 // root, may affect against the map's own tree: empty for none, nil for all.
 // The maps share one package listing, also if it fails (#1768). With a
 // problem there is no answer for the bindings of dir (Q168), and no function.
-func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covcache.Cache) []lang.Unit, string) {
+func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covermap.Cache) []lang.Unit, string) {
 	now, unbound, err := mapTree(vcs, l, c, root, dir)
 	if unbound != "" {
 		return nil, unbound
 	}
 	deps := sync.OnceValues(func() (test, build map[string][]string) { return splitDeps(l, c, dir) })
-	return func(m covcache.Cache) []lang.Unit {
+	return func(m covermap.Cache) []lang.Unit {
 		if err == nil {
 			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
 		}
@@ -332,7 +333,7 @@ func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir st
 // coverage run records them. unbound is the problem of a tree without an
 // answer for the bindings (Q168); err is a file that todd cannot read or
 // parse, such as one below testdata, with no bindings asked for.
-func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (now covcache.Tree, unbound string, err error) {
+func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (now covermap.Tree, unbound string, err error) {
 	now, err = covcache.Scan(vcs, shadow, l)
 	now.Environment = runner.MapEnvironment(l, c, root) // another environment's map is stale
 	if err != nil {
@@ -391,7 +392,7 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 	var stale []lang.Unit
 	all := err != nil // a part of the tree, without bindings: the map cannot say (#2232)
 	if !all {
-		head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
+		head.Map = covermap.Forget(head.Map, covcache.Gone(head, now))
 		// an unseen file through standing lines (#920)
 		stale, all = covcache.StaleThrough(head, now, shadow, runner.Standing(vcs, l, c, root, files))
 	}

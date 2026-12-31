@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -15,8 +16,8 @@ import (
 // limits keeps its const's users; with no standing answer for the const it
 // is the other way round.
 func TestStaleWithMarksOnlyTheUnansweredPackage(t *testing.T) {
-	tree := func(h, constant, typ string) Tree {
-		return Tree{
+	tree := func(h, constant, typ string) covermap.Tree {
+		return covermap.Tree{
 			Files:  map[string]string{"limits/l.go": h, "model/m.go": h},
 			Shapes: map[string]lang.Shape{"limits/l.go": {Skeleton: h}, "model/m.go": {Skeleton: h}},
 			Decls: map[string][]lang.Decl{
@@ -26,7 +27,7 @@ func TestStaleWithMarksOnlyTheUnansweredPackage(t *testing.T) {
 		}
 	}
 	ran := func(file string, line int) []lang.Block { return []lang.Block{{File: file, From: line, To: line}} }
-	was := Cache{
+	was := covermap.Cache{
 		Tree: tree("h1", "const limit = 1", "type T struct{ A int }"),
 		Map: lang.CoverageMap{Units: []lang.Unit{
 			{Package: "limits", Test: "TestUser", Ran: ran("limits/l.go", 6)},

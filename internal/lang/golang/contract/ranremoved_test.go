@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -44,7 +44,7 @@ func TestRemovalRanDeletedLines(t *testing.T) {
 		t.Fatal("deleting Rate is no deletion")
 	}
 
-	ran := covcache.RanLines(m.Units, "fee.go", deleted)
+	ran := covermap.RanLines(m.Units, "fee.go", deleted)
 
 	var tests []string
 	for u := range ran {

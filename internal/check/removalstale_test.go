@@ -5,7 +5,7 @@ import (
 	"encoding/hex"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -22,11 +22,11 @@ func (staleDeleter) Deleted(old, new []byte) (map[int]bool, bool) { return nil, 
 func TestRemovalStale(t *testing.T) {
 	old := []byte("old")
 	sum := sha256.Sum256(old)
-	held := covcache.Cache{Tree: covcache.Tree{Files: map[string]string{"calc.go": hex.EncodeToString(sum[:])}}}
-	stale := covcache.Cache{Tree: covcache.Tree{Files: map[string]string{"calc.go": "another"}}}
+	held := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"calc.go": hex.EncodeToString(sum[:])}}}
+	stale := covermap.Cache{Tree: covermap.Tree{Files: map[string]string{"calc.go": "another"}}}
 	for name, tc := range map[string]struct {
 		l        lang.Language
-		m        covcache.Cache
+		m        covermap.Cache
 		want     string
 		deletion bool
 	}{

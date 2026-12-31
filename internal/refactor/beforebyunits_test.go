@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -96,7 +97,7 @@ func TestBeforeResultTakesUnitResults(t *testing.T) {
 			c := headConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-			m := covcache.Cache{Tree: covcache.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Packages: tc.packages}}
+			m := covermap.Cache{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Packages: tc.packages}}
 			if err := covcache.SaveHead(root, m); err != nil {
 				t.Fatal(err)
 			}

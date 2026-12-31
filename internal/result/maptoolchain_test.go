@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -33,7 +34,7 @@ func TestAffectedUnitsSameToolchain(t *testing.T) {
 		t.Fatal(err)
 	}
 	head.Environment = runner.MapEnvironment(l, config(), root)
-	if err := covcache.SaveHead(root, covcache.Cache{Tree: head, Map: lang.CoverageMap{
+	if err := covcache.SaveHead(root, covermap.Cache{Tree: head, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {

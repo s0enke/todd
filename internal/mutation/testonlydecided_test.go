@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -28,7 +29,7 @@ func TestPackageTestIDsTakeTheDecidedTestPackages(t *testing.T) {
 		"helper/h.toy":  "helped() {\n\techo 1\n}\n",
 		"old/o.toy":     "olded() {\n\techo 0\n}\n",
 	})
-	if err := covcache.SaveHead(root, covcache.Cache{TestPackages: []string{"old"}}); err != nil {
+	if err := covcache.SaveHead(root, covermap.Cache{TestPackages: []string{"old"}}); err != nil {
 		t.Fatal(err)
 	}
 	want, err := ided{}.Shape([]byte("helped() {\n\techo 1\n}\n"))

@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -15,7 +16,7 @@ import (
 // so (#1768, Q140).
 type choice struct {
 	units     []lang.Unit    // the affected units: empty for none, nil for all
-	from      covcache.Cache // the map they are affected against: the other units' results are its own
+	from      covermap.Cache // the map they are affected against: the other units' results are its own
 	lastGreen int            // how many units the last green's map has
 	wide      bool           // the gate is open
 	dir       string         // a copy of the project with the edit that no test ran in; the caller removes it
@@ -48,8 +49,8 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 			return choice{}, problem
 		}
 	}
-	greenAsks := covcache.Weight(ch.units, from.Map)
-	ch.wide = covcache.Wide(greenAsks, ch.lastGreen)
+	greenAsks := covermap.Weight(ch.units, from.Map)
+	ch.wide = covermap.Wide(greenAsks, ch.lastGreen)
 	gate, picked, proven := "closed", "last-green", []int{}
 	if ch.wide {
 		gate = "open"
@@ -64,7 +65,7 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 				continue // it cannot answer, such as one of another environment
 			}
 			units = topTests(units)
-			asks := covcache.Weight(units, p.Map)
+			asks := covermap.Weight(units, p.Map)
 			proven = append(proven, asks)
 			if asks < fewest {
 				fewest, picked = asks, "proven"
@@ -83,7 +84,7 @@ func topTests(units []lang.Unit) []lang.Unit {
 	tops := []lang.Unit{} // none is not all
 	for _, u := range units {
 		top := lang.Unit{Package: u.Package, Test: lang.TopTest(u.Test)}
-		if !slices.ContainsFunc(tops, func(a lang.Unit) bool { return covcache.Covers(a, top) }) {
+		if !slices.ContainsFunc(tops, func(a lang.Unit) bool { return covermap.Covers(a, top) }) {
 			tops = append(tops, top)
 		}
 	}

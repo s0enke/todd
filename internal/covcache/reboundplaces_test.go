@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -19,10 +20,10 @@ var (
 // const K and the type T, both by a name of m/good, and no test runs a line
 // of it; TestF runs F of f.go. TestK of m/b runs a line that stands for K
 // and for T.
-func placedMap() Cache {
+func placedMap() covermap.Cache {
 	from := func(name string) []lang.Binding { return []lang.Binding{{Name: name, Path: "m/good"}} }
-	return Cache{
-		Tree: Tree{
+	return covermap.Cache{
+		Tree: covermap.Tree{
 			Files: map[string]string{"a/f.go": "1", "a/one.go": "1", "a/two.go": "1", "a/a_test.go": "1", "a/b_test.go": "1", "b/b.go": "1"},
 			Shapes: map[string]lang.Shape{
 				"a/f.go":   {Skeleton: "f", Funcs: map[string]lang.Func{"F": {Body: "f", From: 3, To: 5}}},
@@ -31,7 +32,7 @@ func placedMap() Cache {
 				"b/b.go":   {Skeleton: "b", Funcs: map[string]lang.Func{"Get": {Body: "get", From: 5, To: 7}}},
 			},
 			Decls: map[string][]lang.Decl{"a/f.go": {placedClause, placedF}, "a/one.go": {placedClause, placedConst, placedType}, "a/two.go": {placedClause}},
-			Tests: map[string]TestFile{
+			Tests: map[string]covermap.TestFile{
 				"a/a_test.go": {NonTests: "helper", Tests: map[string]string{"TestF": "f", "TestGone": "gone"}, Decls: []lang.Decl{placedClause, placedHelper}},
 				"a/b_test.go": {NonTests: "none", Tests: map[string]string{}, Decls: []lang.Decl{placedClause}},
 			},
@@ -55,7 +56,7 @@ func placedMap() Cache {
 }
 
 // moveConst moves the const K from one.go to two.go, with its bindings.
-func moveConst(n *Tree) {
+func moveConst(n *covermap.Tree) {
 	n.Files["a/one.go"], n.Files["a/two.go"] = "2", "2"
 	n.Shapes["a/one.go"], n.Shapes["a/two.go"] = lang.Shape{Skeleton: "one2"}, lang.Shape{Skeleton: "two2"}
 	n.Decls["a/one.go"], n.Decls["a/two.go"] = []lang.Decl{placedClause, placedType}, []lang.Decl{placedClause, placedConst}
@@ -64,10 +65,10 @@ func moveConst(n *Tree) {
 }
 
 // moveHelper moves the helper from a_test.go to b_test.go, with its bindings.
-func moveHelper(n *Tree) {
+func moveHelper(n *covermap.Tree) {
 	n.Files["a/a_test.go"], n.Files["a/b_test.go"] = "2", "2"
-	n.Tests["a/a_test.go"] = TestFile{NonTests: "none", Tests: map[string]string{"TestF": "f", "TestGone": "gone"}, Decls: []lang.Decl{placedClause}}
-	n.Tests["a/b_test.go"] = TestFile{NonTests: "helper", Tests: map[string]string{}, Decls: []lang.Decl{placedClause, placedHelper}}
+	n.Tests["a/a_test.go"] = covermap.TestFile{NonTests: "none", Tests: map[string]string{"TestF": "f", "TestGone": "gone"}, Decls: []lang.Decl{placedClause}}
+	n.Tests["a/b_test.go"] = covermap.TestFile{NonTests: "helper", Tests: map[string]string{}, Decls: []lang.Decl{placedClause, placedHelper}}
 	n.Bindings["a/b_test.go"]["helper"] = n.Bindings["a/a_test.go"]["helper"]
 	delete(n.Bindings["a/a_test.go"], "helper")
 }
@@ -80,41 +81,41 @@ func TestStaleReboundPlaces(t *testing.T) {
 	bad := func(name string) []lang.Binding { return []lang.Binding{{Name: name, Path: "m/bad"}} }
 	for _, c := range []struct {
 		name  string
-		kept  func(*Cache)
-		now   func(*Tree)
+		kept  func(*covermap.Cache)
+		now   func(*covermap.Tree)
 		none  bool // no standing answer
 		stale []string
 	}{
-		{"a const", nil, func(n *Tree) { n.Bindings["a/one.go"]["K"] = bad("x.K") }, false, []string{"m/b:TestK"}},
-		{"a type", nil, func(n *Tree) { n.Bindings["a/one.go"]["T"] = bad("x.T") }, false, []string{"m/b:TestK"}},
-		{"a const, no standing answer", nil, func(n *Tree) { n.Bindings["a/one.go"]["K"] = bad("x.K") }, true, []string{"m/a:TestF"}},
-		{"a moved const", nil, func(n *Tree) {
+		{"a const", nil, func(n *covermap.Tree) { n.Bindings["a/one.go"]["K"] = bad("x.K") }, false, []string{"m/b:TestK"}},
+		{"a type", nil, func(n *covermap.Tree) { n.Bindings["a/one.go"]["T"] = bad("x.T") }, false, []string{"m/b:TestK"}},
+		{"a const, no standing answer", nil, func(n *covermap.Tree) { n.Bindings["a/one.go"]["K"] = bad("x.K") }, true, []string{"m/a:TestF"}},
+		{"a moved const", nil, func(n *covermap.Tree) {
 			moveConst(n)
 			n.Bindings["a/two.go"]["K"] = bad("x.K")
 		}, false, []string{"m/b:TestK"}},
-		{"a moved const that lost its bindings", nil, func(n *Tree) {
+		{"a moved const that lost its bindings", nil, func(n *covermap.Tree) {
 			moveConst(n)
 			delete(n.Bindings["a/two.go"], "K")
 		}, false, []string{"m/b:TestK"}},
 		{"a moved const with equal bindings", nil, moveConst, false, nil},
-		{"a moved helper of a test", nil, func(n *Tree) {
+		{"a moved helper of a test", nil, func(n *covermap.Tree) {
 			moveHelper(n)
 			n.Bindings["a/b_test.go"]["helper"] = bad("x.Help")
 		}, false, []string{"m/a:"}},
 		{"a moved helper of a test with equal bindings", nil, moveHelper, false, nil},
-		{"a new function", nil, func(n *Tree) {
+		{"a new function", nil, func(n *covermap.Tree) {
 			n.Files["a/f.go"] = "2"
 			n.Shapes["a/f.go"] = lang.Shape{Skeleton: "f", Funcs: map[string]lang.Func{"F": {Body: "f", From: 3, To: 5}, "G": {Body: "g", From: 7, To: 9}}}
 			n.Decls["a/f.go"] = []lang.Decl{placedClause, placedF, {Kind: "func", Source: "func G()", Removable: true, Addable: true, Func: "G"}}
 			n.Bindings["a/f.go"]["G"] = bad("x.G")
 		}, false, nil},
-		{"a test that is gone", nil, func(n *Tree) {
+		{"a test that is gone", nil, func(n *covermap.Tree) {
 			n.Files["a/a_test.go"] = "2"
-			n.Tests["a/a_test.go"] = TestFile{NonTests: "helper", Tests: map[string]string{"TestF": "f"}, Decls: []lang.Decl{placedClause, placedHelper}}
+			n.Tests["a/a_test.go"] = covermap.TestFile{NonTests: "helper", Tests: map[string]string{"TestF": "f"}, Decls: []lang.Decl{placedClause, placedHelper}}
 			delete(n.Bindings["a/a_test.go"], "TestGone")
 		}, false, nil},
-		{"a file whose bindings neither tree knows", func(c *Cache) { delete(c.Tree.Bindings, "a/f.go") }, func(n *Tree) { delete(n.Bindings, "a/f.go") }, false, nil},
-		{"a tree without bindings, a kept map with them", nil, func(n *Tree) { n.Bindings = nil }, false, nil},
+		{"a file whose bindings neither tree knows", func(c *covermap.Cache) { delete(c.Tree.Bindings, "a/f.go") }, func(n *covermap.Tree) { delete(n.Bindings, "a/f.go") }, false, nil},
+		{"a tree without bindings, a kept map with them", nil, func(n *covermap.Tree) { n.Bindings = nil }, false, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			kept, now := placedMap(), placedMap().Tree

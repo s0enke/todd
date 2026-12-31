@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -15,8 +16,8 @@ import (
 func TestStaleReboundConstInANewFile(t *testing.T) {
 	clause := lang.Decl{Source: "package a", Removable: true, Addable: true}
 	k := lang.Decl{Kind: "const", Source: "const K = x.K", Removable: true, Addable: true, Names: "K", Lines: [2]int{5, 5}}
-	kept := Cache{
-		Tree: Tree{
+	kept := covermap.Cache{
+		Tree: covermap.Tree{
 			Files:    map[string]string{"a/one.go": "1"},
 			Shapes:   map[string]lang.Shape{"a/one.go": {Skeleton: "one", Funcs: map[string]lang.Func{"F": {Body: "f", From: 7, To: 9}}}},
 			Decls:    map[string][]lang.Decl{"a/one.go": {clause, k}},
@@ -30,7 +31,7 @@ func TestStaleReboundConstInANewFile(t *testing.T) {
 			},
 		},
 	}
-	now := Tree{
+	now := covermap.Tree{
 		Files:    map[string]string{"a/one.go": "2", "a/new.go": "1"},
 		Shapes:   map[string]lang.Shape{"a/one.go": {Skeleton: "one2", Funcs: map[string]lang.Func{"F": {Body: "f", From: 7, To: 9}}}, "a/new.go": {Skeleton: "new", Imports: "x"}},
 		Decls:    map[string][]lang.Decl{"a/one.go": {clause}, "a/new.go": {clause, k}},
@@ -59,14 +60,14 @@ func TestStaleReboundUnseenFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(root, "helper.go"), []byte("a\nb\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	tree := func(from string) Tree {
-		return Tree{
+	tree := func(from string) covermap.Tree {
+		return covermap.Tree{
 			Files:    map[string]string{"helper.go": "1"},
 			Shapes:   map[string]lang.Shape{"helper.go": {Funcs: map[string]lang.Func{"A": {Body: "a", From: 1, To: 1}}}},
 			Bindings: lang.Bindings{"helper.go": {"A": {{Name: "F", Path: from}}}},
 		}
 	}
-	kept := Cache{Tree: tree("m/good"), Map: lang.CoverageMap{
+	kept := covermap.Cache{Tree: tree("m/good"), Map: lang.CoverageMap{
 		Unseen:   []string{"helper.go"},
 		Packages: map[string]string{"m/calc": "calc"},
 		Units:    []lang.Unit{{Package: "m/calc", Test: "TestA", Ran: []lang.Block{{File: "calc/calc.go", From: 3, To: 5}}}},

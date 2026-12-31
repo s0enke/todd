@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -38,10 +39,10 @@ func TestOfGatedLeavesChangedProductionToTheGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := covcache.SaveHead(root, covcache.Cache{
-		Tree: covcache.Tree{
+	if err := covcache.SaveHead(root, covermap.Cache{
+		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "round_test.toy": hash(test)},
-			Tests: map[string]covcache.TestFile{"round_test.toy": {Tests: tests}},
+			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},
 		},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},

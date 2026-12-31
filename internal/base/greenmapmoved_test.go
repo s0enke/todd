@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -149,7 +149,7 @@ func TestGreenMapMovedNewTestFileWithTheMapsShapes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	g.Tree.Tests["calc/new_test.toy"] = covcache.TestFile{Tests: tests}
+	g.Tree.Tests["calc/new_test.toy"] = covermap.TestFile{Tests: tests}
 
 	if _, problem := g.Moved(noRepoAt(t, g.root)); problem != "" {
 		t.Errorf("problem = %q, want none", problem)

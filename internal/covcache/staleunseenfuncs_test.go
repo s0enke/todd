@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -50,8 +51,8 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 		{"no shape in either tree", func(*lang.Shape) {}, true, true, every},
 		{"no shape before", func(s *lang.Shape) { s.Skeleton, s.Imports = "", "" }, true, false, every},
 	} {
-		cached := Cache{
-			Tree: Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
+		cached := covermap.Cache{
+			Tree: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
 			Map:  lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{unit("TestA", 3, 5), unit("TestB", 7, 9), unit("TestC", 11, 13), unit("TestD", 15, 17)}},
 		}
 		if !c.noWas {
@@ -59,7 +60,7 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 		}
 		s := shape()
 		c.change(&s)
-		now := Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{}}
+		now := covermap.Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{}}
 		if !c.noNow {
 			now.Shapes["helper.go"] = s
 		}

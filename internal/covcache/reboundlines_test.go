@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -12,8 +13,8 @@ import (
 // on each run (#2231).
 func TestStaleReboundLinesInOrder(t *testing.T) {
 	files := []string{"a/five.go", "a/four.go", "a/one.go", "a/three.go", "a/two.go"}
-	tree := func(from string) Tree {
-		n := Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Decls: map[string][]lang.Decl{}, Bindings: lang.Bindings{}}
+	tree := func(from string) covermap.Tree {
+		n := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Decls: map[string][]lang.Decl{}, Bindings: lang.Bindings{}}
 		for _, f := range files {
 			n.Files[f] = "1"
 			n.Shapes[f] = lang.Shape{Skeleton: f}
@@ -22,7 +23,7 @@ func TestStaleReboundLinesInOrder(t *testing.T) {
 		}
 		return n
 	}
-	kept := Cache{Tree: tree("m/good"), Map: lang.CoverageMap{Packages: map[string]string{"m/a": "a", "m/b": "b"}}}
+	kept := covermap.Cache{Tree: tree("m/good"), Map: lang.CoverageMap{Packages: map[string]string{"m/a": "a", "m/b": "b"}}}
 	stands := map[lang.Line]lang.Stand{}
 	var want []string
 	for i, f := range files {

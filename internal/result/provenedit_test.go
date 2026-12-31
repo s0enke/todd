@@ -3,7 +3,7 @@ package result
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -55,7 +55,7 @@ func TestProductionEditSavesAProvenMap(t *testing.T) {
 				t.Fatalf("%d proven maps, want %d", len(proven), c.saved)
 			}
 			for _, p := range proven {
-				if p.Tree.Files[c.file] != covcache.FileHash([]byte(c.content)) {
+				if p.Tree.Files[c.file] != covermap.FileHash([]byte(c.content)) {
 					t.Errorf("the proven map is of another %s, want the edited one", c.file)
 				}
 			}

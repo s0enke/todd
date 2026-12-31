@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -34,19 +35,19 @@ func TestLastGreenJudgesATestStrengthenedSinceTheMap(t *testing.T) {
 	if err := base.Save(root, last); err != nil {
 		t.Fatal(err)
 	}
-	mapped := covcache.Tree{Files: map[string]string{}, Tests: map[string]covcache.TestFile{}}
+	mapped := covermap.Tree{Files: map[string]string{}, Tests: map[string]covermap.TestFile{}}
 	for f, s := range map[string]string{"round.toy": round, "keep.toy": keep, "a_test.toy": other, "b_test.toy": weak} {
-		mapped.Files[f] = covcache.FileHash([]byte(s))
+		mapped.Files[f] = covermap.FileHash([]byte(s))
 		if toy.Toy.Classify(toy.Toy{}, f) == lang.Test {
 			tests, err := toy.Toy{}.Tests([]byte(s))
 			if err != nil {
 				t.Fatal(err)
 			}
-			mapped.Tests[f] = covcache.TestFile{Tests: tests}
+			mapped.Tests[f] = covermap.TestFile{Tests: tests}
 		}
 	}
 	ranRound := []lang.Block{{File: "round.toy", From: 2, To: 2}}
-	if err := covcache.SaveHead(root, covcache.Cache{Tree: mapped, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := covcache.SaveHead(root, covermap.Cache{Tree: mapped, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_other", Ran: ranRound},
 		{Package: ".", Test: "test_round", Ran: ranRound},
 	}}}); err != nil {

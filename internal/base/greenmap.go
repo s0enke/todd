@@ -6,7 +6,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -31,7 +31,7 @@ import (
 //     map stays and is checked against T0; refactor's unchangedSince asks
 //     Stale only with a record.
 type GreenMap struct {
-	covcache.Cache
+	covermap.Cache
 	held  bool // there is a map
 	l     lang.Language
 	root  string
@@ -143,7 +143,7 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 		if !ok {
 			return lang.CoverageMap{}, f + " has changed by more than deletions since the last green"
 		}
-		cov = covcache.Kept(cov, filepath.ToSlash(f), kept)
+		cov = covermap.Kept(cov, filepath.ToSlash(f), kept)
 	}
 	return cov, ""
 }
@@ -189,7 +189,7 @@ func (g GreenMap) unread(vcs vcs.VCS, changed map[string]string) string {
 func (g GreenMap) readBy(changed map[string]string) (tests, pkgs map[string]bool) {
 	tests, pkgs = map[string]bool{}, map[string]bool{}
 	for f := range changed {
-		if pkg, ok := covcache.PackageOf(g.Map.Packages, filepath.ToSlash(f)); ok {
+		if pkg, ok := covermap.PackageOf(g.Map.Packages, filepath.ToSlash(f)); ok {
 			pkgs[pkg] = true
 		}
 	}

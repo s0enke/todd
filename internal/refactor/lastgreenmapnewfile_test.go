@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -24,10 +25,10 @@ func TestLastGreenMapLacksATestOfANewFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	head := covcache.Cache{
-		Tree: covcache.Tree{
-			Files: map[string]string{"calc.toy": covcache.FileHash([]byte(toyCalc)), "calc_test.toy": covcache.FileHash([]byte(toyTests))},
-			Tests: map[string]covcache.TestFile{"calc_test.toy": {Tests: shapes}},
+	head := covermap.Cache{
+		Tree: covermap.Tree{
+			Files: map[string]string{"calc.toy": covermap.FileHash([]byte(toyCalc)), "calc_test.toy": covermap.FileHash([]byte(toyTests))},
+			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: shapes}},
 		},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},

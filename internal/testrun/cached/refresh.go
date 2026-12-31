@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -17,11 +18,11 @@ type staleness struct {
 }
 
 // size is how many units of from's map a run of s asks for.
-func (s staleness) size(from covcache.Cache) int {
+func (s staleness) size(from covermap.Cache) int {
 	if !s.every && len(s.units) == 0 {
 		return 0 // no units are none here, not all
 	}
-	return covcache.Weight(s.units, from.Map)
+	return covermap.Weight(s.units, from.Map)
 }
 
 // Store keeps the coverage maps of the project at root: Nearest is the kept
@@ -29,9 +30,9 @@ func (s staleness) size(from covcache.Cache) int {
 // keeps c as the latest map, and Proven are the proven maps, newest first
 // (Q140).
 type Store interface {
-	Nearest(root string, now covcache.Tree) (covcache.Cache, bool)
-	Save(root string, c covcache.Cache) error
-	Proven(root string) []covcache.Cache
+	Nearest(root string, now covermap.Tree) (covermap.Cache, bool)
+	Save(root string, c covermap.Cache) error
+	Proven(root string) []covermap.Cache
 }
 
 // refreshBase is the map the coverage map refresh of now starts from, and
@@ -41,7 +42,7 @@ type Store interface {
 // log says how many each map leaves and the ms from the start of the first
 // stale read to the line (#1964); nothing if the kept map leaves none.
 // Without a kept map every unit is stale and no proven map is read.
-func refreshBase(maps Store, log func(msg string, args ...any), root string, now covcache.Tree, staleOf func(covcache.Cache) staleness) (from covcache.Cache, stale staleness) {
+func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Cache) staleness) (from covermap.Cache, stale staleness) {
 	from, _ = maps.Nearest(root, now) // none yet: every unit is stale
 	start := time.Now()
 	stale = staleOf(from)
@@ -50,7 +51,7 @@ func refreshBase(maps Store, log func(msg string, args ...any), root string, now
 		return from, stale
 	}
 	gate, picked, proven := "closed", "kept", []int{}
-	if covcache.Wide(kept, len(from.Map.Units)) {
+	if covermap.Wide(kept, len(from.Map.Units)) {
 		gate = "open"
 		fewest := kept
 		for _, p := range maps.Proven(root) {

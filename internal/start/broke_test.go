@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -31,7 +31,7 @@ func (b breaking) Units(_ time.Duration, only []lang.Unit) *lang.Analysis {
 func (b breaking) ParseUnits([]byte) (lang.CoverageMap, error) {
 	m := lang.CoverageMap{Packages: map[string]string{".": "."}}
 	for _, u := range *b.now {
-		if *b.asked == nil || slices.ContainsFunc(*b.asked, func(a lang.Unit) bool { return covcache.Covers(a, u) }) {
+		if *b.asked == nil || slices.ContainsFunc(*b.asked, func(a lang.Unit) bool { return covermap.Covers(a, u) }) {
 			m.Units = append(m.Units, u)
 		}
 	}

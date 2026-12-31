@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/testrun"
@@ -27,7 +27,7 @@ func TestMapOfGivesTheMapAndItsTree(t *testing.T) {
 	if a.Problem != "" || !slices.Equal(namesOf(a.Map.Units), []string{"test_all"}) {
 		t.Errorf("got %+v, want the map of test_all", a)
 	}
-	if want := covcache.FileHash([]byte("edited\n")); tree.Files["calc.toy"] != want {
+	if want := covermap.FileHash([]byte("edited\n")); tree.Files["calc.toy"] != want {
 		t.Errorf("tree %v, want calc.toy as the run read it", tree.Files)
 	}
 	b, _ := os.ReadFile(log)
