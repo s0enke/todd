@@ -16,7 +16,7 @@ func TestDeclsCompareByIdentity(t *testing.T) {
 	if !removedOnly(stored, now) {
 		t.Error("removedOnly: the same const at other lines counts as new")
 	}
-	if !addedOnly(stored, now, false, nil) {
+	if !AddedOnly(stored, now, false, nil) {
 		t.Error("addedOnly: the same const at other lines counts as changed")
 	}
 }

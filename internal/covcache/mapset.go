@@ -48,7 +48,7 @@ func Load(root string) (c Cache, ok bool) {
 // is sound; the nearest has the fewest units to run again.
 func Nearest(root string, now Tree) (c Cache, ok bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
-		return cmp.Compare(differing(a.Files, now.Files), differing(b.Files, now.Files))
+		return cmp.Compare(Differing(a.Files, now.Files), Differing(b.Files, now.Files))
 	})
 	return Read[Cache](root, best.File)
 }
@@ -58,7 +58,7 @@ func Nearest(root string, now Tree) (c Cache, ok bool) {
 // files and the environment of now.
 func OrderOf(root string, now Tree) (edges map[string]string, orders map[string][]string) {
 	c, _ := Nearest(root, now) // no map is of no environment
-	if c.Tree.Environment != now.Environment || differing(c.Tree.Files, now.Files) > 0 {
+	if c.Tree.Environment != now.Environment || Differing(c.Tree.Files, now.Files) > 0 {
 		return nil, nil
 	}
 	return c.Edges, c.Orders
@@ -69,7 +69,7 @@ func OrderOf(root string, now Tree) (edges map[string]string, orders map[string]
 // none.
 func BindingsOf(root string, now Tree) lang.Bindings {
 	for _, e := range entries(root) {
-		if differing(e.Files, now.Files) > 0 {
+		if Differing(e.Files, now.Files) > 0 {
 			continue // its map is not read
 		}
 		if c, _ := Read[Cache](root, e.File); c.Tree.Environment == now.Environment {
@@ -79,9 +79,9 @@ func BindingsOf(root string, now Tree) lang.Bindings {
 	return nil
 }
 
-// differing counts the paths whose hash differs between a and b, or that
+// Differing counts the paths whose hash differs between a and b, or that
 // one of them lacks.
-func differing(a, b map[string]string) (n int) {
+func Differing(a, b map[string]string) (n int) {
 	for p, h := range a {
 		if b[p] != h {
 			n++

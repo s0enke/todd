@@ -16,7 +16,7 @@ func TestDeclsCompareWithoutNames(t *testing.T) {
 	if !removedOnly(stored, now) {
 		t.Error("removedOnly: the same const with its name counts as new")
 	}
-	if !addedOnly(stored, now, false, nil) {
+	if !AddedOnly(stored, now, false, nil) {
 		t.Error("addedOnly: the same const with its name counts as changed")
 	}
 }

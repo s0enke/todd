@@ -15,8 +15,8 @@ import (
 // gives neither is ignored; one it leaves out, or with no standing (a
 // language without the answer), has no key.
 func CoveringTests(cov lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (map[lang.Line]lang.Stand, error)) (map[lang.Line][]lang.Unit, map[lang.Line]bool, error) {
-	x := indexOf(cov.Units) // once: a scan per line took minutes on a large map (#929)
-	covered, called := x.covering, x.called
+	x := IndexOf(cov.Units) // once: a scan per line took minutes on a large map (#929)
+	covered, called := x.Covering, x.Called
 	covering := map[lang.Line][]lang.Unit{}
 	var bare, unseen []lang.Line // the lines no unit ran; those a copy may run unseen
 	for _, l := range lines {

@@ -513,9 +513,9 @@ func typeUsers(c Cache, now Tree, types map[string][]lang.Line, standing func([]
 		}
 		return nil, nil
 	}
-	x := indexOf(m.Units)
+	x := IndexOf(m.Units)
 	for _, l := range at {
-		converts = append(converts, x.covering(l.File, l.Line)...)
+		converts = append(converts, x.Covering(l.File, l.Line)...)
 	}
 	return uses, converts
 }
@@ -547,7 +547,7 @@ func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (
 	if err != nil {
 		return nil, err
 	}
-	x := indexOf(m.Units)
+	x := IndexOf(m.Units)
 	var units []lang.Unit
 	seen := map[lang.UnitID]bool{}
 	add := func(users []lang.Unit) { // not once at the end: the list with repeats can hold millions (#1964)
@@ -560,9 +560,9 @@ func usersOf(m lang.CoverageMap, lines []lang.Line, standing func([]lang.Line) (
 	}
 	for _, l := range lines {
 		for _, s := range stands[l].Lines {
-			add(x.covering(s.File, s.Line))
+			add(x.Covering(s.File, s.Line))
 		}
-		add(x.called(stands[l].Tests))
+		add(x.Called(stands[l].Tests))
 	}
 	return units, nil
 }
@@ -648,7 +648,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 					return nil, nil, nil, nil, nil, nil, true
 				}
 				whole[pkg] = true
-			} else if now.Decls[p] != nil && !addedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
+			} else if now.Decls[p] != nil && !AddedOnly(nil, now.Decls[p], true, importsOf(now.Decls[p])) {
 				dirs[dir] = true // what runs with no call that names it may change old code (#720)
 			}
 		case !ok2: // a production file gone
@@ -668,7 +668,7 @@ func changes(c Cache, now Tree) (whole, dirs map[string]bool, changed []lang.Blo
 // (Q115).
 func reboundLines(c Cache, now Tree, p string, consts, types map[string][]lang.Line) {
 	for _, d := range rebound(c.Tree, now, p) {
-		for _, decl := range now.declsOf(d.now, d.key) {
+		for _, decl := range now.DeclsOf(d.now, d.key) {
 			if lines, ok := map[string]map[string][]lang.Line{"const": consts, "type": types}[decl.Kind]; ok {
 				dir := path.Dir(d.now)
 				for n := decl.Lines[0]; n <= decl.Lines[1]; n++ {
@@ -707,7 +707,7 @@ func testFileChanges(c Cache, p string, now Tree, inNow bool, pkg string, inOld 
 	if maps.Equal(linked(c.Tree, path.Dir(p)), linked(now, path.Dir(p))) { // its imports link nothing new (#731): they act through its bindings (#2231)
 		wd, nd = withoutImports(wd), withoutImports(nd)
 	}
-	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && addedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
+	if ok && (wt.NonTests == nt.NonTests || (parsed || !inNow) && removedOnly(wd, nd)) || c.Map.Packages[pkg] == path.Dir(p) && kept(wt.Tests, nt.Tests) && AddedOnly(wd, nd, !inOld, imported(c.Tree.Tests, p)) {
 		for name, src := range nt.Tests {
 			if wt.Tests[name] != src {
 				tests[lang.UnitID{pkg, name}] = true
