@@ -28,9 +28,7 @@ func Standing(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 		if err := WriteFiles(shadow, a.Files); err != nil {
 			return nil, err
 		}
-		e := c.Exec
-		e.Stdin = a.Stdin
-		stdout, exit, timedOut, err := e.Run(shadow, c.TestTimeout, a.Argv)
+		stdout, exit, timedOut, err := runAnalysis(c, a, shadow)
 		if err != nil {
 			return nil, err
 		}
@@ -39,4 +37,11 @@ func Standing(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 		}
 		return s.ParseStanding(stdout)
 	}
+}
+
+func runAnalysis(c Config, a *lang.Analysis, shadow string) ([]byte, int, bool, error) {
+	e := c.Exec
+	e.Stdin = a.Stdin
+	stdout, exit, timedOut, err := e.Run(shadow, c.TestTimeout, a.Argv)
+	return stdout, exit, timedOut, err
 }
