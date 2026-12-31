@@ -14,7 +14,8 @@ linters:
     - gocognit
     - gocritic # only ruleguard: todd's own rules, see settings
     - gocyclo
-  # The debt list of the rule in internal/lint/vcs.go (#2165, Q156): the old
+  # The depguard entries belong to the rule adapter-tests (Q118). The gocritic
+  # entries are the debt list of the rule in internal/lint/vcs.go (#2165, Q156): the old
   # places that drop the failure of a VCS answer, each by its source line. It
   # may only shrink: repair a place and delete its entry, never add one. The
   # linter warns about an entry that no place matches.
