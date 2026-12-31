@@ -216,8 +216,8 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 
 // moved writes the record of root's tree, with file set to content, if the
 // step of v (judged: its gate judged every production change since the
-// record) moves it, and says whether it tried: also true if the write fails,
-// and the old record is then still there. The record is of the files
+// record) moves it, and says whether it did: false if the write fails, and
+// the old record is then still there. The record is of the files
 // that the check with c read (c.Read; nil: those on disk), and it stays
 // unless the check may save that tree (Same, Q157). A record that moves
 // names HEAD's commit and keeps what HEAD does not have (atHead, #1624).
@@ -235,8 +235,7 @@ func moved(vcs vcs.VCS, l Classifier, c runner.Config, root, file, content strin
 	if !Same(vcs, l, c, root) { // asked last: the work above takes time too
 		return false
 	}
-	_ = Save(root, next) // not saved: the next check is a first run
-	return true
+	return Save(root, next) == nil
 }
 
 // nextOf sets file to content in files, those of root's tree (path ->
