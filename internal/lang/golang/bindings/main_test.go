@@ -245,14 +245,6 @@ func TestNoBindingsWithoutAPackageList(t *testing.T) {
 	}
 }
 
-// A module without a package gives an error too: go list exits with 0 there and
-// names no package.
-func TestNoBindingsWithoutAPackage(t *testing.T) {
-	if got, err := bindings(module(t, map[string]string{"go.mod": gomod})); err == nil {
-		t.Errorf("got %v, want an error", got)
-	}
-}
-
 // A tree that has a package list but does not build still gives bindings: here
 // the replacement of a module is not there.
 func TestBindingsOfATreeThatDoesNotBuild(t *testing.T) {
@@ -270,9 +262,8 @@ func TestBindingsOfATreeThatDoesNotBuild(t *testing.T) {
 	}
 }
 
-// printed is what main prints from the dir of the helper in root, and what
-// it panics with.
-func printed(t *testing.T, root string) (out []byte, problem any) {
+// printed is what main prints from the dir of the helper in root.
+func printed(t *testing.T, root string) []byte {
 	t.Helper()
 	dir := filepath.Join(root, ".todd-bindings")
 	if err := os.Mkdir(dir, 0o755); err != nil {
@@ -285,34 +276,21 @@ func printed(t *testing.T, root string) (out []byte, problem any) {
 	}
 	stdout := os.Stdout
 	os.Stdout = file
-	func() {
-		defer func() { problem = recover() }()
-		main()
-	}()
+	main()
 	os.Stdout = stdout
-	out, err = os.ReadFile(file.Name())
+	out, err := os.ReadFile(file.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out, problem
+	return out
 }
 
 // The helper prints the bindings of the module above its dir as JSON.
 func TestMainPrintsBindings(t *testing.T) {
-	out, problem := printed(t, module(t, map[string]string{"go.mod": gomod, "good/good.go": good, "a.go": "package m\n\nimport x \"m/good\"\n\nvar A = x.V\n"}))
+	out := printed(t, module(t, map[string]string{"go.mod": gomod, "good/good.go": good, "a.go": "package m\n\nimport x \"m/good\"\n\nvar A = x.V\n"}))
 
 	want := `{"a.go":{"A":[{"Name":"x.V","Path":"m/good"}]},"good/good.go":{}}` + "\n"
-	if problem != nil || string(out) != want {
-		t.Errorf("printed %q (panic %v), want %q", out, problem, want)
-	}
-}
-
-// Without an answer the helper prints nothing on stdout and panics, so that
-// its exit code is not 0 and the reason is on stderr (Q148).
-func TestMainWithoutAnAnswer(t *testing.T) {
-	out, problem := printed(t, module(t, map[string]string{"go.mod": "module\n", "a.go": "package m\n"}))
-
-	if problem == nil || len(out) != 0 {
-		t.Errorf("printed %q, panic %v; want no output and a panic", out, problem)
+	if string(out) != want {
+		t.Errorf("printed %q, want %q", out, want)
 	}
 }

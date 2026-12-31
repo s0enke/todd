@@ -6,7 +6,6 @@ package main
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"go/ast"
 	"go/token"
@@ -33,11 +32,10 @@ func main() {
 		err = json.NewEncoder(os.Stdout).Encode(found)
 	}
 	if err != nil {
-		panic(err)
+		fmt.Fprintln(os.Stderr, err) // no trace: todd shows only the last lines
+		os.Exit(1)
 	}
 }
-
-var errNoPackages = errors.New("go list gives no packages")
 
 // binding is a name that the package at Path declares. Name is the name as the
 // code writes it: x.F behind the import x, F from a dot import.
@@ -50,17 +48,15 @@ type binding struct{ Name, Path string }
 // equal bindings mean that the names resolve to the same packages.
 //
 // A declaration without a binding has no entry. A file that the build of this
-// platform leaves out, or that uses cgo, has none either. The packages load
-// from source, their dependencies included. Code that does not type-check has
-// the bindings that the type checker still finds.
+// platform leaves out, or that uses cgo, has none either. A module without a
+// package has no file here. The packages load from source, their dependencies
+// included. Code that does not type-check has the bindings that the type
+// checker still finds.
 func bindings(root string) (map[string]map[string][]binding, error) {
 	env := append(os.Environ(), "GOFLAGS="+uncovered(os.Getenv("GOFLAGS")))
 	pkgs, err := packages.Load(&packages.Config{Mode: packages.LoadAllSyntax, Dir: root, Tests: true, Env: env}, "./...")
 	if err != nil {
 		return nil, err
-	}
-	if len(pkgs) == 0 {
-		return nil, fmt.Errorf("%w in %s", errNoPackages, root)
 	}
 	for _, p := range pkgs {
 		// For some failures go list or Load answers with a package that it

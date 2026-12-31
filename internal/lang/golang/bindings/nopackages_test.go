@@ -1,20 +1,23 @@
 package main
 
 import (
-	"errors"
+	"reflect"
 	"testing"
 )
 
-// A module without a package has an error of its own. A go.mod that does not
-// parse has another one: the error of the go command, with its reason.
-func TestErrorWithoutPackages(t *testing.T) {
-	_, none := bindings(module(t, map[string]string{"go.mod": gomod}))
-	_, broken := bindings(module(t, map[string]string{"go.mod": gomod + "\nrequire (\n", "a/a.go": "package a\n"}))
+// A module without a package declares nothing: it has the empty bindings, and
+// no error. The first file of a new project is written beside such a module.
+func TestBindingsOfAModuleWithoutAPackage(t *testing.T) {
+	for name, files := range map[string]map[string]string{
+		"only a go.mod":               {"go.mod": gomod},
+		"each file behind an off tag": {"go.mod": gomod, "a/a.go": "//go:build off\n\npackage a\n"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := bindings(module(t, files))
 
-	if !errors.Is(none, errNoPackages) {
-		t.Errorf("no package: got %v, want %v", none, errNoPackages)
-	}
-	if broken == nil || errors.Is(broken, errNoPackages) {
-		t.Errorf("a broken go.mod: got %v, want the error of the go command", broken)
+			if want := (map[string]map[string][]binding{}); err != nil || !reflect.DeepEqual(got, want) {
+				t.Errorf("got %v (%v), want %v", got, err, want)
+			}
+		})
 	}
 }
