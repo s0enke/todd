@@ -12,19 +12,21 @@ func TestPool(t *testing.T) {
 	dir := t.TempDir()
 	put(t, dir, map[string]string{
 		"toy/fixtures/a.yaml":     "base: calc\nsteps:\n- file: x\n  write: one\n- {}\n- file: x\n  old: one\n  new: two\n",
-		"toy/fixtures/red/b.yaml": "base: calc\nsteps:\n- file: y\n  append: y\n  more:\n    file: z\n    remove: true\n",
+		"toy/fixtures/red/b.yaml": "base: calc\nsteps:\n- file: y\n  append: y\n  more:\n    file: z\n    remove: true\n    more:\n      file: v\n      write: v\n",
 		"toy/fixtures/c.yaml":     "base: other\nsteps:\n- file: w\n  write: w\n",
 	})
 
-	pool, err := Pool(dir, "toy", "calc")
+	got, err := Pool(dir, "toy", "calc")
 
-	var got []string
-	for _, p := range pool {
-		got = append(got, p.Name+": "+p.Change.File)
+	want := []PoolStep{
+		{"a step 1", Change{File: "x", Write: "one"}},
+		{"a step 3", Change{File: "x", Old: "one", New: "two"}},
+		{"red/b step 1", Change{File: "y", Append: "y"}},
+		{"red/b step 1", Change{File: "z", Remove: true}},
+		{"red/b step 1", Change{File: "v", Write: "v"}},
 	}
-	want := []string{"a step 1: x", "a step 3: x", "red/b step 1: y", "red/b step 1: z"}
-	if !slices.Equal(got, want) || err != nil {
-		t.Errorf("got %q, %v; want %q, no error", got, err, want)
+	if !slices.Equal(got, want) || err != nil { // More is nil in each
+		t.Errorf("got %+v, %v; want %+v, no error", got, err, want)
 	}
 }
 

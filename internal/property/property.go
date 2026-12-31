@@ -38,13 +38,13 @@ func Seeds(n string, fixed []uint64) ([]uint64, error) {
 	if n == "" {
 		return fixed, nil
 	}
-	last, err := strconv.ParseUint(n, 10, 64)
-	if err != nil || last == 0 {
+	last, err := strconv.Atoi(n)
+	if err != nil || last < 1 {
 		return nil, fmt.Errorf("the number of seeds is %q, want 1 or more", n)
 	}
 	var seeds []uint64
-	for seed := range last {
-		seeds = append(seeds, seed+1)
+	for range last {
+		seeds = append(seeds, uint64(len(seeds))+1)
 	}
 	return seeds, nil
 }
@@ -90,27 +90,6 @@ func UnderListed(l Classifier, stored covermap.Taken, now covermap.Tree, fresh l
 			if !listed[line] {
 				found = append(found, name+" runs "+line+", its stored unit misses it")
 			}
-		}
-	}
-	return found
-}
-
-// OffRecord checks invariant (b): stored, the map of the last green, is of
-// the version in files (path -> hash, the record's) of each production file
-// that its units ran.
-func OffRecord(l Classifier, stored covermap.Taken, files map[string]string) []string {
-	ran := map[string]bool{}
-	for _, u := range stored.Map.Units {
-		for _, b := range u.Ran {
-			if l.Classify(b.File) == lang.Production {
-				ran[b.File] = true
-			}
-		}
-	}
-	var found []string
-	for _, f := range slices.Sorted(maps.Keys(ran)) {
-		if stored.Tree.Files[f] != files[f] {
-			found = append(found, "the map holds another version of "+f+" than the record")
 		}
 	}
 	return found

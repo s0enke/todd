@@ -30,10 +30,7 @@ func Pool(dir, language, base string) ([]PoolStep, error) {
 			continue
 		}
 		for i, ch := range fx.Steps {
-			for c := &ch; c != nil; c = c.More {
-				if c.File == "" { // a commit step
-					continue
-				}
+			for c := &ch; c != nil && c.File != ""; c = c.More { // no file: a commit step
 				one := *c
 				one.More = nil
 				pool = append(pool, PoolStep{Name: fmt.Sprintf("%s step %d", id, i+1), Change: one})

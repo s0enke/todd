@@ -83,6 +83,9 @@ func TestUnderListed(t *testing.T) {
 			[]string{". test_b runs calc:1, its stored unit misses it"}},
 		{"a line of a test file", nil,
 			[]lang.Unit{unit(".", "test_a")}, []lang.Unit{unit(".", "test_a", lang.Block{File: "a_test", From: 1, To: 1})}, nil},
+		{"a line of a test file, then one of calc", nil,
+			[]lang.Unit{unit(".", "test_a")}, []lang.Unit{unit(".", "test_a", lang.Block{File: "a_test", From: 1, To: 1}, calc(1, 1))},
+			[]string{". test_a runs calc:1, its stored unit misses it"}},
 		{"another version of a production file", func(now *covermap.Tree) { now.Files["calc"] = "2" },
 			nil, []lang.Unit{unit(".", "test_a")}, nil},
 		{"another version of a data file", func(now *covermap.Tree) { now.Files["data.txt"] = "2" },
@@ -118,29 +121,19 @@ func TestUnderListed(t *testing.T) {
 	}
 }
 
-// Invariant (b): the stored map is of the record's version of each
-// production file that its units ran.
-func TestOffRecord(t *testing.T) {
-	stored := covermap.Taken{Tree: tree(), Map: covMap(
-		unit(".", "test_a", lang.Block{File: "a_test", From: 1, To: 1}, calc(1, 1)),
-		unit(".", "test_b", calc(2, 2)),
-	)}
-	for _, c := range []struct {
-		name  string
-		files map[string]string
-		want  []string
-	}{
-		{"the same version", map[string]string{"calc": "1", "a_test": "1"}, nil},
-		{"another version of a test file", map[string]string{"calc": "1", "a_test": "2"}, nil},
-		{"another version of a file no unit ran", map[string]string{"calc": "1", "data.txt": "2"}, nil},
-		{"another version", map[string]string{"calc": "2"}, []string{"the map holds another version of calc than the record"}},
-		{"not in the record", nil, []string{"the map holds another version of calc than the record"}},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			if got := OffRecord(kinds{}, stored, c.files); !slices.Equal(got, c.want) {
-				t.Errorf("got %q, want %q", got, c.want)
-			}
-		})
+// constant is a source of random numbers that gives one number.
+type constant uint64
+
+func (c constant) Uint64() uint64 { return uint64(c) }
+
+// A pick is outside for one of the two values of a random bit and an edit
+// for the other.
+func TestPickOutside(t *testing.T) {
+	pool := []corpus.PoolStep{{Name: "append", Change: corpus.Change{File: "x", Append: "a"}}}
+	for bit, outside := range map[constant]bool{0: true, 1<<32 | 1: false} {
+		if got := Pick(rand.New(bit), t.TempDir(), pool); got.Outside != outside {
+			t.Errorf("%d: outside %v, want %v", bit, got.Outside, outside)
+		}
 	}
 }
 
@@ -193,7 +186,8 @@ func TestSeeds(t *testing.T) {
 		ok   bool
 	}{
 		{"", fixed, true},
-		{"3", []uint64{1, 2, 3}, true},
+		{"1", []uint64{1}, true},
+		{"10", []uint64{1, 2, 3, 4, 5, 6, 7, 8, 9, 10}, true},
 		{"0", nil, false},
 		{"-1", nil, false},
 		{"many", nil, false},
