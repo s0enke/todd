@@ -68,7 +68,7 @@ why.
 | e2e | hook and CLI wiring | the todd binary, hook JSON in and out | `e2e*_test.go` | [Q70](docs/decisions.md) |
 | plumbing | `check`'s wiring, one test per path | in-process `check.Check` on toy | `plumbing_test.go` | [Q70](docs/decisions.md) |
 | scenario | verdicts of a fixed edit sequence | in-process on toy, from the catalogue | root `corpus_test.go` | [Q100](docs/decisions.md), [Q127](docs/decisions.md) |
-| property | stored state against a from-scratch run, random edit sequences | in-process on toy, from the catalogue | `property_test.go`, planned (#1388) | Q129 (planned) |
+| property | stored state against a from-scratch run, in random sequences of the catalogue's `calc` steps, checked and outside | in-process `check.Check` on toy, fixed seeds; `TODD_PROPERTY_SEEDS=<n>` plays the seeds 1 to n | `property_test.go` | [Q129](docs/decisions.md) |
 | contract | a language adapter's facts per catalogue step, no verdicts (verdicts run on toy) | the adapter's real tools (toy's, Go's, PHP's), per step; of todd it imports only `internal/lang`, the packages under it and `internal/fixture` (lint) | `internal/lang/langtest`, called from each adapter's contract tests | [Q100](docs/decisions.md), [Q118](docs/decisions.md), [Q128](docs/decisions.md) |
 | unit | one package's logic | fakes, no tools; the Bracket's store's (`internal/git`) use real git in a temp repo, since git computes the snapshots (#1468) | the package of the code it pins | [Q70](docs/decisions.md) |
 
@@ -86,8 +86,8 @@ Which kind pins which bug:
 - The hook or CLI passes or prints the wrong thing (JSON shape, exec prefix,
   exit code): one e2e test per entrypoint and verdict category (Q70).
 - Stored state (last green, caches) drifts from what a from-scratch run
-  gives: the property test, once #1388 lands. The failing seed's story
-  becomes a scenario (Q127).
+  gives: the property test. The failing seed's story becomes a scenario
+  (Q127).
 - Everything else: a unit test (CLAUDE.md, Unit tests first).
 
 ## When todd blocks you

@@ -241,3 +241,17 @@ _Avoid_: reason (that is the prose todd shows around the cause)
 **Fixture**:
 One language's concrete files for a scenario: the start tree and the change of each step.
 _Avoid_: example, sample
+
+**Property test**:
+The test that plays random stories and compares todd's stored state with a from-scratch run after each move (Q129).
+_Avoid_: fuzz test
+
+**Story**:
+What one seed of the property test plays: the start tree of a fixture and the moves on it, in order (Q129).
+_Avoid_: scenario (that one is written, with a verdict for each step)
+
+**Move**:
+One change in a story: the change of a fixture's step, played as an edit that todd checks or outside, with no check (Q129).
+
+**From-scratch run**:
+A run on a copy of the project that has todd's state and none of its caches. The property test takes its answers as the right ones (Q129).
