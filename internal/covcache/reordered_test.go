@@ -51,7 +51,7 @@ func TestReordered(t *testing.T) {
 			map[string]string{"m/app": "no-edge-hash", "m/cli": "no-edge-hash", "m/core": "no-edge-hash"}},
 		{"an order without a hash", func(c *Cache) { delete(c.Edges, "m/app") }, orderedMap().Edges, []string{"m/app"},
 			nil, []string{"m/app:"}, map[string][]string{"m/cli": {"m/cli"}}, map[string]string{"m/app": "no-edge-hash"}},
-		{"another set of linked packages",func(c *Cache) { c.Deps["m/app"] = []string{"m/app"} }, appChanged, []string{"m/app"},
+		{"another set of linked packages", func(c *Cache) { c.Deps["m/app"] = []string{"m/app"} }, appChanged, []string{"m/app"},
 			nil, []string{}, map[string][]string{"m/cli": {"m/cli"}}, nil},
 		{"a package that the map does not know", func(c *Cache) { delete(c.Deps, "m/app") }, appChanged, []string{"m/app"},
 			nil, []string{}, map[string][]string{"m/cli": {"m/cli"}}, nil},
