@@ -71,7 +71,8 @@ func main() {
 // checker answers the question of an edit: may file get content?
 type checker func(vcs.VCS, lang.Language, runner.Config, string, string, string) judge.Verdict
 
-// wiredCheck is check.Check as a checker, on the kept maps of the Configurator.
+// wiredCheck is check.Check as a checker, on the maps broker and the kept maps
+// of the Configurator.
 func wiredCheck(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	return check.Check(mapsBroker(), keptMaps(), vcs, l, c, root, file, content)
 }

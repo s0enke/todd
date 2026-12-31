@@ -184,7 +184,7 @@ _Avoid_: git client, VCS adapter (the port can get other adapters)
 _Avoid_: map cache, runner (that is the package that runs the tests)
 
 **Maps broker**:
-`runner.MapsBroker`: what the core asks for the coverage maps port (`testrun.Maps`) of a language and a run config (#1728, Q138). The Configurator builds it (`runner.WiredBroker`, the real chain over the store of the kept maps) and hands it to the core as a parameter. A unit test of the core passes a broker of its own that answers with maps in memory (`testruntest.Maps`).
+`runner.MapsBroker`: what the core asks for the coverage maps port (`testrun.Maps`) of a language and a run config (#1728, Q138). The Configurator builds it (`runner.WiredBroker`, the real chain over the store of the kept maps) and hands it to the core as a parameter. A unit test of the core can pass a broker of its own that answers with maps in memory (`testruntest.Maps`). Most tests still pass the package variable `runner.Broker` (#1598).
 _Avoid_: factory, map provider
 
 **Unmutated result**:
