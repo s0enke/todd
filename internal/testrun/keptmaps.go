@@ -14,7 +14,8 @@ import "github.com/s0enke/todd/internal/covermap"
 // Each clone keeps its own maps of its last trees, but the save of another
 // clone may drop them when they are old (#2082). Latest, the map of HEAD and
 // the one of the last green are its own. A map that another clone made in
-// another environment is no answer of Nearest or NearestProven.
+// another environment is no answer of Nearest or NearestProven. The answers of
+// these two say in SavedBy whether the clone that asks saved them (#2084).
 type KeptMaps interface {
 	// Latest is the map that Save kept last.
 	Latest(root string) (covermap.Taken, bool)

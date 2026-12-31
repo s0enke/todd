@@ -131,6 +131,10 @@ For a language that gives each test an id and whose mutation report names the te
 
 The `selection` lines of `against-last-green` carry no route. The `bash bracket` lines have a `route` field of their own, with other values (`write`, `tree`).
 
+The clones of a project share their stored answers and their coverage maps. The log says when an answer or a map came from another clone. It never names the other clone.
+- A `store hit` line and a `stored run` line count answers: `own_clone` is how many of them this clone stored, and `other_clone` is how many another clone stored. A missing count is zero. A line without the field `hits` is about one answer. The answers left over (`hits` minus the two counts) are those for which todd does not know the clone, for example because an older todd stored them.
+- An `affected choice` line and a `map refresh` line have the field `clone` for the picked map: `own` or `other`. Without the field, todd does not know the clone, or there was no map.
+
 To see where todd's own process spends its time between the tool runs, set `TODD_PROFILE` to the absolute path of an existing directory outside the project (inside it, the files count as changes of the tree). Each `todd hook pre` that judges an edit and each `todd check <dir> <file>` then writes a new directory there, named by its start time. The check of a Bash write in `todd hook post` and the tree checks write none. The directory holds two files, and reading them needs a Go toolchain:
 - `cpu.pprof`: the CPU time by function, read with `go tool pprof -top cpu.pprof`;
 - `trace.out`: the waiting too (files, locks, child processes), read with `go tool trace trace.out`.
