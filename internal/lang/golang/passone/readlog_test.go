@@ -31,8 +31,6 @@ func helped(t *testing.T, src string) string {
 		"calc/a.txt":                      "x\n",
 		"calc/b.txt":                      "x\n",
 		"calc/d/x":                        "x\n",
-		".todd-passone/tree/other/o.txt":  "x\n",
-		".todd-passone/tree/calc/a.txt":   "x\n",
 		".todd-passone/overlays/none.txt": "x\n",
 		".todd-passone/units/main.go":     src,
 	} {
@@ -51,16 +49,11 @@ func left(t *testing.T, lines ...string) string {
 
 // What the logs of a run say that it read (#2068): files, listed folders,
 // files asked for by stat, and programs outside the project. No log is no
-// record, which is not a record of nothing. A run in the copy of the tree can
-// read the copy and the shadow: both count by the name in the project. What
-// lies in todd's own folder is no file of the project, also a test binary
-// that starts itself again.
+// record, which is not a record of nothing. What lies in todd's own folder is
+// no file of the project, also a test binary that starts itself again.
 func TestReadLogTaken(t *testing.T) {
 	root := helped(t, "")
-	calc, tree := filepath.Join(root, "calc"), filepath.Join(root, ".todd-passone", "tree")
-	if err := os.Chmod(filepath.Join(calc, "b.txt"), 0o755); err != nil { // a program of the project, which is outside the copy
-		t.Fatal(err)
-	}
+	calc := filepath.Join(root, "calc")
 	l := readLogOf(root)
 	if l.ask == nil {
 		t.Fatal("the helper gave no swap")
@@ -77,38 +70,15 @@ func TestReadLogTaken(t *testing.T) {
 		{"each kind", left(t, "open "+calc+"/a.txt", "open "+calc+"/d", "stat "+calc+"/b.txt", "open /bin/sh"), calc,
 			&reads{Files: []string{"calc/a.txt"}, Dirs: []string{"calc/d"}, Stats: []string{"calc/b.txt"}, Programs: []string{shell}}},
 		{"its own test binary", left(t, "open "+own), calc, &reads{}},
-		{"its own test binary in the copy", left(t, "open "+own), filepath.Join(tree, "calc"), &reads{}},
 		{"nothing read", left(t), calc, &reads{}},
 		{"no log", t.TempDir(), calc, nil},
-		{"in the copy", left(t, "open "+tree+"/other/o.txt", "open "+calc+"/b.txt", "open "+root+"/.todd-passone/overlays/none.txt", "stat "+root+"/.todd-passone", "open /bin/sh"), filepath.Join(tree, "calc"),
-			&reads{Files: []string{"calc/b.txt", "other/o.txt"}, Programs: []string{shell}}},
-		{"a folder and a stat in the copy", left(t, "open "+tree+"/calc", "stat "+tree+"/calc/a.txt", "open "+root+"/.todd-passone/overlays"), filepath.Join(tree, "calc"),
-			&reads{Dirs: []string{"calc"}, Stats: []string{"calc/a.txt"}}},
+		{"todd's folder", left(t, "open "+calc+"/b.txt", "open "+root+"/.todd-passone/overlays/none.txt", "open "+root+"/.todd-passone/overlays", "stat "+root+"/.todd-passone"), calc,
+			&reads{Files: []string{"calc/b.txt"}}},
 		{"beside todd's folder", left(t, "open "+root+"/.todd-passone.txt"), calc, &reads{Files: []string{".todd-passone.txt"}}},
-		{"no log in the copy", t.TempDir(), filepath.Join(tree, "calc"), nil},
 	} {
 		if got := l.taken(passed, "", tc.logs, tc.dir, root); !reflect.DeepEqual(got, tc.want) {
 			t.Errorf("%s: read %+v, want %+v", tc.name, got, tc.want)
 		}
-	}
-}
-
-// Only a run in the copy of the tree asks for the names of the copy (#2068):
-// most packages have no copy, and what can't tell there would leave no record
-// of a run elsewhere.
-func TestReadLogTakenOutsideTheCopy(t *testing.T) {
-	root := filepath.Join(t.TempDir(), "p")
-	l := readLog{ask: func(_, _, at string) *reads {
-		if at != root {
-			return nil
-		}
-		return &reads{Files: []string{"calc/a.txt"}}
-	}}
-	if got := l.taken(passed, "", "logs", filepath.Join(root, "calc"), root); got == nil || !reflect.DeepEqual(got.Files, []string{"calc/a.txt"}) {
-		t.Errorf("outside the copy: read %+v, want calc/a.txt", got)
-	}
-	if got := l.taken(passed, "", "logs", filepath.Join(treeOf(root), "calc"), root); got != nil {
-		t.Errorf("in the copy: read %+v, want no record", got)
 	}
 }
 
@@ -276,30 +246,26 @@ func TestReadLogBuild(t *testing.T) {
 	root := helped(t, "")
 	overlay := filepath.Join(root, ".todd-passone", "overlays", "1.json")
 	for name, content := range map[string]string{
-		"calc/calc.go":                         src,
-		"calc/calc_test.go":                    "package calc\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n",
-		".todd-passone/overlays/1.go":          strings.Replace(src, "a.txt", "b.txt", 1),
-		".todd-passone/overlays/1.json":        `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
-		".todd-passone/tree/go.mod":            "module example.com/calc\n\ngo 1.24\n",
-		".todd-passone/tree/calc/calc.go":      strings.Replace(src, "a.txt", "c.txt", 1),
-		".todd-passone/tree/calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n",
+		"calc/calc.go":                  src,
+		"calc/calc_test.go":             "package calc\n\nimport \"testing\"\n\nfunc TestNothing(t *testing.T) {}\n",
+		".todd-passone/overlays/1.go":   strings.Replace(src, "a.txt", "b.txt", 1),
+		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
 	} {
 		fixture.WriteFile(t, filepath.Join(root, name), content)
 	}
 	t.Chdir(root)
 	l := readLogOf(root)
 	for _, tc := range []struct {
-		name, dir, overlay string
-		log                readLog
-		want               *reads
+		name, overlay string
+		log           readLog
+		want          *reads
 	}{
-		{"the mutant", "", overlay, l, &reads{Files: []string{"calc/b.txt"}}},
-		{"no mutant", "", "", l, &reads{Files: []string{"calc/a.txt"}}},
-		{"the copy of the tree", treeOf(root), "", l, &reads{Files: []string{"calc/c.txt"}}},
-		{"no swap", "", overlay, readLog{}, nil},
+		{"the mutant", overlay, l, &reads{Files: []string{"calc/b.txt"}}},
+		{"no mutant", "", l, &reads{Files: []string{"calc/a.txt"}}},
+		{"no swap", overlay, readLog{}, nil},
 	} {
 		bin, logs := filepath.Join(t.TempDir(), "calc.test"), t.TempDir()
-		if problem, own := tc.log.build(tc.dir, "calc", tc.overlay, bin); problem != "" || own {
+		if problem, own := tc.log.build("calc", tc.overlay, bin); problem != "" || own {
 			t.Fatalf("%s: %q, todd's own: %v", tc.name, problem, own)
 		}
 		cmd := exec.Command(bin)
@@ -312,7 +278,7 @@ func TestReadLogBuild(t *testing.T) {
 			t.Errorf("%s: read %+v, want %+v", tc.name, got, tc.want)
 		}
 	}
-	if problem, own := l.build("", "none", "", filepath.Join(t.TempDir(), "none.test")); !strings.Contains(problem, "none") || own {
+	if problem, own := l.build("none", "", filepath.Join(t.TempDir(), "none.test")); !strings.Contains(problem, "none") || own {
 		t.Errorf("the build of a package that is not there says %q, todd's own: %v; want its name, and false", problem, own)
 	}
 }
@@ -346,7 +312,7 @@ func TestReadLogBuildFailsOnItsOwn(t *testing.T) {
 		{"the overlay does not read", broken, "2.json", readLog{dir: at, Command: builds, Overlay: swap}},
 		{"the overlay cannot be written", "", "calc.test.json", readLog{dir: filepath.Join(at, "none"), Command: builds, Overlay: swap}},
 	} {
-		if problem, own := tc.log.build("", "calc", tc.overlay, filepath.Join(at, "calc.test")); !strings.Contains(problem, tc.says) || !own {
+		if problem, own := tc.log.build("calc", tc.overlay, filepath.Join(at, "calc.test")); !strings.Contains(problem, tc.says) || !own {
 			t.Errorf("%s: %q, todd's own: %v; want one with %q, and true", tc.name, problem, own, tc.says)
 		}
 	}

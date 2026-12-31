@@ -12,23 +12,14 @@ import (
 )
 
 // recorded is a root with the units helper src (as helped has it) whose one
-// build is the shell script body, with data files beside it. The copy of the
-// tree has the same binary and the same files.
+// build is the shell script body, with data files beside it.
 func recorded(t *testing.T, src, body string) string {
 	t.Helper()
 	root := helped(t, src)
-	for name, content := range map[string]string{
-		"bin/onebuild":    "#!/bin/sh\n" + body + "\n",
-		"tree.test":       "#!/bin/sh\n" + body + "\n",
-		"tree/calc/b.txt": "x\n",
-		"tree/calc/d/x":   "x\n",
-	} {
-		fixture.WriteFile(t, filepath.Join(root, ".todd-passone", name), content)
-	}
-	for _, bin := range []string{"bin/onebuild", "tree.test"} {
-		if err := os.Chmod(filepath.Join(root, ".todd-passone", bin), 0o755); err != nil {
-			t.Fatal(err)
-		}
+	bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")
+	fixture.WriteFile(t, bin, "#!/bin/sh\n"+body+"\n")
+	if err := os.Chmod(bin, 0o755); err != nil {
+		t.Fatal(err)
 	}
 	return root
 }
@@ -38,10 +29,9 @@ func printed(out string) string {
 	return "printf '" + strings.NewReplacer("\x16", `\026`, "\n", `\n`).Replace(out) + "'\n"
 }
 
-// A mutant run that ends by its tests has a record of what it read (#2068), in
-// the one build and in the copy of the tree. A run that a panic, a limit, an
-// exit or a signal ended has none, also with a log; nor has a run without a
-// log, or with a line that was lost.
+// A mutant run that ends by its tests has a record of what it read (#2068). A
+// run that a panic, a limit, an exit or a signal ended has none, also with a
+// log; nor has a run without a log, or with a line that was lost.
 func TestReadsOfAMutantRun(t *testing.T) {
 	const log = `printf 'open %s/a.txt\nopen %s/d\nstat %s/b.txt\n' "$PWD" "$PWD" "$PWD" >"$TODD_READS.1"` + "\n"
 	all := &reads{Files: []string{"calc/a.txt"}, Dirs: []string{"calc/d"}, Stats: []string{"calc/b.txt"}}
@@ -67,17 +57,10 @@ func TestReadsOfAMutantRun(t *testing.T) {
 				limit = 500
 			}
 
-			one := rr.switched(mutant{N: 1, ID: "one", LimitMs: limit}, "calc")
-			child := rr.child(mutant{N: 2, ID: "child", LimitMs: limit, ChildRuns: []string{"^(TestA)$"}}, "calc")
+			v := rr.switched(mutant{N: 1, ID: "one", LimitMs: limit}, "calc")
 
-			if one != tc.verdict || child != tc.verdict {
-				t.Errorf("%s in the one build, %s in the copy of the tree; want %s", one, child, tc.verdict)
-			}
-			got := rr.reads()
-			for _, id := range []string{"one", "child"} {
-				if !reflect.DeepEqual(got[id], tc.want) {
-					t.Errorf("%s read %+v, want %+v", id, got[id], tc.want)
-				}
+			if got := rr.reads()["one"]; v != tc.verdict || !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("%s read %+v, want %s, %+v", v, got, tc.verdict, tc.want)
 			}
 		})
 	}
@@ -103,9 +86,9 @@ func TestReadsWithoutALogFolder(t *testing.T) {
 	}
 }
 
-// The record of a mutant joins its runs (#2068): one per -run pattern, and
-// those in the copy of the tree. One run without a record leaves the mutant
-// without one, whether it came first or last.
+// The record of a mutant joins its runs (#2068), one per -run pattern. One run
+// without a record leaves the mutant without one, whether it came first or
+// last.
 func TestReadsJoinTheRuns(t *testing.T) {
 	const byPattern = `case "$1" in
 *A*) printf 'open %s/b.txt\nopen %s/d/x\n' "$PWD" "$PWD" >"$TODD_READS.1";;
@@ -113,25 +96,18 @@ func TestReadsJoinTheRuns(t *testing.T) {
 esac`
 	both := &reads{Files: []string{"calc/a.txt", "calc/b.txt", "calc/d/x"}}
 	for _, tc := range []struct {
-		name        string
-		runs, child []string
-		want        *reads
+		name string
+		runs []string
+		want *reads
 	}{
-		{"two records", []string{"A", "B"}, nil, both},
-		{"none first", []string{"C", "A"}, nil, nil},
-		{"none last", []string{"A", "C"}, nil, nil},
-		{"a child run too", []string{"A"}, []string{"B"}, both},
-		{"a child run without one", []string{"A"}, []string{"C"}, nil},
-		{"a child run after none", []string{"C"}, []string{"A"}, nil},
+		{"two records", []string{"A", "B"}, both},
+		{"none first", []string{"C", "A"}, nil},
+		{"none last", []string{"A", "C"}, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			rr := realRunner(recorded(t, "", byPattern))
 
-			m := mutant{N: 1, ID: "a", LimitMs: 60000, Runs: tc.runs, ChildRuns: tc.child}
-			rr.switched(m, "calc")
-			if tc.child != nil {
-				rr.child(m, "calc")
-			}
+			rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: tc.runs}, "calc")
 
 			if got := rr.reads()["a"]; !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("read %+v, want %+v", got, tc.want)
@@ -152,7 +128,7 @@ func TestReadsLogOutsideTheTree(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if dir := strings.TrimSpace(string(b)); !filepath.IsAbs(dir) || within(root, dir) {
+	if dir := strings.TrimSpace(string(b)); !filepath.IsAbs(dir) || strings.HasPrefix(dir, root+"/") {
 		t.Errorf("logs in %q, want a folder outside %s", dir, root)
 	}
 }
@@ -255,8 +231,8 @@ func TestReadsWithoutTheHelper(t *testing.T) {
 	}
 }
 
-// The one build and the build in the copy of the tree log too (#2068).
-func TestReadsOfTheSharedBuilds(t *testing.T) {
+// The one build logs too (#2068).
+func TestReadsOfTheOneBuild(t *testing.T) {
 	src, err := os.ReadFile("../units/main.go")
 	if err != nil {
 		t.Fatal(err)
@@ -274,19 +250,15 @@ func TestReadsOfTheSharedBuilds(t *testing.T) {
 	t.Chdir(root)
 	rr := realRunner(root)
 	m := mutant{N: 1, ID: "one", LimitMs: 60000}
-	child := mutant{N: 1, ID: "child", LimitMs: 60000, ChildRuns: []string{"^(TestRead)$"}}
 
 	if fell, out := rr.oneBuildOutput([]mutant{m}, "calc"); len(fell) != 0 || out != "" {
 		t.Fatalf("fell back %v, output %q", fell, out)
 	}
-	if problem := rr.tree([]mutant{child}, "calc"); problem != "" {
-		t.Fatal(problem)
-	}
-	one, inTree := rr.switched(m, "calc"), rr.child(child, "calc")
+	v := rr.switched(m, "calc")
 
 	want := &reads{Files: []string{"calc/data.txt"}}
-	if got := rr.reads(); one != "escaped" || inTree != "escaped" || !reflect.DeepEqual(got["one"], want) || !reflect.DeepEqual(got["child"], want) {
-		t.Errorf("%s read %+v in the one build, %s read %+v in the copy; want escaped, %+v", one, got["one"], inTree, got["child"], want)
+	if got := rr.reads(); v != "escaped" || !reflect.DeepEqual(got["one"], want) {
+		t.Errorf("%s read %+v, want escaped, %+v", v, got["one"], want)
 	}
 }
 

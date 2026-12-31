@@ -17,7 +17,6 @@ func TestPassOneFingerprint(t *testing.T) {
 		"types.go":      passOneTypes,
 		"vetarm.go":     passOneVetArm,
 		"emptyif.go":    passOneEmptyIf,
-		"tree.go":       passOneTree,
 		"readlog.go":    passOneReadLog,
 		"units/main.go": unitsSrc,
 	})

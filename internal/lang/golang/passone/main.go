@@ -38,10 +38,6 @@ type mutant struct {
 	CPULimitMs int64 `json:"cpu_limit_ms"`
 	// Pkg is the mutant's own package, when it is not the tested one (#1148).
 	Pkg string `json:"pkg,omitempty"`
-	// ChildRuns are the -run patterns of its tests that reach it through a
-	// child process (#1740), which Runs leaves out: they run in the copy of
-	// the tree. With them, an empty Runs is no test.
-	ChildRuns []string `json:"child_runs"`
 	// idleCutMs is when a run of it is asked for the idle cut (#1918): its
 	// planned wall limit, set by the queue when it widens LimitMs. Zero: never.
 	idleCutMs int64
@@ -165,13 +161,6 @@ type runner struct {
 	// (#2068); a mutant without a record is absent. Nil records none.
 	reads    func() map[string]*reads
 	switched func(m mutant, pkg string) string
-	// tree makes the copy of the tree with the switched sources on its disk
-	// (#1740), for the tests of plan's mutants that reach them through a child
-	// process, and runs those tests there with no mutant; a non-empty return
-	// is why the copy is of no use. child runs those tests of one switched
-	// mutant in it.
-	tree  func(plan []mutant, pkg string) (problem string)
-	child func(m mutant, pkg string) string
 	// progress takes each progress line of the run as it goes (#1344), so
 	// a run cut off midway still shows where its time went; nil takes none.
 	// split is the build and test ms of the mutants' runs so far.
@@ -317,44 +306,14 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 			rr.progress(map[string]any{"event": "build", "switched": len(switched), "own": len(buildPlan) - len(switched), "failed": buildFailed, "ms": buildMs})
 		}
 	}
-	// The copy of the tree (#1740), for the switched mutants a test reaches
-	// through a child process. One that is not in it, or a copy that is of no
-	// use, tells nothing of the child: errored, so todd runs the mutant itself.
-	var treePlan []mutant
-	inTree := map[int]bool{}
-	for _, m := range buildPlan {
-		if !buildFailed && switched[m.N] && len(m.ChildRuns) != 0 {
-			treePlan = append(treePlan, m)
-			inTree[m.N] = true
-		}
-	}
-	if treePlan != nil && rr.tree(treePlan, pkg) != "" {
-		inTree = nil
-	}
-	// withChild is m's verdict from its in-process tests, by inProcess, and,
-	// when they miss it, from those that reach it through a child process.
-	withChild := func(m mutant, inProcess func(m mutant, e entry, pkg string) string) string {
-		if len(m.ChildRuns) == 0 {
-			return inProcess(m, byID[m.ID], pkg)
-		}
-		if len(m.Runs) != 0 {
-			if v := inProcess(m, byID[m.ID], pkg); v != "escaped" {
-				return v
-			}
-		}
-		if !inTree[m.N] {
-			return "errored"
-		}
-		return rr.child(m, pkg)
-	}
 	runMutant := func(m mutant) string {
 		if removed[m.N] {
 			return "skipped"
 		}
 		if !buildFailed && switched[m.N] {
-			return withChild(m, func(m mutant, _ entry, pkg string) string { return rr.switched(m, pkg) })
+			return rr.switched(m, pkg)
 		}
-		return withChild(m, rr.mutant)
+		return rr.mutant(m, byID[m.ID], pkg)
 	}
 	// ran is the progress line of event for m, which ran under its wall limit
 	// (#1499).
@@ -410,7 +369,7 @@ func run(plan []mutant, listing []entry, pkg string, workers int, rr runner) (re
 			continue
 		}
 		reruns++
-		if v := withChild(plan[i], rr.mutant); v == "timedout" {
+		if v := rr.mutant(plan[i], byID[plan[i].ID], pkg); v == "timedout" {
 			verdicts[i] = "killed"
 		} else {
 			verdicts[i] = v
@@ -875,7 +834,7 @@ func realRunner(root string) runner {
 			}
 			out := filepath.Join(root, ".todd-passone", "bin", n)
 			start := time.Now()
-			problem, own := log().build("", pkg, overlay, out)
+			problem, own := log().build(pkg, overlay, out)
 			timed(&buildMs, start)
 			if own {
 				return "untold" // it tells nothing of the mutant
@@ -906,7 +865,7 @@ func realRunner(root string) runner {
 		},
 		oneBuildOutput: func(plan []mutant, pkg string) (map[int]fallbackKind, string) {
 			fell, out, k := oneBuildViewed(root, pkg, plan, func(overlay, out string) string {
-				problem, _ := log().build("", pkg, overlay, out) // each problem gives every mutant a build of its own
+				problem, _ := log().build(pkg, overlay, out) // each problem gives every mutant a build of its own
 				return problem
 			}, timedVet(countedVet(func(overlay string) map[string][]vetFinding {
 				return vetFindings(pkg, overlay)
@@ -920,19 +879,6 @@ func realRunner(root string) runner {
 		reads: func() map[string]*reads { // asked once no run goes
 			maps.DeleteFunc(records, func(_ string, r *reads) bool { return r == nil })
 			return records
-		},
-		tree: func(plan []mutant, pkg string) string {
-			problem, line := childTree(log(), root, treeOf(root), treeOf(root)+".test", pkg, plan)
-			line["event"], line["mutants"], line["problem"] = "tree", len(plan), problem
-			logProgress(root, line)
-			return problem
-		},
-		child: func(m mutant, pkg string) string {
-			m.Runs = m.ChildRuns
-			start := time.Now()
-			v := switchedRun(filepath.Join(treeOf(root), pkg), treeOf(root)+".test", m, cpuRun(m, metered(m)))
-			timed(&testMs, start)
-			return v
 		},
 		switched: func(m mutant, pkg string) string {
 			bin := filepath.Join(root, ".todd-passone", "bin", "onebuild")

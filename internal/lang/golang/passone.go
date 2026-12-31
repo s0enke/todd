@@ -120,13 +120,6 @@ var passOneVetArm []byte
 //go:embed passone/emptyif.go
 var passOneEmptyIf []byte
 
-// passOneTree is the helper's source for the copy of the tree (#1740): a test
-// that builds what it runs meets the switched sources on the copy's disk. It
-// ships beside the others and compiles with them as one program.
-//
-//go:embed passone/tree.go
-var passOneTree []byte
-
 // passOneReadLog is the helper's source for what each mutant run read
 // (#2068). It asks the units helper, which ships beside it in a folder of its
 // own. It compiles with the others as one program.
@@ -149,8 +142,8 @@ func (Go) MutantReads(report []byte) map[string]*lang.Reads {
 }
 
 // PassOneFingerprint is the fingerprint of every embedded helper file (#1099,
-// #1118, #1119, #1128, #1105, #1272, #1294, #1740, #2068): main.go and the plan.go, onebuild.go,
-// typecheck.go, astdiff.go, types.go, vetarm.go, emptyif.go, tree.go, readlog.go and units/main.go that ship beside it. The outcome store folds it into the helper report's key, so a
+// #1118, #1119, #1128, #1105, #1272, #1294, #2068): main.go and the plan.go, onebuild.go,
+// typecheck.go, astdiff.go, types.go, vetarm.go, emptyif.go, readlog.go and units/main.go that ship beside it. The outcome store folds it into the helper report's key, so a
 // report an older helper wrote — which the Go toolchain fingerprint does not
 // tell apart — is not reused, including when only one of the others changed.
 func (Go) PassOneFingerprint() string {
@@ -163,7 +156,6 @@ func (Go) PassOneFingerprint() string {
 		"types.go":      passOneTypes,
 		"vetarm.go":     passOneVetArm,
 		"emptyif.go":    passOneEmptyIf,
-		"tree.go":       passOneTree,
 		"readlog.go":    passOneReadLog,
 		"units/main.go": unitsSrc,
 	})
@@ -223,7 +215,7 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 // Mutation runs the embedded helper from the shadow root; it reads the report
 // the helper writes under .todd-passone.
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/tree.go", "./.todd-passone/readlog.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/readlog.go"}, ".todd-passone/report.json"
 }
 
 // ProgressFile is where the helper writes its progress lines as it runs
@@ -337,7 +329,6 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/types.go":      passOneTypes,
 		".todd-passone/vetarm.go":     passOneVetArm,
 		".todd-passone/emptyif.go":    passOneEmptyIf,
-		".todd-passone/tree.go":       passOneTree,
 		".todd-passone/readlog.go":    passOneReadLog,
 		".todd-passone/units/main.go": unitsSrc,
 		".todd-passone/config.json":   cfg,

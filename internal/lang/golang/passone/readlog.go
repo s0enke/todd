@@ -92,11 +92,11 @@ func asking(helper string) func(logs, dir, root string) *reads {
 	}
 }
 
-// build compiles pkg's test binary with the mutant's overlay into out, in dir,
-// a copy of the tree (#1740); empty: here. A non-empty problem says why there
-// is no binary: it is the build's output, so the mutant does not compile, or,
-// with own, a failure of todd's own, which tells nothing of the mutant.
-func (l readLog) build(dir, pkg, overlay, out string) (problem string, own bool) {
+// build compiles pkg's test binary with the mutant's overlay into out. A
+// non-empty problem says why there is no binary: it is the build's output, so
+// the mutant does not compile, or, with own, a failure of todd's own, which
+// tells nothing of the mutant.
+func (l readLog) build(pkg, overlay, out string) (problem string, own bool) {
 	command := "go"
 	var with struct{ Replace map[string]string }
 	if overlay != "" {
@@ -116,7 +116,6 @@ func (l readLog) build(dir, pkg, overlay, out string) (problem string, own bool)
 		}
 	}
 	cmd := exec.Command(command, "test", "-c", "-overlay="+overlay, "-o", out, "./"+pkg)
-	cmd.Dir = dir
 	cmd.Env = slices.Concat(os.Environ(), l.Env, []string{"GOFLAGS=" + uncovered(os.Getenv("GOFLAGS"))})
 	b, err := cmd.CombinedOutput()
 	if err == nil {
@@ -130,23 +129,13 @@ func (l readLog) build(dir, pkg, overlay, out string) (problem string, own bool)
 
 // taken is what the logs of a run in dir say that it read of the project at
 // root; nil if they can't tell. The run ended as o says, and failed is the test
-// that failed last in it: a run that its tests did not end left a cut log. A
-// run in the copy of the tree reads files by their names there, and can read
-// the shadow too, so the helper answers for both. What lies in todd's own
-// folder is no file of the project.
+// that failed last in it: a run that its tests did not end left a cut log. What
+// lies in todd's own folder is no file of the project.
 func (l readLog) taken(o outcome, failed, logs, dir, root string) *reads {
 	if l.ask == nil || verdict(o) != "escaped" && failed == "" {
 		return nil
 	}
-	r := l.ask(logs, dir, root)
-	if tree := treeOf(root); within(tree, dir) {
-		inTree := l.ask(logs, dir, tree)
-		if inTree != nil {
-			inTree.Programs = nil // the project's own are outside the copy
-		}
-		r = joined(r, inTree)
-	}
-	return r
+	return l.ask(logs, dir, root)
 }
 
 // project is names without those in todd's own folder; nil if none is left.
@@ -157,10 +146,4 @@ func project(names []string) (left []string) {
 		}
 	}
 	return left
-}
-
-// within: dir is base or below it.
-func within(base, dir string) bool {
-	rel, err := filepath.Rel(base, dir)
-	return err == nil && filepath.IsLocal(rel)
 }
