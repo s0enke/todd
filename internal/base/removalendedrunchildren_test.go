@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The map a removal's end writes still says what child processes ran
@@ -17,7 +18,7 @@ func TestRemovalEndedRunKeepsChildren(t *testing.T) {
 		t.Fatal("the last green's map does not say what child processes ran")
 	}
 
-	RemovalEndedRun(runner.Kept, feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(runwire.Kept, feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
 	if saved, _ := feeEnded(t, root); !saved.Tree.Children {
 		t.Error("the map after the removal's end does not say what child processes ran")

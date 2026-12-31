@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -81,7 +82,7 @@ func TestPlainRunByName(t *testing.T) {
 				t.Errorf("answer %+v, want %+v", got, tc.want)
 			}
 			failures := 0
-			for _, rec := range records(t, c.Metrics) {
+			for _, rec := range toytest.Records(t, c.Metrics) {
 				if rec["msg"] == "failing test" {
 					failures++
 				}
@@ -118,7 +119,7 @@ func TestPlainRunByNameRunsInACopy(t *testing.T) {
 				Dir:   tc.dir,
 			})
 
-			ran := askedLines(t, l.log)
+			ran := toytest.AskedLines(t, l.log)
 			if got.Problem != "" || len(ran) != 3 || ran[1] != tc.content || ran[2] != "a b" {
 				t.Fatalf("ran %q, answer %+v; want one run of a and b with %q", ran, got, tc.content)
 			}
@@ -155,7 +156,7 @@ func TestPlainRunByNameProblems(t *testing.T) {
 	if !strings.HasPrefix(got.Problem, "todd could not copy the project") {
 		t.Errorf("a root that cannot be copied: answer %+v, want a problem", got)
 	}
-	if ran := askedLines(t, l.log); ran != nil {
+	if ran := toytest.AskedLines(t, l.log); ran != nil {
 		t.Errorf("ran %q, want no run", ran)
 	}
 }

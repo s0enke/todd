@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -30,13 +31,13 @@ func TestCheckpointWithoutTheCompareOfTheLockFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "deps.lock"), "2\n")
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=false"})
 
-	got := CheckTree(runner.Broker, runner.Kept, comparesNothing{}, vendoredToy{}, c, root, "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, comparesNothing{}, vendoredToy{}, c, root, "HEAD")
 
 	want := "git could not compare deps.lock with its version at the base (fatal: a lock): run the same step again; if it ends here again, fix what git names"
 	if got.Verdict != "deny" || got.Cause != "todd-error" || got.Reason != want {
 		t.Errorf("got %s %q (%s), want deny todd-error (%s)", got.Verdict, got.Cause, got.Reason, want)
 	}
-	if again := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, vendoredToy{}, c, root, "HEAD"); again.Verdict != "allow" || again.Cause != "skipped" {
+	if again := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, vendoredToy{}, c, root, "HEAD"); again.Verdict != "allow" || again.Cause != "skipped" {
 		t.Errorf("the same step again: got %+v, want allow skipped", again)
 	}
 }
@@ -65,7 +66,7 @@ func TestCheckpointWithoutTheCompareEndsThere(t *testing.T) {
 	root := t.TempDir()
 	project, _ := vcstest.State{Tracked: []string{"deps.lock"}}.Memory(t, root)
 
-	got := CheckTree(runner.Broker, runner.Kept, endsAtTheLock{project, t}, vendoredToy{}, runner.ConfigFrom([]string{"TODD_EXEC=false"}), root, "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, endsAtTheLock{project, t}, vendoredToy{}, runner.ConfigFrom([]string{"TODD_EXEC=false"}), root, "HEAD")
 
 	if got.Cause != "todd-error" {
 		t.Errorf("got %+v, want a todd-error", got)

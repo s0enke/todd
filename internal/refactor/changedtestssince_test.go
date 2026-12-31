@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 const (
@@ -41,7 +41,7 @@ func sinceRoot(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"calc.toy": hash(sinceCalc), "calc_test.toy": hash(sinceTests)},
 			Tests: map[string]covermap.TestFile{"calc_test.toy": {Tests: tests}},
@@ -66,7 +66,7 @@ func TestChangedTestsSinceJudgesTestFilesForProductionEdit(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceAdd)
 	edit := strings.Replace(sinceCalc, "\techo $(($1 + $2))\n", "\tx=$(($2 + $1))\n\techo $x\n", 1)
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", edit)
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", edit)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:6") || !strings.Contains(got.Reason, "calc_test.toy") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:6 and calc_test.toy", got)
@@ -81,7 +81,7 @@ func TestChangedTestsSinceRunsNothingWithoutChangedTests(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil && !os.IsNotExist(err) {

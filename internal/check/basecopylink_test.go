@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // linkTo makes at a link to to, in place of what is there.
@@ -74,7 +75,7 @@ func TestCheckpointLeavesTheTargetOfALink(t *testing.T) {
 	fixture.WriteFile(t, outside, now)
 	linkTo(t, filepath.Join(root, "a_test.toy"), outside)
 
-	got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "HEAD")
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)

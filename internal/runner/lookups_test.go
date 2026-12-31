@@ -7,21 +7,15 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
-
-// lookedUp is toy with a toolchain fingerprint: its check's outcome cache
-// starts.
-type lookedUp struct{ toy.Toy }
-
-func (lookedUp) Fingerprint() []string { return []string{"echo", "looked up"} }
 
 // A check's outcome cache gives the count of its store lookups (#1591):
 // none before it starts, each Get after; reading it never blocks.
 func TestOutcomeCacheLookups(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = filepath.Join(t.TempDir(), "outcomes")
-	oc := &OutcomeCache{Lang: lookedUp{}, Root: t.TempDir()}
+	oc := &OutcomeCache{Lang: toytest.LookedUp{}, Root: t.TempDir()}
 	read := func() int {
 		got := make(chan int, 1)
 		go func() {

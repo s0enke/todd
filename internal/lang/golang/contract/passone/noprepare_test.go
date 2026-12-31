@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
@@ -29,7 +30,7 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"add\")\n\t}\n}\n\nfunc TestSub(t *testing.T) {\n\tif Sub(3, 2) != 1 {\n\t\tt.Fatal(\"sub\")\n\t}\n}\n",
 	})
 	l := golang.Go{}
-	a := runner.Maps(runner.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"GOFLAGS="})).Map(testrun.MapQ{Root: root})
+	a := runwire.Maps(runwire.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"GOFLAGS="})).Map(testrun.MapQ{Root: root})
 	if a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
@@ -58,7 +59,7 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 					}
 					return l.ParseSurvivors(b)
 				}
-				survived, problem := mutation.SetBy(runner.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(tc.cov), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, tc.funcs)
+				survived, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(tc.cov), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, tc.funcs)
 				if problem != "" {
 					t.Fatal(problem)
 				}
@@ -153,7 +154,7 @@ func TestNext(t *testing.T) {
 	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
 
-	detected, problem := mutation.SetBy(runner.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseMutation, root, "calc", nil, nil)
+	detected, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseMutation, root, "calc", nil, nil)
 	if problem != "" {
 		t.Fatal(problem)
 	}

@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // stuckToy is toy whose first Shape blocks until release closes: work in
@@ -60,7 +61,7 @@ func TestCheckEndsAtTheBackstop(t *testing.T) {
 
 	done := make(chan judge.Verdict, 1)
 	go func() {
-		done <- Check(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "calc.toy", toyTreeAdd("$1 * $2"))
+		done <- Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, c, root, "calc.toy", toyTreeAdd("$1 * $2"))
 	}()
 
 	var got judge.Verdict

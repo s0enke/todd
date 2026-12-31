@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // lastGreenOfOne asks atLastGreenOf about the mutant of keep.toy's line 2
@@ -32,13 +32,13 @@ func lastGreenOfOne(t *testing.T, test string) (bool, string) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_a", Failed: true, Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},
 	}}}); err != nil {
 		t.Fatal(err)
 	}
 	m := lang.Mutant{File: "keep.toy", Line: 2, Mutator: "statement/remove", ID: "keep.toy:2", Diff: "@@ -2 +2 @@\n-\techo kept\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
-	was, problem := atLastGreenOf(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
+	was, problem := atLastGreenOf(runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
 	return was[m], problem
 }

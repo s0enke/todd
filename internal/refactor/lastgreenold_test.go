@@ -15,7 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -38,7 +38,7 @@ func TestLastGreenComparesLastGreenFile(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}, {File: "keep.toy", From: 2, To: 2}}},
@@ -51,10 +51,10 @@ func TestLastGreenComparesLastGreenFile(t *testing.T) {
 	}
 	c := headConfig()
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runner.Broker}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "round_test.toy", weakened, every)
+	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "round_test.toy", weakened, every)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

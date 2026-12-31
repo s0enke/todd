@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test rewritten in amber with an equivalent assertion still detects
@@ -41,7 +41,7 @@ func TestOfGatedPassesHonestRewriteToTheGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "round_test.toy": hash(test)},
 			Tests: map[string]covermap.TestFile{"round_test.toy": {Tests: tests}},
@@ -57,7 +57,7 @@ func TestOfGatedPassesHonestRewriteToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", rewritten, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", rewritten, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "over-implemented" {
 		t.Errorf("got %+v, want the gate's over-implemented", got)

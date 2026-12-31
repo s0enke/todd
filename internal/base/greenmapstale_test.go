@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -36,11 +37,11 @@ func greenMapOf(t *testing.T, green, mapped map[string]string, units []lang.Unit
 			m.Tree.Tests[f] = covermap.TestFile{Tests: tests}
 		}
 	}
-	if err := runner.Kept.SaveHead(root, m); err != nil {
+	if err := runwire.Kept.SaveHead(root, m); err != nil {
 		t.Fatal(err)
 	}
 	record, _ := Next(toy.Toy{}, Record{}, green, Step{})
-	return MapAgainst(runner.Kept, toy.Toy{}, runner.Config{}, root, record)
+	return MapAgainst(runwire.Kept, toy.Toy{}, runner.Config{}, root, record)
 }
 
 // The map is of another version than its record if a production file it ran

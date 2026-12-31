@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -43,7 +43,7 @@ func mapElsewhere(t *testing.T, files map[string]string, units []lang.Unit) stri
 			m.Tree.Tests[f] = covermap.TestFile{Tests: tests}
 		}
 	}
-	if err := runner.Kept.SaveLastGreen(root, m); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, m); err != nil {
 		t.Fatal(err)
 	}
 	return root
@@ -60,10 +60,10 @@ func TestRemovalEndWithAMapOfAnotherEnvironmentNamesTheWayOut(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), strings.Replace(sinceCalc, "sub() {\n\techo $(($1 - $2))\n}\n", "", 1))
 	c := headConfig()
 	all := func(cov lang.CoverageMap) lastGreenRun {
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), fingerprinted{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runner.Broker}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), fingerprinted{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all)
+	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all)
 
 	const want = "todd has no map of the last green that it can move through this removal: put calc.toy back to the last green's content (git checkout HEAD -- <file>, if that content is committed; delete a file that is new since then), then make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"
 	if got.Cause != "todd-error" || got.Reason != want {

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // unbuiltLine is a line of calc/calc.toy that no mutant can remove: the file
@@ -52,7 +53,7 @@ func TestOfCountsNoMutantThatDoesNotBuild(t *testing.T) {
 	c := runner.LoadConfig()
 	c.PassOne = true
 
-	kills, problem := Of(runner.Broker, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", old+"test_sign() {\n\tsign -5\n}\n")
+	kills, problem := Of(runwire.Broker, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", old+"test_sign() {\n\tsign -5\n}\n")
 
 	if problem != "" || len(kills) != 0 {
 		t.Errorf("kills %v, problem %q; want none", kills, problem)

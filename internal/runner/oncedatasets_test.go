@@ -14,7 +14,7 @@ import (
 func TestOnceDropsADataSetOfAListedTest(t *testing.T) {
 	u := func(pkg, test string) lang.Unit { return lang.Unit{Package: pkg, Test: test} }
 
-	got := once([]lang.Unit{u("p", "T/x"), u("p", "T"), u("q", "T/x"), u("p", "U/y"), u("p", "U/y"), u("p", "V/x/y"), u("p", "V/x"), u("p", "TT/x")})
+	got := Once([]lang.Unit{u("p", "T/x"), u("p", "T"), u("q", "T/x"), u("p", "U/y"), u("p", "U/y"), u("p", "V/x/y"), u("p", "V/x"), u("p", "TT/x")})
 
 	want := []lang.Unit{u("p", "T"), u("q", "T/x"), u("p", "U/y"), u("p", "V/x"), u("p", "TT/x")}
 	if !slices.EqualFunc(got, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {

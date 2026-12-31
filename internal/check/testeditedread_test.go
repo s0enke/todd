@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A green test edit moves the last green only while the files on disk are
@@ -41,7 +42,7 @@ func TestTestEditedSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "notes.md"), tc.notes)
 			v := judge.Allowed("refactor", judge.State{Result: lang.Green})
 
-			got := testEdited(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", edit, v)
+			got := testEdited(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", edit, v)
 
 			now, _ := base.Load(root)
 			if moved := now.Files["calc_test.toy"] != r.Files["calc_test.toy"]; got != v || moved != tc.moves {

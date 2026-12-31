@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A map of another version of a file than the last green's, e.g. HEAD's
@@ -36,7 +36,7 @@ func TestOfGatedWithStaleLastGreenMap(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"round.toy": hash("half() {\n\techo $(($1 / 2))\n}\n" + round), "round_test.toy": hash(test)}}, // another round.toy
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 5, To: 5}}},
@@ -48,7 +48,7 @@ func TestOfGatedWithStaleLastGreenMap(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken) // a red tree before the edit
 	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want a todd-error naming round.toy", got)

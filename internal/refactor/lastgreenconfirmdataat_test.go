@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // confirmedWithChangedDataAt is confirmedAtLastGreenOf of the mutant of
@@ -36,7 +36,7 @@ func confirmedWithChangedDataAt(t *testing.T, head, check string) ([]lang.Mutant
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_keep", Ran: []lang.Block{{File: "keep.toy", From: 2, To: 2}}},
@@ -47,7 +47,7 @@ func confirmedWithChangedDataAt(t *testing.T, head, check string) ([]lang.Mutant
 	fixture.WriteFile(t, filepath.Join(root, "data.txt"), "2\n")
 	m := lang.Mutant{File: "keep.toy", Line: 2, Mutator: "statement/remove", ID: "keep.toy:2", Diff: "@@ -2 +2 @@\n-\techo kept\n+:\n"}
 	same := func(mu lang.Mutant, _, _ []byte) (lang.Mutant, bool) { return mu, true }
-	return confirmedAtLastGreenOf(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
+	return confirmedAtLastGreenOf(runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, files, []lang.Mutant{m}, same, func(lang.Unit) bool { return true })
 }
 
 // When HEAD lacks the last green's data.txt, the copy keeps it as on disk,

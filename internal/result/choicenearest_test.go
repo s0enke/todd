@@ -6,7 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -31,14 +31,14 @@ func (k nearKept) NearestProven(root string, now covermap.Tree) []covermap.Taken
 func TestChooseReadsTheNearestProvenMaps(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}.in(t, root)); err != nil {
+	if err := runwire.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveProven(root, built{name: "proven", calc: toySwap, toolchain: "ours"}.in(t, root)); err != nil {
+	if err := runwire.Kept.SaveProven(root, built{name: "proven", calc: toySwap, toolchain: "ours"}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 
-	ch, problem := choose(nearKept{runner.Kept, toySwap}, git.Adapter{}, pinned{toolchain: "ours", log: log}, config(), root, map[string]string{"calc.toy": toySwap})
+	ch, problem := choose(nearKept{runwire.Kept, toySwap}, git.Adapter{}, pinned{toolchain: "ours", log: log}, config(), root, map[string]string{"calc.toy": toySwap})
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 
 	if problem != "" {

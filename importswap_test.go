@@ -13,6 +13,7 @@ import (
 	committed "github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // calcOf is a calc.go with the import line imports, where Do has the answer
@@ -89,7 +90,7 @@ func TestEditOfAnImport(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "metrics")
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + log, "GOFLAGS="})
 
-			got := check.Check(runner.Broker, runner.Kept, gitAdapter, golang.Go{}, c, root, "calc/calc.go", tc.is)
+			got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, golang.Go{}, c, root, "calc/calc.go", tc.is)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %s %q (%s), want %q", got.Verdict, got.Cause, got.Reason, tc.cause)

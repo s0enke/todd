@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // listsWhile is toy whose dependency command runs script first, as somebody
@@ -38,9 +39,9 @@ func TestDepsOfATreeThatChangedAreNotKept(t *testing.T) {
 		}
 		own := mapWith("test_own", add)
 
-		saved := SaveStart(runner.Kept, repo, l, c, root, disk, &own)
+		saved := SaveStart(runwire.Kept, repo, l, c, root, disk, &own)
 
-		if m, ok := runner.Kept.LastGreen(root); !saved || !ok || (m.Deps == nil) != changes {
+		if m, ok := runwire.Kept.LastGreen(root); !saved || !ok || (m.Deps == nil) != changes {
 			t.Errorf("the tree changes: %v: saved %v, map %v (%v); want the map, with deps only of an unchanged tree", changes, saved, m, ok)
 		}
 	}

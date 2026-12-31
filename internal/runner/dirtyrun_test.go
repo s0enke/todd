@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // The dirty run asks the test run port for its names on the tree with files
@@ -33,12 +34,12 @@ func TestDirtyRunAsksThePort(t *testing.T) {
 		t.Errorf("got %v %q %v, want red and %v", r, cause, units, want)
 	}
 	DirtyRun(git.Adapter{}, l, c, nil, shadow, []string{"b"})
-	ran := askedLines(t, l.log)
+	ran := toytest.AskedLines(t, l.log)
 	if len(ran) != 6 || !slices.Equal(ran[1:3], []string{"of the copy", "a b"}) || !slices.Equal(ran[4:], []string{"of the copy", "b"}) {
 		t.Errorf("ran %q; want a and b on the edit's tree, then b on the root's, in the copy", ran)
 	}
 	var lines []string
-	for _, rec := range records(t, c.Metrics) {
+	for _, rec := range toytest.Records(t, c.Metrics) {
 		if rec["store"] != nil {
 			lines = append(lines, rec["msg"].(string)+" "+rec["store"].(string))
 		}

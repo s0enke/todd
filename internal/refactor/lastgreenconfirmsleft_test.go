@@ -17,7 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -40,7 +40,7 @@ func TestLastGreenConfirmsLeftUpToFirst(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"keep.toy": hash(keep), "keep_test.toy": hash(test)}},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_keep", Ran: []lang.Block{{File: "keep.toy", From: 2, To: 3}}},
@@ -51,10 +51,10 @@ func TestLastGreenConfirmsLeftUpToFirst(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runner.Broker}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)
+	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
@@ -30,7 +31,7 @@ func bracketStore(root, dir string) vcs.Store { return git.Store{Root: root, Dir
 
 // mapsBroker is the broker that main gives the core: the real chain over
 // kept, the store of the kept maps that the core gets beside it.
-func mapsBroker(kept testrun.KeptMaps) runner.MapsBroker { return runner.WiredBroker{Kept: kept} }
+func mapsBroker(kept testrun.KeptMaps) runner.MapsBroker { return runwire.WiredBroker{Kept: kept} }
 
 // keptMapsOf is the store of the kept maps that main gives the core for the
 // project of c in l: the file store, which the clones of the project share

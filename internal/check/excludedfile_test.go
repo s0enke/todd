@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -42,7 +43,7 @@ func greenAt(t *testing.T, files map[string]string) (root string) {
 
 // checked is the verdict on the edit of file to content.
 func checked(l lang.Language, root, file, content string) judge.Verdict {
-	return Check(runner.Broker, runner.Kept, git.Adapter{}, l, runner.LoadConfig(), root, file, content)
+	return Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.LoadConfig(), root, file, content)
 }
 
 // The edit that makes a red test pass is allowed while a file that no build

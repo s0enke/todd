@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // lockedToy is toy with a vendor folder mounted for toy.lock.
@@ -54,7 +55,7 @@ func TestCheckTreePaths(t *testing.T) {
 			base = "HEAD"
 		}
 
-		got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, lockedToy{}, runner.LoadConfig(), root, base)
+		got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, lockedToy{}, runner.LoadConfig(), root, base)
 
 		if got.Verdict != c.verdict || got.Cause != c.cause {
 			t.Errorf("%s: got %+v, want %s %s", c.name, got, c.verdict, c.cause)
@@ -68,7 +69,7 @@ func TestCheckPastDeadline(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2")})
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_DEADLINE=1ns"}), root, "README.md", "# calc\n")
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_DEADLINE=1ns"}), root, "README.md", "# calc\n")
 
 	if got.Verdict != "deny" || got.Cause != "todd-error" {
 		t.Errorf("got %+v, want deny todd-error", got)

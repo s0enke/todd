@@ -15,7 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -64,7 +64,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 			for n := range tests {
 				name = n
 			}
-			if err := runner.Kept.SaveHead(root, covermap.Taken{
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(tc.b)}},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					{Package: ".", Test: "test_other", Ran: []lang.Block{{File: "round.toy", From: 2, To: 2}}},
@@ -80,10 +80,10 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 			}
 			c := headConfig()
 			selected := func(cov lang.CoverageMap) lastGreenRun {
-				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), tc.l, c, root, nil, mutation.SelectionFacts{Passing: tc.passing}), vcs: git.Adapter{}, broker: runner.Broker}
+				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), tc.l, c, root, nil, mutation.SelectionFacts{Passing: tc.passing}), vcs: git.Adapter{}, broker: runwire.Broker}
 			}
 
-			got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected)
+			got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

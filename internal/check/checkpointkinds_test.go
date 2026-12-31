@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The checkpoint takes a file as test code only if the candidate tree's
@@ -41,7 +42,7 @@ func TestCheckpointTakesADirBothTreesMark(t *testing.T) {
 			})
 			fixture.WriteFile(t, filepath.Join(root, "fixture/fixture.toy"), "#toy:testing\n"+seed+"three() {\n\techo 3\n}\n")
 
-			got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, tc.l, runner.LoadConfig(), root, "HEAD")
+			got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, tc.l, runner.LoadConfig(), root, "HEAD")
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s %s naming %q", got, tc.verdict, tc.cause, tc.reason)

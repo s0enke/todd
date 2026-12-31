@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A production refactor from a green tree judges the test files changed
@@ -27,7 +28,7 @@ func TestProductionRefactorJudgesTestsChangedSinceTheLastGreen(t *testing.T) {
 	c := runner.LoadConfig()
 	step := func(file, content, cause string) {
 		t.Helper()
-		if got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
+		if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); got.Verdict != "allow" || got.Cause != cause {
 			t.Fatalf("%s: got %s %q (reason %q), want allow %s", file, got.Verdict, got.Cause, got.Reason, cause)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)
@@ -39,7 +40,7 @@ func TestProductionRefactorJudgesTestsChangedSinceTheLastGreen(t *testing.T) {
 	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	green, _ := base.Load(root)
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(add, "$1 + $2", "$2 + $1", 1)+"sub() {\n\techo $(($1 - $2))\n}\n")
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(add, "$1 + $2", "$2 + $1", 1)+"sub() {\n\techo $(($1 - $2))\n}\n")
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc_test.toy") {
 		t.Errorf("got %s %q (reason %q), want deny test-weakened naming calc_test.toy", got.Verdict, got.Cause, got.Reason)

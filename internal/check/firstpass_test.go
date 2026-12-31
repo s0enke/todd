@@ -18,6 +18,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // firstPassing is toy whose runs note a line in the file ran: a run of
@@ -82,7 +83,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			c := runner.LoadConfig()
 			c.Cache = t.TempDir()
 			c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-			if err := runner.Kept.SaveLastGreen(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(k, c, root)}, Map: m}); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(k, c, root)}, Map: m}); err != nil {
 				t.Fatal(err)
 			}
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
@@ -92,7 +93,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			before := judge.State{Result: lang.Red}
 			after := judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"p", ""}: false, {"q", ""}: false}}
 
-			o := transition(runner.Kept, git.Adapter{}, k, c, root, lang.Production, before, after)
+			o := transition(runwire.Kept, git.Adapter{}, k, c, root, lang.Production, before, after)
 
 			ran := ranLines(t, k.ran)
 			reached, fallback := firstPassLogged(t, c.Metrics)

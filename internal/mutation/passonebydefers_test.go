@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // deferringWithTimes is a deferringPassOne whose test runs give each unit a
@@ -36,7 +37,7 @@ func TestPassOneByDefersTimeouts(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"A"}}}
 
-	_, problem := PassOneBy(runner.Broker, git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, nil, func(lang.Mutant) bool {
+	_, problem := PassOneBy(runwire.Broker, git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, nil, func(lang.Mutant) bool {
 		return true
 	})
 

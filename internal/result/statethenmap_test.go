@@ -7,7 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The dirty tests' failures count by the map then leaves (roborev 501):
@@ -15,15 +15,15 @@ import (
 // so the changed test_add in . leaves it out.
 func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
-	last, _ := runner.Kept.LastGreen(root)
-	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{}); err != nil {
+	last, _ := runwire.Kept.LastGreen(root)
+	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{}); err != nil {
 		t.Fatal(err)
 	}
 	c := config()
 	c.T0 = true
 
-	s, problem := StateThen(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
-		if err := runner.Kept.SaveLastGreen(root, last); err != nil {
+	s, problem := StateThen(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false, func() {
+		if err := runwire.Kept.SaveLastGreen(root, last); err != nil {
 			t.Fatal(err)
 		}
 	})

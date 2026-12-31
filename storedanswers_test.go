@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
@@ -193,7 +194,7 @@ func staleAnswers(t *testing.T, l lang.Language, id string) (stale []string, reu
 		empty.Cache = t.TempDir()
 		empty.Outcomes = &runner.OutcomeCache{Lang: l, Root: dir}
 		kept.Outcomes = &runner.OutcomeCache{Lang: l, Root: dir}
-		cov, problem := testrun.UnitsMap(runner.Maps(runner.Kept, gitAdapter, l, empty), dir, nil)
+		cov, problem := testrun.UnitsMap(runwire.Maps(runwire.Kept, gitAdapter, l, empty), dir, nil)
 		if problem != "" {
 			return
 		}
@@ -256,7 +257,7 @@ func undetected(t *testing.T, l lang.Language, facts, c runner.Config, dir strin
 	}
 	reach, built := mutation.ListReachBuiltBy(gitAdapter, l, facts, dir, file, content, slices.Collect(maps.Keys(targets)))
 	sel := mutation.BoundSelection(testruntest.MapOf(cov), l, c, dir, nil, mutation.SelectionFacts{Passing: passing, Reach: reach, Built: built})
-	ms, problem := mutation.PassOneMappedBy(runner.Broker, gitAdapter, targets, l, sel, c, dir, nil, func(lang.Mutant) bool {
+	ms, problem := mutation.PassOneMappedBy(runwire.Broker, gitAdapter, targets, l, sel, c, dir, nil, func(lang.Mutant) bool {
 		return true
 	})
 	if problem != "" {

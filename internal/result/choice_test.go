@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -150,7 +151,7 @@ func TestChoose(t *testing.T) {
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 			conf.Listings = &runner.Listings{}
 
-			ch, problem := choose(runner.Kept, git.Adapter{}, pinned{toolchain: ours, log: log}, conf, root, map[string]string{"calc.toy": toySwap})
+			ch, problem := choose(runwire.Kept, git.Adapter{}, pinned{toolchain: ours, log: log}, conf, root, map[string]string{"calc.toy": toySwap})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
 
 			if problem != "" {
@@ -185,12 +186,12 @@ func TestChoose(t *testing.T) {
 func saveMaps(t *testing.T, root string, green *built, proven []built) {
 	t.Helper()
 	if green != nil {
-		if err := runner.Kept.SaveHead(root, green.in(t, root)); err != nil {
+		if err := runwire.Kept.SaveHead(root, green.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, p := range proven {
-		if err := runner.Kept.SaveProven(root, p.in(t, root)); err != nil {
+		if err := runwire.Kept.SaveProven(root, p.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -232,7 +233,7 @@ func TestChooseCannotCopy(t *testing.T) {
 	conf := config()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 
-	_, problem := choose(runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, nil)
+	_, problem := choose(runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, nil)
 
 	if problem != want {
 		t.Errorf("problem %q, want %q", problem, want)

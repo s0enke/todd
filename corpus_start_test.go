@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // TestCorpusStart replays each toy scenario that states a start and checks
@@ -29,7 +30,7 @@ func TestCorpusStart(t *testing.T) {
 					t.Fatalf("step %d: kind %q not supported in a scenario that states a start", i+1, step.Kind)
 				}
 				ch := fx.Steps[i]
-				got := check.Check(runner.Broker, runner.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
+				got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
 				if step.Start != nil && *step.Start != (got.Start != "") {
 					t.Errorf("step %d (%s): start %q, want one: %v", i+1, step.Does, got.Start, *step.Start)
 				}

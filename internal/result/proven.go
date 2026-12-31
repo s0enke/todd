@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
@@ -24,7 +25,7 @@ func chosenRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	} else {
 		list = c.Listing(ch.dir, l.DepsCommand()) // before the run, which may leave files in the copy (#1834)
 	}
-	m, now, ran, timedOut, problem := runner.CoverageRunIn(kept, vcs, l, c, root, ch.dir, files, ch.units, ch.units == nil)
+	m, now, ran, timedOut, problem := runwire.CoverageRunIn(kept, vcs, l, c, root, ch.dir, files, ch.units, ch.units == nil)
 	switch {
 	case list == nil:
 	case timedOut:

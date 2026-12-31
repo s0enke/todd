@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // hangingCoverage is toy whose coverage run does not end by itself.
@@ -35,7 +36,7 @@ func TestCoveredNamesTheLimitThatStoppedTheRun(t *testing.T) {
 			c.Until = time.Now().Add(tc.left)
 			c.After = func(time.Duration) <-chan time.Time { return time.After(0) } // the limit is over at once
 
-			_, problem := Covered(runner.Broker, git.Adapter{}, hangingCoverage{}, c, root, ".", "calc_test.toy", reworded)
+			_, problem := Covered(runwire.Broker, git.Adapter{}, hangingCoverage{}, c, root, ".", "calc_test.toy", reworded)
 
 			if problem != tc.want {
 				t.Errorf("problem %q, want %q", problem, tc.want)

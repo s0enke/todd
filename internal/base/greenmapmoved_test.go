@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 const (
@@ -178,11 +179,11 @@ func TestGreenMapMovedWithoutMapOrKeeper(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := t.TempDir()
-	if _, problem := MapAgainst(runner.Kept, toy.Toy{}, runner.Config{}, root, Record{}).Moved(noRepoAt(t, root)); problem != want {
+	if _, problem := MapAgainst(runwire.Kept, toy.Toy{}, runner.Config{}, root, Record{}).Moved(noRepoAt(t, root)); problem != want {
 		t.Errorf("no map: problem = %q, want %q", problem, want)
 	}
 	g := greenMapOf(t, nil, nil, nil)
-	if _, problem := MapAgainst(runner.Kept, keepless{toy.Toy{}}, runner.Config{}, g.root, Record{}).Moved(noRepoAt(t, g.root)); problem != want {
+	if _, problem := MapAgainst(runwire.Kept, keepless{toy.Toy{}}, runner.Config{}, g.root, Record{}).Moved(noRepoAt(t, g.root)); problem != want {
 		t.Errorf("no keeper: problem = %q, want %q", problem, want)
 	}
 }

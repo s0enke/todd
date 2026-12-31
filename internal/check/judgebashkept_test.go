@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // keptBashRun is judgeBashRun of a green toy project of files: committed,
@@ -68,13 +69,13 @@ func TestJudgeBashOfTwoFilesKeptMapsTheTree(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "sub.toy"), "sub() {\n\techo \"$(($1 - $2))\"\n}\n")
 	})
 
-	got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "tree" || got.Verdict.Cause != "refactor" || got.Reason != "" {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, allow refactor, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
 	}
 	r, _ := base.Load(s.Root)
-	m, ok := base.Map(runner.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), s.Root), s.Root)
+	m, ok := base.Map(runwire.Kept, toy.Toy{}, runner.WithProject(git.Adapter{}, runner.LoadConfig(), s.Root), s.Root)
 	for _, f := range []string{"calc.toy", "sub.toy"} {
 		if !ok || m.Tree.Files[f] != r.Files[f] {
 			t.Errorf("the map's %s is %q, want the record's %q (map found: %v)", f, m.Tree.Files[f], r.Files[f], ok)
@@ -85,12 +86,12 @@ func TestJudgeBashOfTwoFilesKeptMapsTheTree(t *testing.T) {
 	// corpus's bash/tree-call-then-own-wrong-test).
 	test := filepath.Join(s.Root, "calc_test.toy")
 	wrong := files["calc_test.toy"] + "test_add_more() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n"
-	if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, "calc_test.toy", wrong); v.Verdict != "allow" || v.Cause != "red" {
+	if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, "calc_test.toy", wrong); v.Verdict != "allow" || v.Cause != "red" {
 		t.Fatalf("the wrong test: got %s %q (%s), want allow red", v.Verdict, v.Cause, v.Reason)
 	}
 	fixture.WriteFile(t, test, wrong)
 	fixed := files["calc_test.toy"] + "test_add_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"
-	if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, "calc_test.toy", fixed); v.Verdict != "allow" || v.Cause != "refactor" {
+	if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, "calc_test.toy", fixed); v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("the fix: got %s %q (%s), want allow refactor", v.Verdict, v.Cause, v.Reason)
 	}
 }
@@ -102,7 +103,7 @@ func TestJudgeBashOfAKeptRedWriteMovesNoRecord(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
 	})
 
-	got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "write" || got.Verdict.Cause != "red" || got.Reason != "" {
 		t.Fatalf("got route %q, %s %q, put back %q; want write, allow red, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
@@ -127,7 +128,7 @@ func TestJudgeBashOfASkippedTreeCallMovesNoRecord(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"# a note\n")
 	})
 
-	got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, keptLockedToy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, keptLockedToy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "tree" || got.Verdict.Cause != "skipped" || got.Reason != "" {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, allow skipped, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
@@ -146,12 +147,12 @@ func TestJudgeBashOfAPutBackTreeCallWritesNoMap(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"sub() {\n\techo $(($1 - $2))\n}\n")
 	})
 
-	got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "tree" || got.Reason == "" {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, put back", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
 	}
-	if _, ok := runner.Kept.LastGreen(s.Root); ok {
+	if _, ok := runwire.Kept.LastGreen(s.Root); ok {
 		t.Error("a map beside the record, want none")
 	}
 }
@@ -181,7 +182,7 @@ func TestJudgeBashOfACodeUnchangedCallBesideADataChangeMovesNoRecord(t *testing.
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), bashWriteFiles["calc.toy"]+"# a note\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"# a note\n")
 
-	got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "tree" || got.Verdict.Cause != "code-unchanged" || got.Reason != "" {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, allow code-unchanged, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
@@ -190,7 +191,7 @@ func TestJudgeBashOfACodeUnchangedCallBesideADataChangeMovesNoRecord(t *testing.
 	if changed := r.ChangedBy(git.Adapter{}, s.Root); !slices.Equal(changed, []string{"calc.toy", "calc_test.toy", "data.txt"}) {
 		t.Errorf("files that differ from the record: %v, want calc.toy calc_test.toy data.txt", changed)
 	}
-	if _, ok := runner.Kept.LastGreen(s.Root); ok {
+	if _, ok := runwire.Kept.LastGreen(s.Root); ok {
 		t.Error("a map beside the record, want none")
 	}
 }
@@ -207,7 +208,7 @@ func TestJudgeBashOfAKeptDeletionMovesTheRecord(t *testing.T) {
 		}
 	})
 
-	got := JudgeBash(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
 
 	if got.Route != "tree" || got.Verdict.Verdict != "allow" || got.Reason != "" {
 		t.Fatalf("got route %q, %s %q, put back %q; want tree, allow, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)

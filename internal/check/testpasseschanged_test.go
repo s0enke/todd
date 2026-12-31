@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test edit to green on a tree whose production git changed since the last
@@ -30,7 +31,7 @@ func TestCheckTestTestPassesNamesChangedSinceLastGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(green, "= 5", "= 9", 1))
 	content := green + "test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n"
 
-	got := checkTest(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", content)
+	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", content)
 
 	want := ". Changed since the last green (also by git: merge, checkout): calc.toy, calc_test.toy"
 	if got.Cause != "test-passes" || !strings.HasSuffix(got.Reason, want) {

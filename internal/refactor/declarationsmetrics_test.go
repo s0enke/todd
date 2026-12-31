@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The declaration check logs one declarations line (#1350): its mutants,
@@ -36,7 +37,7 @@ func TestDeclarationsMetricsLine(t *testing.T) {
 	var named []string
 	l := declaredPassOne{declared: declared{answered: &answered, named: &named}, report: `killed calc.toy 1 LIMIT=10\n`}
 
-	OfGated(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
+	OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`), judge.State{Result: lang.Green}, nil)
 
 	b, _ := os.ReadFile(c.Metrics)
 	var got []map[string]any

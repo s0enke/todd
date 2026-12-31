@@ -17,7 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // toyHelped is toy with a pass-one helper.
@@ -138,7 +138,7 @@ func TestOfRunsTheHelperOnTheTreeAfterTheEdit(t *testing.T) {
 			c := headConfig()
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit, judge.State{Result: lang.Green}, nil)
+			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit, judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
@@ -181,7 +181,7 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			if err := base.Save(root, record); err != nil {
 				t.Fatal(err)
 			}
-			if err := runner.Kept.SaveHead(root, covermap.Taken{
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: record.Files},
 				Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 					unit("test_add", 2), unit(tc.deleted[0], tc.ran),
@@ -193,7 +193,7 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 			after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after, nil)
+			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after, nil)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A green test edit moves the record and not the map (#1315), so a test
@@ -36,11 +37,11 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 			{File: "calc_test.toy", From: 1, To: 1},
 		}}}},
 	}
-	if err := runner.Kept.SaveHead(root, head); err != nil {
+	if err := runwire.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 
-	_, problem := LastGreenMap(runner.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
+	_, problem := LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: only production files must match the record", problem)

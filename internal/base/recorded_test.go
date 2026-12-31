@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -72,17 +73,17 @@ func TestRecorded(t *testing.T) {
 				files = map[string]string{"calc.toy": tc.edit}
 			}
 			if tc.mapped {
-				if err := runner.Kept.Save(root, latest); err != nil {
+				if err := runwire.Kept.Save(root, latest); err != nil {
 					t.Fatal(err)
 				}
 			}
 
-			v := Recorded(runner.Kept, repo, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
+			v := Recorded(runwire.Kept, repo, depsOf{argv: tc.argv}, runner.LoadConfig(), root, "calc.toy", tc.edit, tc.v)
 
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 			want = atHead(repo, root, want, files) // the record names HEAD's commit (#1624)
-			m, mapFile := runner.Kept.LastGreen(root)
+			m, mapFile := runwire.Kept.LastGreen(root)
 			wantMap := latest
 			wantMap.Deps = tc.deps
 			if v != tc.v || ok != tc.moves || tc.moves && !reflect.DeepEqual(got, want) || mapFile != tc.mapFile || mapFile && !reflect.DeepEqual(m, wantMap) {
@@ -112,17 +113,17 @@ func TestMap(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			if tc.record != nil {
-				if err := runner.Kept.SaveLastGreen(root, *tc.record); err != nil {
+				if err := runwire.Kept.SaveLastGreen(root, *tc.record); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if tc.head {
-				if err := runner.Kept.SaveHead(root, head); err != nil {
+				if err := runwire.Kept.SaveHead(root, head); err != nil {
 					t.Fatal(err)
 				}
 			}
 
-			got, ok := Map(runner.Kept, toy.Toy{}, runner.Config{}, root)
+			got, ok := Map(runwire.Kept, toy.Toy{}, runner.Config{}, root)
 
 			if ok != tc.ok || !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got %v, %v; want %v, %v", got, ok, tc.want, tc.ok)

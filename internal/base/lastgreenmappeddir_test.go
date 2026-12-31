@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -30,9 +31,9 @@ func TestLastGreenMappedLeavesOutADirectory(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "zz.toy"), "new\n") // after "sub/": still left out
 	repo.Paths = append(repo.Paths, "sub/", "zz.toy")
 
-	problem := LastGreenMapped(runner.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat zz.toy || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runwire.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat zz.toy || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runwire.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"none\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, no zz.toy", problem, m.Deps)
 	}

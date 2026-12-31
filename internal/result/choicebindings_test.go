@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // readsBindings is pinned whose function add uses the package that the last
@@ -39,11 +39,11 @@ func TestChooseSeesTheBindingsOfTheEdit(t *testing.T) {
 			l := readsBindings{pinned{toolchain: "ours", log: log}}
 			green := built{name: "green", calc: toyCalc + "# good\n", toolchain: "ours", ran: 1, idle: 1}.in(t, root)
 			green.Tree.Bindings, _ = l.ParseBindings([]byte("# good\n"))
-			if err := runner.Kept.SaveHead(root, green); err != nil {
+			if err := runwire.Kept.SaveHead(root, green); err != nil {
 				t.Fatal(err)
 			}
 
-			ch, problem := choose(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": c.edit})
+			ch, problem := choose(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"calc.toy": c.edit})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
 
 			if problem != "" || ch.units == nil {

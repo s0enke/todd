@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -33,8 +34,8 @@ func TestCheckWithoutAStartLeavesTheTreeUnseen(t *testing.T) {
 				c.ExecPrefix = tc.prefix
 			}
 
-			first := Check(runner.Broker, runner.Kept, port, toy.Toy{}, c, root, tc.file, tc.content)
-			next := Check(runner.Broker, runner.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", wrong)
+			first := Check(runwire.Broker, runwire.Kept, port, toy.Toy{}, c, root, tc.file, tc.content)
+			next := Check(runwire.Broker, runwire.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", wrong)
 
 			if first.Verdict != "deny" || first.Cause != tc.cause || first.Start != "" {
 				t.Errorf("got %s %q with start %q (%s), want deny %q with no start", first.Verdict, first.Cause, first.Start, first.Reason, tc.cause)

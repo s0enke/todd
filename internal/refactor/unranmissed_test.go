@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A mutant the tests miss after a test edit, on a line the changed tests
@@ -34,7 +35,7 @@ func TestOfDropsMissedMutantsTheChangedTestsNeverRan(t *testing.T) {
 			k := toyScripted{named: toyGreen, profile: toyAddRan, cov: tc.cov, after: toyReport("survived", toyAdd),
 				before: toyReport("killed"), log: filepath.Join(t.TempDir(), "runs")}
 
-			v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
+			v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
 			got := runs(t, k.log)
 			if ran := slices.Contains(got, "units+test_add+test_sub"); v.Cause != "refactor" || ran != tc.before {

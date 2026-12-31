@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A production file whose line endings are not what .gitattributes asks for
@@ -26,7 +27,7 @@ func TestCheckTreeOfDeniesAWeakenedTestBesideAFileWithOtherLineEndings(t *testin
 		t.Fatalf("the tree changes %q, want calc_test.toy only", got)
 	}
 
-	got := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
+	got := CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened", got.Verdict, got.Cause, got.Reason)
@@ -46,7 +47,7 @@ func TestCheckTreeOfJudgesACopiedFileTheTreeDoesNotIgnore(t *testing.T) {
 		"gen.toy":    "gen() {\n\techo untested\n}\n",
 	})
 
-	got := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
+	got := CheckTreeOf(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD", tree)
 
 	if got.Verdict != "deny" || !strings.Contains(got.Reason, "gen.toy") {
 		t.Errorf("got %s %q (%s), want a deny that names gen.toy", got.Verdict, got.Cause, got.Reason)

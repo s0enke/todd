@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // writingReport is a mutation run that writes "new" to its report.
@@ -53,7 +54,7 @@ func TestDetectedByForgetsKillerOfSurvivor(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	left, _, problem := DetectedBy(runner.Broker, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
+	left, _, problem := DetectedBy(runwire.Broker, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, map[string]string{"calc.toy": calc}, []lang.Mutant{sub})
 
 	if killer, ok := cachedir.LoadKillers(root)["sub"]; problem != "" || len(left) != 1 || ok {
 		t.Errorf("survivors %v, problem %q, stored killer %v; want sub surviving and no killer", left, problem, killer)

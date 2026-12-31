@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test a green test edit changed after the map (#1315) has no coverage
@@ -38,13 +39,13 @@ func TestLastGreenMapLacksAChangedTest(t *testing.T) {
 			{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 6, To: 6}}},
 		}},
 	}
-	if err := runner.Kept.SaveHead(root, head); err != nil {
+	if err := runwire.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(runner.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
+	_, problem := LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
 
 	if want := "todd has no map of the last green's test_add to judge it against (#1315)"; problem != want {
 		t.Errorf("problem = %q, want %q", problem, want)

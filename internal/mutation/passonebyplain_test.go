@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -36,7 +37,7 @@ func TestPassOneByRunsAPlainLanguagesOwnRun(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 
-	PassOneBy(runner.Broker, git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool {
+	PassOneBy(runwire.Broker, git.Adapter{}, targets, l, s, c, root, nil, func(lang.Mutant) bool {
 		return true
 	})
 

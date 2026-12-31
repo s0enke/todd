@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // passing is toy whose units run notes a line in the file ran and reports
@@ -51,7 +52,7 @@ func TestTransitionTakesAStoredPackagePass(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &runner.OutcomeCache{Lang: passing{pass: true, ran: ran}, Root: root}
-	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{
+	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{
 		Tree: covermap.Tree{Environment: runner.MapEnvironment(passing{ran: ran}, c, root)},
 		Map:  lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_other"}}},
 	}); err != nil {
@@ -64,7 +65,7 @@ func TestTransitionTakesAStoredPackagePass(t *testing.T) {
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{".", "test_new"}: false}}
 	after := judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{".", ""}: false}}
 
-	o := transition(runner.Kept, git.Adapter{}, passing{ran: ran}, c, root, lang.Production, before, after)
+	o := transition(runwire.Kept, git.Adapter{}, passing{ran: ran}, c, root, lang.Production, before, after)
 
 	b, _ := os.ReadFile(ran)
 	if runs := strings.Count(string(b), "run"); o.Next != judge.Final || o.Verdict.Cause != "breaks-build" || runs != 1 {

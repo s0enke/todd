@@ -13,7 +13,7 @@ import (
 func TestOnceDropsNamedUnitsOfAWholePackage(t *testing.T) {
 	u := func(pkg, test string) lang.Unit { return lang.Unit{Package: pkg, Test: test} }
 
-	got := once([]lang.Unit{u("p", "T/x"), u("p", ""), u("q", "T"), u("p", "U")})
+	got := Once([]lang.Unit{u("p", "T/x"), u("p", ""), u("q", "T"), u("p", "U")})
 
 	want := []lang.Unit{u("p", ""), u("q", "T")}
 	if !slices.EqualFunc(got, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {

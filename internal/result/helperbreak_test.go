@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -56,7 +56,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				}
 				head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 				if err == nil {
-					err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+					err = runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 						Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 						Packages: map[string]string{".": "."},
 					}})
@@ -66,7 +66,7 @@ func TestStateRunsTheHelpersPackage(t *testing.T) {
 				}
 			}
 
-			s, problem := State(runner.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
+			s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
 
 			dirty := map[lang.UnitID]bool{{".", "test_two"}: true}
 			if problem != "" || s.Result != tc.result || !maps.Equal(s.Units, tc.units) || !maps.Equal(s.Dirty, dirty) {
@@ -94,7 +94,7 @@ func TestStateRunsOnlyTheHelpersPackage(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"helpers_test.toy": helpersFile, "other_test.toy": otherFile})
 	var runs [][]lang.Unit
 
-	_, problem := State(runner.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
+	_, problem := State(runwire.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"helpers_test.toy": helpersThree}, false)
 
 	ok := len(runs) > 0
 	for _, units := range runs {

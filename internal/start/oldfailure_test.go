@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -165,7 +166,7 @@ func TestBeforeOfAnOldFailure(t *testing.T) {
 					want[lang.UnitID{pkg, test}] = passes
 				}
 
-				got, started, problem := Before(runner.Kept, vcs, l, c, root)
+				got, started, problem := Before(runwire.Kept, vcs, l, c, root)
 
 				if !started || problem != "" || got.Result != s.want || got.Cause != s.cause || !maps.Equal(got.Units, want) {
 					t.Errorf("step %d: got %+v, started %v, problem %q; want a start: %v %q of %v", i, got, started, problem, s.want, s.cause, want)
@@ -192,7 +193,7 @@ func TestBeforeOfATestThatFailsOnlyUnderCoverage(t *testing.T) {
 		fs["more.toy"] = more
 		vcs := onDisk(t, root, fs)
 
-		got, started, problem := Before(runner.Kept, vcs, toy.Toy{}, c, root)
+		got, started, problem := Before(runwire.Kept, vcs, toy.Toy{}, c, root)
 
 		if !started || problem != "" || got.Result != lang.Red || got.Units[lang.UnitID{".", "test_plain"}] || !got.Units[lang.UnitID{".", "test_add"}] {
 			t.Errorf("got %+v, started %v, problem %q; want a start, red by test_plain alone", got, started, problem)

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -29,7 +30,7 @@ func TestEditOnAnUnseenTreeMakesOneStart(t *testing.T) {
 		{"add a wrong test", tests + "test_own() {\n\t[ \"$(add 1 1)\" = 3 ]\n}\n", "red", "green"},
 		{"correct it", tests + "test_own() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n", "refactor", ""},
 	} {
-		got := Check(runner.Broker, runner.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", step.content)
+		got := Check(runwire.Broker, runwire.Kept, port, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", step.content)
 
 		if got.Verdict != "allow" || got.Cause != step.cause || got.Start != step.start {
 			t.Errorf("%s: got %s %q with start %q (%s), want allow %q with start %q", step.does, got.Verdict, got.Cause, got.Start, got.Reason, step.cause, step.start)

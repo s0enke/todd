@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 const (
@@ -46,7 +46,7 @@ func twoFilesRoot(t *testing.T) string {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 		{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
 		{Package: ".", Test: "test_sub", Ran: []lang.Block{{File: "calc.toy", From: 5, To: 5}}},
 	}}}); err != nil {
@@ -65,7 +65,7 @@ func TestChangedTestsSinceDeniesWeakenedSecondFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), twoAddTestStrong)
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), twoSubTestWeak)
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	want := "after this test edit the tests no longer detect calc.toy:5 statement/remove (confirmed alone): keep the checks that detected these mutants (the tests changed since the last green, in a_test.toy, b_test.toy): put the tests back there, or go back to the last commit for the production code too"
 	if got.Cause != "test-weakened" || got.Reason != want {

@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -25,7 +26,7 @@ func (a asksOlder) DepsCommand() []string {
 // if that write fails, no map of an older tree is beside the new record (#1700).
 func TestSaveStartRemovesTheOlderMapFirst(t *testing.T) {
 	root, repo, disk := startRepo(t)
-	full := keptFull{runner.Kept}
+	full := keptFull{runwire.Kept}
 	_, older := full.LastGreen(root)
 	own := mapWith("test_own", add)
 	during := true // stays true if nothing lists the deps

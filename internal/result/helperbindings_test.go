@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -57,14 +57,14 @@ func TestStateSeesTheBindingsOfAHelper(t *testing.T) {
 				t.Fatal(err)
 			}
 			head.Bindings, _ = l.ParseBindings([]byte("# good\n"))
-			if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+			if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 				Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 				Packages: map[string]string{".": "."},
 			}}); err != nil {
 				t.Fatal(err)
 			}
 
-			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
+			s, problem := State(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": tc.edit}, false)
 
 			if !strings.HasPrefix(problem, tc.problem) || (problem == "") != (tc.problem == "") {
 				t.Errorf("problem %q, want %q", problem, tc.problem)

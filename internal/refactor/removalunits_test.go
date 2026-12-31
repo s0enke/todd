@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A removal step's mutants in a package dir meet only the tests of that
@@ -34,7 +34,7 @@ func TestOfWithRemovalRunsEachDirsPassingUnits(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: record.Files},
 		Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}},
@@ -47,7 +47,7 @@ func TestOfWithRemovalRunsEachDirsPassingUnits(t *testing.T) {
 		{".", "test_add"}: true, {"sub", "test_add"}: false, {"sub", "test_other"}: true,
 	}}
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after, nil)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after, nil)
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want test-weakened", got)

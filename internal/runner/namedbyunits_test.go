@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // askedPackages is askedNames whose units run reports each unit in its own
@@ -95,19 +96,19 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 				DirtyRun(git.Adapter{}, k, run, nil, root, tc.dirty)
 			}
 			UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.units)
-			before := askedLines(t, k.asked)
+			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 			c.Confirm = tc.confirm
 
 			r, cause, problem := NamedByUnits(git.Adapter{}, k, c, root, nil, tc.names, func() map[string][]lang.UnitID { return of })
 
-			asked := askedLines(t, k.asked)[len(before):]
+			asked := toytest.AskedLines(t, k.asked)[len(before):]
 			if problem != "" || r != tc.result || cause != tc.cause || !slices.Equal(asked, tc.asked) {
 				t.Errorf("asked %q, got %v %q (problem %q); want %q, %v %q", asked, r, cause, problem, tc.asked, tc.result, tc.cause)
 			}
 			var hits, left float64
-			for _, rec := range records(t, c.Metrics) {
+			for _, rec := range toytest.Records(t, c.Metrics) {
 				if rec["msg"] == "store hit" && rec["store"] == "named tests" {
 					hits, left = rec["hits"].(float64), rec["runs"].(float64)
 				}
@@ -145,12 +146,12 @@ func TestNamedByUnitsRunsAnEmptyRestOnce(t *testing.T) {
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root}
 			DirtyRun(git.Adapter{}, k, c, nil, root, tc.dirty)
 			UnitsRunBy(git.Adapter{}, k, c, root, nil, stored)
-			before := askedLines(t, k.asked)
+			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
 
 			r, cause, problem := NamedByUnits(git.Adapter{}, k, c, root, nil, tc.names, func() map[string][]lang.UnitID { return of })
 
-			asked := askedLines(t, k.asked)[len(before):]
+			asked := toytest.AskedLines(t, k.asked)[len(before):]
 			if problem != "" || cause != "" || r != tc.result || !slices.Equal(asked, tc.asked) {
 				t.Errorf("asked %q, got %v %q (problem %q); want %q, %v", asked, r, cause, problem, tc.asked, tc.result)
 			}
@@ -177,7 +178,7 @@ func TestNamedByUnitsAnswersAnEmptyRestByName(t *testing.T) {
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
 	DirtyRun(git.Adapter{}, k, c, nil, root, []string{"a"})
 	UnitsRunBy(git.Adapter{}, k, c, root, nil, []lang.Unit{{Package: "p"}}) // a whole package takes no stored result
-	before := askedLines(t, k.asked)
+	before := toytest.AskedLines(t, k.asked)
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
 	of := map[string][]lang.UnitID{"a": {{"p", "a"}}}
 
@@ -186,7 +187,7 @@ func TestNamedByUnitsAnswersAnEmptyRestByName(t *testing.T) {
 	}
 	r, cause, problem := NamedByUnits(git.Adapter{}, k, c, root, nil, []string{"a", "none_x"}, func() map[string][]lang.UnitID { return of })
 
-	asked := askedLines(t, k.asked)[len(before):]
+	asked := toytest.AskedLines(t, k.asked)[len(before):]
 	if problem != "" || cause != "" || r != lang.Green || !slices.Equal(asked, []string{"named none_x"}) {
 		t.Errorf("asked %q, got %v %q (problem %q); want none_x once and green", asked, r, cause, problem)
 	}

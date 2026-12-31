@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -35,7 +36,7 @@ func TestSelectionRunPassOneAsksItsPort(t *testing.T) {
 	s := mutation.BoundSelection(testruntest.MapOf(selectionRunMap), toy.Toy{}, c, root, nil, mutation.SelectionFacts{})
 	asked := 0
 
-	_, _ = selectionRun{s: s, vcs: askedPort{asked: &asked}, broker: runner.Broker}.passOne(targets, toy.Toy{}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	_, _ = selectionRun{s: s, vcs: askedPort{asked: &asked}, broker: runwire.Broker}.passOne(targets, toy.Toy{}, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	if asked == 0 {
 		t.Errorf("the port was never asked, want pass one to ask it")

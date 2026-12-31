@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -37,7 +38,7 @@ func TestRecordedIsOfTheFilesThatTheCheckRead(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Read = read
 
-	Recorded(runner.Kept, changesAfterList{repo, new(int)}, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+	Recorded(runwire.Kept, changesAfterList{repo, new(int)}, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 	r, _ := Load(root)
 	if r.Files["calc_test.toy"] != covermap.FileHash([]byte(tested)) || r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) || read["calc.toy"] != add {

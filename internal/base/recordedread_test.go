@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -42,7 +43,7 @@ func TestRecordedSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			c := runner.LoadConfig()
 			c.Read, c.Until = read, tc.until
 
-			Recorded(runner.Kept, repo, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+			Recorded(runwire.Kept, repo, toy.Toy{}, c, root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			r, ok := Load(root)
 			if ok != tc.moves || ok && r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) {

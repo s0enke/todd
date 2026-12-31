@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A removal's end deletes the only test of the package, which detected a
@@ -32,7 +32,7 @@ func TestOfWithRemovalOfTheOnlyTestLosesItsMutant(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: record.Files},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
@@ -42,7 +42,7 @@ func TestOfWithRemovalOfTheOnlyTestLosesItsMutant(t *testing.T) {
 	}
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{}}
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", ". ./calc.toy\n", after, nil)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", ". ./calc.toy\n", after, nil)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:2", got)

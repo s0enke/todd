@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -40,18 +41,18 @@ func TestLastGreenMappedWithoutTheList(t *testing.T) {
 	c.Base = "HEAD"
 	port := unlistedOnce{repo, new(int)}
 
-	problem := LastGreenMapped(runner.Kept, port, toy.Toy{}, c, root)
+	problem := LastGreenMapped(runwire.Kept, port, toy.Toy{}, c, root)
 
 	if !strings.Contains(problem, "fatal: a lock") || !strings.Contains(problem, "run the same step again") {
 		t.Errorf("problem %q, want git's message and the way out", problem)
 	}
-	if m, ok := runner.Kept.LastGreen(root); ok {
+	if m, ok := runwire.Kept.LastGreen(root); ok {
 		t.Errorf("got the map %+v, want none", m)
 	}
-	if problem := LastGreenMapped(runner.Kept, port, toy.Toy{}, c, root); problem != "" {
+	if problem := LastGreenMapped(runwire.Kept, port, toy.Toy{}, c, root); problem != "" {
 		t.Fatalf("the second call: problem %q, want none", problem)
 	}
-	if m, _ := runner.Kept.LastGreen(root); !m.Tree.Holds("calc.toy", []byte(add)) {
+	if m, _ := runwire.Kept.LastGreen(root); !m.Tree.Holds("calc.toy", []byte(add)) {
 		t.Error("the second call: the map is not of calc.toy at the last green")
 	}
 }

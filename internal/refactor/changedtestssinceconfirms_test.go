@@ -16,7 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A production edit's judging of the test files changed since the last
@@ -44,7 +44,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"keep.toy": hash(keep), "other.toy": hash(other), "keep_test.toy": hash(test)},
 			Tests: map[string]covermap.TestFile{"keep_test.toy": {Tests: tests}},
@@ -59,7 +59,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
+	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

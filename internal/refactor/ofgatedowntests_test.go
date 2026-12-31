@@ -12,7 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test edit that reaches green from a red tree and touches only the
@@ -47,7 +47,7 @@ func TestOfGatedOwnTests(t *testing.T) {
 			c := headConfig()
 			c.T0 = true // the record is the last green
 
-			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, ownToy{}, c, root, "calc_test.toy", toyTests, after, gate)
+			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, ownToy{}, c, root, "calc_test.toy", toyTests, after, gate)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want cause %s", got, tc.cause)

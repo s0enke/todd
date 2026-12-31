@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // mappedByStarted is a root of add and sub with two tests, mapped's run of
@@ -44,7 +45,7 @@ func TestPassOneMappedByAsksEachKeyOnce(t *testing.T) {
 	root, k, cfg, _, _ := mappedByStarted(t)
 	asked := 0
 
-	_, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(counted{k, &asked}, cfg, root), cfg, root, map[string]string{}, func(lang.Mutant) bool {
+	_, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}, k, plainSelection(counted{k, &asked}, cfg, root), cfg, root, map[string]string{}, func(lang.Mutant) bool {
 		return true
 	})
 
@@ -70,12 +71,12 @@ func TestPassOneMappedByRunIsNoOtherRunsAnswer(t *testing.T) {
 			root, k, cfg, add, sub := mappedByStarted(t)
 			targets := map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}
 			all := func(lang.Mutant) bool { return true }
-			if _, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, k, plainSelection(tc.first(k), cfg, root), cfg, root, map[string]string{}, all); problem != "" {
+			if _, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, k, plainSelection(tc.first(k), cfg, root), cfg, root, map[string]string{}, all); problem != "" {
 				t.Fatal(problem)
 			}
 			cfg.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
-			left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, k, plainSelection(tc.second(k), cfg, root), cfg, root, map[string]string{}, all)
+			left, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, k, plainSelection(tc.second(k), cfg, root), cfg, root, map[string]string{}, all)
 
 			slices.SortFunc(left, func(a, b lang.Mutant) int { return cmp.Compare(a.Line, b.Line) })
 			b, _ := os.ReadFile(k.log)

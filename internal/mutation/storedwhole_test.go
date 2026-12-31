@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // An undo of a test edit takes the stored report of the whole run (#2135,
@@ -84,7 +85,7 @@ func TestWithTheHelperOffTheFunctionRunsWhole(t *testing.T) {
 	} {
 		fixture.WriteFile(t, k.report, p.report)
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, plainSelection(k, c, root), c, root, map[string]string{"calc_test.toy": p.tests}, func(lang.Mutant) bool {
+		left, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, plainSelection(k, c, root), c, root, map[string]string{"calc_test.toy": p.tests}, func(lang.Mutant) bool {
 			return true
 		})
 		if problem != "" {

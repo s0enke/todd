@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // bindsTo is toy whose adapter finds now as the bindings of each tree.
@@ -52,13 +53,13 @@ func TestRemovalEndedRunKeepsTheBindings(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root, last, moved := feeStarted(t)
 			last.Tree.Bindings = tc.was
-			if err := runner.Kept.SaveLastGreen(root, last); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, last); err != nil {
 				t.Fatal(err)
 			}
 
-			RemovalEndedRun(runner.Kept, feeRepo(t, root), bindsTo{now: now}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+			RemovalEndedRun(runwire.Kept, feeRepo(t, root), bindsTo{now: now}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
-			saved, _ := runner.Kept.LastGreen(root)
+			saved, _ := runwire.Kept.LastGreen(root)
 			if reflect.DeepEqual(saved.Tree.Files, last.Tree.Files) {
 				t.Fatal("the map is that of the last green, want the one after the end")
 			}

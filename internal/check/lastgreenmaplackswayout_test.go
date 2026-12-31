@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A green test edit adds a test the last green's map does not have. A later
@@ -43,7 +44,7 @@ func TestATestTheLastGreensMapLacksIsMappedAgain(t *testing.T) {
 				{"fee.toy", fee}, // writes the last green's map
 				{"add_test.toy", addTest},
 			}, tc.cycle...) {
-				if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
+				if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
 					t.Fatalf("%s: got %s %q (reason %q), want allow", e.file, v.Verdict, v.Cause, v.Reason)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)

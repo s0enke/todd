@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -31,11 +31,11 @@ func TestHeadMapIsTheMapOfItsRun(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
 
-	if _, timedOut := HeadMap(keptByAnother{runner.Kept}, git.Adapter{}, toyCanned{cov: toyCovMap, log: log}, config(), root); timedOut {
+	if _, timedOut := HeadMap(keptByAnother{runwire.Kept}, git.Adapter{}, toyCanned{cov: toyCovMap, log: log}, config(), root); timedOut {
 		t.Fatal("the run timed out")
 	}
 
-	head, ok := runner.Kept.Head(root)
+	head, ok := runwire.Kept.Head(root)
 	if !ok || len(head.Map.Units) != 1 || head.Map.Units[0].Test != "test_add" || head.Tree.Files["calc.toy"] == "" {
 		t.Errorf("the map of HEAD %+v (%v), want test_add's of the tree with calc.toy", head, ok)
 	}

@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A deletion that breaks only tests that ran it is a removal (Q111) also
@@ -51,7 +52,7 @@ func TestCorpusRemovalAfterTestAdd(t *testing.T) {
 			removal,
 		} {
 			ch := fx.Steps[i]
-			got := check.Check(runner.Broker, runner.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
+			got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
 			if got.Verdict != step.Expect || got.Cause != step.Cause || got.After != step.After {
 				t.Errorf("step %d (%s): got %s %q after %q, want %s %q after %q (reason %q)",
 					i+1, step.Does, got.Verdict, got.Cause, got.After, step.Expect, step.Cause, step.After, got.Reason)

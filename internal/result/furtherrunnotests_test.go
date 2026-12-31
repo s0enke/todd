@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -43,7 +43,7 @@ func TestStateRunsAllTestsForAFurtherRunWithoutTests(t *testing.T) {
 			}
 			head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 			if err == nil {
-				err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+				err = runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 					Units:    []lang.Unit{{Package: "q", Test: "test_edited", Read: &lang.Reads{}}},
 					Packages: map[string]string{"e": "e", "q": "q"},
 				}})
@@ -55,7 +55,7 @@ func TestStateRunsAllTestsForAFurtherRunWithoutTests(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "runs")
 			l := toyCanned{dirty: toyGreen, units: c.units, all: c.all, log: log}
 
-			s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
+			s, problem := State(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 2 ]\n}\n"}, false)
 
 			if got := runs(t, log); problem != "" || s.Result != c.result || s.Cause != c.cause || !slices.Equal(got, c.runs) {
 				t.Errorf("got %v %q %q, runs %v; want %v %q, runs %v", s.Result, s.Cause, problem, got, c.result, c.cause, c.runs)

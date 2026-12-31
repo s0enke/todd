@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // laidOutMap is a map whose tree has calc.go with the functions funcs,
@@ -43,16 +44,16 @@ func TestMapFromBeforeLayoutIsNone(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := t.TempDir()
 			if tc.last != nil {
-				if err := runner.Kept.SaveLastGreen(root, *tc.last); err != nil {
+				if err := runwire.Kept.SaveLastGreen(root, *tc.last); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if tc.head != nil {
-				if err := runner.Kept.SaveHead(root, *tc.head); err != nil {
+				if err := runwire.Kept.SaveHead(root, *tc.head); err != nil {
 					t.Fatal(err)
 				}
 			}
-			got, ok := Map(runner.Kept, toy.Toy{}, runner.Config{}, root)
+			got, ok := Map(runwire.Kept, toy.Toy{}, runner.Config{}, root)
 			if ok != (tc.want != nil) || ok && !reflect.DeepEqual(got, *tc.want) {
 				t.Errorf("got %v (%v), want %v", got, ok, tc.want)
 			}

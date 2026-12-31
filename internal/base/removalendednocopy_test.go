@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A project that cannot be copied with the end set, here because its file is
@@ -25,11 +26,11 @@ func TestRemovalEndedRunCannotCopy(t *testing.T) {
 	was, _ := Load(root)
 	v := judge.Allowed("refactor", judge.State{Result: lang.Green})
 
-	got := RemovalEndedRun(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
+	got := RemovalEndedRun(runwire.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
-	saved, _ := runner.Kept.LastGreen(root)
-	_, latest := runner.Kept.Latest(root)
+	saved, _ := runwire.Kept.LastGreen(root)
+	_, latest := runwire.Kept.Latest(root)
 	if got != v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest {
 		t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, no latest map", got, r, saved, latest, v)
 	}

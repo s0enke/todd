@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A record that cannot be saved did not move: the map beside it stays, as a
@@ -19,7 +20,7 @@ import (
 // #2080).
 func TestRecordedKeepsTheMapOfARecordThatDidNotMove(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
-	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{TestPackages: []string{"own"}}); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{TestPackages: []string{"own"}}); err != nil {
 		t.Fatal(err)
 	}
 	path, err := cachedir.Path(root, recordFile)
@@ -33,9 +34,9 @@ func TestRecordedKeepsTheMapOfARecordThatDidNotMove(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	Recorded(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+	Recorded(runwire.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
-	if m, ok := runner.Kept.LastGreen(root); !ok || !slices.Equal(m.TestPackages, []string{"own"}) {
+	if m, ok := runwire.Kept.LastGreen(root); !ok || !slices.Equal(m.TestPackages, []string{"own"}) {
 		t.Errorf("the map %+v (%v) is beside the record, want the one that was there", m, ok)
 	}
 }

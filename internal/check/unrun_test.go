@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A changed statement no test runs is denied before any mutation, naming
@@ -33,7 +34,7 @@ func TestUnrunChangedStatementDenied(t *testing.T) {
 			root := fixture.Committed(t, c.head)
 			makeStart(t, git.Adapter{}, toy.Toy{}, root)
 
-			got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", c.edit)
+			got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", c.edit)
 
 			if got != c.verdict {
 				t.Errorf("got %+v, want %+v", got, c.verdict)

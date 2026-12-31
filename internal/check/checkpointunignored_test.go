@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -81,12 +82,12 @@ func stepWithAnIgnoredFile(t *testing.T, staged bool) (root string, step func(vc
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	if !staged {
 		return root, func(v vcs.VCS) judge.Verdict {
-			return CheckTree(runner.Broker, runner.Kept, v, toy.Toy{}, c, root, "HEAD")
+			return CheckTree(runwire.Broker, runwire.Kept, v, toy.Toy{}, c, root, "HEAD")
 		}
 	}
 	fixture.Git(t, root, "add", ".")
 	tree := fixture.Git(t, root, "write-tree")
 	return root, func(v vcs.VCS) judge.Verdict {
-		return CheckTreeOf(runner.Broker, runner.Kept, v, toy.Toy{}, c, root, "HEAD", tree)
+		return CheckTreeOf(runwire.Broker, runwire.Kept, v, toy.Toy{}, c, root, "HEAD", tree)
 	}
 }

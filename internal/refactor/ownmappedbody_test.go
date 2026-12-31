@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // bodyIDs is toyScripted that gives each test its body as its id, so an edit
@@ -52,7 +53,7 @@ func TestOfWeakenedTestBesideProductionMissesTheMap(t *testing.T) {
 		before := len(runs(t, k.log))
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
-		got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", step.compare+" # "+toyMark, 1), judge.State{Result: lang.Green}, nil)
+		got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", step.compare+" # "+toyMark, 1), judge.State{Result: lang.Green}, nil)
 
 		if got.Verdict != step.verdict || got.Cause != step.cause {
 			t.Errorf("%s: got %s %q (%s), want %s %q", step.name, got.Verdict, got.Cause, got.Reason, step.verdict, step.cause)

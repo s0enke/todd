@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -40,7 +41,7 @@ func TestSurvivorsByRunsTheChoice(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	SurvivorsBy(runner.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, root, map[string]string{}, map[string]string{}, targets, func(lang.Mutant) bool {
+	SurvivorsBy(runwire.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, root, map[string]string{}, map[string]string{}, targets, func(lang.Mutant) bool {
 		return true
 	})
 

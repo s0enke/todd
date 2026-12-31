@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // unreadOther is a second package's production file and test, which the
@@ -48,7 +49,7 @@ func unreadHead(t *testing.T, root string) {
 			{Package: ".", Test: "test_mul", Ran: []lang.Block{{File: "other.toy", From: 2, To: 2}}},
 		}},
 	}
-	if err := runner.Kept.SaveHead(root, head); err != nil {
+	if err := runwire.Kept.SaveHead(root, head); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -64,7 +65,7 @@ func TestLastGreenMapOfAnUnreadChangedTestInARemoval(t *testing.T) {
 	since := base.Of(git.Adapter{}, toy.Toy{}, root)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(runner.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
+	_, problem := LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: test_mul ran no file the removal changed", problem)
@@ -79,7 +80,7 @@ func TestLastGreenMapOfAnUnreadChangedTestWithNoProductionChange(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "other.toy": unreadOther, "other_test.toy": unreadOtherTests})
 	unreadHead(t, root)
 
-	_, problem := LastGreenMap(runner.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
+	_, problem := LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: no production file changed since the last green", problem)

@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A changed test leaves out of the judgement only its own unit (#1207): a
@@ -41,14 +41,14 @@ func TestChangedTestLeavesOutOnlyItsOwnUnit(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.mapped {
-				if err := runner.Kept.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
+				if err := runwire.Kept.SaveHead(root, covermap.Taken{Map: lang.CoverageMap{Packages: map[string]string{".": ".", "sub": "sub"}}}); err != nil {
 					t.Fatal(err)
 				}
 			}
 			files := map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"}
 			after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{tc.failing: false}}
 
-			v, ok := brokenSinceSkipBase(runner.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
+			v, ok := brokenSinceSkipBase(runwire.Kept, git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, files, after)
 
 			if ok != tc.broken || ok && v.Cause != "breaks-passing-test" {
 				t.Errorf("got %+v, %v; want broken %v", v, ok, tc.broken)

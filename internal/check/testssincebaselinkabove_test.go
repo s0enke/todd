@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A changed test in a real folder that is a link at the base is judged at its
@@ -35,7 +36,7 @@ func TestTestsSinceBaseWhereAFolderWasALink(t *testing.T) {
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 			c.Base = "HEAD"
 
-			got := testsSinceBase(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root)
+			got := testsSinceBase(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root)
 
 			if got.Verdict != "allow" {
 				t.Errorf("got %s %q (%s), want an allow", got.Verdict, got.Cause, got.Reason)

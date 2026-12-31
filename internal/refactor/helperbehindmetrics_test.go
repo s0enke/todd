@@ -8,7 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A map behind in a helper file alone, whose tests all have their recorded
@@ -19,7 +19,7 @@ func TestTheMetricsLineHasTheMapRunForAHelperTheMapIsBehindIn(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+	ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
 	b, _ := os.ReadFile(c.Metrics)
 	if !strings.Contains(string(b), `"last_green_mapped":true`) {

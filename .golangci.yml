@@ -92,6 +92,27 @@ linters:
       - linters: [depguard]
         path: ^internal/lang/golang/contract/startreordered_test\.go$
         source: '"github\.com/s0enke/todd/internal/cachedir"' # #2300
+      # The same for the move of the wiring from internal/runner to internal/runwire (#1729, #2300).
+      - {linters: [depguard], path: ^internal/lang/golang/contract/changedhelper_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/hiddenrow_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/loosened_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/caseline_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/lackingtest_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/noprepare_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/passoneby_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/passonediffby_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/passonevetby_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passonererun/passonererunby_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/reachkeystale_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/relinked_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/remap_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/standingby_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/standingtestsby_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/startreordered_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/survivorsby_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/unseen_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/weakenedpassone/weakenedpassone_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/lang/php/contract/start_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       # The debt list of the rule core-files (#1726): the files of the core that
       # imported the file system or the cache directory when the rule came. It may
       # only shrink: a file leaves it when it asks a port; never add one.
@@ -148,6 +169,17 @@ linters:
       - {linters: [depguard], path: ^internal/testedit/testedit\.go$, source: '"os"'}
       - {linters: [depguard], path: ^internal/toddignore/toddignore\.go$, source: '"os"'}
       - {linters: [depguard], path: ^internal/weakened/weakened\.go$, source: '"os"'}
+      # The debt list of the rule run-cached (#1729): it goes when the wiring of
+      # the results leaves the run package (#1598). It may only shrink.
+      - {linters: [depguard], path: ^internal/runner/resultsport\.go$, source: '"github\.com/s0enke/todd/internal/testrun/cached"'}
+      # The debt list of the rule run-wiring (#1729): the files of the core that
+      # still fetch the port from the wiring themselves (#1598). It may only shrink:
+      # a file leaves it when it takes the port as a parameter; never add one.
+      - {linters: [depguard], path: ^internal/base/mapfile\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/check/edit\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/result/proven\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/result/result\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      - {linters: [depguard], path: ^internal/start/start\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only
@@ -204,17 +236,19 @@ linters:
             - pkg: github.com/s0enke/todd/internal/git$
               desc: in production code only the Configurator imports the Git adapter (test files are exempt); the core asks the VCS port (internal/vcs)
         # The core reads and writes no file: it asks a port (#1726, Q175). The core is
-        # each package under internal/ that is no adapter, no wiring (runner) and
-        # no test support. The debt list is in the exclusions above.
+        # each package under internal/ that is no adapter, no wiring (runwire), not
+        # the runner and no test support. The debt list is in the exclusions above.
         core-files:
           files:
             - "**/internal/**"
             - "!**/internal/lang/*/**"
             - "!**/internal/testrun/cached/**"
+            - "!**/internal/testrun/plain/**"
             - "!**/internal/testrun/testruntest/**"
             - "!**/internal/vcs/*/**"
             - "!**/internal/git/**"
             - "!**/internal/runner/**"
+            - "!**/internal/runwire/**"
             - "!**/internal/cachedir/**"
             - "!**/internal/fixture/**"
             - "!**/internal/corpus/**"
@@ -228,8 +262,47 @@ linters:
               desc: the core reads and writes no file; ask a port
             - pkg: github.com/s0enke/todd/internal/cachedir$
               desc: the core keeps nothing in the cache directory itself; ask a port
+        # The adapters of the test run port and their wiring (#1729, Q177): one rule
+        # for each denied package, each with its own debt list in the exclusions
+        # above. Test files are exempt. The plain adapter may name the caching one:
+        # plain.PassesStored wraps the interface cached.Runs.
+        run-cached:
+          files:
+            - $all
+            - "!**/cmd/todd/configurator.go"
+            - "!**/internal/runwire/**"
+            - "!**/internal/testrun/cached/**"
+            - "!**/internal/testrun/plain/**"
+            - "!$test"
+          deny:
             - pkg: github.com/s0enke/todd/internal/testrun/cached$
-              desc: only the wiring names the file store; ask testrun.KeptMaps
+              desc: only the Configurator, the wiring and the plain adapter name the caching adapter and its file store; ask the test run port (testrun.Maps, testrun.Results, testrun.KeptMaps)
+        run-plain:
+          files:
+            - $all
+            - "!**/internal/runwire/**"
+            - "!**/internal/testrun/plain/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/testrun/plain$
+              desc: only the wiring names the plain adapter; ask the test run port (testrun.Maps)
+        run-wiring:
+          files:
+            - $all
+            - "!**/cmd/todd/configurator.go"
+            - "!**/internal/runwire/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/runwire$
+              desc: only the Configurator names the wiring; take the port or the maps broker as a parameter
+        run-memory:
+          files:
+            - $all
+            - "!**/internal/testrun/testruntest/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/testrun/testruntest$
+              desc: the adapters in memory are for tests only
         # Only the adapters, the runner and test support (fixture) start a process.
         process:
           files:

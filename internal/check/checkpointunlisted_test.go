@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -123,9 +124,9 @@ func stepInMemory(t *testing.T, changes map[string]string, staged bool) (root st
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	return root, byPath{memory}, func(v vcs.VCS) judge.Verdict {
 		if staged {
-			return CheckTreeOf(runner.Broker, runner.Kept, v, toy.Toy{}, c, root, "HEAD", revs.Earlier)
+			return CheckTreeOf(runwire.Broker, runwire.Kept, v, toy.Toy{}, c, root, "HEAD", revs.Earlier)
 		}
-		return CheckTree(runner.Broker, runner.Kept, v, toy.Toy{}, c, root, "HEAD")
+		return CheckTree(runwire.Broker, runwire.Kept, v, toy.Toy{}, c, root, "HEAD")
 	}
 }
 
@@ -153,13 +154,13 @@ func stepOf(t *testing.T, changes map[string]string, staged bool) (root string, 
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	if !staged {
 		return root, func(v vcs.VCS) judge.Verdict {
-			return CheckTree(runner.Broker, runner.Kept, v, toy.Toy{}, c, root, "HEAD")
+			return CheckTree(runwire.Broker, runwire.Kept, v, toy.Toy{}, c, root, "HEAD")
 		}
 	}
 	fixture.Git(t, root, "add", ".")
 	tree := fixture.Git(t, root, "write-tree")
 	return root, func(v vcs.VCS) judge.Verdict {
-		return CheckTreeOf(runner.Broker, runner.Kept, v, toy.Toy{}, c, root, "HEAD", tree)
+		return CheckTreeOf(runwire.Broker, runwire.Kept, v, toy.Toy{}, c, root, "HEAD", tree)
 	}
 }
 

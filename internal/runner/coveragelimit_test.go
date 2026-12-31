@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // sleepsUnparsed is toy whose units command sleeps past any limit, and whose
@@ -33,7 +34,7 @@ func TestCoverageUnitsOfAKilledRunNamesTheLimit(t *testing.T) {
 		{"the deadline of the check", time.Now().Add(time.Minute), "the check's deadline stopped the run"},
 	} {
 		c := ConfigFrom(nil)
-		c.TestTimeout, c.Until, c.After = 10*time.Minute, tc.until, fireNow
+		c.TestTimeout, c.Until, c.After = 10*time.Minute, tc.until, toytest.FireNow
 
 		werr, timedOut, err, _, perr := CoverageUnits(sleepsUnparsed{}, c, nil, t.TempDir())
 

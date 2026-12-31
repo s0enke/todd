@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -22,9 +23,9 @@ func TestOfMissedMutantWithoutAMap(t *testing.T) {
 	k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd), mapFails: true, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, c, root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
-	_, problem := testrun.UnitsMap(runner.Broker.For(git.Adapter{}, k, c), root, nil)
+	_, problem := testrun.UnitsMap(runwire.Broker.For(git.Adapter{}, k, c), root, nil)
 	if got.Verdict != "deny" || got.Cause != "todd-error" || problem == "" || got.Reason != problem {
 		t.Errorf("got %s %q (%s), want deny todd-error: %s", got.Verdict, got.Cause, got.Reason, problem)
 	}

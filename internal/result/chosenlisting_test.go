@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // noListing is pinned whose package listing notes "deps" in log and fails.
@@ -22,18 +23,18 @@ func (k noListing) DepsCommand() []string {
 func TestChooseListsOnceIfTheListingFails(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
+	if err := runwire.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range []built{{name: "a", calc: "X=1\n" + toySwap, toolchain: "ours"}, {name: "b", calc: "X=2\n" + toySwap, toolchain: "ours"}} {
-		if err := runner.Kept.SaveProven(root, p.in(t, root)); err != nil {
+		if err := runwire.Kept.SaveProven(root, p.in(t, root)); err != nil {
 			t.Fatal(err)
 		}
 	}
 	conf := config()
 	conf.Listings = &runner.Listings{}
 
-	ch, problem := choose(runner.Kept, git.Adapter{}, noListing{pinned{toolchain: "ours", log: log}}, conf, root, map[string]string{"calc.toy": toySwap})
+	ch, problem := choose(runwire.Kept, git.Adapter{}, noListing{pinned{toolchain: "ours", log: log}}, conf, root, map[string]string{"calc.toy": toySwap})
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 
 	if problem != "" || len(ch.units) != 2 || ch.from.Map.Units[0].Test != "green" {
@@ -50,10 +51,10 @@ func TestChooseTakesTheChecksListing(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
 	l := pinned{toolchain: "ours", log: log}
-	if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
+	if err := runwire.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 2}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveProven(root, built{name: "a", calc: "X=1\n" + toySwap, toolchain: "ours", idle: 2}.in(t, root)); err != nil {
+	if err := runwire.Kept.SaveProven(root, built{name: "a", calc: "X=1\n" + toySwap, toolchain: "ours", idle: 2}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 	conf := config()
@@ -68,7 +69,7 @@ func TestChooseTakesTheChecksListing(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	ch, problem := choose(runner.Kept, git.Adapter{}, l, conf, root, edit)
+	ch, problem := choose(runwire.Kept, git.Adapter{}, l, conf, root, edit)
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 
 	if problem != "" {

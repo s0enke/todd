@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -25,7 +26,7 @@ func TestConstMutantBySetByMeetsItsUsesTest(t *testing.T) {
 	l := golang.Go{}
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
 	s := mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{})
-	survivors, problem := mutation.SetBy(runner.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, "calc", map[string]string{}, nil)
+	survivors, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, s, c, l.ParseSurvivors, root, "calc", map[string]string{}, nil)
 	if problem != "" {
 		t.Fatal(problem)
 	}
@@ -39,7 +40,7 @@ func TestConstMutantBySetByMeetsItsUsesTest(t *testing.T) {
 		t.Fatalf("no mutant of MaxListed survives pass one: %v", survivors)
 	}
 
-	left, by, problem := mutation.DetectedBy(runner.Broker, git.Adapter{}, l, c, root, map[string]string{}, mutants)
+	left, by, problem := mutation.DetectedBy(runwire.Broker, git.Adapter{}, l, c, root, map[string]string{}, mutants)
 
 	if problem != "" || len(left) != 0 {
 		t.Fatalf("left %v (%s), want each detected", left, problem)

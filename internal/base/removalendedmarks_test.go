@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The map a removal's end writes marks the test packages of its own tree
@@ -18,16 +19,16 @@ func TestRemovalEndedRunMarksTheTreesTestPackages(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	root, last, moved := feeStarted(t)
 	last.TestPackages = []string{"helper"} // the old map's: the tree has no dir helper
-	if err := runner.Kept.SaveLastGreen(root, last); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, last); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "tool", "tool.toy"), "#toy:testing\ntool() {\n\techo 1\n}\n")
 	repo := feeRepo(t, root)
 	repo.Paths = append(repo.Paths, "tool/tool.toy")
 
-	RemovalEndedRun(runner.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
+	RemovalEndedRun(runwire.Kept, repo, toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
-	saved, _ := runner.Kept.LastGreen(root)
+	saved, _ := runwire.Kept.LastGreen(root)
 	if slices.Contains(saved.TestPackages, "helper") || !slices.Contains(saved.TestPackages, "tool") {
 		t.Errorf("map's test packages %v, want the tree's: tool, not helper", saved.TestPackages)
 	}

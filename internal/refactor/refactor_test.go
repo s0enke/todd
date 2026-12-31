@@ -17,6 +17,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 const (
@@ -330,7 +331,7 @@ func TestOf(t *testing.T) {
 					file = "calc_test.toy"
 				}
 
-				got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, cfg, root, file, c.content, judge.State{Result: lang.Green}, nil)
+				got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, cfg, root, file, c.content, judge.State{Result: lang.Green}, nil)
 
 				ran := runs(t, k.log)
 				if got.Verdict != c.verdict || got.Cause != c.cause || c.runs != nil && !slices.Equal(ran, c.runs) {

@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // unparsed is toy with bindings, for which broken.toy does not parse.
@@ -38,7 +38,7 @@ func TestStateBesideAFileThatDoesNotParse(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", home)
 	root := fixture.Committed(t, map[string]string{"helpers_test.toy": helpersFile, "other_test.toy": otherFile, "broken.toy": "broken() {\n\techo 1\n}\n"})
 
-	s, problem := State(runner.Kept, git.Adapter{}, unparsed{}, config(), root, map[string]string{"helpers_test.toy": strings.Replace(helpersFile, "= 2", "= 5", 1)}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, unparsed{}, config(), root, map[string]string{"helpers_test.toy": strings.Replace(helpersFile, "= 2", "= 5", 1)}, false)
 
 	if want := map[lang.UnitID]bool{{".", "test_two"}: false}; problem != "" || s.Result != lang.Red || !maps.Equal(s.Units, want) {
 		t.Errorf("got %v %v, problem %q; want red %v", s.Result, s.Units, problem, want)

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test-passes deny on a tree that is not green names a way out (#1575,
@@ -33,7 +34,7 @@ func TestTestPassesNamesTheWayBackToHead(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
 	want := ". Or go back to the last commit: git checkout HEAD -- calc_test.toy; a Write of a file's content in HEAD is allowed (#1575)"
 	if got.Cause != "test-passes" || !strings.HasPrefix(got.Reason, "test passes without new code") || !strings.HasSuffix(got.Reason, want) {

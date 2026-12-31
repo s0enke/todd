@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -40,7 +41,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"calc.go": hash(calc), "calc_test.go": hash(test)}, Environment: runner.MapEnvironment(golang.Go{}, headConfig(), root)},
 		Map: lang.CoverageMap{Packages: map[string]string{"calc": "."}, Units: []lang.Unit{
 			{Package: "calc", Test: "TestDouble", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
@@ -53,10 +54,10 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 	}
 	c := headConfig()
 	none := func(cov lang.CoverageMap) lastGreenRun { // no unit passes after the edit
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), golang.Go{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, broker: runner.Broker}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), golang.Go{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none)
+	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

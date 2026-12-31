@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // tableToy is pinned whose coverage run prints cov and notes the units it is
@@ -126,7 +127,7 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 			for test, file := range map[string]string{"test_add": "calc.toy", "test_tab/a": "calc.toy", "test_tab/b": "calc.toy", "test_zero": "zero.toy"} {
 				green.Map.Units = append(green.Map.Units, lang.Unit{Package: ".", Test: test, Ran: []lang.Block{{File: file, From: 1, To: 3}}})
 			}
-			if err := runner.Kept.SaveHead(root, green); err != nil {
+			if err := runwire.Kept.SaveHead(root, green); err != nil {
 				t.Fatal(err)
 			}
 			conf := config()
@@ -136,13 +137,13 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 			for i, s := range c.steps {
 				var asked []string
 				l := tableToy{pinned{toolchain: "ours", log: log}, s.cov, &asked}
-				ch, problem := choose(runner.Kept, git.Adapter{}, l, conf, root, s.files)
+				ch, problem := choose(runwire.Kept, git.Adapter{}, l, conf, root, s.files)
 				if problem != "" {
 					t.Fatal(problem)
 				}
 				defer func() { _ = os.RemoveAll(ch.dir) }()
 
-				_, _, problem = chosenRun(runner.Kept, git.Adapter{}, l, conf, root, s.files, ch)
+				_, _, problem = chosenRun(runwire.Kept, git.Adapter{}, l, conf, root, s.files, ch)
 
 				slices.Sort(asked)
 				if problem != "" || !slices.Equal(asked, s.asked) {
@@ -186,7 +187,7 @@ func TestProvenMapNotesTheMissingDataSets(t *testing.T) {
 
 			_, _, _ = coverageRun(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, c.units)
 
-			proven := runner.Kept.Proven(root)
+			proven := runwire.Kept.Proven(root)
 			if len(proven) != min(len(c.want), 1) {
 				t.Fatalf("%d proven maps, want one: %v", len(proven), c.want != nil)
 			}

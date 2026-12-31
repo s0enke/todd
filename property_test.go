@@ -22,6 +22,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/property"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -308,10 +309,10 @@ func (s *story) play(t *testing.T, m property.Move) (found []string) {
 	}
 	content := applyChange(t, s.root, m.Change)
 	clone, c := s.fromScratch(t)
-	want := check.Check(runner.Broker, runner.Kept, gitAdapter, s.l, c, clone, m.Change.File, content)
+	want := check.Check(runwire.Broker, runwire.Kept, gitAdapter, s.l, c, clone, m.Change.File, content)
 	kept := s.config(s.root, s.cache)
 	kept.Metrics = "" // the hits that broken compares only
-	got := check.Check(runner.Broker, runner.Kept, gitAdapter, s.l, kept, s.root, m.Change.File, content)
+	got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, s.l, kept, s.root, m.Change.File, content)
 	t.Logf("verdict: %s", verdictWord(got))
 	if verdictWord(got) != verdictWord(want) {
 		found = append(found, fmt.Sprintf("(c) %s: got %s, from scratch %s", s.told(), verdictWord(got), verdictWord(want)))
@@ -342,7 +343,7 @@ func (s *story) broken(t *testing.T) (found []string) {
 	t.Helper()
 	kept := s.config(s.root, s.cache)
 	if rec, ok := base.Load(s.root); ok {
-		m := base.MapAgainst(runner.Kept, s.l, kept, s.root, rec)
+		m := base.MapAgainst(runwire.Kept, s.l, kept, s.root, rec)
 		if m.Held() {
 			s.ofRecord++
 		}
@@ -354,14 +355,14 @@ func (s *story) broken(t *testing.T) (found []string) {
 	if _, unread := staleness.Scan(gitAdapter, clone, s.l); unread != nil {
 		return found
 	}
-	a, now := runner.MapOf(runner.Kept, gitAdapter, s.l, c, testrun.MapQ{Root: clone})
+	a, now := runwire.MapOf(runwire.Kept, gitAdapter, s.l, c, testrun.MapQ{Root: clone})
 	if a.Cause == "compile-error" {
 		return found
 	}
 	if a.Problem != "" {
 		t.Fatalf("%s: %s", s.told(), a.Problem)
 	}
-	if stored, ok := base.Map(runner.Kept, s.l, kept, s.root); ok {
+	if stored, ok := base.Map(runwire.Kept, s.l, kept, s.root); ok {
 		if maps.Equal(stored.Tree.Files, now.Files) {
 			s.ofTree++
 		}

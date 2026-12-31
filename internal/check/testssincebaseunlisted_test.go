@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
@@ -25,7 +26,7 @@ func TestTestsSinceBaseWithoutTheList(t *testing.T) {
 	root := t.TempDir()
 	project, _ := vcstest.State{}.Memory(t, root)
 
-	got := testsSinceBase(runner.Broker, runner.Kept, noChanged{project}, toy.Toy{}, runner.Config{Base: "HEAD"}, root)
+	got := testsSinceBase(runwire.Broker, runwire.Kept, noChanged{project}, toy.Toy{}, runner.Config{Base: "HEAD"}, root)
 
 	if want := judge.Denied("todd-error", "git could not list the changes since the base (fatal: a lock): run the same step again; if it ends here again, fix what git names"); got.Verdict != want.Verdict || got.Cause != want.Cause || got.Reason != want.Reason {
 		t.Errorf("got %+v, want %+v", got, want)

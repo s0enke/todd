@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -29,12 +30,12 @@ func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	)
 	root := fixture.Committed(t, map[string]string{"fee.toy": fee, "fee_test.toy": keptTest + guardTest})
 	c := runner.LoadConfig()
-	if _, problem := testrun.UnitsMap(runner.Broker.For(git.Adapter{}, toy.Toy{}, c), root, nil); problem != "" {
+	if _, problem := testrun.UnitsMap(runwire.Broker.For(git.Adapter{}, toy.Toy{}, c), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	head, _ := runner.Kept.Latest(root)
+	head, _ := runwire.Kept.Latest(root)
 	head.Tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.WithProject(git.Adapter{}, c, root), root) // the checks'
-	if err := runner.Kept.SaveLastGreen(root, head); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, head); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), newTest)
@@ -44,7 +45,7 @@ func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	}
 	step := func(file, content string) {
 		t.Helper()
-		if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); v.Verdict != "allow" {
+		if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, file, content); v.Verdict != "allow" {
 			t.Fatalf("%s: got %s %q (reason %q), want allow", file, v.Verdict, v.Cause, v.Reason)
 		}
 		fixture.WriteFile(t, filepath.Join(root, file), content)

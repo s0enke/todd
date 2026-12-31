@@ -3,6 +3,8 @@ package runner
 import (
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // A run that timed out says which limit stopped it (#1742): its own, or
@@ -19,7 +21,7 @@ func TestRunLimitedSaysWhichLimitStoppedIt(t *testing.T) {
 		{"a deadline before its own limit", time.Hour, time.Now().Add(time.Minute), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			ran, err := Exec{Until: tc.until, After: fireNow}.RunLimited(t.TempDir(), tc.limit, []string{"sleep", "30"})
+			ran, err := Exec{Until: tc.until, After: toytest.FireNow}.RunLimited(t.TempDir(), tc.limit, []string{"sleep", "30"})
 
 			if !ran.TimedOut || ran.AtDeadline != tc.atDeadline || err != nil {
 				t.Errorf("timed out %v, at the deadline %v, error %v; want timed out, at the deadline %v", ran.TimedOut, ran.AtDeadline, err, tc.atDeadline)

@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // TestPassOneMapped through PassOneMappedBy (#1362): a second run on the
@@ -99,7 +100,7 @@ func TestPassOneMappedBy(t *testing.T) {
 				if c.uncached {
 					cfg.Outcomes = nil
 				}
-				left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, plainSelection(l, cfg, root), cfg, root, mutated, keep)
+				left, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, l, plainSelection(l, cfg, root), cfg, root, mutated, keep)
 				b, err := os.ReadFile(k.log)
 				if err != nil && !os.IsNotExist(err) {
 					t.Fatal(err)

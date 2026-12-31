@@ -14,11 +14,11 @@ import (
 // Results is the test run port's results of tests as todd wires it (#1594):
 // the caching adapter, with the check's store, over the plain run.
 func Results(vcs vcs.VCS, l lang.Language, c Config) testrun.Results {
-	return cached.Results{Inner: plainResults{vcs, l, c}, Check: cacheOf(vcs, c)}
+	return cached.Results{Inner: plainResults{vcs, l, c}, Check: CacheOf(vcs, c)}
 }
 
-// cacheOf is the cache of c's check; outside a check it keeps nothing.
-func cacheOf(vcs vcs.VCS, c Config) cached.Check {
+// CacheOf is the cache of c's check; outside a check it keeps nothing.
+func CacheOf(vcs vcs.VCS, c Config) cached.Check {
 	if c.Outcomes == nil {
 		return cached.Check{}
 	}

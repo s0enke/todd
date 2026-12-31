@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -40,16 +41,16 @@ func TestRecordedWithoutASavedMapLeavesNoOlderMap(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root, repo := lastGreenIn(t, nil)
-			if err := runner.Kept.SaveLastGreen(root, covermap.Taken{TestPackages: []string{"older"}}); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{TestPackages: []string{"older"}}); err != nil {
 				t.Fatal(err)
 			}
 
-			Recorded(store(runner.Kept), repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
+			Recorded(store(runwire.Kept), repo, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", add+mul, judge.Allowed("red", judge.State{Result: lang.Green}))
 
 			if r, _ := Load(root); r.Files["calc.toy"] != covermap.FileHash([]byte(add+mul)) {
 				t.Fatalf("the record did not move: %v", r)
 			}
-			if m, ok := runner.Kept.LastGreen(root); ok {
+			if m, ok := runwire.Kept.LastGreen(root); ok {
 				t.Errorf("the map %+v is beside the new record, want none", m)
 			}
 		})

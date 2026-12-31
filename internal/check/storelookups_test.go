@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // fingerprinted is toy with a toolchain fingerprint: its checks use the
@@ -33,7 +34,7 @@ func TestCheckLogsStoreLookups(t *testing.T) {
 	conf.Cache = filepath.Join(t.TempDir(), "outcomes")
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	Check(runner.Broker, runner.Kept, git.Adapter{}, fingerprinted{}, conf, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	Check(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, conf, root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	type record struct {
 		Msg     string

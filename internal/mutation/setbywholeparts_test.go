@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // TestWholePackageRunsInParts through SetBy (#1362): a whole package's pass
@@ -28,7 +29,7 @@ func TestSetByWholePackageRunsInParts(t *testing.T) {
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 
-		survived, problem := SetBy(runner.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
+		survived, problem := SetBy(runwire.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, escaped, root, ".", nil, nil)
 
 		if got := setIDs(survived); problem != "" || !slices.Equal(got, []string{"A", "B", "C", "V"}) {
 			t.Errorf("check %d: survived %q, problem %q; want A, B, C, V", check, got, problem)
@@ -65,7 +66,7 @@ func TestSetByWholePackageRunsInParts(t *testing.T) {
 	byFuncs := partResolving{l.resolving, l.list, filepath.Join(t.TempDir(), "log")}
 	runs := filepath.Join(t.TempDir(), "runs")
 	c.Outcomes = nil
-	if _, problem := SetBy(runner.Broker, git.Adapter{}, byFuncs, plainSelection(funcsRun{runs: runs}, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "B"}); problem != "" {
+	if _, problem := SetBy(runwire.Broker, git.Adapter{}, byFuncs, plainSelection(funcsRun{runs: runs}, c, root), c, parseStatus("e"), root, ".", nil, []string{"A", "B"}); problem != "" {
 		t.Fatal(problem)
 	}
 	listed, _ := os.ReadFile(byFuncs.log)
@@ -79,7 +80,7 @@ func TestSetByWholePackageRunsInParts(t *testing.T) {
 	} {
 		c.Outcomes = nil
 		broken := partResolving{l.resolving, bad.list, filepath.Join(t.TempDir(), "log")}
-		if _, problem := SetBy(runner.Broker, git.Adapter{}, broken, plainSelection(partsRun{log: broken.log}, c, root), c, escaped, root, ".", nil, nil); !strings.HasPrefix(problem, bad.want) {
+		if _, problem := SetBy(runwire.Broker, git.Adapter{}, broken, plainSelection(partsRun{log: broken.log}, c, root), c, escaped, root, ".", nil, nil); !strings.HasPrefix(problem, bad.want) {
 			t.Errorf("listing %q: problem %q, want %q", bad.list, problem, bad.want)
 		}
 		if b, _ := os.ReadFile(broken.log); strings.Contains(string(b), "run ") {

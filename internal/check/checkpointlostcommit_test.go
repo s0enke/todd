@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // askedAt is git, and counts the reads of name at the revision rev.
@@ -54,7 +55,7 @@ func TestCheckpointWithALostCommitInTheRecord(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# note\n"+files["calc.toy"])
 	asked := 0
 
-	got := CheckTree(runner.Broker, runner.Kept, askedAt{rev: record.Head, name: "a.txt", asked: &asked}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, askedAt{rev: record.Head, name: "a.txt", asked: &asked}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 	if asked == 0 {
 		t.Error("the checkpoint did not ask for a.txt at the lost commit")

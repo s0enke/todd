@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // toyRan is toy whose coverage run records the tests it runs in ran.
@@ -41,7 +42,7 @@ func TestCoveredNarrowsOnToy(t *testing.T) {
 			})
 			var ran []string
 
-			funcs, problem := Covered(runner.Broker, git.Adapter{}, toyRan{ran: &ran}, runner.LoadConfig(), root, ".", "shared_test.toy", c.edit)
+			funcs, problem := Covered(runwire.Broker, git.Adapter{}, toyRan{ran: &ran}, runner.LoadConfig(), root, ".", "shared_test.toy", c.edit)
 
 			if problem != "" || funcs == nil || !slices.Equal(ran, []string{"test_add"}) {
 				t.Errorf("got %v, ran %v, problem %q; want the coverage of test_add only", funcs, ran, problem)

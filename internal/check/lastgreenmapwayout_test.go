@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A production file came in outside the green gate (a trusted tool run, a
@@ -73,19 +74,19 @@ func TestTheWayOutOfAStaleLastGreenMapEndsGreen(t *testing.T) {
 			c := runner.LoadConfig()
 			step := func(e edit) {
 				t.Helper()
-				if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
+				if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
 					t.Fatalf("%s: got %s %q (reason %q), want allow", e.file, v.Verdict, v.Cause, v.Reason)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)
 			}
 			step(edit{"add.toy", add}) // writes the last green's map
 			fixture.WriteFile(t, filepath.Join(root, "add.toy"), outside)
-			base.Recorded(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "add.toy", outside, judge.Allowed("refactor", judge.State{Result: lang.Green}))
+			base.Recorded(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "add.toy", outside, judge.Allowed("refactor", judge.State{Result: lang.Green}))
 			for _, e := range tc.before {
 				step(e)
 			}
 
-			if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, tc.denied.file, tc.denied.content); v.Cause != "todd-error" || v.Reason != tc.want {
+			if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, tc.denied.file, tc.denied.content); v.Cause != "todd-error" || v.Reason != tc.want {
 				t.Fatalf("got %s %q (reason %q), want a todd-error %q", v.Verdict, v.Cause, v.Reason, tc.want)
 			}
 

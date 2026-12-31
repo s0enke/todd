@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -54,9 +54,9 @@ func TestBaseRunProblem(t *testing.T) {
 
 			var problem string
 			if tc.afterOnly {
-				_, problem = AfterGreen(runner.Kept, git.Adapter{}, l, c, root, files)
+				_, problem = AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
 			} else {
-				_, problem = State(runner.Kept, git.Adapter{}, l, c, root, files, tc.affected)
+				_, problem = State(runwire.Kept, git.Adapter{}, l, c, root, files, tc.affected)
 			}
 
 			if problem == "" {
@@ -80,9 +80,9 @@ func TestBaseRunProblemDirty(t *testing.T) {
 
 		var problem string
 		if after {
-			_, problem = AfterGreen(runner.Kept, git.Adapter{}, l, c, root, files)
+			_, problem = AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
 		} else {
-			_, problem = State(runner.Kept, git.Adapter{}, l, c, root, files, true)
+			_, problem = State(runwire.Kept, git.Adapter{}, l, c, root, files, true)
 		}
 
 		if problem == "" {

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // What a check of one clone stored answers the same check in another clone
@@ -47,7 +48,7 @@ exec "$@"
 			t.Fatal(err)
 		}
 		c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + prefix, "TODD_CACHE=" + cache})
-		b, err := json.Marshal(check.Check(runner.Broker, runner.Kept, gitAdapter, storedToy{}, c, root, "calc.toy", toyCalcGreen))
+		b, err := json.Marshal(check.Check(runwire.Broker, runwire.Kept, gitAdapter, storedToy{}, c, root, "calc.toy", toyCalcGreen))
 		if err != nil {
 			t.Fatal(err)
 		}

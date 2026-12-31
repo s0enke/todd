@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // cutAlonePassOne is a waitingPassOne whose rerun alone fails. Its tests
@@ -67,7 +68,7 @@ func TestPassOneMappedByKeepsTheFinishedFunctionsOfACutRun(t *testing.T) {
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add", "mul", "sub"}}}
 
 	for range 2 {
-		_, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, map[string]string{}, func(lang.Mutant) bool {
+		_, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, l, plainSelection(l, c, root), c, root, map[string]string{}, func(lang.Mutant) bool {
 			return true
 		})
 		if !strings.Contains(problem, "cut") {

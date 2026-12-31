@@ -13,6 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A tool run past the deadline is stopped, and the check ends with the
@@ -32,7 +33,7 @@ func TestCheckStopsAToolRunAtTheDeadline(t *testing.T) {
 	test := ". ./calc.toy\ntest_add() {\n\ttrap '' TERM\n\techo $BASHPID > '" + pidFile + "'\n\tsleep 60\n}\n"
 
 	start := time.Now()
-	v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", test)
+	v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", test)
 	took := time.Since(start)
 
 	want := "the check took longer than TODD_DEADLINE (3s): try the edit again, finished runs are kept; if it ends here again, tell the maintainer"

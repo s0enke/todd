@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -30,7 +30,7 @@ func TestStateRunsADirtyReaderOnce(t *testing.T) {
 	}
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+		err = runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units:    []lang.Unit{{Package: ".", Test: "test_reader", Read: &lang.Reads{Files: []string{"data/in.txt"}}}},
 			Packages: map[string]string{".": "."},
 		}})
@@ -41,7 +41,7 @@ func TestStateRunsADirtyReaderOnce(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "data/in.txt"), "5\n")
 	var runs [][]lang.Unit
 
-	s, problem := State(runner.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"reader_test.toy": "test_reader() {\n\t[ \"$(cat data/in.txt)\" = 5 ]\n}\n"}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, unitsSeen{runs: &runs}, config(), root, map[string]string{"reader_test.toy": "test_reader() {\n\t[ \"$(cat data/in.txt)\" = 5 ]\n}\n"}, false)
 
 	if problem != "" || s.Result != lang.Green || len(runs) != 0 {
 		t.Errorf("got %v, units runs %v, %q; want green from the dirty run alone", s.Result, runs, problem)

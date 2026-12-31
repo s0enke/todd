@@ -395,27 +395,27 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 	}
 }
 
-// errAtDeadline is the run error of a coverage run that the check's
+// ErrAtDeadline is the run error of a coverage run that the check's
 // deadline stopped before its own limit (#2044).
-var errAtDeadline = errors.New("the check's deadline stopped the run")
+var ErrAtDeadline = errors.New("the check's deadline stopped the run")
 
 // CoverageUnits is the real run of a coverage map: it writes the files of
 // the adapter's units command (l.Units) into shadow, runs it for only's
 // units (every unit if nil) with coverage and parses the output. It reads
 // no kept map and saves none.
 func CoverageUnits(l lang.Language, c Config, only []lang.Unit, shadow string) (error, bool, error, lang.CoverageMap, error) {
-	a := l.Units(c.TestTimeout, once(only))
-	return coverageOf(shadow, a, c, l)
+	a := l.Units(c.TestTimeout, Once(only))
+	return CoverageOf(shadow, a, c, l)
 }
 
-// coverageOf is CoverageUnits of the units command a.
-func coverageOf(shadow string, a *lang.Analysis, c Config, l lang.Language) (error, bool, error, lang.CoverageMap, error) {
+// CoverageOf is CoverageUnits of the units command a.
+func CoverageOf(shadow string, a *lang.Analysis, c Config, l lang.Language) (error, bool, error, lang.CoverageMap, error) {
 	if err := WriteFiles(shadow, a.Files); err != nil {
 		return err, false, nil, lang.CoverageMap{}, nil
 	}
 	ran, err := c.RunTests(shadow, c.TestTimeout, a.Argv)
 	if ran.TimedOut && ran.AtDeadline {
-		return nil, true, errAtDeadline, lang.CoverageMap{}, nil
+		return nil, true, ErrAtDeadline, lang.CoverageMap{}, nil
 	}
 	if ran.TimedOut {
 		return nil, true, fmt.Errorf("the run took longer than TODD_TEST_TIMEOUT (%s)", c.TestTimeout), lang.CoverageMap{}, nil
@@ -428,11 +428,11 @@ func coverageOf(shadow string, a *lang.Analysis, c Config, l lang.Language) (err
 	return nil, ran.TimedOut, err, cov, perr
 }
 
-// once is units without repeats, in their order, and without a data set of
+// Once is units without repeats, in their order, and without a data set of
 // a unit listed too (#816): that one runs it, by Forget's prefix rule. A
 // package listed whole (test "") runs every unit of it. Nil (every unit)
 // stays nil, and an empty list (none) stays empty.
-func once(units []lang.Unit) []lang.Unit {
+func Once(units []lang.Unit) []lang.Unit {
 	listed := map[lang.UnitID]bool{}
 	for _, u := range units {
 		listed[lang.UnitID{u.Package, u.Test}] = true

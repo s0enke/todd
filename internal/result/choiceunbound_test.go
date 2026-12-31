@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -29,11 +30,11 @@ const unbound = "todd could not read the bindings of the code ("
 func TestChooseWithoutTheBindingsOfTheEdit(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 1}.in(t, root)); err != nil {
+	if err := runwire.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 1}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 
-	ch, problem := choose(runner.Kept, git.Adapter{}, unanswered{pinned{toolchain: "ours", log: log}}, config(), root, map[string]string{"calc.toy": toySwap})
+	ch, problem := choose(runwire.Kept, git.Adapter{}, unanswered{pinned{toolchain: "ours", log: log}}, config(), root, map[string]string{"calc.toy": toySwap})
 	defer func() { _ = os.RemoveAll(ch.dir) }()
 
 	if !strings.HasPrefix(problem, unbound) || ch.dir != "" {
@@ -60,11 +61,11 @@ func TestStateOfAHelperWithoutItsBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
-	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
 		t.Fatal(err)
 	}
 
-	s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": helper + "# more\n"}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"helpers_test.toy": helper + "# more\n"}, false)
 
 	if !strings.HasPrefix(problem, unbound) {
 		t.Errorf("got %v %v, problem %q; want the problem %q", s.Result, s.Units, problem, unbound)

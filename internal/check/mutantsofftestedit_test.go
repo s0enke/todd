@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 const (
@@ -52,7 +53,7 @@ func TestTestEditWithMutantsOnAndOff(t *testing.T) {
 				}
 				markSeen(t, git.Adapter{}, toy.Toy{}, root)
 
-				v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", tc.edit)
+				v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", tc.edit)
 
 				if got := v.Verdict + " " + v.Cause + " " + v.After; got != want {
 					t.Errorf("got %s (%s), want %s", got, v.Reason, want)

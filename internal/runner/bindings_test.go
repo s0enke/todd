@@ -10,6 +10,8 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // binds is toy whose command for the bindings is ask. The path of its one
@@ -25,11 +27,7 @@ func (binds) ParseBindings(stdout []byte) (lang.Bindings, error) {
 	if string(stdout) == "null\n" {
 		return nil, errors.New("no bindings")
 	}
-	return bound(string(stdout)), nil
-}
-
-func bound(path string) lang.Bindings {
-	return lang.Bindings{"calc.toy": {"add": {{Name: "x.F", Path: path}}}}
+	return toytest.Bound(string(stdout)), nil
 }
 
 // Bindings asks the adapter in a copy of root with files set. The directory
@@ -42,9 +40,9 @@ func TestBindingsOfATreeWithAnEdit(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "helper/planted"), "x\n")
 	l := binds{ask: lang.Analysis{Fresh: "helper", Files: map[string][]byte{"helper/own": []byte("own\n")}, Argv: []string{"sh", "-c", "cat calc.toy helper/*"}}}
 
-	got, err := Bindings(Kept, git.Adapter{}, l, ConfigFrom(nil), root, map[string]string{"calc.toy": "edited\n"})
+	got, err := Bindings(cached.Files{}, git.Adapter{}, l, ConfigFrom(nil), root, map[string]string{"calc.toy": "edited\n"})
 
-	if want := bound("edited\nown\n"); err != nil || !reflect.DeepEqual(got, want) {
+	if want := toytest.Bound("edited\nown\n"); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
 	}
 	holds(t, filepath.Join(root, "calc.toy"), "old\n")
@@ -54,7 +52,7 @@ func TestBindingsOfATreeWithAnEdit(t *testing.T) {
 // An adapter that knows no bindings gives none, and that is no error (#2231).
 func TestBindingsOfAnAdapterWithoutThem(t *testing.T) {
 	t.Parallel()
-	if got, err := Bindings(Kept, git.Adapter{}, toy.Toy{}, ConfigFrom(nil), t.TempDir(), nil); got != nil || err != nil {
+	if got, err := Bindings(cached.Files{}, git.Adapter{}, toy.Toy{}, ConfigFrom(nil), t.TempDir(), nil); got != nil || err != nil {
 		t.Errorf("got %v (%v), want none and no error", got, err)
 	}
 }
@@ -64,7 +62,7 @@ func TestBindingsOfAnAdapterWithoutThem(t *testing.T) {
 func TestBindingsWithoutAnAnswer(t *testing.T) {
 	t.Parallel()
 	limit := ConfigFrom(nil)
-	limit.After = fireNow // the limit fires at once
+	limit.After = toytest.FireNow // the limit fires at once
 	for _, tc := range []struct {
 		name string
 		c    Config
@@ -79,7 +77,7 @@ func TestBindingsWithoutAnAnswer(t *testing.T) {
 		{"a command that times out", limit, t.TempDir(), lang.Analysis{Argv: []string{"sleep", "60"}}},
 		{"output that is no answer", ConfigFrom(nil), t.TempDir(), lang.Analysis{Argv: []string{"echo", "null"}}},
 	} {
-		if got, err := Bindings(Kept, git.Adapter{}, binds{ask: tc.ask}, tc.c, tc.root, nil); got != nil || err == nil {
+		if got, err := Bindings(cached.Files{}, git.Adapter{}, binds{ask: tc.ask}, tc.c, tc.root, nil); got != nil || err == nil {
 			t.Errorf("%s: got %v (%v), want only an error", tc.name, got, err)
 		}
 	}
@@ -92,7 +90,7 @@ func TestBindingsRemovesNothingUnderALink(t *testing.T) {
 	root, outside := setDir(t)
 	linkAt(t, filepath.Join(root, "helper"), outside)
 
-	_, err := Bindings(Kept, git.Adapter{}, binds{ask: lang.Analysis{Fresh: "helper/x", Argv: []string{"echo", "m/x"}}}, ConfigFrom(nil), root, nil)
+	_, err := Bindings(cached.Files{}, git.Adapter{}, binds{ask: lang.Analysis{Fresh: "helper/x", Argv: []string{"echo", "m/x"}}}, ConfigFrom(nil), root, nil)
 
 	if !errors.Is(err, UnderLinkError{File: "helper/x", Link: "helper"}) {
 		t.Errorf("got %v, want helper/x under the link helper", err)

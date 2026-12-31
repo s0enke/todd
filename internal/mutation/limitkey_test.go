@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -63,7 +64,7 @@ func limitKeyRuns(t *testing.T, elapsed time.Duration, subRan []lang.Block) int 
 	all := func(lang.Mutant) bool { return true }
 	for _, m := range []lang.CoverageMap{cov(6500*time.Millisecond, []lang.Block{{File: "calc.toy", From: 4, To: 6}}), cov(elapsed, subRan)} {
 		cfg.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		if _, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(m), l, cfg, root, nil, SelectionFacts{}), cfg, root, map[string]string{}, all); problem != "" {
+		if _, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(m), l, cfg, root, nil, SelectionFacts{}), cfg, root, map[string]string{}, all); problem != "" {
 			t.Fatal(problem)
 		}
 	}

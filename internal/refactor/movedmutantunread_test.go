@@ -14,7 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -69,7 +69,7 @@ func movedMutantUnread(t *testing.T, failure error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{
 			Files: map[string]string{"round.toy": hash(round), "keep.toy": hash(keep), "a_test.toy": hash(a), "b_test.toy": hash(b)},
 			Tests: map[string]covermap.TestFile{"b_test.toy": {Tests: tests}},
@@ -87,7 +87,7 @@ func movedMutantUnread(t *testing.T, failure error) {
 	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 	ran := new(bool)
 
-	got := OfGated(runner.Broker, runner.Kept, unreadAfter{git.Adapter{}, ran, failure}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(runwire.Broker, runwire.Kept, unreadAfter{git.Adapter{}, ran, failure}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if want := "git could not read round.toy at the last green (" + failure.Error() + "): run the same step again"; got.Cause != "todd-error" || got.Reason != want {
 		t.Errorf("got %+v, want a todd-error: %s", got, want)

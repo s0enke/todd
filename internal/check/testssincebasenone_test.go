@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A change with no test file in it is green before any copy of the base:
@@ -18,7 +19,7 @@ func TestTestsSinceBaseWithNoTestChangedMakesNoBaseCopy(t *testing.T) {
 	c.Base = "HEAD"
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "gone")) // git lists the changes, the copy fails
 
-	got := testsSinceBase(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root)
+	got := testsSinceBase(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root)
 
 	if got.Verdict != "allow" || got.Cause != "green" {
 		t.Errorf("got %s %q (%s), want allow green", got.Verdict, got.Cause, got.Reason)

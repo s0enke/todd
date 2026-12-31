@@ -6,7 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A run can bring more than it was asked for: with no kept map it is of
@@ -21,7 +21,7 @@ func TestProvenMapNotesTheDataSetsItsTableReplaces(t *testing.T) {
 
 	_, _, _ = coverageRun(git.Adapter{}, l, config(), root, map[string]string{"calc.toy": toySwap}, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_tab/a"}})
 
-	proven := runner.Kept.Proven(root)
+	proven := runwire.Kept.Proven(root)
 	if len(proven) != 1 {
 		t.Fatalf("%d proven maps, want one", len(proven))
 	}

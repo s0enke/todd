@@ -9,7 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // failedDirty is toyCanned whose runs read as one failed unit that printed
@@ -46,7 +46,7 @@ func TestStateLogsTheDirtyRunsFailures(t *testing.T) {
 	c := config()
 	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
 
-	_, _ = State(runner.Kept, git.Adapter{}, failedDirty{toyCanned{dirty: toyRed, all: toyGreen, log: log}}, c, root, map[string]string{"calc.toy": toySub}, false)
+	_, _ = State(runwire.Kept, git.Adapter{}, failedDirty{toyCanned{dirty: toyRed, all: toyGreen, log: log}}, c, root, map[string]string{"calc.toy": toySub}, false)
 
 	if got := failingOutputs(t, c.Log); len(got) != 1 || got[0] != toyRed {
 		t.Errorf("failing test outputs %q, want the dirty run's %q once", got, toyRed)

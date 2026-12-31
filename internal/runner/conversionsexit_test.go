@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/lang/toy/toytest"
 )
 
 // convertsBy is converts with the command argv.
@@ -32,7 +33,7 @@ func TestConversionsOfAFailedCommand(t *testing.T) {
 func TestConversionsOfATimedOutCommand(t *testing.T) {
 	t.Parallel()
 	c := ConfigFrom(nil)
-	c.After = fireNow // the limit fires at once
+	c.After = toytest.FireNow // the limit fires at once
 	l := convertsBy{argv: []string{"sleep", "60"}}
 
 	if got, err := Conversions(git.Adapter{}, l, c, t.TempDir(), nil)(nil); err == nil {

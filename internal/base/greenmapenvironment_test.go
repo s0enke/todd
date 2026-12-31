@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -26,11 +27,11 @@ func TestMapAgainstInEnvironment(t *testing.T) {
 			root := t.TempDir()
 			c := runner.LoadConfig()
 			m := covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(toolchained{version: tc.built}, c, root)}}
-			if err := runner.Kept.SaveLastGreen(root, m); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, m); err != nil {
 				t.Fatal(err)
 			}
 
-			g := MapAgainst(runner.Kept, toolchained{Toy: toy.Toy{}, version: "1"}, c, root, Record{})
+			g := MapAgainst(runwire.Kept, toolchained{Toy: toy.Toy{}, version: "1"}, c, root, Record{})
 
 			if _, problem := g.Moved(vcstest.Memory{T: t, Top: root, NoRepo: true}); g.Held() != tc.held || problem != tc.problem {
 				t.Errorf("held %v, problem %q; want %v, %q", g.Held(), problem, tc.held, tc.problem)

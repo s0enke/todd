@@ -16,7 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // lastGreenSelected is toy that keeps the tests of each mutation run of
@@ -60,7 +60,7 @@ func TestOfWithProdAtLastGreenSelectsTests(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: record.Files},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 3, To: 3}}, Elapsed: time.Second},
@@ -74,7 +74,7 @@ func TestOfWithProdAtLastGreenSelectsTests(t *testing.T) {
 	l := lastGreenSelected{mu: &sync.Mutex{}, tests: &runs, plain: new(int)}
 	after := judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, l, headConfig(), root, "calc_test.toy", content, after, nil)
+	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, l, headConfig(), root, "calc_test.toy", content, after, nil)
 
 	if len(runs) == 0 || *l.plain != 0 {
 		t.Errorf("got %+v, selected runs %v, runs of all tests %d; want only selected runs", got, runs, *l.plain)

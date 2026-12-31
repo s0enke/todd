@@ -7,14 +7,6 @@ import (
 	"time"
 )
 
-// fireNow is a limit's timer that has already fired (#1081). It fires every
-// limit of a call: only for a call that runs one command.
-func fireNow(time.Duration) <-chan time.Time {
-	ch := make(chan time.Time)
-	close(ch)
-	return ch
-}
-
 // afterFileHas is a limit's timer that fires once the file at path holds s
 // (#1081): for a call that runs more than one command, the slow one notes s.
 func afterFileHas(t *testing.T, path, s string) func(time.Duration) <-chan time.Time {

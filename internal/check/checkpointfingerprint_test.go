@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // loggedPrint is toy with a toolchain fingerprint that adds a line to log
@@ -36,11 +37,11 @@ func TestCheckTreeRunsTheFingerprintOnce(t *testing.T) {
 	})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(test, "= 5 ]", "-eq 5 ]", 1))
 	l := loggedPrint{log: filepath.Join(t.TempDir(), "log")}
-	if err := runner.Kept.SaveHead(root, covermap.Taken{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
+	if err := runwire.Kept.SaveHead(root, covermap.Taken{}); err != nil { // with a HEAD map, todd builds none in a copy of HEAD
 		t.Fatal(err)
 	}
 
-	got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 	runs, _ := os.ReadFile(l.log)
 	if n := strings.Count(string(runs), "run"); n != 1 || got.Cause != "refactor" {

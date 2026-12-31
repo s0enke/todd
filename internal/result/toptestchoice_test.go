@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A proven map's answer asks for a data set as its top-level test, whole: a
@@ -37,19 +38,19 @@ func TestChooseAsksAProvenMapForWholeTests(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 			root, log := toyProject(t)
-			if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}.in(t, root)); err != nil {
+			if err := runwire.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}.in(t, root)); err != nil {
 				t.Fatal(err)
 			}
 			p := built{name: "proven", calc: c.calc, toolchain: "ours"}.in(t, root)
 			p.Map.Units = c.proven
-			if err := runner.Kept.SaveProven(root, p); err != nil {
+			if err := runwire.Kept.SaveProven(root, p); err != nil {
 				t.Fatal(err)
 			}
 			conf := config()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
 			conf.Listings = &runner.Listings{}
 
-			ch, problem := choose(runner.Kept, git.Adapter{}, pinned{toolchain: "ours", log: log}, conf, root, map[string]string{"calc.toy": toySwap})
+			ch, problem := choose(runwire.Kept, git.Adapter{}, pinned{toolchain: "ours", log: log}, conf, root, map[string]string{"calc.toy": toySwap})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
 
 			if problem != "" {

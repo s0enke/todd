@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The map is behind its record if it holds another version of one of the
@@ -62,7 +63,7 @@ func saveOlderTestMap(t *testing.T, root string) {
 	m := covermap.Taken{Tree: covermap.Tree{Files: map[string]string{
 		"calc.toy": r.Files["calc.toy"], "calc_test.toy": covermap.FileHash([]byte("# older\n")),
 	}}}
-	if err := runner.Kept.SaveLastGreen(root, m); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, m); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -88,7 +89,7 @@ func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	m, problem := MapInStep(runner.Kept, repo, toy.Toy{}, c, root, r)
+	m, problem := MapInStep(runwire.Kept, repo, toy.Toy{}, c, root, r)
 
 	if problem != "" || m.Behind() != "" || !m.Held() {
 		t.Errorf("problem %q, behind in %q, held %v; want none, in step, held", problem, m.Behind(), m.Held())
@@ -105,13 +106,13 @@ func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 func TestMapInStepRunsNothingInStep(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 	r, _ := Load(root)
-	if err := runner.Kept.SaveLastGreen(root, covermap.Taken{Tree: covermap.Tree{Files: r.Files}}); err != nil {
+	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{Tree: covermap.Tree{Files: r.Files}}); err != nil {
 		t.Fatal(err)
 	}
 	c := runner.LoadConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	m, problem := MapInStep(runner.Kept, repo, toy.Toy{}, c, root, r)
+	m, problem := MapInStep(runwire.Kept, repo, toy.Toy{}, c, root, r)
 
 	if problem != "" || !m.Held() || len(m.Map.Units) != 0 {
 		t.Errorf("problem %q, held %v, units %v; want none, the saved map, which has no unit", problem, m.Held(), m.Map.Units)
@@ -134,7 +135,7 @@ func TestMapInStepGivesTheRunsProblem(t *testing.T) {
 	saveOlderTestMap(t, root)
 	r, _ := Load(root)
 
-	if _, problem := MapInStep(runner.Kept, repo, unitsFail{}, runner.LoadConfig(), root, r); problem == "" {
+	if _, problem := MapInStep(runwire.Kept, repo, unitsFail{}, runner.LoadConfig(), root, r); problem == "" {
 		t.Error("no problem, want the run's")
 	}
 }

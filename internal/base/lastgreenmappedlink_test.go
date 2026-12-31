@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A directory symlink the last green had stays in its tree: the record
@@ -23,9 +24,9 @@ func TestLastGreenMappedKeepsATrackedDirectorySymlink(t *testing.T) {
 	}
 	repo.Paths = append(repo.Paths, "link")
 
-	problem := LastGreenMapped(runner.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runwire.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat link/f.txt || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runwire.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"f\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, the link kept", problem, m.Deps)
 	}
@@ -45,9 +46,9 @@ func TestLastGreenMappedKeepsALinkThatReplacedADirectory(t *testing.T) {
 	}
 	repo.Paths = append(repo.Paths, "fixtures")
 
-	problem := LastGreenMapped(runner.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat fixtures/input.txt || echo none"}}, runner.LoadConfig(), root)
+	problem := LastGreenMapped(runwire.Kept, repo, depsOf{argv: []string{"sh", "-c", "cat fixtures/input.txt || echo none"}}, runner.LoadConfig(), root)
 
-	m, _ := Map(runner.Kept, toy.Toy{}, runner.LoadConfig(), root)
+	m, _ := Map(runwire.Kept, toy.Toy{}, runner.LoadConfig(), root)
 	if problem != "" || !reflect.DeepEqual(m.Deps, map[string][]string{"p": {"i\n"}}) {
 		t.Errorf("problem %q, map's deps %v; want none, fixtures/input.txt", problem, m.Deps)
 	}

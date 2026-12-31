@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // checkTest sets after.ProdAtLastGreen from base.ProdSame of the saved record, so a
@@ -42,7 +43,7 @@ func TestCheckTestSetsProdAtLastGreen(t *testing.T) {
 				if err := base.Save(root, r); err != nil {
 					t.Fatal(err)
 				}
-				if err := runner.Kept.SaveHead(root, covermap.Taken{ // test_add ran add, test_sub ran sub
+				if err := runwire.Kept.SaveHead(root, covermap.Taken{ // test_add ran add, test_sub ran sub
 					Tree: covermap.Tree{Files: r.Files},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},
@@ -55,7 +56,7 @@ func TestCheckTestSetsProdAtLastGreen(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken)
 			conf := runner.LoadConfig()
 
-			got := checkTest(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
+			got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", content)
 
 			if got.Verdict != "deny" || got.Cause != tc.cause {
 				t.Errorf("got %s %q (reason %q), want deny %s", got.Verdict, got.Cause, got.Reason, tc.cause)

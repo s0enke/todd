@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -30,7 +30,7 @@ func TestStateRunsNoReaderBesideARedTestEdit(t *testing.T) {
 	}
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+		err = runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units: []lang.Unit{
 				{Package: "p", Test: "test_reader", Read: &lang.Reads{Files: []string{"p/data/in.txt"}}},
 				{Package: "q", Test: "test_edited", Read: &lang.Reads{}},
@@ -45,7 +45,7 @@ func TestStateRunsNoReaderBesideARedTestEdit(t *testing.T) {
 	log := filepath.Join(t.TempDir(), "runs")
 	l := toyCanned{dirty: toyRed, units: toyBroken, all: toyGreen, log: log}
 
-	s, problem := State(runner.Kept, git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 3 ]\n}\n"}, false)
+	s, problem := State(runwire.Kept, git.Adapter{}, l, config(), root, map[string]string{"q/edited_test.toy": "test_edited() {\n\t[ 2 = 3 ]\n}\n"}, false)
 
 	if got := runs(t, log); problem != "" || s.Result != lang.Red || !slices.Equal(got, []string{"dirty"}) {
 		t.Errorf("got %v %q, runs %v; want red from the dirty run alone", s.Result, problem, got)

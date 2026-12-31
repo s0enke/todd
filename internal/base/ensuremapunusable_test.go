@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -26,13 +27,13 @@ func TestEnsureMapReplacesAMapMapDoesNotTake(t *testing.T) {
 			root, repo := vcstest.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"})
 			l, c := toy.Toy{}, runner.ForEdit(repo, runner.LoadConfig(), toy.Toy{}, root)
 			old := covermap.Taken{Tree: tree(runner.MapEnvironment(l, c, root)), Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_old"}}}}
-			if err := runner.Kept.SaveLastGreen(root, old); err != nil {
+			if err := runwire.Kept.SaveLastGreen(root, old); err != nil {
 				t.Fatal(err)
 			}
 
-			EnsureMap(runner.Kept, repo, l, c, root)
+			EnsureMap(runwire.Kept, repo, l, c, root)
 
-			if m, ok := Map(runner.Kept, l, c, root); !ok || len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_add" {
+			if m, ok := Map(runwire.Kept, l, c, root); !ok || len(m.Map.Units) != 1 || m.Map.Units[0].Test != "test_add" {
 				t.Errorf("got the map (%v) of units %v, want the base's test_add", ok, m.Map.Units)
 			}
 		})

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // selectionSeen is toy that keeps the tests of each mutation run of only
@@ -42,7 +43,7 @@ func TestOfRunsTheSelectionsTests(t *testing.T) {
 	var runs [][]string
 	l := selectionSeen{mu: &sync.Mutex{}, tests: &runs}
 
-	_, problem := Of(runner.Broker, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	_, problem := Of(runwire.Broker, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
 	if problem != "" || len(runs) == 0 || slices.ContainsFunc(runs, func(ts []string) bool { return !slices.Equal(ts, []string{"test_add"}) }) {
 		t.Errorf("runs %v, problem %q; want mutation runs of only test_add", runs, problem)

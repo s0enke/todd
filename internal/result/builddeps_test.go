@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
@@ -94,7 +94,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+			err = runwire.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 				Units: []lang.Unit{
 					{Package: "app", Test: "TestApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},
 					{Package: "web", Test: "TestRunsApp", Ran: []lang.Block{{File: "app/main.x", From: 1, To: 1}}},
@@ -105,7 +105,7 @@ func TestAffectedUnitsByBuildDeps(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			units, _ := unitsAffected(runner.Kept, git.Adapter{}, c.l, config(), root, shadow)
+			units, _ := unitsAffected(runwire.Kept, git.Adapter{}, c.l, config(), root, shadow)
 
 			got := []string{}
 			for _, u := range units {

@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
 )
 
 // The wide coverage run of a production edit leaves a proven map of the
@@ -17,13 +18,13 @@ import (
 func TestProductionEditSavesAProvenMap(t *testing.T) {
 	failed := "ran calc.toy 1\nran calc.toy 2\nran calc.toy 3\nfail test_add\n"
 	onRed := func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-		return State(runner.Kept, git.Adapter{}, l, c, root, files, true)
+		return State(runwire.Kept, git.Adapter{}, l, c, root, files, true)
 	}
 	onGreen := func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-		return AfterGreen(runner.Kept, git.Adapter{}, l, c, root, files)
+		return AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
 	}
 	testEdit := func(l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
-		return State(runner.Kept, git.Adapter{}, l, c, root, files, false)
+		return State(runwire.Kept, git.Adapter{}, l, c, root, files, false)
 	}
 	for _, c := range []struct {
 		name          string
@@ -41,7 +42,7 @@ func TestProductionEditSavesAProvenMap(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := redTree(t)
-			if got := runner.Kept.Proven(root); len(got) != 0 {
+			if got := runwire.Kept.Proven(root); len(got) != 0 {
 				t.Fatalf("%d proven maps after the state before the edit, want none", len(got))
 			}
 
@@ -50,7 +51,7 @@ func TestProductionEditSavesAProvenMap(t *testing.T) {
 			if problem != "" || s.Result != c.result {
 				t.Errorf("got %v %q, want %v", s.Result, problem, c.result)
 			}
-			proven := runner.Kept.Proven(root)
+			proven := runwire.Kept.Proven(root)
 			if len(proven) != c.saved {
 				t.Fatalf("%d proven maps, want %d", len(proven), c.saved)
 			}
