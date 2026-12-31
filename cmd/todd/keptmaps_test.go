@@ -9,7 +9,8 @@ import (
 // The core gets the file store: another store would lose the maps when the
 // process of the hook ends (#1727).
 func TestKeptMapsIsTheFileStore(t *testing.T) {
-	if kept, ok := keptMaps().(cached.Files); !ok {
+	kept := keptMaps()
+	if _, ok := kept.(cached.Files); !ok {
 		t.Errorf("the Configurator gives the core %T, want the file store", kept)
 	}
 }
