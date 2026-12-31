@@ -68,7 +68,7 @@ func judgedWithMovedTest(t *testing.T, moved string) judge.Verdict {
 	fixture.WriteFile(t, filepath.Join(root, moved), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
 	c := headConfig()
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, kept: runner.Kept}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runner.Broker}
 	}
 
 	return lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", a, every)

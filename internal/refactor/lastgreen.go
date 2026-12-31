@@ -432,9 +432,9 @@ func passingAtEveryBy(run func(lang.Language, runner.Config, string, map[string]
 
 // selectionRun runs pass one by s's choice of tests (#1362).
 type selectionRun struct {
-	s    mutation.Selection
-	vcs  vcs.VCS
-	kept testrun.KeptMaps
+	s      mutation.Selection
+	vcs    vcs.VCS
+	broker runner.MapsBroker
 }
 
 func (r selectionRun) none(map[string]cycle.Target) bool {
@@ -442,26 +442,26 @@ func (r selectionRun) none(map[string]cycle.Target) bool {
 }
 
 func (r selectionRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
-	return mutation.PassOneMappedBy(runner.Broker, r.vcs, targets, l, r.s, c, root, after, keep)
+	return mutation.PassOneMappedBy(r.broker, r.vcs, targets, l, r.s, c, root, after, keep)
 }
 
 // passingRun is the selectionRun of sel's selection. Without a target it does
 // not ask sel, which may need a coverage run (#2128).
 type passingRun struct {
-	sel  func() mutation.Selection
-	vcs  vcs.VCS
-	kept testrun.KeptMaps
+	sel    func() mutation.Selection
+	vcs    vcs.VCS
+	broker runner.MapsBroker
 }
 
 func (r passingRun) none(targets map[string]cycle.Target) bool {
-	return len(targets) > 0 && selectionRun{r.sel(), r.vcs, r.kept}.none(targets)
+	return len(targets) > 0 && selectionRun{r.sel(), r.vcs, r.broker}.none(targets)
 }
 
 func (r passingRun) passOne(targets map[string]cycle.Target, l lang.Language, c runner.Config, root string, after map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	if len(targets) == 0 {
 		return nil, ""
 	}
-	return selectionRun{r.sel(), r.vcs, r.kept}.passOne(targets, l, c, root, after, keep)
+	return selectionRun{r.sel(), r.vcs, r.broker}.passOne(targets, l, c, root, after, keep)
 }
 
 // LastGreenMap is the last green's map for a check with c (base.Map),

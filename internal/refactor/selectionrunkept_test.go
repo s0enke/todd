@@ -25,7 +25,7 @@ func TestSelectionRunPassOneKeepsTheMapInItsStore(t *testing.T) {
 	s := mutation.BoundSelection(testruntest.MapOf(selectionRunMap), l, c, root, nil, mutation.SelectionFacts{})
 	kept := &testruntest.KeptMaps{}
 
-	_, _ = selectionRun{s: s, vcs: git.Adapter{}, kept: kept}.passOne(targets, l, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
+	_, _ = selectionRun{s: s, vcs: git.Adapter{}, broker: runner.WiredBroker{Kept: kept}}.passOne(targets, l, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 
 	if _, ok := kept.Latest(root); !ok {
 		t.Errorf("no map in the store of the selectionRun, want the one that pass one asked for")

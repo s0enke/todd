@@ -79,7 +79,7 @@ func TestLastGreenTakesPassOne(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
-		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), l, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, kept: runner.Kept}
+		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), l, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runner.Broker}
 	}
 
 	lastGreenRunBy(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
