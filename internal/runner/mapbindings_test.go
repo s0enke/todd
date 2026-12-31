@@ -36,7 +36,7 @@ func TestMapOfGivesTheTreeItsBindings(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "old\n"})
 	l := bindsAndRuns{passesAsked{log: filepath.Join(t.TempDir(), "log")}, []string{"cat", "calc.toy"}}
 
-	a, tree := MapOf(git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": "edited\n"}})
+	a, tree := MapOf(Kept, git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": "edited\n"}})
 
 	if a.Problem != "" || a.Unbound {
 		t.Errorf("got %+v, want a map", a)
@@ -59,7 +59,7 @@ func TestMapOfATreeWithoutBindingsIsAProblem(t *testing.T) {
 		log := filepath.Join(t.TempDir(), "log")
 		l := bindsAndRuns{passesAsked{log: log}, []string{"false"}}
 
-		a, _ := MapOf(git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Unseen: unseen})
+		a, _ := MapOf(Kept, git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Unseen: unseen})
 
 		if !strings.Contains(a.Problem, "bindings") || !a.Unbound || a.Cause != "" || a.TimedOut || len(a.Ran) != 0 {
 			t.Errorf("%s: got %+v, want only the problem of the bindings", name, a)

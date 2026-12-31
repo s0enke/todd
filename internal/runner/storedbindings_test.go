@@ -36,7 +36,7 @@ func TestBindingsOfWithoutACopyOfTheTree(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	l := countsLoads{loads: filepath.Join(t.TempDir(), "loads")}
 
-	got, err := BindingsOf(git.Adapter{}, l, LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covermap.Tree{})
+	got, err := BindingsOf(Kept, git.Adapter{}, l, LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covermap.Tree{})
 
 	if got != nil || err == nil {
 		t.Errorf("got %v (%v), want only an error", got, err)
@@ -56,7 +56,7 @@ func TestBindingsTakesThoseOfTheKeptMap(t *testing.T) {
 	edit := map[string]string{"calc.toy": "edited\n"}
 	c := LoadConfig()
 	c.Env = []string{"A=1"} // so that the environment is not empty
-	if a, _ := MapOf(git.Adapter{}, l, c, testrun.MapQ{Root: root, Files: edit}); a.Problem != "" {
+	if a, _ := MapOf(Kept, git.Adapter{}, l, c, testrun.MapQ{Root: root, Files: edit}); a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
 	for _, tc := range []struct {
@@ -91,7 +91,7 @@ func TestMapOfTakesTheBindingsOfTheKeptMap(t *testing.T) {
 		{"another tree", "edited\n", 2},
 		{"the first tree again", "old\n", 2},
 	} {
-		a, tree := MapOf(git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": tc.calc}})
+		a, tree := MapOf(Kept, git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Files: map[string]string{"calc.toy": tc.calc}})
 
 		if a.Problem != "" || !reflect.DeepEqual(tree.Bindings, bound(tc.calc)) {
 			t.Errorf("%s: problem %q, bindings %v; want %v", tc.name, a.Problem, tree.Bindings, bound(tc.calc))

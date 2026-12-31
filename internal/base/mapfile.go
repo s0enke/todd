@@ -141,7 +141,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	}
 	files := map[string]string{file: content}
 	q := testrun.MapQ{Root: root, Files: files, Also: read}
-	a, now := runner.MapOf(vcs, l, c, q) // now: the tree of this run, with the edit
+	a, now := runner.MapOf(runner.Kept, vcs, l, c, q) // now: the tree of this run, with the edit
 	ran, problem := a.Ran, a.Problem
 	if problem != "" || slices.ContainsFunc(ran, func(u lang.Unit) bool { return u.Failed }) {
 		return TestEdited(vcs, l, c, root, file, content, v)

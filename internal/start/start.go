@@ -64,7 +64,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 		}
 		cause = "unseen tree"
 	}
-	a, tree := runner.MapOf(vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
+	a, tree := runner.MapOf(runner.Kept, vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
 	s, ran := stateOf(a), len(a.Ran)
 	if a.Problem != "" && a.Cause == "" {
 		if a.TimedOut || a.Unbound {

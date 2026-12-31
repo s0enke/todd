@@ -354,7 +354,7 @@ func (s *story) broken(t *testing.T) (found []string) {
 	if _, unread := staleness.Scan(gitAdapter, clone, s.l); unread != nil {
 		return found
 	}
-	a, now := runner.MapOf(gitAdapter, s.l, c, testrun.MapQ{Root: clone})
+	a, now := runner.MapOf(runner.Kept, gitAdapter, s.l, c, testrun.MapQ{Root: clone})
 	if a.Cause == "compile-error" {
 		return found
 	}
