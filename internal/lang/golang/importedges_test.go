@@ -32,7 +32,7 @@ func TestParseImportEdges(t *testing.T) {
 	}{
 		{"a new import between linked packages", `"m/a", "Match": ["./..."]`, `"m/a", "Match": ["./..."], "Imports": ["m/b"]`, false},
 		{"an import less of a package that keeps another one", `"ForTest": "m/p", "Imports": ["m/a", "m/b"]`, `"ForTest": "m/p", "Imports": ["m/a"]`, false},
-		{"the imports in another order",`"ForTest": "m/p", "Imports": ["m/a", "m/b"]`, `"ForTest": "m/p", "Imports": ["m/b", "m/a"]`, true},
+		{"the imports in another order", `"ForTest": "m/p", "Imports": ["m/a", "m/b"]`, `"ForTest": "m/p", "Imports": ["m/b", "m/a"]`, true},
 		{"an import of a package that is not linked", `"m/none", "Match": ["./..."], "Imports": ["m/b"]`, `"m/none", "Match": ["./..."], "Imports": ["m/a"]`, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
