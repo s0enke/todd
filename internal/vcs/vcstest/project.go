@@ -7,13 +7,16 @@ import (
 )
 
 // Project names the project that root is a copy of: the RootIDs, sorted, and
-// root's folder below Top, as "<id> <id>:<folder>/". "" without RootIDs or
-// with NoRepo.
+// root's folder below Top, as "<id> <id>:<folder>/". "" without RootIDs,
+// with NoRepo or for a root outside Top.
 func (m Memory) Project(root string) string {
 	if m.NoRepo || len(m.RootIDs) == 0 {
 		return ""
 	}
-	rel, _ := filepath.Rel(m.Top, root)
+	rel, err := filepath.Rel(m.Top, root)
+	if err != nil || !filepath.IsLocal(rel) {
+		return ""
+	}
 	under := ""
 	if rel != "." {
 		under = filepath.ToSlash(rel) + "/"
