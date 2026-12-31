@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -30,7 +29,7 @@ func twoClones(t *testing.T) (a, b string, mapped func() []string) {
 		"other_test.toy": ". ./other.toy\ntest_twice() {\n\t[ \"$(twice 4)\" = 8 ]\n}\n",
 	})
 	b = filepath.Join(t.TempDir(), "b")
-	cloneGit(t, a, "clone", "-q", a, b)
+	fixture.Git(t, a, "clone", "-q", a, b)
 
 	log := filepath.Join(t.TempDir(), "runs.log")
 	prefix := filepath.Join(t.TempDir(), "prefix.sh")
@@ -57,14 +56,34 @@ exec "$@"
 	}
 }
 
-// cloneGit runs git in dir and gives its output.
-func cloneGit(t *testing.T, dir string, args ...string) string {
+// pulledClone is the clone b of twoClones after an edit of calc.toy in a, which
+// mapped all tests, and the pull of its commit in b.
+func pulledClone(t *testing.T) (b string, mapped func() []string) {
 	t.Helper()
-	out, err := exec.Command("git", append([]string{"-C", dir, "-c", "user.name=t", "-c", "user.email=t@t"}, args...)...).CombinedOutput()
-	if err != nil {
-		t.Fatalf("git %v: %v\n%s", args, err, out)
+	a, b, mapped := twoClones(t)
+	if got := cloneEdit(t, a, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n"); !strings.HasPrefix(got, "allow") {
+		t.Fatalf("the edit in the first clone: %s, want allow", got)
 	}
-	return strings.TrimSpace(string(out))
+	fixture.Git(t, a, "commit", "-qam", "swap")
+	fixture.Git(t, b, "pull", "-q")
+	if runs := mapped(); !strings.Contains(strings.Join(runs, " "), "all") {
+		t.Fatalf("the first clone mapped %q, want all tests, or the test shows nothing", runs)
+	}
+	return b, mapped
+}
+
+// wantOnlyTestAdd fails the test unless runs, the coverage runs of the second
+// clone, are of test_add alone: the test that the map of the first leaves stale.
+func wantOnlyTestAdd(t *testing.T, runs []string) {
+	t.Helper()
+	if len(runs) == 0 {
+		t.Error("the second clone mapped nothing, want test_add")
+	}
+	for _, run := range runs {
+		if run != "test_add" {
+			t.Errorf("the second clone mapped %q, want only test_add", run)
+		}
+	}
 }
 
 // cloneEdit checks the edit of file in the clone at root and, if todd allows
@@ -103,21 +122,16 @@ func TestACheckpointSharesTheMapsOfTheClones(t *testing.T) {
 	for name, tree := range map[string]func(b string) []string{
 		"the working tree": func(string) []string { return nil },
 		"a staged tree": func(b string) []string {
-			cloneGit(t, b, "add", "calc.toy")
-			return []string{cloneGit(t, b, "write-tree")}
+			fixture.Git(t, b, "add", "calc.toy")
+			return []string{fixture.Git(t, b, "write-tree")}
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			a, b, mapped := twoClones(t)
-			if got := cloneEdit(t, a, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n"); !strings.HasPrefix(got, "allow") {
-				t.Fatalf("the edit in the first clone: %s, want allow", got)
-			}
-			cloneGit(t, a, "commit", "-qam", "swap")
-			cloneGit(t, b, "pull", "-q")
+			b, mapped := pulledClone(t)
 			fixture.WriteFile(t, filepath.Join(b, "calc.toy"), "add() {\n\tsum=$(($2 + $1))\n\techo $sum\n}\n")
 			before := cloneMaps(t)
-			if runs := mapped(); len(before) == 0 || !strings.Contains(strings.Join(runs, " "), "all") {
-				t.Fatalf("the first clone mapped %q and kept %q, want all tests and a map, or the test shows nothing", runs, before)
+			if len(before) == 0 {
+				t.Fatal("the first clone kept no map, so the test shows nothing")
 			}
 
 			out, _, _ := mainRun(t, b, tempFile(t, ""), nil, append([]string{"check-tree", "HEAD"}, tree(b)...)...)
@@ -127,11 +141,7 @@ func TestACheckpointSharesTheMapsOfTheClones(t *testing.T) {
 			if got.Verdict != "allow" {
 				t.Errorf("the checkpoint: %s %s, want allow", got.Verdict, got.Cause)
 			}
-			for _, run := range mapped() {
-				if run != "test_add" {
-					t.Errorf("the second clone mapped %q, want only test_add", run)
-				}
-			}
+			wantOnlyTestAdd(t, mapped())
 			for _, file := range before {
 				if _, err := os.Stat(file); err != nil {
 					t.Errorf("a map of the first clone is gone after the checkpoint: %v", err)
@@ -167,15 +177,7 @@ func TestACloneIsJudgedAgainstItsOwnLastGreen(t *testing.T) {
 // The check of a Bash call in B starts from the map that A made of the pulled
 // commit too (#2081).
 func TestABashCallSharesTheMapsOfTheClones(t *testing.T) {
-	a, b, mapped := twoClones(t)
-	if got := cloneEdit(t, a, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n"); !strings.HasPrefix(got, "allow") {
-		t.Fatalf("the edit in the first clone: %s, want allow", got)
-	}
-	cloneGit(t, a, "commit", "-qam", "swap")
-	cloneGit(t, b, "pull", "-q")
-	if runs := mapped(); !strings.Contains(strings.Join(runs, " "), "all") {
-		t.Fatalf("the first clone mapped %q, want all tests, or the test shows nothing", runs)
-	}
+	b, mapped := pulledClone(t)
 
 	change := "add() {\n\tsum=$(($2 + $1))\n\techo $sum\n}\n"
 	out := bashCall(t, b, "PostToolUse", func() { fixture.WriteFile(t, filepath.Join(b, "calc.toy"), change) })
@@ -183,37 +185,17 @@ func TestABashCallSharesTheMapsOfTheClones(t *testing.T) {
 	if got, _ := os.ReadFile(filepath.Join(b, "calc.toy")); string(got) != change {
 		t.Errorf("answer %q, calc.toy %q; want the change kept", out, got)
 	}
-	runs := mapped()
-	for _, run := range runs {
-		if run != "test_add" {
-			t.Errorf("the second clone mapped %q, want only test_add", run)
-		}
-	}
-	if len(runs) == 0 {
-		t.Error("the second clone mapped nothing, want test_add")
-	}
+	wantOnlyTestAdd(t, mapped())
 }
 
 // A maps a new commit and B pulls it: the coverage runs of B ask only for the
 // test that the map of A leaves stale (#2081).
 func TestACloneMapsOnlyWhatTheMapOfAnotherLeavesStale(t *testing.T) {
-	a, b, mapped := twoClones(t)
-	if got := cloneEdit(t, a, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n"); !strings.HasPrefix(got, "allow") {
-		t.Fatalf("the edit in the first clone: %s, want allow", got)
-	}
-	cloneGit(t, a, "commit", "-qam", "swap")
-	cloneGit(t, b, "pull", "-q")
-	if runs := mapped(); !strings.Contains(strings.Join(runs, " "), "all") {
-		t.Fatalf("the first clone mapped %q, want all tests, or the test shows nothing", runs)
-	}
+	b, mapped := pulledClone(t)
 
 	if got := cloneEdit(t, b, "calc.toy", "add() {\n\tsum=$(($2 + $1))\n\techo $sum\n}\n"); !strings.HasPrefix(got, "allow") {
 		t.Fatalf("the edit in the second clone: %s, want allow", got)
 	}
 
-	for _, run := range mapped() {
-		if run != "test_add" {
-			t.Errorf("the second clone mapped %q, want only test_add", run)
-		}
-	}
+	wantOnlyTestAdd(t, mapped())
 }

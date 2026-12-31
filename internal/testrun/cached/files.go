@@ -32,9 +32,9 @@ const latest = "latest-map.json"
 // only one.
 const legacy = "coverage-map.json"
 
-// entry is a kept map: its file in the cache dir, its tree's files, the
-// absolute path of the clone that saved it, "" from an older version, and its
-// tree's environment.
+// entry is a kept map: its file in the cache dir, the files of the tree, the
+// absolute path of the clone that saved it, "" from an older version, and the
+// environment of the tree.
 type entry struct {
 	File        string
 	Files       map[string]string
