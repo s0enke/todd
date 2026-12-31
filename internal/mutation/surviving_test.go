@@ -207,8 +207,8 @@ func (failingTool) Mutation(string, []string) ([]string, string) {
 // check, alone (#230, Q68): when it detects the mutant again, no other
 // covering unit runs; when it does not, the hint costs one run, then the
 // others run, and the store keeps the new detector. test_a runs add but
-// detects nothing; test_b detects the mutant. The plan and the store are
-// unit-tested in covcache; this is their wiring.
+// detects nothing; test_b detects the mutant. The plan is unit-tested in
+// covermap and the store in cachedir; this is their wiring.
 func TestSurvivingAllTestsRunsLastDetectingUnitFirst(t *testing.T) {
 	t.Parallel()
 	weak := func(test string) string {

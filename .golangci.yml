@@ -92,6 +92,18 @@ linters:
       - linters: [depguard]
         path: ^internal/lang/php/contract/usesrows_test\.go$
         source: '"github\.com/s0enke/todd/internal/covermap"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/golang/contract/changedhelper_test\.go$
+        source: '"github\.com/s0enke/todd/internal/testrun/cached"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/golang/contract/passone/lackingtest_test\.go$
+        source: '"github\.com/s0enke/todd/internal/testrun/cached"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/golang/contract/startreordered_test\.go$
+        source: '"github\.com/s0enke/todd/internal/(cachedir|testrun/cached)"' # #2300
+      - linters: [depguard]
+        path: ^internal/lang/php/contract/start_test\.go$
+        source: '"github\.com/s0enke/todd/internal/cachedir"' # #2300
   # Ports & adapters (GLOSSARY.md: Language port, Language adapter; #1134): every
   # package under the Language port's dir is a Language adapter. Its production code
   # imports nothing of todd's but the Language port and packages under it, and only

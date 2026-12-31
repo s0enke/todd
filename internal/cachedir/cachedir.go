@@ -1,5 +1,6 @@
-// Package covcache keeps the taken maps between checks, in files in the
-// user's cache dir (#145).
+// Package cachedir reads, writes and deletes the files that todd keeps for a
+// project between checks, in the user's cache dir (#145). It also holds the
+// store of the killers.
 package cachedir
 
 import (

@@ -12,7 +12,7 @@ import (
 // last green or T0, that no change touches, neither as a dirty test (dirty)
 // nor through a file they ran in m (touched). A unit that passed in m and
 // fails now is broken, and counts (ADR 0008). One that ran no code in m (a
-// panic writes no coverage) ran everything, as covcache has it. A dirty test
+// panic writes no coverage) counts as one that ran everything. A dirty test
 // keeps only its own unit's failure counting, or, with its package unknown
 // (""), the failures of the units of its name (#1207).
 func Counted(m lang.CoverageMap, dirty []lang.UnitID, touched map[string]bool, units map[lang.UnitID]bool) map[lang.UnitID]bool {
