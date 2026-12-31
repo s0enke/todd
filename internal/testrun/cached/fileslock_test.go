@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/cachedir"
 )
@@ -29,7 +29,7 @@ func TestTwoChecksUseTheKeptMapsAtOnce(t *testing.T) {
 	}
 
 	var writers, readers sync.WaitGroup
-	saved := make(chan struct{})
+	var saved atomic.Bool
 	for w := range 2 {
 		writers.Go(func() {
 			for i := range 30 {
@@ -39,51 +39,50 @@ func TestTwoChecksUseTheKeptMapsAtOnce(t *testing.T) {
 			}
 		})
 		readers.Go(func() {
-			for {
-				_, nearest := (Files{}).Nearest(root, treeOf("none").Tree)
-				_, latest := (Files{}).Latest(root)
-				if proven := len((Files{}).Proven(root)); !nearest || !latest || proven != keptMaps {
-					t.Errorf("nearest there %v, latest there %v, %d proven maps; want each and %d", nearest, latest, proven, keptMaps)
-					return
-				}
-				select {
-				case <-saved:
-					return
-				default:
-				}
+			for there := true; there && !saved.Load(); {
+				there = allThere(t, root)
 			}
 		})
 	}
-	done := make(chan struct{})
-	go func() {
-		writers.Wait()
-		close(saved)
-		readers.Wait()
-		close(done)
-	}()
-	select {
-	case <-done:
-	case <-time.After(30 * time.Second):
-		t.Fatal("the checks wait for each other")
-	}
+	writers.Wait()
+	saved.Store(true)
+	readers.Wait()
 
-	for index, pattern := range map[string]string{"maps.json": "map-*.json", "proven-maps.json": "proven-?*[0-9a-f].json"} {
-		path, err := cachedir.Path(root, pattern)
-		if err != nil {
-			t.Fatal(err)
+	filesAsNamed(t, root, "maps.json", "map-*.json")
+	filesAsNamed(t, root, "proven-maps.json", "proven-?*[0-9a-f].json")
+}
+
+// allThere says whether a reader gets a map of each kind that the indexes of
+// root name.
+func allThere(t *testing.T, root string) bool {
+	_, nearest := (Files{}).Nearest(root, treeOf("none").Tree)
+	_, latest := (Files{}).Latest(root)
+	proven := len((Files{}).Proven(root))
+	there := nearest && latest && proven == keptMaps
+	if !there {
+		t.Errorf("nearest there %v, latest there %v, %d proven maps; want each and %d", nearest, latest, proven, keptMaps)
+	}
+	return there
+}
+
+// filesAsNamed checks that index names keptMaps maps, each with its file, and
+// that pattern finds no other.
+func filesAsNamed(t *testing.T, root, index, pattern string) {
+	path, err := cachedir.Path(root, pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, _ := filepath.Glob(path)
+	idx, _ := cachedir.Read[[]entry](root, index)
+	named := 0
+	for _, e := range idx {
+		path, _ := cachedir.Path(root, e.File)
+		if _, err := os.Stat(path); err == nil {
+			named++
 		}
-		files, _ := filepath.Glob(path)
-		idx, _ := cachedir.Read[[]entry](root, index)
-		named := 0
-		for _, e := range idx {
-			path, _ := cachedir.Path(root, e.File)
-			if _, err := os.Stat(path); err == nil {
-				named++
-			}
-		}
-		if len(files) != keptMaps || len(idx) != keptMaps || named != keptMaps {
-			t.Errorf("%s: %d map files, %d entries, %d of them with a file; want %d each", index, len(files), len(idx), named, keptMaps)
-		}
+	}
+	if len(files) != keptMaps || len(idx) != keptMaps || named != keptMaps {
+		t.Errorf("%s: %d map files, %d entries, %d of them with a file; want %d each", index, len(files), len(idx), named, keptMaps)
 	}
 }
 

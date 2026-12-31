@@ -31,10 +31,13 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 		return v
 	}
 	r, _ := Load(root) // the record moved just now
-	if m, ok := runner.Kept.Nearest(root, covermap.Tree{Files: r.Files}); ok {
-		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = runner.Kept.SaveLastGreen(root, m) // not saved: an older map stays, or with none EnsureMap builds one
+	m, ok := runner.Kept.Nearest(root, covermap.Tree{Files: r.Files})
+	if !ok { // also without the store's lock (#2080): an older map would decide a verdict, with none EnsureMap builds one
+		runner.Kept.DropLastGreen(root)
+		return v
 	}
+	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
+	_ = runner.Kept.SaveLastGreen(root, m) // not saved: an older map stays, or with none EnsureMap builds one
 	return v
 }
 
