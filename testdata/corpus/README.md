@@ -78,7 +78,8 @@ too. If there is no test package to compare, or if the adapter has no order for
 one of them, neither value fits. The contract suite of each adapter checks it
 with the answer of the adapter (lang.InitOrderer; one without it skips the
 field). The check builds each test binary of both trees, so only a few steps
-have the field. No code of the core reads the fact yet.
+have the field. The map refresh reads the fact (#2233): an order that is wrongly
+kept hides a red test.
 Optional caught (#2133): whether a mutation report names the test that
 caught each caught mutant. The report is that of the package with the file
 of the step. It is made in the tree after the step, against all tests of the

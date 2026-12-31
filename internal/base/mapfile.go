@@ -181,6 +181,9 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	rerun.Units = ran
 	m.Map = covcache.Merge(covcache.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
+	edges, _ := covcache.OrderOf(root, now) // the run kept them with its map (#2233)
+	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return edges[pkg] != m.Edges[pkg] })
+	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return edges[pkg] != hash })
 	// the tree's own listing, never the old map's (#1684)
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 	_ = covcache.Write(root, mapFile, m) // not saved: the next removal has no map of the last green

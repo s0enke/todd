@@ -49,6 +49,8 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 	if b, ok := l.(lang.UnseenBuilder); ok && q.Unseen {
 		inner = unseenMaps{plain, b}
 	}
+	built := func() {} // removes the copy that the orders were built in
+	defer func() { built() }()
 	a = cached.Maps{
 		Inner: passesStored{inner, vcs, c},
 		Kept:  mapFiles{},
@@ -62,15 +64,63 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 				return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
 			}
 			now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
-			return cached.Scanned{
+			s := cached.Scanned{
 				Now: now, Dir: shadow, Standing: Standing(vcs, l, c, q.Root, q.Files), Conversions: Conversions(vcs, l, c, q.Root, q.Files),
 				Deps: func() (map[string][]string, bool) { return linked(l, c, shadow) },
-			}, ""
+			}
+			e, edges := l.(lang.ImportEdger)
+			o, orders := l.(lang.InitOrderer)
+			if edges && orders {
+				if c.Listings == nil {
+					c.Listings = &Listings{} // Deps and Edges read one listing
+				}
+				s.Edges = func() (map[string]string, bool) { return importEdges(l, e, c, shadow) }
+				s.Order, built = initOrders(vcs, l, o, c, q)
+			}
+			return s, ""
 		},
 		Log:    c.LogLine,
 		Flight: c.flight(),
 	}.Map(q)
 	return a, now
+}
+
+// importEdges is e's hash of the imports for each package with tests of the
+// tree in dir (#2233), not ok if the tree cannot be listed.
+func importEdges(l lang.Language, e lang.ImportEdger, c Config, dir string) (edges map[string]string, ok bool) {
+	stdout, exit, timedOut, err := c.List(dir, l.DepsCommand())
+	edges, perr := e.ParseImportEdges(stdout)
+	if err != nil || exit != 0 || timedOut || perr != nil {
+		return nil, false
+	}
+	return edges, true
+}
+
+// initOrders gives order, o's order of initialization of the tests of a package
+// in q's tree (#2233), nil if there is none to read. All orders are built in
+// one copy, made for the first of them: the tests run in another one, without
+// the files of the command. done removes the copy.
+func initOrders(vcs vcs.VCS, l lang.Language, o lang.InitOrderer, c Config, q testrun.MapQ) (order func(pkg string) []string, done func()) {
+	shadow := ""
+	order = func(pkg string) []string {
+		if shadow == "" {
+			shadow, _ = ShadowWith(vcs, q.Root, q.Files, VendorOf(l)...)
+		}
+		if shadow == "" {
+			return nil
+		}
+		a := o.InitOrderCommand(pkg)
+		if WriteFiles(shadow, a.Files) != nil {
+			return nil
+		}
+		stdout, exit, timedOut, err := c.Run(shadow, c.TestTimeout, a.Argv)
+		read, perr := o.ParseInitOrder(stdout)
+		if err != nil || exit != 0 || timedOut || perr != nil {
+			return nil
+		}
+		return read
+	}
+	return order, func() { _ = os.RemoveAll(shadow) }
 }
 
 // linked are the packages that the tests of each package of the tree in dir

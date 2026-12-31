@@ -51,6 +51,17 @@ func Nearest(root string, now Tree) (c Cache, ok bool) {
 	return Read[Cache](root, best.File)
 }
 
+// OrderOf is the hash of the imports and the order of initialization of each
+// package that the kept map of now has (#2233): none if no kept map is of the
+// files and the environment of now.
+func OrderOf(root string, now Tree) (edges map[string]string, orders map[string][]string) {
+	c, _ := Nearest(root, now) // no map is of no environment
+	if c.Tree.Environment != now.Environment || differing(c.Tree.Files, now.Files) > 0 {
+		return nil, nil
+	}
+	return c.Edges, c.Orders
+}
+
 // differing counts the paths whose hash differs between a and b, or that
 // one of them lacks.
 func differing(a, b map[string]string) (n int) {
