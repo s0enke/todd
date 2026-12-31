@@ -153,11 +153,34 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 		fresh[lang.UnitID{u.Package, lang.TopTest(u.Test)}] = true
 	}
 	tree := covcache.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: maps.Clone(m.Tree.Tests), Decls: map[string][]lang.Decl{}, Environment: m.Tree.Environment, Children: m.Tree.Children}
+	if m.Tree.Bindings != nil {
+		tree.Bindings = lang.Bindings{}
+		for f, b := range m.Tree.Bindings {
+			if l.Classify(f) != lang.Production {
+				tree.Bindings[f] = maps.Clone(b)
+			}
+		}
+		for f, b := range now.Bindings {
+			if l.Classify(f) == lang.Production {
+				tree.Bindings[f] = b
+			}
+		}
+	}
 	for f, tf := range now.Tests {
 		pkg, _ := covcache.PackageOf(cov.Packages, f)
 		for name, src := range tf.Tests {
 			if fresh[lang.UnitID{pkg, name}] {
 				was := tree.Tests[f]
+				if bound := tree.Bindings[f]; bound != nil {
+					maps.DeleteFunc(bound, func(n string, _ []lang.Binding) bool {
+						_, had := was.Tests[n]
+						_, has := tf.Tests[n]
+						return n == name || had && !has // a deleted test
+					})
+					if b, ok := now.Bindings[f][name]; ok {
+						bound[name] = b
+					}
+				}
 				shapes := map[string]string{}
 				maps.Copy(shapes, was.Tests)
 				maps.DeleteFunc(shapes, func(n, _ string) bool { _, ok := tf.Tests[n]; return !ok }) // a deleted test

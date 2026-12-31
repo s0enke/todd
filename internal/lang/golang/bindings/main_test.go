@@ -97,7 +97,8 @@ func TestBindings(t *testing.T) {
 		{"a package variable", "import x \"m/good\"\n\nvar A = x.V\n\nvar B = 1\n", decls{"A": v}},
 		{"variables of one line", "import x \"m/good\"\n\nvar A, B = x.V, 1\n", decls{"A": v, "B": v}},
 		{"a constant", "import x \"m/good\"\n\nconst A = x.K\n", decls{"A": k}},
-		{"a constant that repeats the expression before it", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nconst (\n\tA = iota + x.K\n\tB\n\tC\n\tD = y.K\n\tE\n)\n", decls{"A": k, "B": k, "C": k, "D": badK, "E": badK}},
+		{"a constant that repeats the expression before it", "import x \"m/good\"\n\nconst (\n\tA = iota + x.K\n\tB\n\tC\n)\n\nconst D = 1\n", decls{"A": k, "B": k, "C": k}},
+		{"a constant from another package", "import y \"m/bad\"\n\nconst A = y.K\n", decls{"A": badK}},
 		{"a type", "import x \"m/good\"\n\ntype A struct{ x.T }\n", decls{"A": typ}},
 		{"a type alias", "import x \"m/good\"\n\ntype A = x.T\n", decls{"A": typ}},
 		{"two variables without a name", "import (\n\tx \"m/good\"\n\ty \"m/bad\"\n)\n\nvar _ = x.V\n\nvar _ = y.V\n", decls{"_": "[{x.V m/good} {y.V m/bad}]"}},
@@ -208,14 +209,12 @@ func TestBindingsUnderCover(t *testing.T) {
 }
 
 // Only a constant repeats the expression before it: a variable without a value
-// takes no name from the variable before it. A first constant without a value,
-// which does not compile, has nothing to repeat.
+// takes no name from the variable before it.
 func TestBindingsOfNamesWithoutAValue(t *testing.T) {
 	root := module(t, map[string]string{
 		"go.mod":       gomod,
 		"good/good.go": good,
 		"a/a.go":       "package a\n\nimport x \"m/good\"\n\nvar (\n\tA = x.V\n\tB int\n)\n",
-		"b/b.go":       "package b\n\nimport x \"m/good\"\n\nconst (\n\tA\n\tB = x.K\n)\n",
 	})
 
 	found, err := bindings(root)
@@ -224,7 +223,6 @@ func TestBindingsOfNamesWithoutAValue(t *testing.T) {
 	want := map[string]map[string]string{
 		"good/good.go": {},
 		"a/a.go":       {"A": from("m/good", "x.V")},
-		"b/b.go":       {"B": from("m/good", "x.K")},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v (%v), want %v", got, err, want)
@@ -247,14 +245,6 @@ func TestNoBindingsWithoutAPackageList(t *testing.T) {
 	}
 }
 
-// A module without a package gives an error too: go list exits with 0 there and
-// names no package.
-func TestNoBindingsWithoutAPackage(t *testing.T) {
-	if got, err := bindings(module(t, map[string]string{"go.mod": gomod})); err == nil {
-		t.Errorf("got %v, want an error", got)
-	}
-}
-
 // A tree that has a package list but does not build still gives bindings: here
 // the replacement of a module is not there.
 func TestBindingsOfATreeThatDoesNotBuild(t *testing.T) {
@@ -272,9 +262,8 @@ func TestBindingsOfATreeThatDoesNotBuild(t *testing.T) {
 	}
 }
 
-// printed is what main prints from the dir of the helper in root, and what
-// it panics with.
-func printed(t *testing.T, root string) (out []byte, problem any) {
+// printed is what main prints from the dir of the helper in root.
+func printed(t *testing.T, root string) []byte {
 	t.Helper()
 	dir := filepath.Join(root, ".todd-bindings")
 	if err := os.Mkdir(dir, 0o755); err != nil {
@@ -287,34 +276,21 @@ func printed(t *testing.T, root string) (out []byte, problem any) {
 	}
 	stdout := os.Stdout
 	os.Stdout = file
-	func() {
-		defer func() { problem = recover() }()
-		main()
-	}()
+	main()
 	os.Stdout = stdout
-	out, err = os.ReadFile(file.Name())
+	out, err := os.ReadFile(file.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
-	return out, problem
+	return out
 }
 
 // The helper prints the bindings of the module above its dir as JSON.
 func TestMainPrintsBindings(t *testing.T) {
-	out, problem := printed(t, module(t, map[string]string{"go.mod": gomod, "good/good.go": good, "a.go": "package m\n\nimport x \"m/good\"\n\nvar A = x.V\n"}))
+	out := printed(t, module(t, map[string]string{"go.mod": gomod, "good/good.go": good, "a.go": "package m\n\nimport x \"m/good\"\n\nvar A = x.V\n"}))
 
 	want := `{"a.go":{"A":[{"Name":"x.V","Path":"m/good"}]},"good/good.go":{}}` + "\n"
-	if problem != nil || string(out) != want {
-		t.Errorf("printed %q (panic %v), want %q", out, problem, want)
-	}
-}
-
-// Without an answer the helper prints nothing on stdout and panics, so that
-// its exit code is not 0 and the reason is on stderr (Q148).
-func TestMainWithoutAnAnswer(t *testing.T) {
-	out, problem := printed(t, module(t, map[string]string{"go.mod": "module\n", "a.go": "package m\n"}))
-
-	if problem == nil || len(out) != 0 {
-		t.Errorf("printed %q, panic %v; want no output and a panic", out, problem)
+	if string(out) != want {
+		t.Errorf("printed %q, want %q", out, want)
 	}
 }

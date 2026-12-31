@@ -100,11 +100,12 @@ func removedOnly(was, is []lang.Decl) bool {
 	return true
 }
 
-// identity is a declaration's identity: everything but where it is and its
-// kind. A moved declaration keeps it, and so does one a stored map from
-// before #1441 has without kind and lines.
+// identity is a declaration's identity: everything but where it is, its
+// kind and its names, which its source holds. A moved declaration keeps it,
+// and so does one a stored map from before #1441 has without kind and lines,
+// or from before #2231 without names.
 func identity(d lang.Decl) lang.Decl {
-	d.Kind, d.Lines = "", [2]int{}
+	d.Kind, d.Lines, d.Names = "", [2]int{}, ""
 	return d
 }
 

@@ -68,7 +68,7 @@ changes of a bash step count, and those of a denied step too. If there is no
 declaration to compare, neither value fits. A declaration without bindings has
 no entry, so the check does not see its first or its last binding. Each
 adapter's contract suite checks it with the adapter's own answer (lang.Binder;
-one without it skips the field). No code of the core reads the fact yet.
+one without it skips the field).
 Optional order (#2230): whether the order in which the packages of a test
 binary initialize differs in the tree after the step from the tree before it:
 changed or kept. It is changed if it differs for at least one test package that

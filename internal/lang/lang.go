@@ -39,7 +39,7 @@ func (r Result) String() string {
 // the project root first, so it only runs in a shadow copy. Fresh, if set,
 // is a path in the shadow copy that the runner removes before it writes
 // Files, so nothing of the project is left there (#1481); only
-// runner.Conversions reads it. Stdin is what the command reads on stdin
+// runner.Conversions and runner.Bindings read it. Stdin is what the command reads on stdin
 // (Q148); only runner.Standing passes it.
 type Analysis struct {
 	Fresh string
@@ -168,6 +168,7 @@ type Decl struct {
 	Receiver  string // a method's receiver type: addable only if new too (Q95)
 	Type      string // the type a type declaration declares alone, not an alias
 	Func      string // a function's key in Shape's Funcs; "" for init and a directed one: compared whole (#764)
+	Names     string `json:",omitempty"` // the names a const, var or type declaration declares, with a space between two: its keys in Bindings (#2231)
 }
 
 // Parser is an adapter that parses through the exec prefix, in one run for

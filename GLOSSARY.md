@@ -103,6 +103,10 @@ _Avoid_: revert (it goes back to HEAD, not to the last green), undo
 An edit to a `_test.go` file that only adds test code — a helper function, a type or a const (and methods on an added type) — that no test in the file's package names. todd allows it at once, cause `unused-addition`, with no run, and it doesn't move the last green: nothing runs the added names, so the edit that later uses them is judged then. If the edit also adds anything that runs on its own — a var's initializer, an Example or a Fuzz, an alias that can give an old type a new method — it keeps the judged path, since that takes effect without a test naming it. Test-package code (#629) is imported from other dirs, where a use could hide, so only a `_test.go` file takes this path.
 _Avoid_: unused helper (types and consts count too), dead code (the addition is new)
 
+**Binding**:
+A name as the code writes it, with the package that it comes from: `x.F` behind the import `x "m/good"` is the pair of `x.F` and `m/good`. A bare name from a dot import has a binding too. A name of the declaration's own package has none. The language adapter gives the bindings of each declaration of a tree (Go: from the type checker). The code of a declaration and its bindings together are its fingerprint: a changed import changes the fingerprint of the declarations that use it, and of no other (Q165). In code: `lang.Binding`, given through `lang.Binder`.
+_Avoid_: import (one import can give many bindings, or none), reference, resolved name
+
 ## Mutation
 
 **Mutant**:
