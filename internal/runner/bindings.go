@@ -6,14 +6,32 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
+// BindingsOf are the bindings of now, the tree that todd scanned in dir, a
+// copy of the project at root: those that a kept map of root has for it
+// (#2234), else Bindings of dir.
+func BindingsOf(vcs vcs.VCS, l lang.Language, c Config, root, dir string, now covcache.Tree) (lang.Bindings, error) {
+	b, ok := l.(lang.Binder)
+	if !ok {
+		return nil, nil
+	}
+	if kept := covcache.BindingsOf(root, now); kept != nil {
+		return kept, nil
+	}
+	shadow, problem := ShadowWith(vcs, dir, nil, VendorOf(l)...)
+	if problem != "" {
+		return nil, errors.New(problem)
+	}
+	defer func() { _ = os.RemoveAll(shadow) }()
+	return load(b, c, shadow)
+}
+
 // Bindings are the bindings of root's tree with files set (#2231), nil if l
-// knows none. The adapter's command runs in a shadow copy of its own, as it
-// writes files there, and a check asks once for each tree (List). A command
-// that exits non-zero or times out is no answer, whatever it printed.
+// knows none: those that a kept map of root has for it, else a load.
 func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[string]string) (lang.Bindings, error) {
 	b, ok := l.(lang.Binder)
 	if !ok {
@@ -24,6 +42,20 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 		return nil, errors.New(problem)
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
+	if now, err := covcache.Scan(vcs, shadow, l); err == nil {
+		now.Environment = MapEnvironment(l, c, root)
+		if kept := covcache.BindingsOf(root, now); kept != nil {
+			return kept, nil
+		}
+	}
+	return load(b, c, shadow)
+}
+
+// load asks b's command for the bindings of the tree in shadow, a copy of its
+// own, as the command writes files there. A check loads each tree once
+// (List). A command that exits non-zero or times out is no answer, whatever
+// it printed.
+func load(b lang.Binder, c Config, shadow string) (lang.Bindings, error) {
 	a := b.BindingsCommand()
 	if err := placeHelper(shadow, a); err != nil {
 		return nil, err
