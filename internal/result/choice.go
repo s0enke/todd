@@ -25,7 +25,8 @@ type choice struct {
 
 // choose picks the affected units of an edit that sets files in root: those
 // against the last green's map, or, its gate open, against the proven map
-// that asks for the fewest, if it asks for fewer. The gate is open if the
+// that asks for the fewest, if it asks for fewer. It reads at most three
+// proven maps, the nearest to the tree now (#2081). The gate is open if the
 // last green's are more than 1 in 100 of its map's units. A proven map asks
 // for whole top-level tests. The log says what each map that can answer
 // asks for. With a problem there is no choice, and no copy to remove.
@@ -38,7 +39,7 @@ func choose(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	from, known := base.Map(kept, l, c, root)
 	ch.from = from
 	ch.lastGreen = len(from.Map.Units)
-	affected, problem := unitsAffectedBy(kept, vcs, l, c, root, dir)
+	affected, now, problem := affectedIn(kept, vcs, l, c, root, dir)
 	if problem != "" {
 		_ = os.RemoveAll(dir)
 		return choice{}, problem
@@ -55,7 +56,7 @@ func choose(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	if ch.wide {
 		gate = "open"
 		fewest := greenAsks
-		for _, p := range kept.Proven(root) {
+		for _, p := range kept.NearestProven(root, now) { // at most three (#2081)
 			units, problem := runnableUnits(l, c, dir, p.Map.Packages, affected(p))
 			if problem != "" {
 				_ = os.RemoveAll(dir)

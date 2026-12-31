@@ -319,21 +319,22 @@ func unitsAffected(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 	if !ok {
 		return nil, ""
 	}
-	affected, problem := unitsAffectedBy(kept, vcs, l, c, root, shadow)
+	affected, _, problem := affectedIn(kept, vcs, l, c, root, shadow)
 	if problem != "" {
 		return nil, problem
 	}
 	return affected(keptMap), ""
 }
 
-// unitsAffectedBy gives the units of a map that the code in dir, a copy of
+// affectedIn gives the units of a map that the code in dir, a copy of
 // root, may affect against the map's own tree: empty for none, nil for all.
-// The maps share one package listing, also if it fails (#1768). With a
-// problem there is no answer for the bindings of dir (Q168), and no function.
-func unitsAffectedBy(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covermap.Taken) []lang.Unit, string) {
+// The maps share one package listing, also if it fails (#1768). now is the
+// tree of dir that they are held against. With a problem there is no answer
+// for the bindings of dir (Q168), and no function.
+func affectedIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (affected func(covermap.Taken) []lang.Unit, now covermap.Tree, problem string) {
 	now, unbound, err := mapTree(kept, vcs, l, c, root, dir)
 	if unbound != "" {
-		return nil, unbound
+		return nil, now, unbound
 	}
 	deps := sync.OnceValues(func() (test, build map[string][]string) { return splitDeps(l, c, dir) })
 	return func(m covermap.Taken) []lang.Unit {
@@ -341,7 +342,7 @@ func unitsAffectedBy(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 			return staleness.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
 		}
 		return nil
-	}, ""
+	}, now, ""
 }
 
 // mapTree is shadow's tree as a coverage map of root sees it: its files, the

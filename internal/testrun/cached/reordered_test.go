@@ -18,7 +18,7 @@ type orderStore struct {
 	proven []covermap.Taken
 }
 
-func (s *orderStore) Proven(string) []covermap.Taken { return s.proven }
+func (s *orderStore) NearestProven(string, covermap.Tree) []covermap.Taken { return s.proven }
 
 // orderLog notes the metrics lines, each as message and fields.
 type orderLog struct {

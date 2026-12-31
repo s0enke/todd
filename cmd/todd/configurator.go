@@ -35,6 +35,16 @@ func keptMaps() testrun.KeptMaps { return cached.Files{} }
 // mapsBroker is the broker that main gives the core: the real chain over the
 // store of the kept maps.
 func mapsBroker() runner.MapsBroker { return runner.WiredBroker{Kept: keptMaps()} }
+// keptMapsOf is the store of the kept maps that main gives the core for the
+// project of c in l: the file store, which the clones of the project share
+// (#2081). A map does not say what is installed in a vendor folder (Q78), so
+// with one each clone has its own maps.
+func keptMapsOf(l lang.Language, c runner.Config) testrun.KeptMaps {
+	if _, ok := l.(lang.Vendored); ok {
+		return cached.Files{}
+	}
+	return cached.Files{Project: c.Project}
+}
 
 // languages builds each adapter for the project root it finds (#388).
 var languages = []struct {

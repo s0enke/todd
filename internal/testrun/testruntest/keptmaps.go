@@ -12,91 +12,144 @@ import (
 // map; it reads no disk, and it never drops an old map, which a store may do
 // (testrun.KeptMaps).
 type KeptMaps struct {
-	maps map[slot][]covermap.Taken // newest first
+	// Project is the one whose clones share the saved and the proven maps
+	// (#2081); with "" each root has its own.
+	Project string
+	maps    map[slot][]kept // newest first
 }
 
 // slot is one kind of map of the project at root.
 type slot struct{ root, kind string }
 
+// kept is a map and the root of the clone that saved it.
+type kept struct {
+	covermap.Taken
+	clone string
+}
+
+// shared is the slot of the kind that the clone at root shares.
+func (k *KeptMaps) shared(root, kind string) slot {
+	if k.Project != "" {
+		root = "project " + k.Project
+	}
+	return slot{root, kind}
+}
+
+// usable are copies of the maps of s that can answer for now in the clone at
+// root: its own, and those of another clone in the same environment.
+func (k *KeptMaps) usable(s slot, root string, now covermap.Tree) (maps []covermap.Taken) {
+	for _, m := range k.maps[s] {
+		if m.clone == root || m.Tree.Environment == now.Environment {
+			maps = append(maps, copied(m.Taken))
+		}
+	}
+	return maps
+}
+
+// nearer compares two maps by how many files of their trees differ from now.
+func nearer(now covermap.Tree) func(a, b covermap.Taken) int {
+	return func(a, b covermap.Taken) int {
+		return cmp.Compare(covermap.Differing(a.Tree.Files, now.Files), covermap.Differing(b.Tree.Files, now.Files))
+	}
+}
+
 func (k *KeptMaps) Latest(root string) (covermap.Taken, bool) {
-	return first(k.maps[slot{root, "saved"}])
+	return k.first(k.shared(root, "saved"), root)
 }
 
 func (k *KeptMaps) Nearest(root string, now covermap.Tree) (c covermap.Taken, ok bool) {
-	kept := k.maps[slot{root, "saved"}]
-	if len(kept) == 0 {
+	maps := k.usable(k.shared(root, "saved"), root, now)
+	if len(maps) == 0 {
 		return c, false
 	}
-	// The first of the least ones: the newest.
-	return copied(slices.MinFunc(kept, func(a, b covermap.Taken) int {
-		return cmp.Compare(covermap.Differing(a.Tree.Files, now.Files), covermap.Differing(b.Tree.Files, now.Files))
-	})), true
+	return slices.MinFunc(maps, nearer(now)), true // the first of the least ones: the newest
 }
 
 func (k *KeptMaps) Of(root string, now covermap.Tree) (covermap.Taken, bool) {
-	c, ok := k.Nearest(root, now)
-	if !ok || covermap.Differing(c.Tree.Files, now.Files) > 0 || c.Tree.Environment != now.Environment {
-		return covermap.Taken{}, false
+	for _, c := range k.usable(k.shared(root, "saved"), root, now) {
+		if covermap.Differing(c.Tree.Files, now.Files) == 0 && c.Tree.Environment == now.Environment {
+			return c, true
+		}
 	}
-	return c, true
+	return covermap.Taken{}, false
 }
 
 func (k *KeptMaps) Save(root string, c covermap.Taken) error {
-	return k.add(slot{root, "saved"}, c)
+	return k.add(k.shared(root, "saved"), root, c)
 }
 
 func (k *KeptMaps) Proven(root string) (proven []covermap.Taken) {
-	for _, c := range k.maps[slot{root, "proven"}] {
-		proven = append(proven, copied(c))
+	for _, m := range k.maps[k.shared(root, "proven")] {
+		proven = append(proven, copied(m.Taken))
+	}
+	return proven
+}
+
+func (k *KeptMaps) NearestProven(root string, now covermap.Tree) (proven []covermap.Taken) {
+	maps := slices.DeleteFunc(k.usable(k.shared(root, "proven"), root, now), func(c covermap.Taken) bool {
+		return c.Tree.Environment != now.Environment
+	})
+	near := make([]int, len(maps)) // places in maps
+	for i := range near {
+		near[i] = i
+	}
+	slices.SortStableFunc(near, func(a, b int) int { return nearer(now)(maps[a], maps[b]) })
+	near = near[:min(3, len(near))]
+	slices.Sort(near) // newest first
+	for _, i := range near {
+		proven = append(proven, maps[i])
 	}
 	return proven
 }
 
 func (k *KeptMaps) SaveProven(root string, c covermap.Taken) error {
-	return k.add(slot{root, "proven"}, c)
+	return k.add(k.shared(root, "proven"), root, c)
 }
 
 func (k *KeptMaps) Head(root string) (covermap.Taken, bool) {
-	return first(k.maps[slot{root, "head"}])
+	return k.first(slot{root, "head"}, root)
 }
 
 func (k *KeptMaps) SaveHead(root string, c covermap.Taken) error {
-	return k.add(slot{root, "head"}, c)
+	return k.add(slot{root, "head"}, root, c)
 }
 
 func (k *KeptMaps) LastGreen(root string) (covermap.Taken, bool) {
-	return first(k.maps[slot{root, "last green"}])
+	return k.first(slot{root, "last green"}, root)
 }
 
 func (k *KeptMaps) SaveLastGreen(root string, c covermap.Taken) error {
-	return k.add(slot{root, "last green"}, c)
+	return k.add(slot{root, "last green"}, root, c)
 }
 
 func (k *KeptMaps) DropLastGreen(root string) {
 	delete(k.maps, slot{root, "last green"})
 }
 
-// add puts c before the maps of s, in place of one of the same files.
-func (k *KeptMaps) add(s slot, c covermap.Taken) error {
+// add puts c before the maps of s, in place of one of the same files that the
+// clone at root saved.
+func (k *KeptMaps) add(s slot, root string, c covermap.Taken) error {
 	if k.maps == nil {
-		k.maps = map[slot][]covermap.Taken{}
+		k.maps = map[slot][]kept{}
 	}
-	kept := []covermap.Taken{copied(c)}
+	maps := []kept{{copied(c), root}}
 	for _, was := range k.maps[s] {
-		if covermap.Differing(was.Tree.Files, c.Tree.Files) > 0 {
-			kept = append(kept, was)
+		if was.clone != root || covermap.Differing(was.Tree.Files, c.Tree.Files) > 0 {
+			maps = append(maps, was)
 		}
 	}
-	k.maps[s] = kept
+	k.maps[s] = maps
 	return nil
 }
 
-// first is the newest map of kept, if there is one.
-func first(kept []covermap.Taken) (c covermap.Taken, ok bool) {
-	if len(kept) == 0 {
-		return c, false
+// first is the newest map of s that the clone at root saved, if there is one.
+func (k *KeptMaps) first(s slot, root string) (c covermap.Taken, ok bool) {
+	for _, m := range k.maps[s] {
+		if m.clone == root {
+			return copied(m.Taken), true
+		}
 	}
-	return copied(kept[0]), true
+	return c, false
 }
 
 // copied is c as a file store gives it back: written and read again.

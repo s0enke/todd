@@ -14,11 +14,20 @@ import (
 // answers after some saves.
 type KeptRow struct {
 	Name string
+	// Project is the one that root and other are clones of (#2081); "" if each
+	// is a project of its own.
+	Project string
 	// Do saves in a store that has nothing for the projects root and other.
 	Do func(k testrun.KeptMaps, root, other string) error
 	// See asks the store, Want is what it then answers.
 	See  func(k testrun.KeptMaps, root, other string) []string
 	Want []string
+}
+
+// CheckNew runs the row on the store that store makes for its project, which
+// has nothing yet.
+func (r KeptRow) CheckNew(store func(project string) testrun.KeptMaps, root, other string) error {
+	return r.Check(store(r.Project), root, other)
 }
 
 // Check runs the row on k, which has nothing for root and other yet.
@@ -68,6 +77,15 @@ func answers(k testrun.KeptMaps, root string) []string {
 		nameOf(k.LastGreen(root)),
 	}
 	for _, c := range k.Proven(root) {
+		names = append(names, nameOf(c, true))
+	}
+	return names
+}
+
+// nearestProven are the names of the nearest proven maps that k has for root
+// and the tree now.
+func nearestProven(k testrun.KeptMaps, root string) (names []string) {
+	for _, c := range k.NearestProven(root, now) {
 		names = append(names, nameOf(c, true))
 	}
 	return names
@@ -189,6 +207,79 @@ var KeptRows = []KeptRow{
 		},
 		See:  ofRoot,
 		Want: []string{"none", "none", "none", "none", "none", "new", "far"},
+	},
+	{
+		Name:    "a clone sees the saved and the proven maps of another one, and has its own latest map",
+		Project: "p",
+		Do: func(k testrun.KeptMaps, root, other string) error {
+			c := mapOf(now, "a")
+			return errors.Join(
+				k.Save(other, c), k.SaveProven(other, c), k.SaveHead(other, c), k.SaveLastGreen(other, c),
+				k.Save(root, mapOf(far, "b")),
+			)
+		},
+		See:  ofRoot,
+		Want: []string{"b", "a", "a", "none", "none", "a"},
+	},
+	{
+		Name:    "a clone that saved nothing has no latest map",
+		Project: "p",
+		Do:      saved(mapOf(now, "a")),
+		See:     ofOther,
+		Want:    []string{"none", "a", "a", "none", "none"},
+	},
+	{
+		Name:    "the saves of a clone leave the maps of another one, also of the same tree",
+		Project: "p",
+		Do: func(k testrun.KeptMaps, root, other string) error {
+			return errors.Join(
+				k.Save(other, mapOf(now, "a")), k.SaveProven(other, mapOf(now, "a")),
+				k.Save(root, mapOf(now, "b")), k.SaveProven(root, mapOf(now, "b")),
+				k.Save(root, mapOf(far, "c")), k.SaveProven(root, mapOf(far, "c")),
+			)
+		},
+		See:  ofOther,
+		Want: []string{"a", "b", "b", "none", "none", "c", "b", "a"},
+	},
+	{
+		Name:    "a map of another clone in another environment is not the nearest",
+		Project: "p",
+		Do: func(k testrun.KeptMaps, root, other string) error {
+			return errors.Join(k.Save(other, mapOf(moved, "moved")), k.SaveProven(other, mapOf(moved, "moved")), k.Save(root, mapOf(far, "far")))
+		},
+		See: func(k testrun.KeptMaps, root, _ string) []string {
+			return append(nearestProven(k, root), nameOf(k.Nearest(root, now)))
+		},
+		Want: []string{"far"},
+	},
+	{
+		Name:    "the three nearest proven maps of two clones come newest first",
+		Project: "p",
+		Do: func(k testrun.KeptMaps, root, other string) error {
+			return errors.Join(
+				k.SaveProven(root, mapOf(near, "a near")), k.SaveProven(root, mapOf(now, "a now")),
+				k.SaveProven(other, mapOf(near, "b near")), k.SaveProven(other, mapOf(tied, "b tied")), k.SaveProven(other, mapOf(far, "b far")),
+			)
+		},
+		See:  func(k testrun.KeptMaps, root, _ string) []string { return nearestProven(k, root) },
+		Want: []string{"b tied", "b near", "a now"},
+	},
+	{
+		Name: "the nearest proven maps of a root on its own are its proven maps",
+		Do: func(k testrun.KeptMaps, root, other string) error {
+			return errors.Join(k.SaveProven(root, mapOf(now, "now")), k.SaveProven(root, mapOf(far, "far")), k.SaveProven(other, mapOf(now, "other")))
+		},
+		See:  func(k testrun.KeptMaps, root, _ string) []string { return nearestProven(k, root) },
+		Want: []string{"far", "now"},
+	},
+	{
+		Name:    "an own proven map of another environment is not among the nearest",
+		Project: "p",
+		Do: func(k testrun.KeptMaps, root, other string) error {
+			return errors.Join(k.SaveProven(other, mapOf(far, "far")), k.SaveProven(root, mapOf(moved, "moved")))
+		},
+		See:  func(k testrun.KeptMaps, root, _ string) []string { return nearestProven(k, root) },
+		Want: []string{"far"},
 	},
 	{
 		Name: "a change of an answer leaves the kept map",

@@ -27,12 +27,12 @@ func (s leftStale) size(from covermap.Taken) int {
 
 // Store keeps the coverage maps of the project at root: Nearest is the kept
 // map with the fewest changed files to now, false if there is none, Save
-// keeps c as the latest map, and Proven are the proven maps, newest first
-// (Q140).
+// keeps c as the latest map, and NearestProven are the proven maps nearest to
+// now, at most three, newest first (Q140, #2081).
 type Store interface {
 	Nearest(root string, now covermap.Tree) (covermap.Taken, bool)
 	Save(root string, c covermap.Taken) error
-	Proven(root string) []covermap.Taken
+	NearestProven(root string, now covermap.Tree) []covermap.Taken
 }
 
 // refreshBase is the map the coverage map refresh of now starts from, and
@@ -54,7 +54,7 @@ func refreshBase(maps Store, log func(msg string, args ...any), root string, now
 	if covermap.Wide(kept, len(from.Map.Units)) {
 		gate = "open"
 		fewest := kept
-		for _, p := range maps.Proven(root) {
+		for _, p := range maps.NearestProven(root, now) {
 			if len(p.Missing) > 0 {
 				continue // the refreshed map has no notes: a data set still missing would be lost (#2060)
 			}
