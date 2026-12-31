@@ -30,15 +30,19 @@ func (countsLoads) ParseBindings(stdout []byte) (lang.Bindings, error) {
 }
 
 // A scanned tree that todd cannot copy, and that no kept map is of, has no
-// answer for its bindings (Q168).
+// answer for its bindings (Q168), and the command does not run.
 func TestBindingsOfWithoutACopyOfTheTree(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
+	l := countsLoads{loads: filepath.Join(t.TempDir(), "loads")}
 
-	got, err := BindingsOf(git.Adapter{}, countsLoads{}, LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covcache.Tree{})
+	got, err := BindingsOf(git.Adapter{}, l, LoadConfig(), t.TempDir(), filepath.Join(t.TempDir(), "none"), covcache.Tree{})
 
 	if got != nil || err == nil {
 		t.Errorf("got %v (%v), want only an error", got, err)
+	}
+	if b, err := os.ReadFile(l.loads); err == nil {
+		t.Errorf("the command ran: %q", b)
 	}
 }
 
@@ -50,14 +54,16 @@ func TestBindingsTakesThoseOfTheKeptMap(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "old\n"})
 	l := countsLoads{passesAsked{log: filepath.Join(t.TempDir(), "log")}, filepath.Join(t.TempDir(), "loads")}
 	edit := map[string]string{"calc.toy": "edited\n"}
-	if a, _ := MapOf(git.Adapter{}, l, LoadConfig(), testrun.MapQ{Root: root, Files: edit}); a.Problem != "" {
+	c := LoadConfig()
+	c.Env = []string{"A=1"} // so that the environment is not empty
+	if a, _ := MapOf(git.Adapter{}, l, c, testrun.MapQ{Root: root, Files: edit}); a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
 	for _, tc := range []struct {
 		calc  string
 		loads int // with the one of the map
 	}{{"edited\n", 1}, {"another\n", 2}} {
-		got, err := Bindings(git.Adapter{}, l, LoadConfig(), root, map[string]string{"calc.toy": tc.calc})
+		got, err := Bindings(git.Adapter{}, l, c, root, map[string]string{"calc.toy": tc.calc})
 
 		if err != nil || !reflect.DeepEqual(got, bound(tc.calc)) {
 			t.Errorf("%q: got %v, error %v; want %v", tc.calc, got, err, bound(tc.calc))
