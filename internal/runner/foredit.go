@@ -10,11 +10,11 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// ForEditOf is c as a check judges an edit of the project at root with: its
+// ForEdit is c as a check judges an edit of the project at root with: its
 // deadline from now, an outcome store, its listings, its coverage map
 // questions in flight, its run that maps the last green, HEAD as the base,
 // and the root for the exec prefix, with the project as v names it.
-func ForEditOf(v vcs.VCS, c Config, l lang.Language, root string) Config {
+func ForEdit(v vcs.VCS, c Config, l lang.Language, root string) Config {
 	c.Until = time.Now().Add(c.Deadline)
 	c.CheckID = time.Now().Format(time.RFC3339Nano) // its lines join to its own (#802)
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}

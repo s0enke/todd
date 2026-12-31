@@ -40,7 +40,7 @@ func TestEditCheckTakesTheHelperKindFromTheJudgedTree(t *testing.T) {
 			}
 			l := treeListed{testPackaged{listed: "fixture", log: filepath.Join(t.TempDir(), "runs")}}
 
-			v := checkEdit(git.Adapter{}, l, runner.ForEditOf(git.Adapter{}, runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
+			v := checkEdit(git.Adapter{}, l, runner.ForEdit(git.Adapter{}, runner.LoadConfig(), l, root), root, "fixture/fixture.toy", seed+"three() {\n\techo 3\n}\n")
 
 			if v.Verdict != "allow" || v.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", v)

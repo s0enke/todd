@@ -70,7 +70,7 @@ func TestSkipBaseWithoutAMapOfTheLastGreen(t *testing.T) {
 			after := judge.State{Result: lang.Red, Units: tc.units}
 			c := skipBaseConfig()
 			if !tc.checkpoint {
-				c = runner.ForEditOf(git.Adapter{}, c, tc.l, root)
+				c = runner.ForEdit(git.Adapter{}, c, tc.l, root)
 			}
 
 			v, ok := brokenSinceSkipBase(git.Adapter{}, tc.l, c, root, files, after)

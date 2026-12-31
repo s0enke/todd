@@ -29,7 +29,7 @@ func TestProductionEditAfterAStrengthenedTestIsAllowed(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strengthened)
 	before, _ := base.Load(root)
-	if !slices.Contains(base.For(git.Adapter{}, toy.Toy{}, root, runner.ForEditOf(git.Adapter{}, c, toy.Toy{}, root)).ChangedBy(git.Adapter{}, root), "calc_test.toy") {
+	if !slices.Contains(base.For(git.Adapter{}, toy.Toy{}, root, runner.ForEdit(git.Adapter{}, c, toy.Toy{}, root)).ChangedBy(git.Adapter{}, root), "calc_test.toy") {
 		t.Fatalf("calc_test.toy is the last green's, want it changed since")
 	}
 

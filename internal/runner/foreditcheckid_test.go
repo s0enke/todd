@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // A check's id is its start, to the nanosecond (#802): every line it logs
@@ -12,7 +12,7 @@ import (
 func TestForEditGivesTheCheckAnID(t *testing.T) {
 	before := time.Now().Round(0)
 
-	got := ForEditOf(git.Adapter{}, Config{}, nil, "proj")
+	got := ForEdit(vcstest.Memory{NoRepo: true}, Config{}, nil, "proj")
 
 	after := time.Now().Round(0)
 	at, err := time.Parse(time.RFC3339Nano, got.CheckID)

@@ -40,7 +40,7 @@ func Check(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content st
 	if c.Bad != nil {
 		return judge.Denied("todd-error", c.Bad.Error())
 	}
-	c = runner.ForEditOf(vcs, c, l, root)
+	c = runner.ForEdit(vcs, c, l, root)
 	after := c.After
 	if after == nil {
 		after = time.After

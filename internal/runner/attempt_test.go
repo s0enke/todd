@@ -3,8 +3,8 @@ package runner
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // An attempt runs once and keeps its problem; without one, each call runs.
@@ -28,8 +28,8 @@ func TestAttemptRunsOnce(t *testing.T) {
 
 // Each edit check has its own attempt at the last green's map (#1422).
 func TestForEditTriesTheLastGreensMapPerCheck(t *testing.T) {
-	one := ForEditOf(git.Adapter{}, Config{}, toy.Toy{}, "proj")
-	two := ForEditOf(git.Adapter{}, one, toy.Toy{}, "proj")
+	one := ForEdit(vcstest.Memory{NoRepo: true}, Config{}, toy.Toy{}, "proj")
+	two := ForEdit(vcstest.Memory{NoRepo: true}, one, toy.Toy{}, "proj")
 
 	if one.LastGreenMap == nil || two.LastGreenMap == nil || one.LastGreenMap == two.LastGreenMap {
 		t.Errorf("attempts %p and %p, want two of their own", one.LastGreenMap, two.LastGreenMap)

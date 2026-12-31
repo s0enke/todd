@@ -23,7 +23,7 @@ func TestTestEditOnDirtyTreeMapsTheLastGreen(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": tests})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), both)
 
-	v := checkTest(git.Adapter{}, toy.Toy{}, runner.ForEditOf(git.Adapter{}, runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
+	v := checkTest(git.Adapter{}, toy.Toy{}, runner.ForEdit(git.Adapter{}, runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
 
 	m, ok := covcache.Read[covermap.Taken](root, "last-green-map.json")
 	if v.Verdict != "allow" || !ok || !m.Tree.Holds("calc.toy", []byte(both)) || len(m.Map.Units) != 1 {

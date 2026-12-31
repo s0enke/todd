@@ -55,7 +55,7 @@ func TestWithProject(t *testing.T) {
 // A check of an edit names the project of its root (#2079).
 func TestForEditNamesTheProject(t *testing.T) {
 	repo := vcstest.Memory{T: t, Top: "proj", RootIDs: []string{"one"}}
-	if got := ForEditOf(repo, Config{}, toy.Toy{}, "proj"); got.Project != "one:" || got.Outcomes == nil {
+	if got := ForEdit(repo, Config{}, toy.Toy{}, "proj"); got.Project != "one:" || got.Outcomes == nil {
 		t.Errorf("project %q, outcomes %v; want one: and a store", got.Project, got.Outcomes)
 	}
 }

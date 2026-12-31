@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
 // ForEdit is the config a check judges an edit with: its deadline, an
@@ -17,7 +17,7 @@ func TestForEdit(t *testing.T) {
 	var c Config
 	c.Deadline = time.Hour
 
-	got := ForEditOf(git.Adapter{}, c, toy.Toy{}, "proj")
+	got := ForEdit(vcstest.Memory{NoRepo: true}, c, toy.Toy{}, "proj")
 
 	abs, _ := filepath.Abs("proj")
 	if got.Base != "HEAD" || !slices.Equal(got.Env, []string{"TODD_ROOT=" + abs}) || got.Outcomes == nil || got.Outcomes.Root != "proj" || time.Until(got.Until) < 59*time.Minute {
