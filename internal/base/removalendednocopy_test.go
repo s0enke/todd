@@ -6,13 +6,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A project that cannot be copied with the end set, here because its file is
@@ -31,8 +28,8 @@ func TestRemovalEndedRunCannotCopy(t *testing.T) {
 	got := RemovalEndedRun(repo, toy.Toy{}, runner.LoadConfig(), root, filepath.Join("linked", "fee_test.toy"), feeEnd, v, moved, map[string]string{"fee.toy": feeRemoved})
 
 	r, _ := Load(root)
-	saved, _ := cachedir.Read[covermap.Taken](root, mapFile)
-	_, latest := cached.Load(root)
+	saved, _ := runner.Kept.LastGreen(root)
+	_, latest := runner.Kept.Latest(root)
 	if got != v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest {
 		t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, no latest map", got, r, saved, latest, v)
 	}

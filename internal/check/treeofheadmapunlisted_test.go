@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A checkpoint of the staged tree in which git fails once to list the changes
@@ -34,7 +33,7 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 	if right.Verdict != "deny" || right.Cause != "red" {
 		t.Fatalf("with a git that works: got %+v, want deny red", right)
 	}
-	if _, ok := cached.LoadHead(root); !ok {
+	if _, ok := runner.Kept.Head(root); !ok {
 		t.Fatal("with a git that works: no map of HEAD")
 	}
 	for at := 1; ; at++ {
@@ -45,7 +44,7 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 			break // each list has failed once
 		}
 		wantWithoutAList(t, at, got, right, about == root)
-		if _, ok := cached.LoadHead(root); ok && about == root {
+		if _, ok := runner.Kept.Head(root); ok && about == root {
 			t.Errorf("list %d failed: the project got a map of HEAD, want none", at)
 		}
 		if again := CheckTreeOf(git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree); again.Verdict != right.Verdict || again.Cause != right.Cause {

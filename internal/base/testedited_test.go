@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
@@ -40,7 +39,7 @@ func TestTestEdited(t *testing.T) {
 			if err := Save(root, was); err != nil {
 				t.Fatal(err)
 			}
-			if err := cachedir.Write(root, "last-green-map.json", m); err != nil {
+			if err := runner.Kept.SaveLastGreen(root, m); err != nil {
 				t.Fatal(err)
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc.toy"), tc.prod)
@@ -54,7 +53,7 @@ func TestTestEdited(t *testing.T) {
 				want = atHead(repo, root, want, files) // the record names HEAD's commit (#1624)
 			}
 			got, _ := Load(root)
-			kept, _ := cachedir.Read[covermap.Taken](root, "last-green-map.json")
+			kept, _ := runner.Kept.LastGreen(root)
 			if v != tc.v || !reflect.DeepEqual(got, want) || !reflect.DeepEqual(kept, m) {
 				t.Errorf("got %v, record %v, map %v; want %v, record %v, map %v", v, got, kept, tc.v, want, m)
 			}

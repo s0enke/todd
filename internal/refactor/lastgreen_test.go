@@ -16,7 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -79,7 +79,7 @@ func TestLastGreen(t *testing.T) {
 				t.Fatal(err)
 			}
 			if tc.ran != nil {
-				if err := cached.SaveHead(root, covermap.Taken{
+				if err := runner.Kept.SaveHead(root, covermap.Taken{
 					Tree: covermap.Tree{Files: map[string]string{"round.toy": hash(tc.mapOf), "keep.toy": hash(keep), "round_test.toy": hash(test), "other_test.toy": hash(other)}},
 					Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 						{Package: ".", Test: "test_round", Ran: tc.ran},

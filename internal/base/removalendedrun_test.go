@@ -8,7 +8,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
@@ -16,7 +15,6 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -68,7 +66,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Taken, moved lang.Cove
 		{Package: ".", Test: "test_fee_cap", Ran: guard},
 		{Package: ".", Test: "test_fee_free", Ran: guard},
 	}}}
-	if err := cachedir.Write(root, mapFile, last); err != nil {
+	if err := runner.Kept.SaveLastGreen(root, last); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "fee.toy"), feeRemoved)
@@ -80,7 +78,7 @@ func feeStarted(t *testing.T) (root string, last covermap.Taken, moved lang.Cove
 // the record, and the tree with the end on disk.
 func feeEnded(t *testing.T, root string) (covermap.Taken, covermap.Tree) {
 	t.Helper()
-	saved, _ := cachedir.Read[covermap.Taken](root, mapFile)
+	saved, _ := runner.Kept.LastGreen(root)
 	fixture.WriteFile(t, filepath.Join(root, "fee_test.toy"), feeEnd)
 	now, err := staleness.Scan(feeRepo(t, root), root, toy.Toy{})
 	if err != nil {
@@ -134,7 +132,7 @@ func TestRemovalEndedRunReplacesTheMovedUnits(t *testing.T) {
 	}
 	tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.LoadConfig(), root)
 	line2 := []lang.Block{{File: "fee.toy", From: 2, To: 2}}
-	if err := cached.Save(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
+	if err := runner.Kept.Save(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_fee", Ran: line2}, {Package: ".", Test: "test_fee_cap", Ran: line2}}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -189,8 +187,8 @@ func TestRemovalEndedRunFallsBack(t *testing.T) {
 			got := RemovalEndedRun(feeRepo(t, root), toy.Toy{}, runner.LoadConfig(), root, "fee_test.toy", tc.content, tc.v, moved, map[string]string{"fee.toy": feeRemoved})
 
 			r, _ := Load(root)
-			saved, _ := cachedir.Read[covermap.Taken](root, mapFile)
-			_, latest := cached.Load(root)
+			saved, _ := runner.Kept.LastGreen(root)
+			_, latest := runner.Kept.Latest(root)
 			if got != tc.v || !reflect.DeepEqual(r, was) || !reflect.DeepEqual(saved, last) || latest != tc.ran {
 				t.Errorf("got %v, record %v, map %v, latest map %v; want %v, both kept, latest map %v", got, r, saved, latest, tc.v, tc.ran)
 			}

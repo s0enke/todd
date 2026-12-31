@@ -8,8 +8,6 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -46,7 +44,7 @@ func TestStartOfAPulledFileThatDoesNotParse(t *testing.T) {
 		if !started || problem != "" || s.Result != lang.Green {
 			t.Errorf("%s: got %v %q, started %v, problem %q; want a start, green", step.name, s.Result, s.Cause, started, problem)
 		}
-		if _, mapped := cachedir.Read[covermap.Taken](root, "last-green-map.json"); mapped != step.mapped {
+		if _, mapped := runner.Kept.LastGreen(root); mapped != step.mapped {
 			t.Errorf("%s: mapped %v, want %v", step.name, mapped, step.mapped)
 		}
 	}

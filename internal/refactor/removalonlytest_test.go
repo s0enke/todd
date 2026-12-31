@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // A removal's end deletes the only test of the package, which detected a
@@ -32,7 +32,7 @@ func TestOfWithRemovalOfTheOnlyTestLosesItsMutant(t *testing.T) {
 	if err := base.Save(root, record); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.SaveHead(root, covermap.Taken{
+	if err := runner.Kept.SaveHead(root, covermap.Taken{
 		Tree: covermap.Tree{Files: record.Files},
 		Map: lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{
 			{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 2, To: 2}}},

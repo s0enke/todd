@@ -6,13 +6,11 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A removal ends green after a green test edit added a test file (#1318):
@@ -34,9 +32,9 @@ func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	if _, problem := testrun.UnitsMap(runner.Maps(git.Adapter{}, toy.Toy{}, c), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
-	head, _ := cached.Load(root)
+	head, _ := runner.Kept.Latest(root)
 	head.Tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.WithProject(git.Adapter{}, c, root), root) // the checks'
-	if err := cachedir.Write(root, "last-green-map.json", head); err != nil {
+	if err := runner.Kept.SaveLastGreen(root, head); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), newTest)

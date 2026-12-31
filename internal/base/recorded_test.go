@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -74,7 +73,7 @@ func TestRecorded(t *testing.T) {
 				files = map[string]string{"calc.toy": tc.edit}
 			}
 			if tc.mapped {
-				if err := cached.Save(root, latest); err != nil {
+				if err := runner.Kept.Save(root, latest); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -84,7 +83,7 @@ func TestRecorded(t *testing.T) {
 			got, ok := Load(root)
 			want, _ := Next(toy.Toy{}, Record{}, files, Step{Allowed: true, Green: true, Judged: true})
 			want = atHead(repo, root, want, files) // the record names HEAD's commit (#1624)
-			m, mapFile := cachedir.Read[covermap.Taken](root, "last-green-map.json")
+			m, mapFile := runner.Kept.LastGreen(root)
 			wantMap := latest
 			wantMap.Deps = tc.deps
 			if v != tc.v || ok != tc.moves || tc.moves && !reflect.DeepEqual(got, want) || mapFile != tc.mapFile || mapFile && !reflect.DeepEqual(m, wantMap) {
@@ -120,7 +119,7 @@ func TestMap(t *testing.T) {
 				}
 			}
 			if tc.head {
-				if err := cached.SaveHead(root, head); err != nil {
+				if err := runner.Kept.SaveHead(root, head); err != nil {
 					t.Fatal(err)
 				}
 			}

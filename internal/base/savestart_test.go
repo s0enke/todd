@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -45,10 +44,10 @@ func startRepo(t *testing.T) (root string, repo vcstest.Memory, disk map[string]
 	root, repo = vcstest.Committed(t, map[string]string{"calc.toy": add, "notes.md": "notes"})
 	repo.UpstreamID = "upstream"
 	fixture.WriteFile(t, filepath.Join(root, "notes.md"), "changed")
-	if err := cachedir.Write(root, mapFile, mapWith("test_older", sub)); err != nil {
+	if err := runner.Kept.SaveLastGreen(root, mapWith("test_older", sub)); err != nil {
 		t.Fatal(err)
 	}
-	if err := cached.Save(root, mapWith("test_kept", add)); err != nil {
+	if err := runner.Kept.Save(root, mapWith("test_kept", add)); err != nil {
 		t.Fatal(err)
 	}
 	return root, repo, map[string]string{"calc.toy": add, "notes.md": "changed"}
@@ -88,7 +87,7 @@ func TestSaveStart(t *testing.T) {
 			if !saved || !reflect.DeepEqual(got, want) {
 				t.Errorf("saved %v, record %v; want %v", saved, got, want)
 			}
-			if m, ok := cachedir.Read[covermap.Taken](root, mapFile); ok != (tc.give != nil) || !reflect.DeepEqual(m, tc.want) {
+			if m, ok := runner.Kept.LastGreen(root); ok != (tc.give != nil) || !reflect.DeepEqual(m, tc.want) {
 				t.Errorf("map %v (%v), want %v", m, ok, tc.want)
 			}
 		})
@@ -128,7 +127,7 @@ func TestSaveStartSavesNothing(t *testing.T) {
 				if _, ok := Load(root); saved || ok {
 					t.Errorf("saved %v, record there %v; want nothing saved", saved, ok)
 				}
-				if m, ok := cachedir.Read[covermap.Taken](root, mapFile); !ok || !reflect.DeepEqual(m, mapWith("test_older", sub)) {
+				if m, ok := runner.Kept.LastGreen(root); !ok || !reflect.DeepEqual(m, mapWith("test_older", sub)) {
 					t.Errorf("map %v (%v), want the one that was there", m, ok)
 				}
 			})

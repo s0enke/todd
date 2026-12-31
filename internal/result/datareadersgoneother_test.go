@@ -10,8 +10,8 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // If the only reader of a changed data file is gone since the map was made,
@@ -34,7 +34,7 @@ func TestStateAsksForThePackageOfAReaderGoneSinceTheMap(t *testing.T) {
 	root := fixture.Committed(t, files)
 	head, err := staleness.Scan(git.Adapter{}, tree, toy.Toy{})
 	if err == nil {
-		err = cached.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+		err = runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 			Units: []lang.Unit{
 				{Package: "p", Test: "test_edited", Read: &lang.Reads{}},
 				{Package: "p", Test: "test_reader", Read: &lang.Reads{Files: []string{"p/data/in.txt"}}},

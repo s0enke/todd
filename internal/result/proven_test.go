@@ -18,7 +18,6 @@ import (
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // wideRun is toy whose coverage run prints cov, or hangs, and whose package
@@ -56,7 +55,7 @@ func lastGreenOf(t *testing.T, l lang.Language, root string, units []lang.Unit) 
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
-	if err := cached.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": ".", "other": "other"}}}); err != nil {
+	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: units, Packages: map[string]string{".": ".", "other": "other"}}}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -228,7 +227,7 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 			kept.Environment = runner.MapEnvironment(l, config(), root)
-			if err := cached.Save(root, covermap.Taken{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}); err != nil {
+			if err := runner.Kept.Save(root, covermap.Taken{Tree: kept, Map: lang.CoverageMap{Units: []lang.Unit{add}, Packages: map[string]string{".": "."}}, Deps: map[string][]string{".": {"."}}}); err != nil {
 				t.Fatal(err)
 			}
 
@@ -420,7 +419,7 @@ func TestProvenMapHasNoKeptResults(t *testing.T) {
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
 	kept := lang.CoverageMap{Units: []lang.Unit{add, {Package: ".", Test: "test_keep", Failed: true}, {Package: ".", Test: "test_kept_only"}}, Packages: map[string]string{".": "."}}
-	if err := cached.Save(root, covermap.Taken{Tree: tree, Map: kept, Deps: map[string][]string{".": {"."}}}); err != nil {
+	if err := runner.Kept.Save(root, covermap.Taken{Tree: tree, Map: kept, Deps: map[string][]string{".": {"."}}}); err != nil {
 		t.Fatal(err)
 	}
 

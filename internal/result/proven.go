@@ -7,7 +7,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -129,7 +128,7 @@ func saveProven(l lang.Language, list func() ([]byte, int, bool, error), root st
 		m = covermap.Merge(staleness.Moved(covermap.Forget(ch.from.Map, slices.Concat(ch.units, ran)), ch.from.Tree, now), rerun, whole...)
 	}
 	edges, orders := provenEdges(ch, now, hashes, whole)
-	if cached.SaveProven(root, covermap.Taken{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
+	if runner.Kept.SaveProven(root, covermap.Taken{Tree: now, Map: m, Deps: deps, TestPackages: testPackages, Missing: ch.missing, Edges: edges, Orders: orders}) != nil {
 		return "write"
 	}
 	return ""

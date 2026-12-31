@@ -3,12 +3,10 @@ package base
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // toolchained is toy with a toolchain whose fingerprint is version.
@@ -52,12 +50,12 @@ func TestMapInEnvironment(t *testing.T) {
 				return covermap.Taken{Tree: covermap.Tree{Environment: environment}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}}}
 			}
 			if tc.last != "none" {
-				if err := cachedir.Write(root, mapFile, built("TestLast", tc.last)); err != nil {
+				if err := runner.Kept.SaveLastGreen(root, built("TestLast", tc.last)); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if tc.head != "none" {
-				if err := cached.SaveHead(root, built("TestHead", tc.head)); err != nil {
+				if err := runner.Kept.SaveHead(root, built("TestHead", tc.head)); err != nil {
 					t.Fatal(err)
 				}
 			}

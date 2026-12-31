@@ -11,8 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // bindsHelper is toy whose helper two uses the package that the last line of
@@ -57,7 +57,7 @@ func TestStateSeesTheBindingsOfAHelper(t *testing.T) {
 				t.Fatal(err)
 			}
 			head.Bindings, _ = l.ParseBindings([]byte("# good\n"))
-			if err := cached.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
+			if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: head, Map: lang.CoverageMap{
 				Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 				Packages: map[string]string{".": "."},
 			}}); err != nil {

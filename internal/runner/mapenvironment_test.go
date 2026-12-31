@@ -6,7 +6,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // A cached map built with another env or exec prefix is rebuilt whole
@@ -37,9 +36,9 @@ func TestCoverageRunEnvironment(t *testing.T) {
 				t.Fatal(problem)
 			}
 			if tc.before {
-				saved, _ := cached.Load(root)
+				saved, _ := Kept.Latest(root)
 				saved.Tree.Environment = ""
-				if err := cached.Save(root, saved); err != nil {
+				if err := Kept.Save(root, saved); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -4,8 +4,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/s0enke/todd/internal/cachedir"
-	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -54,13 +52,13 @@ func TestRemovalEndedRunKeepsTheBindings(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root, last, moved := feeStarted(t)
 			last.Tree.Bindings = tc.was
-			if err := cachedir.Write(root, mapFile, last); err != nil {
+			if err := runner.Kept.SaveLastGreen(root, last); err != nil {
 				t.Fatal(err)
 			}
 
 			RemovalEndedRun(feeRepo(t, root), bindsTo{now: now}, runner.LoadConfig(), root, "fee_test.toy", feeEnd, judge.Allowed("refactor", judge.State{Result: lang.Green}), moved, map[string]string{"fee.toy": feeRemoved})
 
-			saved, _ := cachedir.Read[covermap.Taken](root, mapFile)
+			saved, _ := runner.Kept.LastGreen(root)
 			if reflect.DeepEqual(saved.Tree.Files, last.Tree.Files) {
 				t.Fatal("the map is that of the last green, want the one after the end")
 			}

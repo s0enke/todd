@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // unanswered is pinned whose command for the bindings fails.
@@ -30,7 +29,7 @@ const unbound = "todd could not read the bindings of the code ("
 func TestChooseWithoutTheBindingsOfTheEdit(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
 	root, log := toyProject(t)
-	if err := cached.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 1}.in(t, root)); err != nil {
+	if err := runner.Kept.SaveHead(root, built{name: "green", calc: toyCalc, toolchain: "ours", ran: 1}.in(t, root)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -61,7 +60,7 @@ func TestStateOfAHelperWithoutItsBindings(t *testing.T) {
 		t.Fatal(err)
 	}
 	tree.Environment = runner.MapEnvironment(l, config(), root)
-	if err := cached.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
+	if err := runner.Kept.SaveHead(root, covermap.Taken{Tree: tree, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_four"}}, Packages: map[string]string{".": "."}}}); err != nil {
 		t.Fatal(err)
 	}
 

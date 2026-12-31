@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
 // loggedToy is toy with a store, whose runs log what they were asked: a run
@@ -98,7 +97,7 @@ func TestBeforeResultTakesUnitResults(t *testing.T) {
 			c.Cache = t.TempDir()
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 			m := covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(l, c, root)}, Map: lang.CoverageMap{Packages: tc.packages}}
-			if err := cached.SaveHead(root, m); err != nil {
+			if err := runner.Kept.SaveHead(root, m); err != nil {
 				t.Fatal(err)
 			}
 			runner.DirtyRun(git.Adapter{}, l, c, nil, root, []string{"test_other"}) // it builds the tree

@@ -131,7 +131,7 @@ type kept struct {
 
 func keptOf(root string) (k kept) {
 	k.record, _ = base.Load(root)
-	k.cov, k.mapped = cachedir.Read[covermap.Taken](root, "last-green-map.json")
+	k.cov, k.mapped = runner.Kept.LastGreen(root)
 	k.seen, _ = cachedir.Read[map[string]string](root, "seen-tree.json")
 	return k
 }

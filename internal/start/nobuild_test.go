@@ -12,7 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -162,7 +161,7 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				l := building{asked: new([]string)}
 				Before(repo, l, c, root)
 				before, lines := keptOf(root), startLines(t, c)
-				older, _ := cached.Load(root)
+				older, _ := runner.Kept.Latest(root)
 				fixture.WriteFile(t, filepath.Join(root, "more.toy"), broken)
 				stop(t, &c, prefix)
 
@@ -181,7 +180,7 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				if after := keptOf(root); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(startLines(t, c), lines) {
 					t.Errorf("kept %+v, lines %v; want all as before: %+v, %v", after, startLines(t, c), before, lines)
 				}
-				if newest, _ := cached.Load(root); !reflect.DeepEqual(newest, older) {
+				if newest, _ := runner.Kept.Latest(root); !reflect.DeepEqual(newest, older) {
 					t.Errorf("newest kept map %+v, want it as before: %+v", newest, older)
 				}
 			})

@@ -11,7 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/testrun/cached"
+	"github.com/s0enke/todd/internal/runner"
 )
 
 // The todd-error about the last green's map names the way out: the code
@@ -44,7 +44,7 @@ func TestStaleLastGreenMapNamesTheWayOut(t *testing.T) {
 			if err := base.Save(root, last); err != nil {
 				t.Fatal(err)
 			}
-			if err := cached.SaveHead(root, covermap.Taken{
+			if err := runner.Kept.SaveHead(root, covermap.Taken{
 				Tree: covermap.Tree{Files: map[string]string{"round.toy": covermap.FileHash([]byte("# older\n" + round)), "round_test.toy": covermap.FileHash([]byte(test))}},
 				Map:  lang.CoverageMap{Packages: map[string]string{".": "."}, Units: []lang.Unit{{Package: ".", Test: "test_round", Ran: []lang.Block{{File: "round.toy", From: 3, To: 3}}}}},
 			}); err != nil {
