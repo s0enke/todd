@@ -1,5 +1,7 @@
-// Package covcache keeps the coverage map between checks and says which of
-// its units must run again after the code changed (#145).
+// Package covermap holds the taken map, a coverage map and the tree it was
+// taken of, and answers questions about it: which tests cover a line, and
+// how far apart two trees are. Which of its units must run again is the
+// question of package staleness.
 package covermap
 
 import (
@@ -48,7 +50,7 @@ type TestFile struct {
 	Decls    []lang.Decl       // NonTests split, if the adapter can (Q90)
 }
 
-// Taken is a coverage map and the tree it was built from.
+// Taken is a taken map: a coverage map and the tree it was taken of.
 type Taken struct {
 	Tree Tree
 	Map  lang.CoverageMap

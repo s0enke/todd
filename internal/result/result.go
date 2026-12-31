@@ -295,7 +295,7 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 	return len(cycle.ChangedSince(vcs, l, root, b, lang.Production)) == 0
 }
 
-// unitsAffected are covcache.AffectedWith for the code in shadow against the
+// unitsAffected are staleness.AffectedWith for the code in shadow against the
 // map base.Map gives for root (ADR 0007, Q66, #559, #1422); empty for none,
 // nil for all: no map, shadow unreadable, or no usable map or package list.
 // A problem: no answer for the bindings of shadow (Q168).
@@ -371,7 +371,7 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 
 // helpersRun is s, the dirty run of a test edit, with the run of each
 // package its edit changes more than tests in (#755, Q59): as the map
-// base.Map gives says (covcache.StaleThrough), or without one or beside a
+// base.Map gives says (staleness.StaleThrough), or without one or beside a
 // file that todd cannot read or parse (all), the packages of the dirty tests if an edited file's other declarations
 // differ from b, the base the dirty tests are found against. If a data file
 // changed since the map, it runs the other stale tests too, among them the

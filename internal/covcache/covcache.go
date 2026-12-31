@@ -1,5 +1,5 @@
-// Package covcache keeps the coverage map between checks and says which of
-// its units must run again after the code changed (#145).
+// Package covcache keeps the taken maps between checks, in files in the
+// user's cache dir (#145).
 package covcache
 
 import (
@@ -93,7 +93,7 @@ func Write(root, name string, c any) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return err
 	}
-	b, _ := json.Marshal(c) // a Cache or the killers map: they always marshal (#556)
+	b, _ := json.Marshal(c) // a taken map or the killers map: they always marshal (#556)
 	tmp, err := os.CreateTemp(filepath.Dir(path), "coverage-map-*.json")
 	if err != nil {
 		return err

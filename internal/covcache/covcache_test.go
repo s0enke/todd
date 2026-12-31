@@ -11,15 +11,18 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// savedCalc is the map that the store's tests save: calc.go with Sub (lines
-// 7-9), and TestSub, which ran it.
+// savedCalc is the map that the store's tests save: calc.go with Add (lines
+// 3-5) and Sub (lines 7-9), and a test for each, which ran it.
 func savedCalc() covermap.Taken {
 	return covermap.Taken{
 		Tree: covermap.Tree{
-			Files:  map[string]string{"calc.go": "h1", "README": "r1"},
-			Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{"Sub": {Body: "sub1", From: 7, To: 9}}}},
+			Files: map[string]string{"calc.go": "h1", "README": "r1"},
+			Shapes: map[string]lang.Shape{"calc.go": {Funcs: map[string]lang.Func{
+				"Add": {Body: "add1", From: 3, To: 5}, "Sub": {Body: "sub1", From: 7, To: 9},
+			}}},
 		},
 		Map: lang.CoverageMap{Units: []lang.Unit{
+			{Package: "calc", Test: "TestAdd", Ran: []lang.Block{{File: "calc.go", From: 4, To: 4}}},
 			{Package: "calc", Test: "TestSub", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}},
 		}},
 	}

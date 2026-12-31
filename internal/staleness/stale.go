@@ -1,5 +1,5 @@
-// Package covcache keeps the coverage map between checks and says which of
-// its units must run again after the code changed (#145).
+// Package staleness scans the tree and says which units of a taken map must
+// run again after the code changed (#145).
 package staleness
 
 import (
@@ -437,7 +437,7 @@ func unseenChanged(was, now covermap.Tree, p string) func(line int) bool {
 
 // changes compares the tree of c with now: the packages to re-run whole,
 // the package dirs changed outside function bodies, the changed bodies
-// (in the cached tree's lines), the changed tests by package and name,
+// (in the lines of the tree of c), the changed tests by package and name,
 // and by dir the lines (in now) of the consts and of the types changed in
 // a dir whose other declarations did not (Q115), no dir without such lines
 // (#1491); all: rebuild the map.
@@ -747,7 +747,7 @@ func importsNew(old map[string][]lang.Decl, p string, decls []lang.Decl) bool {
 // links other packages than at HEAD, its tests whole, none of a package
 // that runs whole (#473) (ADR 0007, Q66). The units that ran its code (a
 // program run as a child, #194) run too when its own build links that
-// package, not only its tests (#716), or when it is relinked: Cache.Deps
+// package, not only its tests (#716), or when it is relinked: Taken.Deps
 // holds test deps only. deps lists the test and build dependency trees of
 // now, only when needed; empty for none, nil for all: no usable map or
 // package list. A test gone from its package is none of them, with its data

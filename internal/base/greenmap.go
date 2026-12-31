@@ -154,7 +154,7 @@ func (g GreenMap) Moved(vcs vcs.VCS) (lang.CoverageMap, string) {
 // (#1382); of one new since the map, each, if its package is one of those
 // units' or of the changed files, or one the map can't tell (#1318). That
 // package is the one at the file's own dir (testedit.PackageOf): the
-// nearest dir above, as covcache.PackageOf gives, may be another package.
+// nearest dir above, as covermap.PackageOf gives, may be another package.
 // A test with a unit is matched by name only, so a changed test that shares
 // its name with one of another package that ran a changed file is unread too.
 func (g GreenMap) unread(vcs vcs.VCS, changed map[string]string) string {

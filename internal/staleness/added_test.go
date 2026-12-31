@@ -26,16 +26,16 @@ func TestStaleAddedOnly(t *testing.T) {
 	n := lang.Decl{Source: "const n = 2", Removable: true, Addable: true}
 	os := lang.Decl{Source: `"os"`, Removable: true, Addable: true, Import: "os"}
 	for _, c := range []struct {
-		name      string
-		now       []lang.Decl // calc_test.go's, with TestAdd changed and TestMore new; nil: unchanged
-		gone      bool        // calc_test.go lost TestSub too
-		fresh     []lang.Decl // new_test.go's, new with TestNew; nil: none
-		dir       string      // new_test.go's dir; "": the package's
-		blank     bool        // new_test.go is new without declarations (the adapter can't tell)
-		unparsed  bool        // new_test.go is new and does not parse
-		cacheless bool        // the cache holds no declarations of calc_test.go
-		sub       []lang.Decl // sub/sub_test.go's in the cache
-		stale     []string
+		name     string
+		now      []lang.Decl // calc_test.go's, with TestAdd changed and TestMore new; nil: unchanged
+		gone     bool        // calc_test.go lost TestSub too
+		fresh    []lang.Decl // new_test.go's, new with TestNew; nil: none
+		dir      string      // new_test.go's dir; "": the package's
+		blank    bool        // new_test.go is new without declarations (the adapter can't tell)
+		unparsed bool        // new_test.go is new and does not parse
+		declless bool        // the cache holds no declarations of calc_test.go
+		sub      []lang.Decl // sub/sub_test.go's in the cache
+		stale    []string
 	}{
 		{name: "a new file of tests, helpers, types, consts and used imports", fresh: []lang.Decl{pkg, imp, more, fake, n}, stale: []string{"calc:TestNew"}},
 		{name: "a helper added", now: plus(more), stale: []string{"calc:TestAdd", "calc:TestMore"}},
@@ -53,14 +53,14 @@ func TestStaleAddedOnly(t *testing.T) {
 		{name: "a helper added, a test gone", now: plus(more), gone: true, stale: []string{"calc:"}},
 		{name: "a new file that does not parse", unparsed: true, stale: []string{"calc:"}},
 		{name: "a new file the adapter can't split", blank: true, stale: []string{"calc:"}},
-		{name: "a cache without declarations", now: []lang.Decl{pkg, helper, more}, cacheless: true, stale: []string{"calc:"}},
-		{name: "a new file without imports, the cache without declarations", fresh: []lang.Decl{pkg, more}, cacheless: true, stale: []string{"calc:TestNew"}},
+		{name: "a cache without declarations", now: []lang.Decl{pkg, helper, more}, declless: true, stale: []string{"calc:"}},
+		{name: "a new file without imports, the cache without declarations", fresh: []lang.Decl{pkg, more}, declless: true, stale: []string{"calc:TestNew"}},
 		{name: "a new file in a dir the map has no package of", fresh: []lang.Decl{pkg, more}, dir: "only", stale: []string{"calc:"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			was := keptOfCalc()
 			f := was.Tree.Tests["calc_test.go"]
-			if !c.cacheless {
+			if !c.declless {
 				f.Decls = old
 			}
 			was.Tree.Tests["calc_test.go"] = f
@@ -84,16 +84,16 @@ func TestStaleAddedOnly(t *testing.T) {
 }
 
 func addedNow(c struct {
-	name      string
-	now       []lang.Decl
-	gone      bool
-	fresh     []lang.Decl
-	dir       string
-	blank     bool
-	unparsed  bool
-	cacheless bool
-	sub       []lang.Decl
-	stale     []string
+	name     string
+	now      []lang.Decl
+	gone     bool
+	fresh    []lang.Decl
+	dir      string
+	blank    bool
+	unparsed bool
+	declless bool
+	sub      []lang.Decl
+	stale    []string
 }, old []lang.Decl) covermap.Tree {
 	now := keptOfCalc().Tree
 	if c.now != nil {

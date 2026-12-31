@@ -24,13 +24,13 @@ func TestStaleUnseenLayout(t *testing.T) {
 	shape := func(layout string) lang.Shape {
 		return lang.Shape{Skeleton: "s1", Imports: "i1", Funcs: map[string]lang.Func{"B": {Body: "b1", Layout: layout, From: 7, To: 9}}}
 	}
-	cached := covermap.Taken{
+	taken := covermap.Taken{
 		Tree: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl1")}},
 		Map:  lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{{Package: "calc", Test: "TestB", Ran: []lang.Block{{File: "calc.go", From: 7, To: 9}}}}},
 	}
 	now := covermap.Tree{Files: map[string]string{"helper.go": "h2"}, Shapes: map[string]lang.Shape{"helper.go": shape("bl2")}}
 
-	stale, by, all := StaleWith(cached, now, root, standing, nil)
+	stale, by, all := StaleWith(taken, now, root, standing, nil)
 
 	if all || len(stale) != 1 || stale[0].Test != "TestB" || by["by_unseen"] != 1 {
 		t.Errorf("stale %v, by %v, all %v; want TestB by_unseen", stale, by, all)

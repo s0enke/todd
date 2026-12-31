@@ -76,7 +76,7 @@ func answeredChanged(was, now covermap.Tree, dir string) (consts, types []lang.L
 }
 
 // removedOnly says whether is keeps each declaration of was or lost it
-// removable, and adds none, each copy counted (Q90). A cache without
+// removable, and adds none, each copy counted (Q90). A taken map without
 // declarations can't tell.
 func removedOnly(was, is []lang.Decl) bool {
 	if was == nil {
@@ -121,7 +121,7 @@ func withoutImports(decls []lang.Decl) []lang.Decl {
 // keeps each of was's declarations and adds only addable ones (#764, as
 // #720 for a new file). A function both have, by its key, is compared on
 // its own, by its body in Shape's Funcs. An import is ImportsChanged's
-// question. A cache or an adapter without declarations can't tell: nil
+// question. A taken map or an adapter without declarations can't tell: nil
 // stays nil.
 func grewOnly(was, is []lang.Decl) bool {
 	keys := func(ds []lang.Decl) map[string]bool {

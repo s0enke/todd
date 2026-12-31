@@ -14,7 +14,7 @@ func DeclIdentity(d lang.Decl) lang.Decl {
 // AddedOnly says whether is keeps each declaration of was and adds only
 // addable ones, each copy counted, an import only of a path in used, a
 // method only on a type it adds (Q95). fresh: the file is new, was is
-// nothing. A cache or an adapter without declarations can't tell.
+// nothing. A taken map or an adapter without declarations can't tell.
 func AddedOnly(was, is []lang.Decl, fresh bool, used map[string]bool) bool {
 	if is == nil || was == nil && !fresh {
 		return false

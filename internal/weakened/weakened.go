@@ -113,7 +113,7 @@ func maybeChanged(root string, file string, l lang.Language, content string, aft
 }
 
 // touchedUnits names the package of file, adds the tests that reached a changed
-// helper (covcache.Reaching, #224), and returns the changed tests that
+// helper (covermap.Reaching, #224), and returns the changed tests that
 // passed before and still pass or were deleted (touched) with their units:
 // a test that failed before caught no mutant (Q71, #352).
 func touchedUnits(before lang.CoverageMap, file string, helpers map[int]bool, changed []string, now map[string]string, after judge.State, touched []string) (string, []lang.Unit, []string) {

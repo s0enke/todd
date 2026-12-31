@@ -67,7 +67,7 @@ func (s sizedMaps) staleOf(from covermap.Taken) leftStale {
 	return s.kept.staleness()
 }
 
-// No stale units, as covcache.StaleWith gives them (nil), are none of the
+// No stale units, as staleness.StaleWith gives them (nil), are none of the
 // map's; every unit is all of them.
 func TestStalenessSizeOfNoUnits(t *testing.T) {
 	from := sized{name: "kept", units: 2}.cache()

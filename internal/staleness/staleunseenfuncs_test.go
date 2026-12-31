@@ -51,12 +51,12 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 		{"no shape in either tree", func(*lang.Shape) {}, true, true, every},
 		{"no shape before", func(s *lang.Shape) { s.Skeleton, s.Imports = "", "" }, true, false, every},
 	} {
-		cached := covermap.Taken{
+		taken := covermap.Taken{
 			Tree: covermap.Tree{Files: map[string]string{"helper.go": "h1"}, Shapes: map[string]lang.Shape{}},
 			Map:  lang.CoverageMap{Unseen: []string{"helper.go"}, Packages: map[string]string{"calc": "."}, Units: []lang.Unit{unit("TestA", 3, 5), unit("TestB", 7, 9), unit("TestC", 11, 13), unit("TestD", 15, 17)}},
 		}
 		if !c.noWas {
-			cached.Tree.Shapes["helper.go"] = shape()
+			taken.Tree.Shapes["helper.go"] = shape()
 		}
 		s := shape()
 		c.change(&s)
@@ -65,7 +65,7 @@ func TestStaleUnseenChangedFuncs(t *testing.T) {
 			now.Shapes["helper.go"] = s
 		}
 
-		stale, by, all := StaleWith(cached, now, root, standing, nil)
+		stale, by, all := StaleWith(taken, now, root, standing, nil)
 
 		ran := map[string]bool{}
 		for _, u := range stale {

@@ -460,7 +460,7 @@ func TestAffected(t *testing.T) {
 	headDeps := base().Deps
 	for _, c := range []struct {
 		name   string
-		cache  func(*covermap.Taken)
+		taken  func(*covermap.Taken)
 		change func(*covermap.Tree)
 		deps   map[string][]string // the listed dependency tree; nil: cannot be listed
 		want   []string            // nil: all
@@ -485,7 +485,7 @@ func TestAffected(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			old := base()
-			c.cache(&old)
+			c.taken(&old)
 			now := base().Tree
 			c.change(&now)
 			listed := false

@@ -14,7 +14,7 @@ import (
 func TestAffectedLeavesOutGoneTests(t *testing.T) {
 	for _, c := range []struct {
 		name   string
-		cache  func(*covermap.Taken)
+		taken  func(*covermap.Taken)
 		change func(*covermap.Tree)
 	}{
 		{"it ran the changed code", func(*covermap.Taken) {}, func(n *covermap.Tree) {
@@ -27,7 +27,7 @@ func TestAffectedLeavesOutGoneTests(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			old := keptOfCalc()
 			old.Map.Units = append(old.Map.Units, lang.Unit{Package: "calc", Test: "TestSub/small", Ran: []lang.Block{{File: "calc.go", From: 8, To: 8}}})
-			c.cache(&old)
+			c.taken(&old)
 			now := keptOfCalc().Tree
 			now.Files["calc_test.go"] = "t2"
 			now.Tests["calc_test.go"] = covermap.TestFile{NonTests: "n1", Tests: map[string]string{"TestAdd": "ta1"}}

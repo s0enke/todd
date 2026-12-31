@@ -29,7 +29,7 @@ const mapFile = "last-green-map.json"
 // deps of that tree (Q66, #559). The nearest map may be of another tree;
 // Recorded does not check it, as a map not written would leave an older
 // one: a reader that judges a file by the map checks its version
-// (MapAgainst, covcache.Tree.Holds, #1331). Of a tree that is not the one
+// (MapAgainst, covermap.Tree.Holds, #1331). Of a tree that is not the one
 // the check read (Same) it writes nothing. It returns v.
 func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !moved(vcs, l, c, root, file, content, v, true) {

@@ -8,7 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// laidOut is cached() with a Layout on each function.
+// laidOut is keptOfCalc() with a Layout on each function.
 func laidOut() covermap.Taken {
 	c := keptOfCalc()
 	c.Tree.Shapes["calc.go"].Funcs["Add"] = lang.Func{Body: "add1", Layout: "al1", From: 3, To: 5}

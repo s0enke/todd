@@ -51,8 +51,8 @@ func Reordered(c covermap.Taken, listed map[string][]string, edges map[string]st
 	return r
 }
 
-// noEdgeHash is a value of Reorder.Unknown: the kept map has no hash, it is
-// from before it.
+// noEdgeHash is a value of Reorder.Unknown: the kept map has no hash for the
+// package.
 const noEdgeHash = "no-edge-hash"
 
 // noStoredOrder is a value of Reorder.Unknown: the hash changed, and the kept

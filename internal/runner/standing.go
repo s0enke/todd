@@ -9,7 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// Standing is l's standing answer for covcache.CoveringTests (#852,
+// Standing is l's standing answer for covermap.CoveringTests (#852,
 // #857), run in a shadow copy of root with files set; nil if l has none. A
 // command that exits non-zero or times out is no answer, whatever it
 // printed (#1810).
