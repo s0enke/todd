@@ -138,7 +138,7 @@ func TestOfRunsTheHelperOnTheTreeAfterTheEdit(t *testing.T) {
 			c := headConfig()
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := OfGated(runner.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit, judge.State{Result: lang.Green}, nil)
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit, judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
@@ -193,7 +193,7 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 			after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-			got := OfGated(runner.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after, nil)
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after, nil)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

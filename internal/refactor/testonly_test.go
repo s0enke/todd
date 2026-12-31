@@ -44,7 +44,7 @@ func TestOfTestOnlyPackageMutatesWithTheTestsThatRanTheCode(t *testing.T) {
 	var runs [][]string
 	k := toyPicked{toyScripted{named: toyGreen, cov: cov, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}, &sync.Mutex{}, &runs}
 
-	v := OfGated(runner.Kept, git.Adapter{}, k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1), judge.State{Result: lang.Green}, nil)
+	v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1), judge.State{Result: lang.Green}, nil)
 
 	if v.Cause == "todd-error" || len(runs) == 0 {
 		t.Fatalf("verdict %v, runs %v; want mutation runs of only some tests", v, runs)

@@ -103,7 +103,9 @@ func cannedSpareRuns(t *testing.T, first, second sparePass) (runs []string, surv
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}
-		left, problem := PassOneMappedBy(runner.Kept, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool { return true })
+		left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool {
+			return true
+		})
 		if problem != "" {
 			t.Fatal(problem)
 		}

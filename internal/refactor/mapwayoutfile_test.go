@@ -46,7 +46,7 @@ func TestStaleLastGreenMapWayOutFitsTheEdit(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, tc.changed), "# changed\n")
 
-			got := unchangedSince(runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tc.file, tc.content)
+			got := unchangedSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tc.file, tc.content)
 
 			if got.Cause != "todd-error" || got.Reason != tc.want {
 				t.Errorf("got %s %q, want a todd-error %q", got.Cause, got.Reason, tc.want)

@@ -59,7 +59,9 @@ func TestCheckEndsAtTheBackstop(t *testing.T) {
 	t.Cleanup(func() { close(l.release); <-l.ended }) // the released edit check has ended
 
 	done := make(chan judge.Verdict, 1)
-	go func() { done <- Check(runner.Kept, git.Adapter{}, l, c, root, "calc.toy", toyTreeAdd("$1 * $2")) }()
+	go func() {
+		done <- Check(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, "calc.toy", toyTreeAdd("$1 * $2"))
+	}()
 
 	var got judge.Verdict
 	select {

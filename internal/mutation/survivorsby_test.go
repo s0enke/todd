@@ -40,7 +40,9 @@ func TestSurvivorsByRunsTheChoice(t *testing.T) {
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
-	SurvivorsBy(runner.Kept, git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, root, map[string]string{}, map[string]string{}, targets, func(lang.Mutant) bool { return true })
+	SurvivorsBy(runner.Broker, git.Adapter{}, l, BoundSelection(testruntest.MapOf(cov), l, c, root, nil, SelectionFacts{}), c, root, map[string]string{}, map[string]string{}, targets, func(lang.Mutant) bool {
+		return true
+	})
 
 	if len(runs) == 0 || !slices.Equal(runs[0], []string{"test_add"}) {
 		t.Errorf("runs of %q, want the first of test_add", runs)

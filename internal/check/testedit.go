@@ -22,7 +22,7 @@ import (
 // checkTest applies a test change in a shadow copy and allows it if the
 // tests there end red or amber from broken code (ADR 0009), or pass as a
 // refactor step.
-func checkTest(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	if r, ok := base.Load(root); ok && r.Restored(vcs, root, file, content) {
 		return judge.Allow("code-unchanged") // the last green again: nothing to judge (#957)
 	}
@@ -37,7 +37,7 @@ func checkTest(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	var touched []string
 	var candidates, lost []lang.Mutant
 	if problem == "" && after.Result == lang.Red && !c.MutantsOff { // a red dirty run can come with a problem (#2201)
-		touched, candidates, lost, problem = weakened.OfLost(kept, vcs, l, c, root, file, content, after)
+		touched, candidates, lost, problem = weakened.OfLost(broker, kept, vcs, l, c, root, file, content, after)
 	}
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
@@ -69,8 +69,8 @@ func checkTest(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	if o := transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
 		return o.Verdict
 	}
-	v := refactor.OfGated(kept, vcs, l, c, root, file, content, after, func() judge.Verdict {
-		return gate(kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
+	v := refactor.OfGated(broker, kept, vcs, l, c, root, file, content, after, func() judge.Verdict {
+		return gate(broker, kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
 	})
 	adds := testedit.AddsTests(l, root, file, content)
 	if c.MutantsOff {
@@ -84,19 +84,19 @@ func checkTest(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 		}
 	}
 	if c.MutantsOff || v.Cause != "refactor" || !adds {
-		return testEdited(kept, vcs, l, c, root, file, content, v)
+		return testEdited(broker, kept, vcs, l, c, root, file, content, v)
 	}
-	kills, problem := added.Of(kept, vcs, l, c, root, file, content)
-	return testEdited(kept, vcs, l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
+	kills, problem := added.Of(broker, vcs, l, c, root, file, content)
+	return testEdited(broker, kept, vcs, l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
 }
 
 // testEdited is base.TestEdited for v, a test edit's verdict, after the
 // test files changed since the last green are judged when v moves the
 // last green (#1579). Their deny stands in its place, and the last green
 // stays.
-func testEdited(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
+func testEdited(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if !c.MutantsOff && base.TestEditMoves(vcs, l, root, file, content, v) {
-		if w := refactor.ChangedTestsSince(kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
+		if w := refactor.ChangedTestsSince(broker, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
 	}

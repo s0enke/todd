@@ -23,7 +23,7 @@ func TestDeadlineDenyNamesTheStart(t *testing.T) {
 	c := runner.ConfigFrom([]string{"TODD_DEADLINE=5s"})
 	c.KillGrace = 100 * time.Millisecond
 
-	v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", fast+"test_slow() {\n\tsleep 60\n}\n")
+	v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", fast+"test_slow() {\n\tsleep 60\n}\n")
 
 	want := judge.Denied("todd-error", "the check took longer than TODD_DEADLINE (5s): try the edit again, finished runs are kept; if it ends here again, tell the maintainer").WithStart("green")
 	if v.Verdict != want.Verdict || v.Cause != want.Cause || v.Reason != want.Reason || v.Start != want.Start {

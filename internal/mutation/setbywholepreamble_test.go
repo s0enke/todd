@@ -22,7 +22,7 @@ func TestSetByPreambleOfWholePackage(t *testing.T) {
 	tool := resolveRun{script: "echo 'e e1' > report"}
 	c := runner.Config{MutationTimeout: time.Minute}
 
-	if _, problem := SetBy(runner.Kept, git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil); problem != "" {
+	if _, problem := SetBy(runner.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, ".", nil, nil); problem != "" {
 		t.Fatal(problem)
 	}
 

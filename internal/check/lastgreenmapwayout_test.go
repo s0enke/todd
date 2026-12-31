@@ -73,7 +73,7 @@ func TestTheWayOutOfAStaleLastGreenMapEndsGreen(t *testing.T) {
 			c := runner.LoadConfig()
 			step := func(e edit) {
 				t.Helper()
-				if v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
+				if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, e.file, e.content); v.Verdict != "allow" {
 					t.Fatalf("%s: got %s %q (reason %q), want allow", e.file, v.Verdict, v.Cause, v.Reason)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)
@@ -85,7 +85,7 @@ func TestTheWayOutOfAStaleLastGreenMapEndsGreen(t *testing.T) {
 				step(e)
 			}
 
-			if v := Check(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, tc.denied.file, tc.denied.content); v.Cause != "todd-error" || v.Reason != tc.want {
+			if v := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, tc.denied.file, tc.denied.content); v.Cause != "todd-error" || v.Reason != tc.want {
 				t.Fatalf("got %s %q (reason %q), want a todd-error %q", v.Verdict, v.Cause, v.Reason, tc.want)
 			}
 

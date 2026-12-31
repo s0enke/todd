@@ -35,7 +35,7 @@ func TestDeclarationsWithoutStandingBuildNoMap(t *testing.T) {
 	})
 	maps := 0
 
-	missed, was, problem := declarationsIn(runner.Kept, git.Adapter{}, unstanding{maps: &maps}, headConfig(), root, "calc_test.toy", tests(`[ "$(add 3 2)" = 5 ]`), []string{"."})
+	missed, was, problem := declarationsIn(runner.Broker, git.Adapter{}, unstanding{maps: &maps}, headConfig(), root, "calc_test.toy", tests(`[ "$(add 3 2)" = 5 ]`), []string{"."})
 
 	if len(missed) != 0 || len(was) != 0 || problem != "" || maps != 0 {
 		t.Errorf("got %v %v %q, %d maps; want none, none, no problem, no map", missed, was, problem, maps)

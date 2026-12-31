@@ -40,7 +40,7 @@ func TestCheckpointWhoseListingOnTheBaseIsUnread(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), namelessTest+"test_zero() {\n\t[ \"$(add 0 0)\" = 0 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "gen/gen.toy"), "#toy:build ignore\ngen() {\n\t:\n}\n")
 
-	v := CheckTree(runner.Kept, git.Adapter{}, oldCodeUnread{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+	v := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, oldCodeUnread{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "no JSON on the base") {
 		t.Errorf("got %+v, want todd-error with the message of the listing", v)

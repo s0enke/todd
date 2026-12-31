@@ -18,7 +18,7 @@ import (
 // CheckTree judges a checkpoint: the working tree of the project at root
 // against the base tree-ish (#276). An adapter that parses through the exec
 // prefix (lang.Parser) parses from root, once for all its files (#305).
-func CheckTree(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
+func CheckTree(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		loads, loading := c.Listings.Loads() // of the type checker (#2234)
 		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds(), "mutants_off", c.MutantsOff, "bindings_loads", loads, "bindings_ms", loading.Milliseconds())
@@ -78,7 +78,7 @@ func CheckTree(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	}
 	files := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production)
 	if len(files) == 0 {
-		return testsSinceBase(kept, vcs, l, c, root)
+		return testsSinceBase(broker, kept, vcs, l, c, root)
 	}
 	// The base is HEAD until #280. From red, the whole change since the
 	// base meets the over-implemented rule. With no test changed, or changed
@@ -89,7 +89,7 @@ func CheckTree(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 		return judge.Denied("todd-error", problem)
 	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(kept, vcs, l, c, root, file, files[file], before)
+	return checkRed(broker, kept, vcs, l, c, root, file, files[file], before)
 }
 
 // baseState is the state before the whole change since the base. A problem

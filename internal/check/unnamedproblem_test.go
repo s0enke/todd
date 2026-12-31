@@ -44,7 +44,7 @@ func mappedBesideNewPackage(t *testing.T) (root string, c runner.Config) {
 func TestRedTestEditWhoseListingFails(t *testing.T) {
 	root, c := mappedBesideNewPackage(t)
 
-	v := checkTest(runner.Kept, git.Adapter{}, nameless{}, c, root, "calc_test.toy", strings.Replace(namelessTest, "= 5", "= 6", 1))
+	v := checkTest(runner.Broker, runner.Kept, git.Adapter{}, nameless{}, c, root, "calc_test.toy", strings.Replace(namelessTest, "= 5", "= 6", 1))
 
 	if v.Verdict != "deny" || v.Cause != "todd-error" || !strings.Contains(v.Reason, "no JSON") {
 		t.Errorf("got %+v, want todd-error with the message of the listing", v)

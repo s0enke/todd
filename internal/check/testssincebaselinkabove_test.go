@@ -35,7 +35,7 @@ func TestTestsSinceBaseWhereAFolderWasALink(t *testing.T) {
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 			c.Base = "HEAD"
 
-			got := testsSinceBase(runner.Kept, git.Adapter{}, toy.Toy{}, c, root)
+			got := testsSinceBase(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root)
 
 			if got.Verdict != "allow" {
 				t.Errorf("got %s %q (%s), want an allow", got.Verdict, got.Cause, got.Reason)

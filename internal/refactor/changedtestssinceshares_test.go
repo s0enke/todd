@@ -31,7 +31,7 @@ func TestChangedTestsSinceSharesPassOne(t *testing.T) {
 			c := headConfig()
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, edit.file, edit.content)
+			got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, edit.file, edit.content)
 
 			b, _ := os.ReadFile(c.Metrics)
 			runs := 0

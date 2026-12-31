@@ -26,7 +26,7 @@ func TestCheckTreeOfWithoutATempDir(t *testing.T) {
 	project, revs := vcstest.State{Tracked: []string{"a.toy"}}.Memory(t, "/repo")
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "none"))
 
-	got := CheckTreeOf(runner.Kept, writesNowhere{project, t}, toy.Toy{}, runner.Config{}, "/repo", revs.Head, revs.Head)
+	got := CheckTreeOf(runner.Broker, runner.Kept, writesNowhere{project, t}, toy.Toy{}, runner.Config{}, "/repo", revs.Head, revs.Head)
 
 	if got.Cause != "todd-error" {
 		t.Errorf("got %s %q (%s), want todd-error", got.Verdict, got.Cause, got.Reason)

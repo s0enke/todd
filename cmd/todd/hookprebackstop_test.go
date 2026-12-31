@@ -68,7 +68,7 @@ func TestHookPreDeniesAtTheBackstop(t *testing.T) {
 			fire <- time.Now()
 			return fire
 		}
-		return check.Check(runner.Kept, v, stuckHookLang{Language: l, calls: calls, release: release, ended: ended}, c, root, file, content)
+		return check.Check(runner.Broker, runner.Kept, v, stuckHookLang{Language: l, calls: calls, release: release, ended: ended}, c, root, file, content)
 	}
 	payload, _ := json.Marshal(map[string]any{"tool_name": "Edit", "tool_input": toolInput{
 		FilePath: filepath.Join(dir, "calc.toy"), OldString: "$1 + $2", NewString: "$2 + $1",

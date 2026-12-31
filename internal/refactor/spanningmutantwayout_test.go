@@ -64,7 +64,7 @@ func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
 	ran := false
 	gate := func() judge.Verdict { ran = true; return gated }
 
-	got := OfGated(runner.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
 	if got.Cause == "todd-error" || !ran || got.Cause != gated.Cause {
 		t.Errorf("got %+v (gate ran: %v), want the gate's verdict %+v and no todd-error", got, ran, gated)

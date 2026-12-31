@@ -6,6 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/lang/php"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/cached"
 	"github.com/s0enke/todd/internal/vcs"
@@ -30,6 +31,10 @@ func bracketStore(root, dir string) vcs.Store { return git.Store{Root: root, Dir
 // keptMaps is the store of the kept maps that main gives the core: the file
 // store.
 func keptMaps() testrun.KeptMaps { return cached.Files{} }
+
+// mapsBroker is the broker that main gives the core: the real chain over the
+// store of the kept maps.
+func mapsBroker() runner.MapsBroker { return runner.WiredBroker{Kept: keptMaps()} }
 
 // languages builds each adapter for the project root it finds (#388).
 var languages = []struct {

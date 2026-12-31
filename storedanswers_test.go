@@ -256,7 +256,9 @@ func undetected(t *testing.T, l lang.Language, facts, c runner.Config, dir strin
 	}
 	reach, built := mutation.ListReachBuiltBy(gitAdapter, l, facts, dir, file, content, slices.Collect(maps.Keys(targets)))
 	sel := mutation.BoundSelection(testruntest.MapOf(cov), l, c, dir, nil, mutation.SelectionFacts{Passing: passing, Reach: reach, Built: built})
-	ms, problem := mutation.PassOneMappedBy(runner.Kept, gitAdapter, targets, l, sel, c, dir, nil, func(lang.Mutant) bool { return true })
+	ms, problem := mutation.PassOneMappedBy(runner.Broker, gitAdapter, targets, l, sel, c, dir, nil, func(lang.Mutant) bool {
+		return true
+	})
 	if problem != "" {
 		t.Fatal(problem)
 	}

@@ -19,7 +19,7 @@ func TestFirstTestOfAModuleWithoutAPackage(t *testing.T) {
 	t.Cleanup(func() { cachedir.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
-	got := check.Check(runner.Kept, gitAdapter, golang.Go{}, c, root, "calc_test.go", "package m\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n")
+	got := check.Check(runner.Broker, runner.Kept, gitAdapter, golang.Go{}, c, root, "calc_test.go", "package m\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"want 5\")\n\t}\n}\n")
 
 	if got.Verdict != "allow" || got.Cause != "amber" || got.Start != "amber/zero-tests" {
 		t.Errorf("got %s %q, start %q (%s); want allow amber after a start with zero tests", got.Verdict, got.Cause, got.Start, got.Reason)

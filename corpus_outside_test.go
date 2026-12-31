@@ -43,7 +43,7 @@ func runOutsideScenario(t *testing.T, sc corpus.Scenario, fx corpus.Fixture) {
 	for i, step := range sc.Steps {
 		ch := fx.Steps[i]
 		if step.Kind != "outside" {
-			got := check.Check(runner.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
+			got := check.Check(runner.Broker, runner.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
 			if got.Verdict != step.Expect || got.Cause != step.Cause || got.After != step.After {
 				t.Errorf("step %d (%s): got %s %q after %q, want %s %q after %q (reason %q)",
 					i+1, step.Does, got.Verdict, got.Cause, got.After, step.Expect, step.Cause, step.After, got.Reason)

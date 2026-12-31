@@ -41,7 +41,7 @@ func TestCoveredNarrowsOnToy(t *testing.T) {
 			})
 			var ran []string
 
-			funcs, problem := Covered(runner.Kept, git.Adapter{}, toyRan{ran: &ran}, runner.LoadConfig(), root, ".", "shared_test.toy", c.edit)
+			funcs, problem := Covered(runner.Broker, git.Adapter{}, toyRan{ran: &ran}, runner.LoadConfig(), root, ".", "shared_test.toy", c.edit)
 
 			if problem != "" || funcs == nil || !slices.Equal(ran, []string{"test_add"}) {
 				t.Errorf("got %v, ran %v, problem %q; want the coverage of test_add only", funcs, ran, problem)

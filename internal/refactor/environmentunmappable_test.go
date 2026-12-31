@@ -23,7 +23,7 @@ func (elsewhereRunFails) Units(time.Duration, []lang.Unit) *lang.Analysis {
 func TestChangedTestsSinceNamesTheFailedRunWithNoMap(t *testing.T) {
 	root := helperElsewhere(t)
 
-	got := ChangedTestsSince(runner.Kept, git.Adapter{}, elsewhereRunFails{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, elsewhereRunFails{}, headConfig(), root, "calc.toy", sinceCalc)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") || !strings.Contains(got.Reason, ": put helper_test.toy back to the last green's content") {
 		t.Errorf("got %+v, want todd-error naming the coverage map run and the way out", got)

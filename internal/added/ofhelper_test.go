@@ -88,7 +88,7 @@ func TestOfRunsTheHelperOnceForTwoAddedTests(t *testing.T) {
 		{"test_other() {\n\tdouble 4\n}\n", nil}, // checks nothing: the store has the old tests' answers, not test_twice's kill
 	} {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		if kills, problem := Of(runner.Kept, git.Adapter{}, l, c, root, "calc_test.toy", old+step.added); problem != "" || !slices.Equal(kills, step.want) {
+		if kills, problem := Of(runner.Broker, git.Adapter{}, l, c, root, "calc_test.toy", old+step.added); problem != "" || !slices.Equal(kills, step.want) {
 			t.Errorf("%s: kills %v, problem %q; want %v", step.added, kills, problem, step.want)
 		}
 	}

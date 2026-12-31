@@ -47,7 +47,7 @@ func TestRemovalVerdictsWithoutAMapOfTheLastGreen(t *testing.T) {
 				if wiped {
 					cachedir.Remove(root, "head-map.json")
 				}
-				if v := Check(runner.Kept, git.Adapter{}, l, c, root, file, content); v.Verdict != "allow" || v.Cause != cause {
+				if v := Check(runner.Broker, runner.Kept, git.Adapter{}, l, c, root, file, content); v.Verdict != "allow" || v.Cause != cause {
 					t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, v.Verdict, v.Cause, v.Reason, cause)
 				}
 				fixture.WriteFile(t, filepath.Join(root, file), content)

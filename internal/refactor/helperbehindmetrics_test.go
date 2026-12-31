@@ -19,7 +19,7 @@ func TestTheMetricsLineHasTheMapRunForAHelperTheMapIsBehindIn(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	ChangedTestsSince(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+	ChangedTestsSince(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
 	b, _ := os.ReadFile(c.Metrics)
 	if !strings.Contains(string(b), `"last_green_mapped":true`) {

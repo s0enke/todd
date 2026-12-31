@@ -70,7 +70,7 @@ func TestOfTestOnlyPackageKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	edit := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
-		if v := OfGated(runner.Kept, git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", e2e("add 3 2"), judge.State{Result: lang.Green}, nil); v.Verdict != "allow" || v.Cause != "refactor" {
+		if v := OfGated(runner.Broker, runner.Kept, git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", e2e("add 3 2"), judge.State{Result: lang.Green}, nil); v.Verdict != "allow" || v.Cause != "refactor" {
 			t.Fatalf("got %s %q (%s), want allow refactor", v.Verdict, v.Cause, v.Reason)
 		}
 	}

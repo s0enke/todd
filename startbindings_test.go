@@ -113,7 +113,7 @@ func TestEditBesideABrokenGoMod(t *testing.T) {
 		{"the repair", "go.mod", repaired, "allow", "other"},
 		{"the Go file after the repair", "calc/calc.go", calc, "allow", "code-unchanged"},
 	} {
-		got := check.Check(runner.Kept, gitAdapter, golang.Go{}, c, root, step.file, step.content)
+		got := check.Check(runner.Broker, runner.Kept, gitAdapter, golang.Go{}, c, root, step.file, step.content)
 
 		if got.Verdict != step.verdict || got.Cause != step.cause {
 			t.Errorf("%s: got %s %q (%s), want %s %q", step.name, got.Verdict, got.Cause, got.Reason, step.verdict, step.cause)

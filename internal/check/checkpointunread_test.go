@@ -82,7 +82,7 @@ func TestCheckpointOfAFileThatWasNoFile(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "sub.toy"), "sub() {\n\techo $(($1 - $2))\n}\n")
 
-			got := CheckTree(runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
+			got := CheckTree(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), root, "HEAD")
 
 			if got.Verdict != "deny" || got.Cause != "untested-change" {
 				t.Errorf("got %+v, want deny untested-change", got)

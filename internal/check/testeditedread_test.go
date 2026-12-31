@@ -41,7 +41,7 @@ func TestTestEditedSavesOnlyTheTreeThatTheCheckRead(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "notes.md"), tc.notes)
 			v := judge.Allowed("refactor", judge.State{Result: lang.Green})
 
-			got := testEdited(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", edit, v)
+			got := testEdited(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", edit, v)
 
 			now, _ := base.Load(root)
 			if moved := now.Files["calc_test.toy"] != r.Files["calc_test.toy"]; got != v || moved != tc.moves {

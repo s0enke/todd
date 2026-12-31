@@ -23,7 +23,7 @@ func TestOfNothingMissedWithoutAMap(t *testing.T) {
 	base.Of(git.Adapter{}, toyScripted{}, root) // T0 (#560)
 	k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived"), mapFails: true, log: filepath.Join(t.TempDir(), "runs")}
 
-	got := OfGated(runner.Kept, git.Adapter{}, k, headConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, k, headConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
 	ran := runs(t, k.log)
 	maps := len(slices.DeleteFunc(slices.Clone(ran), func(r string) bool { return r != "map" }))

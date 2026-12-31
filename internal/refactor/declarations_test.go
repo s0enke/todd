@@ -89,7 +89,7 @@ func TestRefactorJudgesDeclarations(t *testing.T) {
 			answered := 0
 			var named []string
 
-			got := OfGated(runner.Kept, git.Adapter{}, declared{listFails: row.listFails, failsAfter: row.failsAfter, answered: &answered, named: &named}, c, root, "calc_test.toy", test(row.check), judge.State{Result: lang.Green}, nil)
+			got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, declared{listFails: row.listFails, failsAfter: row.failsAfter, answered: &answered, named: &named}, c, root, "calc_test.toy", test(row.check), judge.State{Result: lang.Green}, nil)
 
 			if got.Verdict != row.verdict || got.Cause != row.cause || row.cause == "test-weakened" && !strings.Contains(got.Reason, "calc.toy:1") {
 				t.Errorf("got %s %q (%s), want %s %q", got.Verdict, got.Cause, got.Reason, row.verdict, row.cause)

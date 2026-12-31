@@ -29,7 +29,7 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 	}
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"})
 	root, tree := step(t)
-	right := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree)
+	right := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree)
 	if right.Verdict != "deny" || right.Cause != "red" {
 		t.Fatalf("with a git that works: got %+v, want deny red", right)
 	}
@@ -39,7 +39,7 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 	for at := 1; ; at++ {
 		root, tree := step(t)
 		asked, about := 0, ""
-		got := CheckTreeOf(runner.Kept, failsAt{git.Adapter{}, at, &asked, &about}, toy.Toy{}, c, root, "HEAD", tree)
+		got := CheckTreeOf(runner.Broker, runner.Kept, failsAt{git.Adapter{}, at, &asked, &about}, toy.Toy{}, c, root, "HEAD", tree)
 		if asked < at {
 			break // each list has failed once
 		}
@@ -47,7 +47,7 @@ func TestCheckTreeOfWithoutAListKeepsNoMapOfHead(t *testing.T) {
 		if _, ok := runner.Kept.Head(root); ok && about == root {
 			t.Errorf("list %d failed: the project got a map of HEAD, want none", at)
 		}
-		if again := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree); again.Verdict != right.Verdict || again.Cause != right.Cause {
+		if again := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD", tree); again.Verdict != right.Verdict || again.Cause != right.Cause {
 			t.Errorf("list %d failed, the same step again: got %s %q, want %s %q", at, again.Verdict, again.Cause, right.Verdict, right.Cause)
 		}
 	}

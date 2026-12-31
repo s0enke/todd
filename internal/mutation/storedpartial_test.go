@@ -154,7 +154,9 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 		}
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		targets := map[string]cycle.Target{".": {Funcs: []string{"add", "sub"}}}
-		left, problem := PassOneMappedBy(runner.Kept, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool { return true })
+		left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, targets, l, BoundSelection(testruntest.MapOf(cov), l, c, root, files, facts), c, root, files, func(lang.Mutant) bool {
+			return true
+		})
 		if (problem != "") != (p.cut != "") {
 			t.Fatalf("problem %q; want one: %v", problem, p.cut != "")
 		}
@@ -449,7 +451,9 @@ func TestAnAdapterWithoutAHelperRunsTheFunctionWhole(t *testing.T) {
 	} {
 		fixture.WriteFile(t, k.report, p.report)
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-		left, problem := PassOneMappedBy(runner.Kept, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, plainSelection(k, c, root), c, root, map[string]string{"calc_test.toy": p.tests}, func(lang.Mutant) bool { return true })
+		left, problem := PassOneMappedBy(runner.Broker, git.Adapter{}, map[string]cycle.Target{".": {Funcs: []string{"add"}}}, k, plainSelection(k, c, root), c, root, map[string]string{"calc_test.toy": p.tests}, func(lang.Mutant) bool {
+			return true
+		})
 		if problem != "" {
 			t.Fatal(problem)
 		}
@@ -477,7 +481,7 @@ func TestARunWithoutAMutantStartsNoHelper(t *testing.T) {
 	c.TestTimeout, c.MutationTimeout, c.PassOne = time.Minute, time.Minute, true
 	sp := spared{kept: map[string]bool{"calc.toy:6": true}}
 
-	set, problem := setBySparing(sp, nil, runner.Maps(runner.Kept, git.Adapter{}, l, c), git.Adapter{}, l, plainSelection(l, c, root), c, l.ParseSurvivors, root, ".", nil, []string{"sub"})
+	set, problem := setBySparing(sp, nil, runner.Broker.For(git.Adapter{}, l, c), git.Adapter{}, l, plainSelection(l, c, root), c, l.ParseSurvivors, root, ".", nil, []string{"sub"})
 
 	if len(set) != 0 || problem != "" || len(made) != 0 {
 		t.Errorf("set %v, problem %q, runs %q; want none", set, problem, made)

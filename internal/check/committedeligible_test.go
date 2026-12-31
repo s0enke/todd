@@ -39,7 +39,7 @@ func TestCommittedContentNeedsAnEligibleFile(t *testing.T) {
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 			conf.Deadline = tc.deadline
 
-			got := Check(runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, calc)
+			got := Check(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, calc)
 
 			if got.Verdict != "deny" {
 				t.Errorf("got %s %q (reason %q), want a deny", got.Verdict, got.Cause, got.Reason)

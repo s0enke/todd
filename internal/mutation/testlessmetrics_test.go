@@ -31,7 +31,9 @@ func TestPassOneCheckOfAPackageWithoutTestsInTheMetrics(t *testing.T) {
 			s := BoundSelection(testruntest.MapOf(testlessCov()), l, cfg, root, nil, SelectionFacts{})
 
 			for range 2 {
-				if _, problem := PassOneBy(runner.Kept, git.Adapter{}, map[string]cycle.Target{"calc": c.target}, l, s, cfg, root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
+				if _, problem := PassOneBy(runner.Broker, git.Adapter{}, map[string]cycle.Target{"calc": c.target}, l, s, cfg, root, map[string]string{}, func(lang.Mutant) bool {
+					return true
+				}); problem != "" {
 					t.Fatal(problem)
 				}
 			}

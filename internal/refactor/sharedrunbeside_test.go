@@ -62,7 +62,7 @@ func TestSharedRunJudgesFunctionsBesideLinesOutside(t *testing.T) {
 	c, edited := headConfig(), map[string]string{}
 
 	run := sharedRun(fake, toy.Toy{}, c, root, edited, cov, []editedTests{a, b})
-	got := lostSinceOf(runner.Kept, git.Adapter{}, toy.Toy{}, run, c, root, edited, a.pkg, a.tests, cov, was, confirm)
+	got := lostSinceOf(runner.Broker, git.Adapter{}, toy.Toy{}, run, c, root, edited, a.pkg, a.tests, cov, was, confirm)
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %s %s: %s, want test-weakened", got.Verdict, got.Cause, got.Reason)

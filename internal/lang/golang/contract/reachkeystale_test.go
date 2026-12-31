@@ -104,7 +104,7 @@ func addedAfter(t *testing.T, env []string, files map[string]string, changes ...
 		metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
 		c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + cache, "TODD_METRICS=" + metrics, "GOFLAGS="}, env...))
 		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: dir}
-		if _, problem := added.Of(runner.Kept, git.Adapter{}, golang.Go{}, c, dir, "e2e/e2e_test.go", pe2e+pmore); problem != "" {
+		if _, problem := added.Of(runner.Broker, git.Adapter{}, golang.Go{}, c, dir, "e2e/e2e_test.go", pe2e+pmore); problem != "" {
 			t.Fatal(problem)
 		}
 		lines = append(lines, mapPassOneLines(t, metrics))

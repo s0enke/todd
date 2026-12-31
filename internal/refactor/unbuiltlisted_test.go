@@ -60,7 +60,7 @@ func TestOfRemovedCallOfALineWhoseMutantDoesNotBuild(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 
-	got := OfGated(runner.Kept, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tsign 5\n}\n", judge.State{Result: lang.Green}, nil)
+	got := OfGated(runner.Broker, runner.Kept, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tsign 5\n}\n", judge.State{Result: lang.Green}, nil)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)

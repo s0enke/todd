@@ -21,7 +21,7 @@ func TestCheckTreeOfToddignorePathCountsFromTheRepoTop(t *testing.T) {
 			"sub/.toddignore": line,
 		})
 
-		got := CheckTreeOf(runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(top, "sub"), "HEAD", tree)
+		got := CheckTreeOf(runner.Broker, runner.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s"}), filepath.Join(top, "sub"), "HEAD", tree)
 
 		if got.Verdict != verdict {
 			t.Errorf(".toddignore %q: got %s %q (%s), want %s", line, got.Verdict, got.Cause, got.Reason, verdict)
