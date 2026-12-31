@@ -28,14 +28,14 @@ func declarationsIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 	if runner.Standing(vcs, l, c, root, nil) == nil {
 		return nil, nil, "" // no answer: no declaration to judge, no run
 	}
-	before, mapBefore := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil)
+	before, mapBefore := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil)
 	pkg, tests := testedit.EditedTests(before, file, root, l, content)
 	decls, listing := mutation.DeclarationMutants(vcs, l, c, root, before, dirs, pkg, tests)
 	if len(decls) == 0 {
 		return nil, nil, cmp.Or(mapBefore, listing) // none to judge: no map after (#911)
 	}
 	files := map[string]string{file: content}
-	after, mapAfter := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, files)
+	after, mapAfter := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, files)
 	lines := make([]lang.Line, len(decls))
 	for i, m := range decls {
 		src, _ := os.ReadFile(filepath.Join(root, m.File)) // unreadable: it does not build either

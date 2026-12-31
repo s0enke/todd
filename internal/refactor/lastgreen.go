@@ -199,7 +199,7 @@ func lostSinceOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, mutator la
 // after the edit (after set) detects either (#1028), as mutation.PassTwo
 // does but for the failing ones: a broken test fails on every mutant.
 func passTwo(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, after map[string]string, missed []lang.Mutant) ([]lang.Mutant, string) {
-	maps := runner.Maps(kept, vcs, l, c)
+	maps := runner.Broker.For(vcs, l, c)
 	now := passingNow(maps, root, after)
 	left, _, problem := mutation.DetectedIn(vcs, l, c, root, after, missed, now)
 	return left, problem

@@ -123,7 +123,7 @@ func PassOneMappedBy(kept testrun.KeptMaps, vcs vcs.VCS, targets map[string]cycl
 		},
 		mapped: func(oc *outcomes.Check, pkg string, names []string, ids map[string]string, production map[string]string) ([]lang.Mutant, string) {
 			partial := func(sp spared, known func([]byte), parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
-				return setBySparing(sp, known, runner.Maps(kept, vcs, l, c), vcs, l, s, c, parse, root, pkg, mutated, miss)
+				return setBySparing(sp, known, runner.Broker.For(vcs, l, c), vcs, l, s, c, parse, root, pkg, mutated, miss)
 			}
 			r := mappedRun{
 				argv: func(f string) []string {

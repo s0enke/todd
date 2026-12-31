@@ -24,7 +24,7 @@ func TestOfMissedMutantWithoutAMap(t *testing.T) {
 
 	got := OfGated(runner.Kept, git.Adapter{}, k, c, root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
 
-	_, problem := testrun.UnitsMap(runner.Maps(runner.Kept, git.Adapter{}, k, c), root, nil)
+	_, problem := testrun.UnitsMap(runner.Broker.For(git.Adapter{}, k, c), root, nil)
 	if got.Verdict != "deny" || got.Cause != "todd-error" || problem == "" || got.Reason != problem {
 		t.Errorf("got %s %q (%s), want deny todd-error: %s", got.Verdict, got.Cause, got.Reason, problem)
 	}

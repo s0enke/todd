@@ -107,7 +107,7 @@ func removalStep(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.C
 // pass after the edit of file to content, by the map of the tree with that
 // edit (#2128). It asks for that map once, and only for a target.
 func passingRunOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) func(lang.CoverageMap) lastGreenRun {
-	selOf := passingSelectionOf(runner.Maps(kept, vcs, l, c), l, c, root, map[string]string{file: content}, after)
+	selOf := passingSelectionOf(runner.Broker.For(vcs, l, c), l, c, root, map[string]string{file: content}, after)
 	return func(cov lang.CoverageMap) lastGreenRun {
 		return passingRun{sel: sync.OnceValue(func() mutation.Selection { return selOf(cov) }), vcs: vcs, kept: kept}
 	}
@@ -239,7 +239,7 @@ func unchangedSince(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runne
 	// (#1800); the runs at the last green keep the key of the whole tree.
 	targets, _ := ranByEdits(edited, judged, l, root, cov)
 	reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-	chosen := selectionRun{s: mutation.BoundSelection(runner.Maps(kept, vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}), vcs: vcs, kept: kept}
+	chosen := selectionRun{s: mutation.BoundSelection(runner.Broker.For(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}), vcs: vcs, kept: kept}
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
 	for _, e := range judged {
@@ -402,7 +402,7 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	// The map is that of the tree after the edit: a check may move into a test
 	// that did not run its code before (#2127).
 	edited := map[string]string{file: content}
-	sel := mutation.BoundSelection(runner.Maps(kept, vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content})
+	sel := mutation.BoundSelection(runner.Broker.For(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content})
 	// Pass one through the detection map (#2132, Q94), under the key of the
 	// whole tree: the mutated package's tests are the edited ones.
 	targets := map[string]cycle.Target{pkg: {Funcs: funcs, Whole: funcs == nil}}
@@ -444,7 +444,7 @@ func ofWith(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 // tests do not run. Without a map of the tree it deletes none.
 func dropUnran(missed map[lang.Mutant]bool, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string) {
 	if len(missed) > 0 {
-		if cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil); problem == "" {
+		if cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil); problem == "" {
 			in, tests := testedit.EditedTests(cov, file, root, l, content)
 			ran := covermap.RanBy(cov.Units, in, tests)
 			for m := range missed {
@@ -465,7 +465,7 @@ func dropUnran(missed map[lang.Mutant]bool, kept testrun.KeptMaps, vcs vcs.VCS, 
 // does after it.
 func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.Route = "test-only"
-	cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil)
+	cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
 	pkg, tests := testedit.EditedTests(cov, file, root, l, content)
 	ran := covermap.RanBy(cov.Units, pkg, tests) // the code under inspection (#493)
@@ -474,7 +474,7 @@ func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c run
 	var missed []lang.Mutant
 	if len(targets) > 0 { // without a target, as with a problem, nothing is mutated, and no map is needed
 		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-		sel := mutation.BoundSelection(runner.Maps(kept, vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}) // one map of the tree after the edit (#2127), not one per function (#1325)
+		sel := mutation.BoundSelection(runner.Broker.For(vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}) // one map of the tree after the edit (#2127), not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
 		// tests are not the edited ones.
 		missed, problem = mutation.PassOneMappedBy(kept, vcs, targets, l, sel, c, root, after, func(m lang.Mutant) bool {
@@ -485,7 +485,7 @@ func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c run
 	var by map[lang.Mutant]lang.UnitID
 	var before lang.CoverageMap
 	if problem == "" {
-		before, problem = testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, sources)
+		before, problem = testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, sources)
 	}
 	var detected, keptLost []lang.Mutant
 	if problem == "" {
@@ -538,7 +538,7 @@ func testOnlyRefactor(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c run
 // as a kill. A map todd can't build is its problem: with no tests to run,
 // every mutant would stay lost (#960).
 func rerunLost(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, missed, was map[lang.Mutant]bool) (map[lang.Mutant]bool, string) {
-	cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil)
+	cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil)
 	if problem != "" {
 		return nil, problem
 	}

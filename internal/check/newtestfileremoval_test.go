@@ -29,7 +29,7 @@ func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	)
 	root := fixture.Committed(t, map[string]string{"fee.toy": fee, "fee_test.toy": keptTest + guardTest})
 	c := runner.LoadConfig()
-	if _, problem := testrun.UnitsMap(runner.Maps(runner.Kept, git.Adapter{}, toy.Toy{}, c), root, nil); problem != "" {
+	if _, problem := testrun.UnitsMap(runner.Broker.For(git.Adapter{}, toy.Toy{}, c), root, nil); problem != "" {
 		t.Fatal(problem)
 	}
 	head, _ := runner.Kept.Latest(root)

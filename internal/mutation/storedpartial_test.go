@@ -477,7 +477,7 @@ func TestARunWithoutAMutantStartsNoHelper(t *testing.T) {
 	c.TestTimeout, c.MutationTimeout, c.PassOne = time.Minute, time.Minute, true
 	sp := spared{kept: map[string]bool{"calc.toy:6": true}}
 
-	set, problem := setBySparing(sp, nil, runner.Maps(runner.Kept, git.Adapter{}, l, c), git.Adapter{}, l, plainSelection(l, c, root), c, l.ParseSurvivors, root, ".", nil, []string{"sub"})
+	set, problem := setBySparing(sp, nil, runner.Broker.For(git.Adapter{}, l, c), git.Adapter{}, l, plainSelection(l, c, root), c, l.ParseSurvivors, root, ".", nil, []string{"sub"})
 
 	if len(set) != 0 || problem != "" || len(made) != 0 {
 		t.Errorf("set %v, problem %q, runs %q; want none", set, problem, made)

@@ -433,7 +433,7 @@ func UnitOf(by map[lang.Mutant]lang.UnitID) func(lang.Mutant) []lang.Unit {
 // report reads, so a timeout, a failure or an unreadable report runs again
 // (#350, Q74).
 func SetBy(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, s Selection, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	return setByAsking(nil, runner.Maps(kept, vcs, l, c), vcs, l, s, c, parse, root, pkg, files, funcs)
+	return setByAsking(nil, runner.Broker.For(vcs, l, c), vcs, l, s, c, parse, root, pkg, files, funcs)
 }
 
 // setByAsking is SetBy with maps, the test run port that a pass-one helper's
@@ -1299,7 +1299,7 @@ func SurvivingAllTests(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c ru
 // DetectedBy is SurvivingAllTests with the unit that detected each
 // detected mutant, where one can be told (#549).
 func DetectedBy(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
-	cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, files)
+	cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, files)
 	if problem != "" {
 		return nil, nil, problem
 	}

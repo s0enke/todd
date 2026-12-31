@@ -35,7 +35,7 @@ func OfLost(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	if !maybe {
 		return nil, nil, nil, ""
 	}
-	a := runner.Maps(kept, vcs, l, c).Map(testrun.MapQ{Root: root})
+	a := runner.Broker.For(vcs, l, c).Map(testrun.MapQ{Root: root})
 	before, problem := a.Map, a.Problem
 	if problem != "" && !a.TimedOut { // a run of it would only time out again
 		// After is red: the edit fixed a failed build, whose tests caught no mutant (#527).
@@ -190,7 +190,7 @@ func coveringRuns(kept testrun.KeptMaps, vcs vcs.VCS, file string, content strin
 	files := map[string]string{file: content}
 	var cov lang.CoverageMap
 	if problem == "" {
-		cov, problem = testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, files)
+		cov, problem = testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, files)
 	}
 	passing := slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return u.Failed }) // a red test catches no mutant
 	lines := make([]lang.Line, len(candidates))                                                       // before the runs: parses are not safe for parallel use

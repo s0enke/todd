@@ -45,7 +45,7 @@ func Covered(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Confi
 		}
 	}
 	if len(e.Helpers) > 0 || len(e.Decls) > 0 { // the tests a changed helper, type or const reaches (#298)
-		cov, problem := testrun.UnitsMap(runner.Maps(kept, vcs, l, c), root, nil)
+		cov, problem := testrun.UnitsMap(runner.Broker.For(vcs, l, c), root, nil)
 		if problem != "" {
 			return nil, problem
 		}
