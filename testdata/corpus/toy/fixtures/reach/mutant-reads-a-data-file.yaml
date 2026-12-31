@@ -1,0 +1,21 @@
+base: calc
+files:
+  p/own.txt: |
+    mild
+  p/strict.txt: |
+    strict
+  # Without its first line, word reads strict.txt.
+  p/p.toy: |
+    word() {
+    	own=p/own.txt
+    	cat "${own:-p/strict.txt}"
+    }
+  p/p_test.toy: |
+    . ./p/p.toy
+    test_word() {
+    	[ "$(word)" = mild ] || { echo "want mild"; return 1; }
+    }
+steps:
+  - file: p/p.toy
+    old: "\town=p/own.txt\n\tcat \"${own:-p/strict.txt}\"\n"
+    new: "\tfile=p/own.txt\n\tcat \"${file:-p/strict.txt}\"\n"

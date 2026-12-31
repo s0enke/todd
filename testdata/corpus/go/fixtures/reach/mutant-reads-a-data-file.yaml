@@ -1,0 +1,34 @@
+base: calc
+files:
+  p/own.txt: |
+    mild
+  p/strict.txt: |
+    strict
+  # Each mutant of the if statement makes Word(5) read strict.txt.
+  p/p.go: |
+    package p
+
+    import "os"
+
+    func Word(n int) string {
+    	file := "strict.txt"
+    	if n == 5 {
+    		file = "own.txt"
+    	}
+    	b, _ := os.ReadFile(file)
+    	return string(b)
+    }
+  p/p_test.go: |
+    package p
+
+    import "testing"
+
+    func TestWord(t *testing.T) {
+    	if got := Word(5); got != "mild\n" {
+    		t.Fatalf("got %q, want mild", got)
+    	}
+    }
+steps:
+  - file: p/p.go
+    old: "\tb, _ := os.ReadFile(file)\n\treturn string(b)\n"
+    new: "\ttext, _ := os.ReadFile(file)\n\treturn string(text)\n"

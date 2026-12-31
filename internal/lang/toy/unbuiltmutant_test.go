@@ -29,7 +29,7 @@ func TestMutationSkipsUnbuiltMutant(t *testing.T) {
 
 	got, rerr := os.ReadFile(filepath.Join(dir, report))
 	want := "killed sign.toy 3 \t\techo -1\ncaught sign.toy 3 test_sign\n"
-	if err != nil || rerr != nil || string(got) != want {
+	if err != nil || rerr != nil || withoutReads(got) != want {
 		t.Errorf("run %q (%v), report %q (%v); want %q", out, err, got, rerr, want)
 	}
 }

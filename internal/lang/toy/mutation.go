@@ -20,7 +20,10 @@ const report = ".todd-toy-mutation"
 // fails or panics (#815), else "survived <file> <line> <text>"; text is
 // the line it removed, as it was. If the first test that did not pass
 // failed, a "caught <file> <line> <test>" record names it (#2133); after a
-// panic there is none. A mutant bash -n rejects (a removed fi,
+// panic there is none. If the run ended by its tests and told all that it read,
+// a "reads <file> <line>" record says so (#2197), followed by a
+// "read <file> <line> <name>" record per file and a
+// "listed <file> <line> <name>" record per folder. A mutant bash -n rejects (a removed fi,
 // a case pattern) is no mutant and leaves no record, as Go's tools drop
 // one that does not compile (Q101, #840); nor is a ;; line, which is no
 // statement (#877), nor a comment line (#1648).
@@ -38,10 +41,15 @@ for f in "$p"*.toy; do
 		body && $0 !~ /^[ \t]*;;[ \t]*$/ && $0 !~ /^[ \t]*#/ && (want == "  " || index(want, " " name " ")) { print NR }' "$f.orig"); do
 		awk -v l="$l" 'NR == l { print ":"; next } { print }' "$f.orig" > "$f"
 		bash -n "$f" 2>/dev/null || continue
-		t=$(toy_dir=$d bash -c "$r" bash $tests | grep -m 1 -E '^(fail|panic) ')
+		o=$(toy_dir=$d bash -c "$r" bash $tests)
+		t=$(grep -m 1 -E '^(fail|panic) ' <<< "$o")
 		if [ -n "$t" ]; then k=killed; else k=survived; fi
 		printf '%s %s %s %s\n' "$k" "$f" "$l" "$(sed -n "${l}p" "$f.orig")" >> "$out"
 		case "$t" in "fail "*) echo "caught $f $l ${t#fail }" >> "$out" ;; esac
+		awk -v m="$f $l" '
+			/^(panic|build-failed|untold) / { unknown = 1 }
+			/^(read|listed) / && !seen[$0]++ { recs = recs $1 " " m " " $2 "\n" }
+			END { if (!unknown) printf "reads %s\n%s", m, recs }' <<< "$o" >> "$out"
 	done
 	mv "$f.orig" "$f"
 done`
@@ -49,13 +57,13 @@ done`
 // Mutation runs toy's mutation runner on the production files of the
 // package in dir: only the functions funcs unless nil.
 func (Toy) Mutation(dir string, funcs []string) ([]string, string) {
-	return append([]string{"bash", "-c", mutate, "bash", run, "", report, dir}, funcs...), report
+	return append([]string{"bash", "-c", mutate, "bash", trace + "\n" + run, "", report, dir}, funcs...), report
 }
 
 // TestsMutation is Mutation with only tests run against each mutant. The
 // limit is not passed on: todd's own run timeout stops the run.
 func (Toy) TestsMutation(dir string, funcs, tests []string, limit time.Duration) ([]string, string) {
-	return append([]string{"bash", "-c", mutate, "bash", run, strings.Join(tests, " "), report, dir}, funcs...), report
+	return append([]string{"bash", "-c", mutate, "bash", trace + "\n" + run, strings.Join(tests, " "), report, dir}, funcs...), report
 }
 
 // MutantList lists the mutants Mutation would run: its runner panics on
@@ -74,6 +82,27 @@ func (Toy) CaughtBy(report []byte) map[string]string {
 		}
 	}
 	return by
+}
+
+// MutantReads reads the mutation report's reads records (#2197): what the run
+// of each mutant read, by the mutant's ID, from the read and listed records
+// after its reads record. Without a reads record it is not known.
+func (Toy) MutantReads(report []byte) map[string]*lang.Reads {
+	reads := map[string]*lang.Reads{}
+	for line := range strings.Lines(string(report)) {
+		f := strings.Fields(line)
+		switch f[0] {
+		case "reads":
+			reads[f[1]+":"+f[2]] = &lang.Reads{}
+		case "read":
+			r := reads[f[1]+":"+f[2]]
+			r.Files = append(r.Files, f[3])
+		case "listed":
+			r := reads[f[1]+":"+f[2]]
+			r.Dirs = append(r.Dirs, f[3])
+		}
+	}
+	return reads
 }
 
 // ParseMutation reads the mutation report: the mutants a test killed.

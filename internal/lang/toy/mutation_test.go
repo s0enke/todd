@@ -43,7 +43,7 @@ func TestMutation(t *testing.T) {
 
 			got, rerr := os.ReadFile(filepath.Join(dir, report))
 			after, _ := os.ReadFile(filepath.Join(dir, "calc.toy"))
-			if err != nil || rerr != nil || string(got) != c.report || string(after) != calc {
+			if err != nil || rerr != nil || withoutReads(got) != c.report || string(after) != calc {
 				t.Errorf("run %q (%v), report %q (%v), calc.toy after %q; want report %q, calc.toy as before", out, err, got, rerr, after, c.report)
 			}
 		})
