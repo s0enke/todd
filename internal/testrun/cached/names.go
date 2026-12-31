@@ -7,30 +7,34 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// takeByUnits are the stored results of the names of q whose units each have
-// one for q's tree, from any run of it (#1077), those names, and the rest. A
-// units run builds only its own packages, so no name is taken, and the tree is
-// not scanned, unless a run by name saw the whole tree build (Q88). A
-// confirmation run takes none (Q89), and a name of no unit is not taken.
-func (c Check) takeByUnits(q testrun.NamedQ) (known map[lang.UnitID]bool, taken, rest []string) {
+// storedByUnits are the stored results of the names of q whose units each have
+// one for q's tree, from any run of it (#1077), whose they are for each of
+// those names (#2084), those names, and the rest. A units run builds only its
+// own packages, so no name is taken, and the tree is not scanned, unless a run
+// by name saw the whole tree build (Q88). A confirmation run takes none (Q89),
+// and a name of no unit is not taken.
+func (c Check) storedByUnits(q testrun.NamedQ) (known map[lang.UnitID]bool, whose []savedby.Clone, taken, rest []string) {
 	known = map[lang.UnitID]bool{}
 	if q.UnitsOf == nil || c.Confirm {
-		return known, nil, q.Names
+		return known, nil, nil, q.Names
 	}
 	store := c.open()
 	if _, built := store.Get(q.Files, buildsKey); !built {
-		return known, nil, q.Names
+		return known, nil, nil, q.Names
 	}
 	unitsOf := q.UnitsOf()
 	for _, n := range q.Names {
 		stored, missing := map[lang.UnitID]bool{}, false
+		var parts []savedby.Clone
 		for _, id := range unitsOf[n] {
-			o, _ := store.Get(q.Files, unitKey(id))
+			o, by, _ := store.GetFrom(q.Files, unitKey(id))
 			if passed, ok := o.Units[id]; ok {
 				stored[id] = passed
+				parts = append(parts, by)
 			} else {
 				missing = true
 			}
@@ -39,39 +43,42 @@ func (c Check) takeByUnits(q testrun.NamedQ) (known map[lang.UnitID]bool, taken,
 			rest = append(rest, n)
 			continue
 		}
-		taken = append(taken, n)
+		taken, whose = append(taken, n), append(whose, savedby.Joined(parts))
 		maps.Copy(known, stored)
 	}
-	return known, taken, rest
+	return known, whose, taken, rest
 }
 
-// takeNamed are the units that runs by name stored for q's tree under names
-// (Q88, #595), and the names without a stored run. A confirmation run takes
-// none (Q89); another root takes them too (#1592).
-func (c Check) takeNamed(q testrun.NamedQ, names []string) (known map[lang.UnitID]bool, rest []string) {
+// storedByName are the units that runs by name stored for q's tree under names
+// (Q88, #595), whose each stored run is (#2084), and the names without one. A
+// confirmation run takes none (Q89); another root takes them too (#1592).
+func (c Check) storedByName(q testrun.NamedQ, names []string) (known map[lang.UnitID]bool, whose []savedby.Clone, rest []string) {
 	known = map[lang.UnitID]bool{}
 	if c.Confirm {
-		return known, names
+		return known, nil, names
 	}
 	store := c.open()
 	for _, n := range names {
-		o, ok := store.Get(q.Files, nameKey(n))
-		if !ok {
+		o, by, ok := store.GetFrom(q.Files, nameKey(n))
+		if ok {
+			whose = append(whose, by)
+		} else {
 			rest = append(rest, n)
 		}
 		maps.Copy(known, o.Units)
 	}
-	return known, rest
+	return known, whose, rest
 }
 
 // logNamed logs a hit or a miss of a question about names, of which runs are
-// left to run (#698), nothing without a store or a name.
-func (c Check) logNamed(names, runs int) {
+// left to run (#698), and whose the hits are (#2084), nothing without a store
+// or a name.
+func (c Check) logNamed(names, runs int, whose ...savedby.Clone) {
 	if names == 0 || c.open() == nil {
 		return
 	}
 	if hits := names - runs; hits > 0 {
-		c.Log("store hit", "store", "named tests", "hits", hits, "runs", runs)
+		c.Log("store hit", append([]any{"store", "named tests", "hits", hits, "runs", runs}, savedby.Counted(whose...)...)...)
 	} else {
 		c.Log("store miss", "store", "named tests", "runs", runs)
 	}

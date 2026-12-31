@@ -36,15 +36,15 @@ func (r Results) Units(q testrun.UnitsQ) testrun.UnitsA {
 // that failed before its tests, which only a run with a test tells: those
 // names then run with the rest, unless each has a stored run by name too.
 func (r Results) Named(q testrun.NamedQ) testrun.NamedA {
-	byUnit, taken, rest := r.Check.takeByUnits(q)
-	byName, left := r.Check.takeNamed(q, rest)
-	r.Check.logNamed(len(q.Names), len(left))
+	byUnit, whose, taken, rest := r.Check.storedByUnits(q)
+	byName, whoseNamed, left := r.Check.storedByName(q, rest)
+	r.Check.logNamed(len(q.Names), len(left), append(whose, whoseNamed...)...)
 	a := r.runNamed(q, left, byName)
 	if len(byUnit) == 0 {
 		return a
 	}
 	if a.Cause == "zero-tests" && !a.TimedOut && a.Problem == "" {
-		byName, left = r.Check.takeNamed(q, taken)
+		byName, _, left = r.Check.storedByName(q, taken)
 		if len(left) > 0 {
 			left = append(left, rest...)
 		}

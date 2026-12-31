@@ -1,12 +1,14 @@
 package cached
 
 import (
+	"maps"
 	"slices"
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -38,10 +40,16 @@ func (c Check) store(q testrun.UnitsQ) *outcomes.Check {
 // and each whole package. It logs a hit or a miss (#698), nothing if it
 // looked for no unit.
 func (c Check) Take(q testrun.UnitsQ) (known map[lang.UnitID]bool, rest []lang.Unit) {
-	known = map[lang.UnitID]bool{}
+	known, _, rest = c.TakeFrom(q)
+	return known, rest
+}
+
+// TakeFrom is Take, and whose each stored result is (#2084).
+func (c Check) TakeFrom(q testrun.UnitsQ) (known map[lang.UnitID]bool, whose map[lang.UnitID]savedby.Clone, rest []lang.Unit) {
+	known, whose = map[lang.UnitID]bool{}, map[lang.UnitID]savedby.Clone{}
 	store := c.store(q)
 	if store == nil || c.Confirm {
-		return known, q.Units
+		return known, whose, q.Units
 	}
 	looked := false
 	rest = slices.DeleteFunc(slices.Clone(q.Units), func(u lang.Unit) bool { // nil stays nil: every unit
@@ -50,19 +58,20 @@ func (c Check) Take(q testrun.UnitsQ) (known map[lang.UnitID]bool, rest []lang.U
 		}
 		looked = true
 		id := lang.UnitID{u.Package, u.Test}
-		o, _ := store.Get(q.Files, unitKey(id))
+		o, by, _ := store.GetFrom(q.Files, unitKey(id))
 		passed, ok := o.Units[id]
 		if ok {
-			known[id] = passed
+			known[id], whose[id] = passed, by
 		}
 		return ok
 	})
 	if len(known) > 0 {
-		c.Log("store hit", "store", "tests", "hits", len(known), "runs", len(rest))
+		clones := savedby.Counted(slices.Collect(maps.Values(whose))...)
+		c.Log("store hit", append([]any{"store", "tests", "hits", len(known), "runs", len(rest)}, clones...)...)
 	} else if looked {
 		c.Log("store miss", "store", "tests", "runs", len(rest))
 	}
-	return known, rest
+	return known, whose, rest
 }
 
 // Put stores each result of a, a run's answer to q, for q's tree (Q88), none

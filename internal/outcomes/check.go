@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -89,7 +90,7 @@ func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool
 		return nil
 	}
 	base.Tree, base.Fingerprint = tree, string(fingerprint)
-	return &Check{store: Open(dir), base: base}
+	return &Check{store: Open(dir).of(base.Root), base: base}
 }
 
 // key is the key of the check's run with files set and command. The tree
@@ -139,6 +140,24 @@ func (c *Check) Report(files map[string]string, command Command) ([]byte, bool) 
 	}
 	defer c.looked(c.now())
 	return c.store.Report(c.key(files, command))
+}
+
+// GetFrom is Get, and whose the outcome is (#2084).
+func (c *Check) GetFrom(files map[string]string, command Command) (Outcome, savedby.Clone, bool) {
+	if c == nil {
+		return Outcome{}, savedby.Unknown, false
+	}
+	defer c.looked(c.now())
+	return c.store.getFrom(c.key(files, command))
+}
+
+// ReportFrom is Report, and whose the report is (#2084).
+func (c *Check) ReportFrom(files map[string]string, command Command) ([]byte, savedby.Clone, bool) {
+	report, ok := c.Report(files, command)
+	if !ok {
+		return nil, savedby.Unknown, false
+	}
+	return report, c.store.reportOf(c.key(files, command)), true
 }
 
 // PutReport stores report for the mutation-tool call with files set and
