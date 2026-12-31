@@ -5,10 +5,17 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/rogpeppe/go-internal/cache"
 	"github.com/s0enke/todd/internal/lang"
 )
+
+// Expired says whether an entry that nobody used for age is past the age limit
+// of the store: the one of the library's trim, which does not export it.
+func Expired(age time.Duration) bool {
+	return age > 5*24*time.Hour
+}
 
 // Outcome is a test run's result.
 type Outcome struct {
