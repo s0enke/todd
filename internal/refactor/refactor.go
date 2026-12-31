@@ -192,7 +192,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 	// and a deleted one keeps none. The edited file moves to content: the
 	// judging runs on the tree with it (#1579).
 	cov := m.Map
-	kept := map[string]map[int]int{}
+	keptLines := map[string]map[int]int{}
 	changed := since.ChangedBy(vcs, root)
 	if !slices.Contains(changed, filepath.ToSlash(file)) {
 		changed = append(changed, filepath.ToSlash(file))
@@ -203,8 +203,8 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		if f == filepath.ToSlash(file) {
 			now = []byte(content)
 		}
-		kept[f] = cycle.Kept(was, now)
-		cov = covermap.Kept(cov, f, kept[f])
+		keptLines[f] = cycle.Kept(was, now)
+		cov = covermap.Kept(cov, f, keptLines[f])
 	}
 	// back holds where each of was's mutants sits at the last green, for confirm.
 	back := map[lang.Mutant]lang.Mutant{}
@@ -214,7 +214,7 @@ func unchangedSince(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, c
 		var unchanged []lang.Mutant
 		for _, mu := range missed {
 			f := filepath.ToSlash(filepath.Clean(mu.File))
-			k, changed := kept[f]
+			k, changed := keptLines[f]
 			switch {
 			case !changed:
 				back[mu] = mu
@@ -362,11 +362,11 @@ func ofWith(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content s
 	if c.MutantsOff { // only mutants tell what the edit no longer detects (#2261)
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
-	kept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
+	oldKept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {
 	case problem != "":
 		return judge.Denied("todd-error", problem)
-	case kept:
+	case oldKept:
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
 	production, tested, err := packageKinds(l, root, pkg)
@@ -472,7 +472,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	if problem == "" {
 		before, problem = testrun.UnitsMap(runner.Maps(vcs, l, c), root, sources)
 	}
-	var detected, kept []lang.Mutant
+	var detected, keptLost []lang.Mutant
 	if problem == "" {
 		// Before the edit only the tests it changed or deleted, and those
 		// that reach a helper it changed, differ: the others missed each
@@ -501,7 +501,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	// A catch before the edit counts only once the unit that caught it,
 	// run alone, catches it again (#549, Q89).
 	if problem == "" {
-		kept, problem = mutation.ConfirmLost(vcs, l, c, root, sources, detected, mutation.UnitOf(by))
+		keptLost, problem = mutation.ConfirmLost(vcs, l, c, root, sources, detected, mutation.UnitOf(by))
 	}
 	// The declarations the edited tests reach there (#855): lost ones deny alone.
 	var declGone, declWas map[lang.Mutant]bool
@@ -514,7 +514,7 @@ func testOnlyRefactor(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	if v := judge.RefactorTests(declGone, declWas); v.Cause != "refactor" {
 		return v
 	}
-	return judge.RefactorLost(detected, kept)
+	return judge.RefactorLost(detected, keptLost)
 }
 
 // rerunLost confirms the mutants a test edit lost through todd's own runs on
@@ -529,11 +529,11 @@ func rerunLost(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string, 
 	}
 	gone, units := lost.Gone(missed, was, cov, pkg)
 	confirmed, problem := mutation.ConfirmLost(vcs, l, c, root, nil, gone, func(lang.Mutant) []lang.Unit { return units })
-	kept := map[lang.Mutant]bool{}
+	keptLost := map[lang.Mutant]bool{}
 	for _, m := range confirmed {
-		kept[m] = true
+		keptLost[m] = true
 	}
-	return kept, problem
+	return keptLost, problem
 }
 
 // packageTests names the tests in the test files of the package in dir

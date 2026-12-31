@@ -79,8 +79,8 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	var own *covermap.Taken // nil: the run gave no map
 	if a.Problem == "" {
 		own = &covermap.Taken{Tree: tree, Map: a.Map}
-		kept, _ := runner.Kept.Of(root, tree)
-		own.Edges, own.Orders = kept.Edges, kept.Orders // the run kept them with its map (#2233)
+		keptMap, _ := runner.Kept.Of(root, tree)
+		own.Edges, own.Orders = keptMap.Edges, keptMap.Orders // the run kept them with its map (#2233)
 	}
 	saved := base.SaveStart(vcs, l, c, root, c.Read, own)
 	if saved { // else an older record may be there: the next check starts again

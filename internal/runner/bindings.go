@@ -16,13 +16,13 @@ import (
 // BindingsOf are the bindings of now, the tree that todd scanned in dir, a
 // copy of the project at root: those that a kept map of root has for it
 // (#2234), else a load of a copy of dir.
-func BindingsOf(kept_ testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, root, dir string, now covermap.Tree) (lang.Bindings, error) {
+func BindingsOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c Config, root, dir string, now covermap.Tree) (lang.Bindings, error) {
 	b, ok := l.(lang.Binder)
 	if !ok {
 		return nil, nil
 	}
-	if kept, _ := kept_.Of(root, now); kept.Tree.Bindings != nil {
-		return kept.Tree.Bindings, nil
+	if keptMap, _ := kept.Of(root, now); keptMap.Tree.Bindings != nil {
+		return keptMap.Tree.Bindings, nil
 	}
 	shadow, problem := ShadowWith(vcs, dir, nil, VendorOf(l)...)
 	if problem != "" {
@@ -46,8 +46,8 @@ func Bindings(vcs vcs.VCS, l lang.Language, c Config, root string, files map[str
 	defer func() { _ = os.RemoveAll(shadow) }()
 	if now, err := staleness.Scan(vcs, shadow, l); err == nil {
 		now.Environment = MapEnvironment(l, c, root)
-		if kept, _ := Kept.Of(root, now); kept.Tree.Bindings != nil {
-			return kept.Tree.Bindings, nil
+		if keptMap, _ := Kept.Of(root, now); keptMap.Tree.Bindings != nil {
+			return keptMap.Tree.Bindings, nil
 		}
 	}
 	return load(b, c, shadow)

@@ -251,8 +251,8 @@ func keptBack(l lang.Language) func(mu lang.Mutant, old, now []byte) (lang.Mutan
 // atLastGreenOf is atLastGreen with move, which moves a mutant of a
 // file now back to the file at the last green (old).
 func atLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, missed []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) (map[lang.Mutant]bool, string) {
-	first := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
-		return passingAtFirstBy(plainRun(vcs), kept, l, c, tree, moved, from, units)
+	first := func(l lang.Language, c runner.Config, tree string, keptFiles []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+		return passingAtFirstBy(plainRun(vcs), keptFiles, l, c, tree, moved, from, units)
 	}
 	return atLastGreenBy(vcs, l, c, root, sources, missed, move, keep, first, func(tree string, packages map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		return mutation.Caught(vcs, l, c, packages, tree, nil, moved, of)
@@ -265,8 +265,8 @@ func atLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, s
 // the copy first; one that passed while mapped and fails there is a
 // problem that names the files the copy kept as on disk (#1589).
 func confirmedAtLastGreenOf(vcs vcs.VCS, l lang.Language, c runner.Config, root string, sources map[string]string, lost []lang.Mutant, move func(mu lang.Mutant, old, now []byte) (lang.Mutant, bool), keep func(lang.Unit) bool) ([]lang.Mutant, string) {
-	every := func(l lang.Language, c runner.Config, tree string, kept []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
-		return passingAtKeptBy(plainRun(vcs), kept, l, c, tree, moved, from, units)
+	every := func(l lang.Language, c runner.Config, tree string, keptFiles []string, moved, from []lang.Mutant, units map[lang.Mutant][]lang.Unit) ([]lang.Mutant, []lang.Mutant, string) {
+		return passingAtKeptBy(plainRun(vcs), keptFiles, l, c, tree, moved, from, units)
 	}
 	was, problem := atLastGreenBy(vcs, l, c, root, sources, lost, move, keep, every, func(tree string, _ map[string]string, moved []lang.Mutant, of func(lang.Mutant) []lang.Unit) ([]bool, string) {
 		confirmed, problem := mutation.ConfirmLost(vcs, l, c, tree, nil, moved, of)
@@ -314,12 +314,12 @@ func atLastGreenBy(vcs vcs.VCS, l lang.Language, c runner.Config, root string, s
 	var problem string
 	if len(moved) > 0 {
 		var tree string
-		var kept []string
-		tree, kept, problem = base.TreeKept(vcs, root, since)
+		var keptFiles []string
+		tree, keptFiles, problem = base.TreeKept(vcs, root, since)
 		defer func() { _ = os.RemoveAll(tree) }()
 		of := func(m lang.Mutant) []lang.Unit { return units[m] }
 		if problem == "" {
-			moved, from, problem = passing(l, c, tree, kept, moved, from, units)
+			moved, from, problem = passing(l, c, tree, keptFiles, moved, from, units)
 		}
 		if problem == "" {
 			caught, problem = run(tree, m.Map.Packages, moved, of)

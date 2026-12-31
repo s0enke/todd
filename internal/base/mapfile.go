@@ -205,9 +205,9 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	rerun.Units = ran
 	m.Map = covermap.Merge(covermap.Forget(cov, read), rerun) // a deleted test ran a deleted line: read forgets it
 	m.Tree = tree
-	kept, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233)
-	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return kept.Edges[pkg] != m.Edges[pkg] })
-	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return kept.Edges[pkg] != hash })
+	keptMap, _ := runner.Kept.Of(root, now) // the run kept the edges with its map (#2233)
+	maps.DeleteFunc(m.Orders, func(pkg string, _ []string) bool { return keptMap.Edges[pkg] != m.Edges[pkg] })
+	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return keptMap.Edges[pkg] != hash })
 	// the tree's own listing, never the old map's (#1684)
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
 	_ = runner.Kept.SaveLastGreen(root, m) // not saved: the next removal has no map of the last green
