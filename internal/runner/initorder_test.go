@@ -30,13 +30,16 @@ func TestInitOrderOfABuildThatGivesNone(t *testing.T) {
 	}
 }
 
-// A listing that exits 1 gives no hash of the imports, also if its output parses.
+// A listing that exits 1 gives no hash of the imports, also if its output
+// parses. One that printed nothing is an error of the run (ErrTestCommand).
 func TestImportEdgesOfAListThatExitsOne(t *testing.T) {
 	t.Parallel()
-	l := hashing{linking: linking{list: []string{"false"}}, hash: "1"}
+	for _, script := range []string{"echo x; exit 1", "exit 1"} {
+		l := hashing{linking: linking{list: []string{"sh", "-c", script}}, hash: "1"}
 
-	if edges, ok := importEdges(l, l, ConfigFrom(nil), t.TempDir()); edges != nil || ok {
-		t.Errorf("got %v, %v; want no hash of a list that failed", edges, ok)
+		if edges, ok := importEdges(l, l, ConfigFrom(nil), t.TempDir()); edges != nil || ok {
+			t.Errorf("%s: got %v, %v; want no hash of a list that failed", script, edges, ok)
+		}
 	}
 }
 
