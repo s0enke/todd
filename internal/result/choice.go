@@ -37,7 +37,11 @@ func choose(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files ma
 	from, known := base.Map(l, c, root)
 	ch.from = from
 	ch.lastGreen = len(from.Map.Units)
-	affected := affectedBy(vcs, l, c, root, dir)
+	affected, problem := unitsAffectedBy(vcs, l, c, root, dir)
+	if problem != "" {
+		_ = os.RemoveAll(dir)
+		return choice{}, problem
+	}
 	if known { // else every unit
 		if ch.units, problem = runnableUnits(l, c, dir, from.Map.Packages, affected(from)); problem != "" {
 			_ = os.RemoveAll(dir)

@@ -146,7 +146,10 @@ func stateTouching(vcs vcs.VCS, l lang.Language, c runner.Config, root string, f
 		defer func() { _ = os.RemoveAll(ch.dir) }()
 	} else {
 		m, _ := base.Map(l, c, root) // none: every unit
-		if ch.units, problem = runnableUnits(l, c, shadow, m.Map.Packages, affectedUnits(vcs, l, c, root, shadow)); problem != "" {
+		if ch.units, problem = unitsAffected(vcs, l, c, root, shadow); problem != "" {
+			return s, problem
+		}
+		if ch.units, problem = runnableUnits(l, c, shadow, m.Map.Packages, ch.units); problem != "" {
 			return s, problem
 		}
 	}
@@ -290,41 +293,57 @@ func TestOnly(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map
 	return len(cycle.ChangedSince(vcs, l, root, b, lang.Production)) == 0
 }
 
-// affectedUnits are covcache.AffectedWith for the code in shadow against the
+// unitsAffected are covcache.AffectedWith for the code in shadow against the
 // map base.Map gives for root (ADR 0007, Q66, #559, #1422); empty for none,
 // nil for all: no map, shadow unreadable, or no usable map or package list.
-func affectedUnits(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) []lang.Unit {
-	if cached, ok := base.Map(l, c, root); ok {
-		return affectedBy(vcs, l, c, root, shadow)(cached)
+// A problem: no answer for the bindings of shadow (Q168).
+func unitsAffected(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) ([]lang.Unit, string) {
+	cached, ok := base.Map(l, c, root)
+	if !ok {
+		return nil, ""
 	}
-	return nil
+	affected, problem := unitsAffectedBy(vcs, l, c, root, shadow)
+	if problem != "" {
+		return nil, problem
+	}
+	return affected(cached), ""
 }
 
-// affectedBy gives the units of a map that the code in dir, a copy of root,
-// may affect against the map's own tree: empty for none, nil for all. The
-// maps share one package listing, also if it fails (#1768).
-func affectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) func(covcache.Cache) []lang.Unit {
-	now, err := mapTree(vcs, l, c, root, dir)
+// unitsAffectedBy gives the units of a map that the code in dir, a copy of
+// root, may affect against the map's own tree: empty for none, nil for all.
+// The maps share one package listing, also if it fails (#1768). With a
+// problem there is no answer for the bindings of dir (Q168), and no function.
+func unitsAffectedBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, dir string) (func(covcache.Cache) []lang.Unit, string) {
+	now, unbound, err := mapTree(vcs, l, c, root, dir)
+	if unbound != "" {
+		return nil, unbound
+	}
 	deps := sync.OnceValues(func() (test, build map[string][]string) { return splitDeps(l, c, dir) })
 	return func(m covcache.Cache) []lang.Unit {
 		if err == nil {
 			return covcache.AffectedWith(m, now, dir, runner.Standing(vcs, l, c, dir, nil), runner.Conversions(vcs, l, c, dir, nil), deps) // dir holds the edit: an unseen file through standing lines (#920)
 		}
 		return nil
-	}
+	}, ""
 }
 
 // mapTree is shadow's tree as a coverage map of root sees it: its files, the
 // bindings of its code (#2232) and what its tests run in (#967, #1786), as a
-// coverage run records them.
-func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (covcache.Tree, error) {
-	now, err := covcache.Scan(vcs, shadow, l)
+// coverage run records them. unbound is the problem of a tree without an
+// answer for the bindings (Q168); err is a file that todd cannot read or
+// parse, such as one below testdata, with no bindings asked for.
+func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) (now covcache.Tree, unbound string, err error) {
+	now, err = covcache.Scan(vcs, shadow, l)
 	now.Environment = runner.MapEnvironment(l, c, root) // another environment's map is stale
 	if err != nil {
-		return now, err
+		return now, "", err
 	}
-	now.Bindings, err = runner.Bindings(vcs, l, c, shadow, nil) // shadow holds the edit
-	return now, err
+	b, berr := runner.Bindings(vcs, l, c, shadow, nil) // shadow holds the edit
+	if berr != nil {
+		return now, "todd could not read the bindings of the code (" + berr.Error() + ")", nil
+	}
+	now.Bindings = b
+	return now, "", nil
 }
 
 // splitDeps is the dependency tree of the project in dir and, from the same
@@ -364,10 +383,10 @@ func helpersRun(vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cy
 		}
 	}
 	whole := map[string]bool{}
-	head, _ := base.Map(l, c, root) // none: StaleThrough says all
-	now, err := mapTree(vcs, l, c, root, shadow)
-	if err != nil { // of the bindings (Q168): ShadowWith just read each file of the tree
-		return s, "todd could not read the bindings of the code (" + err.Error() + ")"
+	head, _ := base.Map(l, c, root)                     // none: StaleThrough says all
+	now, unbound, _ := mapTree(vcs, l, c, root, shadow) // a file that does not parse: as before the bindings, the map decides
+	if unbound != "" {
+		return s, unbound
 	}
 	head.Map = covcache.Forget(head.Map, covcache.Gone(head, now))
 	// an unseen file through standing lines (#920)
