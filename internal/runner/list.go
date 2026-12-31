@@ -6,12 +6,27 @@ import (
 	"io/fs"
 	"os"
 	"sync"
+	"sync/atomic"
+	"time"
 )
 
-// Listings keeps a check's dependency listings (List, #1834).
+// Listings keeps a check's dependency listings (List, #1834), and counts its
+// loads of the type checker (Loads, #2234).
 type Listings struct {
 	mu   sync.Mutex        // held while a listing runs: the next one may be the same
 	kept map[string][]byte // by listed tree and command
+
+	loads   atomic.Int64 // of the type checker (#2234)
+	loading atomic.Int64 // their total time in ns
+}
+
+// Loads is the count of the check's loads of the type checker (Bindings) and
+// their total time (#2234): none outside a check.
+func (l *Listings) Loads() (n int, took time.Duration) {
+	if l == nil {
+		return 0, 0
+	}
+	return int(l.loads.Load()), time.Duration(l.loading.Load())
 }
 
 // List runs argv, an adapter's dependency listing, in dir. A check lists
@@ -22,7 +37,7 @@ type Listings struct {
 // exits non-zero or times out is not kept, nor one of a tree that can't be
 // read.
 func (c Config) List(dir string, argv []string) (stdout []byte, exit int, timedOut bool, err error) {
-	return c.listing(dir, argv, true)()
+	return c.listing(dir, argv, true, c.Run)()
 }
 
 // Listing is List of the tree dir holds now, for a call after a test run
@@ -31,13 +46,25 @@ func (c Config) List(dir string, argv []string) (stdout []byte, exit int, timedO
 // then, and does not keep that output: it is of a used tree, and others in
 // the check ask for the clean one's.
 func (c Config) Listing(dir string, argv []string) func() (stdout []byte, exit int, timedOut bool, err error) {
-	return c.listing(dir, argv, false)
+	return c.listing(dir, argv, false, c.Run)
 }
 
-// listing is List of the tree dir holds now, run when it is called; keep
-// says whether its output is kept for that tree.
-func (c Config) listing(dir string, argv []string, keep bool) func() (stdout []byte, exit int, timedOut bool, err error) {
-	run := func() ([]byte, int, bool, error) { return c.Run(dir, c.TestTimeout, argv) }
+// loadRun is c.Run for a load of the type checker: the check's Listings
+// count it and its time (#2234).
+func (c Config) loadRun(dir string, timeout time.Duration, argv []string) ([]byte, int, bool, error) {
+	if c.Listings != nil {
+		defer func(start time.Time) {
+			c.Listings.loads.Add(1)
+			c.Listings.loading.Add(int64(time.Since(start)))
+		}(time.Now())
+	}
+	return c.Run(dir, timeout, argv)
+}
+
+// listing is List of the tree dir holds now, run with exec when it is
+// called; keep says whether its output is kept for that tree.
+func (c Config) listing(dir string, argv []string, keep bool, exec func(string, time.Duration, []string) ([]byte, int, bool, error)) func() (stdout []byte, exit int, timedOut bool, err error) {
+	run := func() ([]byte, int, bool, error) { return exec(dir, c.TestTimeout, argv) }
 	if c.Listings == nil {
 		return run
 	}

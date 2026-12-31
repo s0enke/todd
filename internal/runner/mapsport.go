@@ -42,12 +42,15 @@ func MapOf(vcs vcs.VCS, l lang.Language, c Config, q testrun.MapQ) (testrun.MapA
 // mapIn answers q in shadow, a copy of q's tree that no test ran in yet and
 // that the caller removes. now is the tree it scanned there.
 func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ) (a testrun.MapA, now covcache.Tree) {
+	now, unread := covcache.Scan(vcs, shadow, l)
+	now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
 	// Asked before the map: a problem of its Scan can end as an amber cause
 	// (#2065), and no bindings are no fact about the tests (#2231).
-	bindings, err := Bindings(vcs, l, c, q.Root, q.Files)
+	bindings, err := BindingsOf(vcs, l, c, q.Root, shadow, now)
 	if err != nil {
 		return testrun.MapA{Problem: "todd could not read the bindings of the code (" + err.Error() + ")", Unbound: true}, covcache.Tree{}
 	}
+	now.Bindings = bindings
 	check := cacheOf(vcs, c)
 	check.Log = func(string, ...any) {} // cached.Maps logs the hits
 	plain := plainMaps{l, c, shadow}
@@ -65,12 +68,9 @@ func mapIn(vcs vcs.VCS, l lang.Language, c Config, shadow string, q testrun.MapQ
 			return known
 		},
 		Scan: func(q testrun.MapQ) (cached.Scanned, string) {
-			var err error
-			if now, err = covcache.Scan(vcs, shadow, l); err != nil {
-				return cached.Scanned{}, "todd could not read the shadow copy (" + err.Error() + ")"
+			if unread != nil {
+				return cached.Scanned{}, "todd could not read the shadow copy (" + unread.Error() + ")"
 			}
-			now.Bindings = bindings
-			now.Environment = MapEnvironment(l, c, q.Root) // another environment's map is stale (#967, #1786)
 			s := cached.Scanned{
 				Now: now, Dir: shadow, Standing: Standing(vcs, l, c, q.Root, q.Files), Conversions: Conversions(vcs, l, c, q.Root, q.Files),
 				Deps: func() (map[string][]string, bool) { return linked(l, c, shadow) },
@@ -205,7 +205,7 @@ func (p passesStored) Units(root string, files map[string]string, only []lang.Un
 // the store: their pass or fail is the tree's. A run killed at the test timeout is timedOut with a problem.
 // now is the tree it scanned in shadow: ran's results are of that tree
 // (#1767). The "coverage map" line's ms is this call's time, without the
-// making of the copy.
+// making of the copy, its scan and the load of its bindings (#2234).
 func CoverageRunIn(vcs vcs.VCS, l lang.Language, c Config, root, shadow string, files map[string]string, units []lang.Unit, all bool) (m lang.CoverageMap, now covcache.Tree, ran []lang.Unit, timedOut bool, problem string) {
 	a, now := mapIn(vcs, l, c, shadow, testrun.MapQ{Root: root, Files: files, Also: units, All: all})
 	return a.Map, now, a.Ran, a.TimedOut, a.Problem

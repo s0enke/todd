@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -71,6 +72,9 @@ func TestImportBackBesideAChangedTest(t *testing.T) {
 					t.Fatalf("the step of %s: got %+v, want allow red", step[0], v)
 				}
 				fixture.WriteFile(t, filepath.Join(root, step[0]), step[1])
+			}
+			if tc.l.unread {
+				covcache.Remove(root, "maps.json") // a kept map has the bindings of the tree before the edit (#2234)
 			}
 
 			v := checked(tc.l, root, "calc_test.toy", ". ./calc.toy\n"+testMore)

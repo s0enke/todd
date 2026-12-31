@@ -338,7 +338,7 @@ func mapTree(vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string)
 	if err != nil {
 		return now, "", err
 	}
-	b, berr := runner.Bindings(vcs, l, c, shadow, nil) // shadow holds the edit
+	b, berr := runner.BindingsOf(vcs, l, c, root, shadow, now) // shadow holds the edit
 	if berr != nil {
 		return now, "todd could not read the bindings of the code (" + berr.Error() + ")", nil
 	}

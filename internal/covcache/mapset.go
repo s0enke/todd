@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"os"
 	"slices"
+
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // keptMaps is how many trees' maps a project keeps (#763): after a denied
@@ -60,6 +62,21 @@ func OrderOf(root string, now Tree) (edges map[string]string, orders map[string]
 		return nil, nil
 	}
 	return c.Edges, c.Orders
+}
+
+// BindingsOf are the bindings that a kept map has for the tree now (#2234):
+// nil if no kept map is of its files and its environment, or if that map has
+// none.
+func BindingsOf(root string, now Tree) lang.Bindings {
+	for _, e := range entries(root) {
+		if differing(e.Files, now.Files) > 0 {
+			continue // its map is not read
+		}
+		if c, _ := Read[Cache](root, e.File); c.Tree.Environment == now.Environment {
+			return c.Tree.Bindings
+		}
+	}
+	return nil
 }
 
 // differing counts the paths whose hash differs between a and b, or that
