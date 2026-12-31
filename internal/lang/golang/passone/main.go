@@ -804,12 +804,7 @@ func realRunner(root string) runner {
 			_ = json.Unmarshal(e, &id)
 			mu.Lock()
 			defer mu.Unlock()
-			b, _ := json.Marshal(struct {
-				Verdict string `json:"verdict"`
-				Entry   entry  `json:"entry"`
-				Test    string `json:"test,omitempty"` // that caught it (#2134)
-			}{v, e, names[id.ID]})
-			_, _ = verdicts.Write(append(b, '\n')) // one whole line per write
+			writeVerdict(v, e, names, id, verdicts) // one whole line per write
 		},
 		mutant: func(m mutant, _ entry, pkg string) string {
 			n := strconv.Itoa(m.N)
@@ -873,6 +868,15 @@ func realRunner(root string) runner {
 			return v
 		},
 	}
+}
+
+func writeVerdict(v string, e entry, names map[string]string, id struct{ID string}, verdicts *os.File) {
+	b, _ := json.Marshal(struct {
+		Verdict string `json:"verdict"`
+		Entry   entry  `json:"entry"`
+		Test    string `json:"test,omitempty"` // that caught it (#2134)
+	}{v, e, names[id.ID]})
+	_, _ = verdicts.Write(append(b, '\n'))
 }
 
 // runnerFor wires run's steps to the toolchain for cfg. In a run that only
