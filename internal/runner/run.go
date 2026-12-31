@@ -244,7 +244,7 @@ func MapEnvironment(l lang.Language, c Config, root string) string {
 // run is the part of the check's runs that c gives, for the outcome key
 // and the coverage map alike.
 func (oc *OutcomeCache) run(c Config) outcomes.Run {
-	return outcomes.Run{Root: oc.Root, Project: c.Project, ExecPrefix: c.ExecPrefix, Env: c.Env}
+	return outcomes.Run{Root: oc.Root, Project: c.Project, Clone: cloneAt(oc.Root), ExecPrefix: c.ExecPrefix, Env: c.Env}
 }
 
 // fingerprinted runs the toolchain fingerprint once per check (#967).

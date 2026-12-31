@@ -23,7 +23,7 @@ func checkOf(t *testing.T) (Check, *[]string) {
 	if err := os.WriteFile(filepath.Join(root, "calc.toy"), []byte("add\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	store := outcomes.StartWith(vcstest.Memory{T: t, Top: root, NoRepo: true}, t.TempDir(), outcomes.Run{Root: root}, []byte("toolchain"), true)
+	store := outcomes.StartWith(vcstest.Memory{T: t, Top: root, NoRepo: true}, t.TempDir(), outcomes.Run{Root: root, Clone: root}, []byte("toolchain"), true)
 	if store == nil {
 		t.Fatal("no store")
 	}

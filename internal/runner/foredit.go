@@ -43,6 +43,13 @@ func hasRoot(c Config) bool {
 	return slices.ContainsFunc(c.Env, func(kv string) bool { return strings.HasPrefix(kv, "TODD_ROOT=") })
 }
 
+// cloneAt is the absolute path of root, which names the clone in the outcome
+// store (#2084).
+func cloneAt(root string) string {
+	abs, _ := filepath.Abs(root) // no working dir: "", not known
+	return abs
+}
+
 // WithRoot is c that gives the exec prefix the project root as TODD_ROOT,
 // e.g. to mount vendor/ into the shadow copy (#287). A root c has stays:
 // CheckTreeOf's project, not the dir of its tree (#280).

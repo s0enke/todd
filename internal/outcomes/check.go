@@ -90,7 +90,7 @@ func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool
 		return nil
 	}
 	base.Tree, base.Fingerprint = tree, string(fingerprint)
-	return &Check{store: Open(dir).of(base.Root), base: base}
+	return &Check{store: Open(dir).of(base.Clone), base: base}
 }
 
 // key is the key of the check's run with files set and command. The tree

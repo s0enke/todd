@@ -26,7 +26,7 @@ func newClonesStore(t *testing.T) clonesStore {
 	t.Helper()
 	dir := t.TempDir()
 	start := func(root string) (*outcomes.Check, outcomes.Run) {
-		run := outcomes.Run{Root: root, Project: "one:"}
+		run := outcomes.Run{Root: root, Project: "one:", Clone: root}
 		disk := vcstest.Memory{T: t, Top: root, NoRepo: true}
 		tree, err := outcomes.Scan(disk, root)
 		if err != nil {

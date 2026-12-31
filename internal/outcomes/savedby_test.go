@@ -18,7 +18,7 @@ func TestAHitSaysWhoseItIs(t *testing.T) {
 	dir := t.TempDir()
 	clone := func() *Check {
 		root := t.TempDir()
-		return StartWith(vcstest.Memory{T: t, Top: root, NoRepo: true}, dir, Run{Root: root, Project: "one:"}, []byte("toolchain"), true)
+		return StartWith(vcstest.Memory{T: t, Top: root, NoRepo: true}, dir, Run{Root: root, Project: "one:", Clone: root}, []byte("toolchain"), true)
 	}
 	mutago := func(func([]lang.Unit) time.Duration) []string { return []string{"mutago"} }
 	one, two, old := clone(), clone(), Open(dir)

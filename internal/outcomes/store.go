@@ -64,12 +64,11 @@ func Open(dir string) *Store {
 	return &Store{c: c}
 }
 
-// of is s for the clone at root, whose path is made absolute.
-func (s *Store) of(root string) *Store {
+// of is s for clone, the absolute path of its root.
+func (s *Store) of(clone string) *Store {
 	if s == nil {
 		return nil
 	}
-	clone, _ := filepath.Abs(root) // no working dir: not known
 	return &Store{c: s.c, clone: clone}
 }
 
