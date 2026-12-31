@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
@@ -33,7 +33,7 @@ func TestLastGreenTestPackagesInEnvironment(t *testing.T) {
 				Deps:         map[string][]string{".": {"."}},
 				TestPackages: []string{"helper"},
 			}
-			if err := covcache.Write(root, mapFile, m); err != nil {
+			if err := cachedir.Write(root, mapFile, m); err != nil {
 				t.Fatal(err)
 			}
 			l := toolchained{version: "1"}

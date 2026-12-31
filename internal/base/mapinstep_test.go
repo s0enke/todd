@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/lang"
@@ -63,7 +63,7 @@ func saveOlderTestMap(t *testing.T, root string) {
 	m := covermap.Taken{Tree: covermap.Tree{Files: map[string]string{
 		"calc.toy": r.Files["calc.toy"], "calc_test.toy": covermap.FileHash([]byte("# older\n")),
 	}}}
-	if err := covcache.Write(root, mapFile, m); err != nil {
+	if err := cachedir.Write(root, mapFile, m); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -106,7 +106,7 @@ func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 func TestMapInStepRunsNothingInStep(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 	r, _ := Load(root)
-	if err := covcache.Write(root, mapFile, covermap.Taken{Tree: covermap.Tree{Files: r.Files}}); err != nil {
+	if err := cachedir.Write(root, mapFile, covermap.Taken{Tree: covermap.Tree{Files: r.Files}}); err != nil {
 		t.Fatal(err)
 	}
 	c := runner.LoadConfig()

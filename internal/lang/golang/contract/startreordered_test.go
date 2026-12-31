@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
@@ -35,7 +36,7 @@ func TestTheStartIsRedAfterAnImportThatChangesTheOrder(t *testing.T) {
 		"p/p_test.go":    "package p\n\nimport \"testing\"\n\nfunc TestSnap(t *testing.T) {\n\tif Snap() != 0 {\n\t\tt.Fatal(\"want 0\")\n\t}\n}\n",
 		"other/other.go": "package other\n\n// Two has no test yet.\nfunc Two() int { return 1 }\n",
 	})
-	t.Cleanup(func() { covcache.Drop(dir) }) // the record is in the user's cache: a parallel test cannot set HOME
+	t.Cleanup(func() { cachedir.Drop(dir) }) // the record is in the user's cache: a parallel test cannot set HOME
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 
 	before := check.Check(git.Adapter{}, golang.Go{}, c, dir, "other/other_test.go", does)

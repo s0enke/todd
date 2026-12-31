@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
@@ -50,7 +51,7 @@ func TestRecordedTestPackages(t *testing.T) {
 
 			Recorded(repo, testPackagesOf{depsOf{argv: tc.argv}}, runner.LoadConfig(), root, "calc.toy", tc.edit, judge.Allowed("red", judge.State{Result: lang.Green}))
 
-			m, _ := covcache.Read[covermap.Taken](root, "last-green-map.json")
+			m, _ := cachedir.Read[covermap.Taken](root, "last-green-map.json")
 			if !slices.Equal(m.TestPackages, tc.want) {
 				t.Errorf("got test packages %q, want %q", m.TestPackages, tc.want)
 			}

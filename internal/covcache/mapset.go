@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -32,7 +33,7 @@ type entry struct {
 
 // entries are the kept maps of the project at root, newest first.
 func entries(root string) []entry {
-	if idx, ok := Read[[]entry](root, index); ok {
+	if idx, ok := cachedir.Read[[]entry](root, index); ok {
 		return idx
 	}
 	return []entry{{File: legacy}}
@@ -41,7 +42,7 @@ func entries(root string) []entry {
 // Load reads the latest map of the project at root; ok is false if there
 // is none or it cannot be read.
 func Load(root string) (c covermap.Taken, ok bool) {
-	return Read[covermap.Taken](root, entries(root)[0].File)
+	return cachedir.Read[covermap.Taken](root, entries(root)[0].File)
 }
 
 // Nearest reads the kept map whose tree differs from now in the fewest
@@ -51,7 +52,7 @@ func Nearest(root string, now covermap.Tree) (c covermap.Taken, ok bool) {
 	best := slices.MinFunc(entries(root), func(a, b entry) int {
 		return cmp.Compare(covermap.Differing(a.Files, now.Files), covermap.Differing(b.Files, now.Files))
 	})
-	return Read[covermap.Taken](root, best.File)
+	return cachedir.Read[covermap.Taken](root, best.File)
 }
 
 // OrderOf is the hash of the imports and the order of initialization of each
@@ -73,7 +74,7 @@ func BindingsOf(root string, now covermap.Tree) lang.Bindings {
 		if covermap.Differing(e.Files, now.Files) > 0 {
 			continue // its map is not read
 		}
-		if c, _ := Read[covermap.Taken](root, e.File); c.Tree.Environment == now.Environment {
+		if c, _ := cachedir.Read[covermap.Taken](root, e.File); c.Tree.Environment == now.Environment {
 			return c.Tree.Bindings
 		}
 	}
@@ -99,9 +100,9 @@ func SaveProven(root string, c covermap.Taken) error {
 // Proven reads the proven maps of the project at root, newest first,
 // without those it cannot read (#1768).
 func Proven(root string) (proven []covermap.Taken) {
-	idx, _ := Read[[]entry](root, "proven-maps.json")
+	idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
 	for _, e := range idx {
-		if c, ok := Read[covermap.Taken](root, e.File); ok {
+		if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok {
 			proven = append(proven, c)
 		}
 	}
@@ -114,21 +115,21 @@ func saveIn(root, index, prefix string, c covermap.Taken) error {
 	b, _ := json.Marshal(c.Tree.Files) // sorted keys: one name per tree
 	sum := sha256.Sum256(b)
 	name := prefix + hex.EncodeToString(sum[:]) + ".json"
-	if err := Write(root, name, c); err != nil {
+	if err := cachedir.Write(root, name, c); err != nil {
 		return err
 	}
 	idx := []entry{{File: name, Files: c.Tree.Files}}
-	was, _ := Read[[]entry](root, index) // older versions' map stays out: Nearest no longer reads it
+	was, _ := cachedir.Read[[]entry](root, index) // older versions' map stays out: Nearest no longer reads it
 	for _, e := range was {
 		switch {
 		case e.File == name:
 		case len(idx) < keptMaps:
 			idx = append(idx, e)
 		default:
-			if path, err := Path(root, e.File); err == nil {
+			if path, err := cachedir.Path(root, e.File); err == nil {
 				_ = os.Remove(path)
 			}
 		}
 	}
-	return Write(root, index, idx)
+	return cachedir.Write(root, index, idx)
 }

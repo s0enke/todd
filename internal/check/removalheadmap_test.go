@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -45,7 +45,7 @@ func TestRemovalVerdictsWithoutAMapOfTheLastGreen(t *testing.T) {
 			step := func(file, content, cause string) {
 				t.Helper()
 				if wiped {
-					covcache.Remove(root, "head-map.json")
+					cachedir.Remove(root, "head-map.json")
 				}
 				if v := Check(git.Adapter{}, l, c, root, file, content); v.Verdict != "allow" || v.Cause != cause {
 					t.Fatalf("%s: got %s %q (reason %q), want allow %q", file, v.Verdict, v.Cause, v.Reason, cause)

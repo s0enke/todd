@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
@@ -38,7 +39,7 @@ func Recorded(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content
 	r, _ := Load(root) // the record moved just now
 	if m, ok := covcache.Nearest(root, covermap.Tree{Files: r.Files}); ok {
 		m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-		_ = covcache.Write(root, mapFile, m) // not saved: an older map stays, or with none EnsureMap builds one
+		_ = cachedir.Write(root, mapFile, m) // not saved: an older map stays, or with none EnsureMap builds one
 	}
 	return v
 }
@@ -109,7 +110,7 @@ func mapLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string) st
 	}
 	m, _ := covcache.Load(root) // the run saved it: of the last green's tree
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, files)
-	if err := covcache.Write(root, mapFile, m); err != nil { // the map stays behind (#1197)
+	if err := cachedir.Write(root, mapFile, m); err != nil { // the map stays behind (#1197)
 		return "todd could not save the last green's map (" + err.Error() + ")"
 	}
 	return ""
@@ -210,7 +211,7 @@ func RemovalEndedRun(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, 
 	maps.DeleteFunc(m.Edges, func(pkg, hash string) bool { return edges[pkg] != hash })
 	// the tree's own listing, never the old map's (#1684)
 	m.Deps, m.TestPackages = deps(vcs, l, c, root, map[string]string{file: content})
-	_ = covcache.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
+	_ = cachedir.Write(root, mapFile, m) // not saved: the next removal has no map of the last green
 	return v
 }
 
@@ -303,7 +304,7 @@ func Map(l lang.Language, c runner.Config, root string) (covermap.Taken, bool) {
 // ownMap is the map beside the last green, if environment built it (#1833)
 // and it is not from before Layout (#1648).
 func ownMap(environment, root string) (covermap.Taken, bool) {
-	if m, ok := covcache.Read[covermap.Taken](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
+	if m, ok := cachedir.Read[covermap.Taken](root, mapFile); ok && m.Tree.Environment == environment && !preLayout(m.Tree) {
 		return m, true
 	}
 	return covermap.Taken{}, false

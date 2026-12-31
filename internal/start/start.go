@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/judge"
@@ -47,7 +48,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	now := codeOf(l, c.Read)
 	cause := "no record"
 	if r, ok := base.Load(root); ok {
-		seen, saw := covcache.Read[map[string]string](root, seenFile)
+		seen, saw := cachedir.Read[map[string]string](root, seenFile)
 		hidden := sync.OnceValue(func() map[string]bool { return toddignore.Listed(vcs, root) })
 		// An edit of a file that the listing leaves out is in the seen tree
 		// (After): it is no change while the file on disk is as todd saw it. A
@@ -83,7 +84,7 @@ func Before(vcs vcs.VCS, l lang.Language, c runner.Config, root string) (s judge
 	}
 	saved := base.SaveStart(vcs, l, c, root, c.Read, own)
 	if saved { // else an older record may be there: the next check starts again
-		_ = covcache.Write(root, seenFile, now) // not saved: the record is of this tree too
+		_ = cachedir.Write(root, seenFile, now) // not saved: the record is of this tree too
 	}
 	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", ran, "saved", saved, "ms", time.Since(begin).Milliseconds())
 	return s, true, ""
@@ -101,7 +102,7 @@ func After(vcs vcs.VCS, l base.Classifier, c runner.Config, root, file, content 
 	if allowed {
 		files[filepath.ToSlash(filepath.Clean(file))] = content
 	}
-	_ = covcache.Write(root, seenFile, codeOf(l, files)) // not saved: the next check may start once more
+	_ = cachedir.Write(root, seenFile, codeOf(l, files)) // not saved: the next check may start once more
 }
 
 // stateOf is the result of a start's run: that of every unit of the tree's

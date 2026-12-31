@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
@@ -31,7 +31,7 @@ func (scripted) DepsCommand() []string { return []string{"true"} }
 func TestBeforeSavesTheMapOfItsOwnRun(t *testing.T) {
 	c := ownCache(t)
 	root, repo := vcstest.Committed(t, calc(add))
-	path, err := covcache.Path(root, "maps.json")
+	path, err := cachedir.Path(root, "maps.json")
 	if err != nil {
 		t.Fatal(err)
 	}

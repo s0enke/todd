@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/covcache"
 	committed "github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -85,7 +85,7 @@ func TestEditOfAnImport(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			root := committed.Committed(t, importing(tc.was))
-			t.Cleanup(func() { covcache.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
+			t.Cleanup(func() { cachedir.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
 			log := filepath.Join(t.TempDir(), "metrics")
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + log, "GOFLAGS="})
 

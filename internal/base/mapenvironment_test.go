@@ -3,6 +3,7 @@ package base
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
@@ -51,7 +52,7 @@ func TestMapInEnvironment(t *testing.T) {
 				return covermap.Taken{Tree: covermap.Tree{Environment: environment}, Map: lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: test}}}}
 			}
 			if tc.last != "none" {
-				if err := covcache.Write(root, mapFile, built("TestLast", tc.last)); err != nil {
+				if err := cachedir.Write(root, mapFile, built("TestLast", tc.last)); err != nil {
 					t.Fatal(err)
 				}
 			}

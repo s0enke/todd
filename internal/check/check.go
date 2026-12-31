@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
@@ -148,7 +149,7 @@ func CheckTreeOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, base, tree
 		return unlisted(err)
 	}
 	view.prefix, _ = filepath.Rel(tmp, dir) // no error: dir is in tmp
-	defer covcache.Drop(dir)                // the cache is keyed by the root, new each time
+	defer cachedir.Drop(dir)                // the cache is keyed by the root, new each time
 	_ = copyIgnored(vcs, l, root, dir)      // a file not copied is missing for the tests
 	// The map of HEAD is the project's, not the temp dir's: built once.
 	if head, ok := covcache.LoadHead(root); ok {
@@ -258,7 +259,7 @@ func baseCopy(vcs vcs.VCS, l lang.Language, root, rev string) (dir string, done 
 		_ = runner.SetFile(dir, f, runner.Removed) // one under a link of the base is not git's file there: it stays
 	}
 	return dir, func() {
-		covcache.Drop(dir) // the cache is keyed by the root, new each time
+		cachedir.Drop(dir) // the cache is keyed by the root, new each time
 		_ = os.RemoveAll(tmp)
 	}, ""
 }

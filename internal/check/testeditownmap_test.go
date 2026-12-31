@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -25,7 +25,7 @@ func TestTestEditOnDirtyTreeMapsTheLastGreen(t *testing.T) {
 
 	v := checkTest(git.Adapter{}, toy.Toy{}, runner.ForEdit(git.Adapter{}, runner.LoadConfig(), toy.Toy{}, root), root, "calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 2)\" = 2 ]\n}\n")
 
-	m, ok := covcache.Read[covermap.Taken](root, "last-green-map.json")
+	m, ok := cachedir.Read[covermap.Taken](root, "last-green-map.json")
 	if v.Verdict != "allow" || !ok || !m.Tree.Holds("calc.toy", []byte(both)) || len(m.Map.Units) != 1 {
 		t.Errorf("got %+v, the map (%v) of units %v; want an allow and T0's map, with test_add alone", v, ok, m.Map.Units)
 	}

@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
-	"github.com/s0enke/todd/internal/covcache"
 	committed "github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -76,7 +76,7 @@ func TestStartAfterAnImportSwap(t *testing.T) {
 			files := swapped("good")
 			files["calc/links.go"] = tc.links
 			root := committed.Committed(t, files)
-			t.Cleanup(func() { covcache.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
+			t.Cleanup(func() { cachedir.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
 			log := filepath.Join(t.TempDir(), "metrics")
 			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + log, "GOFLAGS="})
 			if s, started, problem := start.Before(gitAdapter, golang.Go{}, c, root); !started || problem != "" || s.Result != lang.Green {
@@ -105,7 +105,7 @@ func TestEditBesideABrokenGoMod(t *testing.T) {
 	repaired := files["go.mod"]
 	files["go.mod"] += "\nrequire (\n"
 	root := committed.Committed(t, files)
-	t.Cleanup(func() { covcache.Drop(root) }) // as above
+	t.Cleanup(func() { cachedir.Drop(root) }) // as above
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
 	calc := files["calc/calc.go"] + "\n// A comment.\n"
 	for _, step := range []struct{ name, file, content, verdict, cause string }{

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -35,7 +36,7 @@ func TestARemovalEndsGreenAfterANewTestFile(t *testing.T) {
 	}
 	head, _ := covcache.Load(root)
 	head.Tree.Environment = runner.MapEnvironment(toy.Toy{}, runner.WithProject(git.Adapter{}, c, root), root) // the checks'
-	if err := covcache.Write(root, "last-green-map.json", head); err != nil {
+	if err := cachedir.Write(root, "last-green-map.json", head); err != nil {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "add_test.toy"), newTest)

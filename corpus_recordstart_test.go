@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/corpus"
-	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -18,7 +18,7 @@ func recordStart(t *testing.T, l lang.Language, language, dir string, fx corpus.
 	t.Helper()
 	switch record {
 	case "none":
-		covcache.Drop(dir)
+		cachedir.Drop(dir)
 	case "stale":
 		recordStale(t, l, language, dir, fx)
 	default:

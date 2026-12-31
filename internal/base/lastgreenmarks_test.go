@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
@@ -50,7 +51,7 @@ func TestLastGreenTestPackages(t *testing.T) {
 	}{
 		{name: "the map's, no listing", repo: true, disk: helper, setup: func(t *testing.T, root string) {
 			recorded(map[string]string{"helper/h.toy": helper})(t, root)
-			if err := covcache.Write(root, mapFile, covermap.Taken{Deps: map[string][]string{".": {"."}}, TestPackages: []string{"helper"}}); err != nil { // a map whose listing ran
+			if err := cachedir.Write(root, mapFile, covermap.Taken{Deps: map[string][]string{".": {"."}}, TestPackages: []string{"helper"}}); err != nil { // a map whose listing ran
 				t.Fatal(err)
 			}
 		}, l: unlisted{}, want: []string{"helper"}},

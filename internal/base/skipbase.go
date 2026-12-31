@@ -1,7 +1,7 @@
 package base
 
 import (
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -11,7 +11,7 @@ const skipBaseFile = "skipbase.json"
 
 // SkipBase reads the skip base of the project at root; ok is false without one.
 func SkipBase(root string) (Record, bool) {
-	r, ok := covcache.Read[Record](root, skipBaseFile)
+	r, ok := cachedir.Read[Record](root, skipBaseFile)
 	return r, ok && r.Files != nil // Checked leaves an empty record
 }
 
@@ -22,11 +22,11 @@ func Skipped(vcs vcs.VCS, l Classifier, root string) error {
 		return nil
 	}
 	r, _ := Next(l, Record{}, onDisk(vcs, root, vendorOf(l)...), Step{})
-	return covcache.Write(root, skipBaseFile, r)
+	return cachedir.Write(root, skipBaseFile, r)
 }
 
 // Checked drops the skip base of the project at root: a step ran its affected
 // tests.
 func Checked(root string) {
-	_ = covcache.Write(root, skipBaseFile, Record{})
+	_ = cachedir.Write(root, skipBaseFile, Record{})
 }

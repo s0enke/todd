@@ -3,6 +3,7 @@ package covcache
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 )
 
@@ -17,7 +18,7 @@ func TestDrop(t *testing.T) {
 		}
 	}
 
-	Drop(root)
+	cachedir.Drop(root)
 
 	if _, ok := Load(root); ok {
 		t.Error("the dropped project's cache is still there")

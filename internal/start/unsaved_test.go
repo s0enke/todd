@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/vcs/vcstest"
 )
 
@@ -17,7 +17,7 @@ func TestBeforeOfARecordNotSaved(t *testing.T) {
 	c := ownCache(t)
 	root, repo := vcstest.Committed(t, calc(add))
 	was{nil, calc(sub)}.save(t, root)
-	path, err := covcache.Path(root, "last-green.json")
+	path, err := cachedir.Path(root, "last-green.json")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -4,6 +4,8 @@ import (
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/s0enke/todd/internal/cachedir"
 )
 
 // The proven maps are read newest first, never a kept map; one that cannot
@@ -16,18 +18,18 @@ func TestProven(t *testing.T) {
 	}{
 		{"all", func(string) error { return nil }, []string{"Testc", "Testb", "Testa"}},
 		{"one damaged", func(root string) error {
-			idx, _ := Read[[]entry](root, "proven-maps.json")
-			return Write(root, idx[1].File, "no map")
+			idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
+			return cachedir.Write(root, idx[1].File, "no map")
 		}, []string{"Testc", "Testa"}},
 		{"one gone", func(root string) error {
-			idx, _ := Read[[]entry](root, "proven-maps.json")
-			path, err := Path(root, idx[0].File)
+			idx, _ := cachedir.Read[[]entry](root, "proven-maps.json")
+			path, err := cachedir.Path(root, idx[0].File)
 			if err != nil {
 				return err
 			}
 			return os.Remove(path)
 		}, []string{"Testb", "Testa"}},
-		{"a damaged index", func(root string) error { return Write(root, "proven-maps.json", "no index") }, nil},
+		{"a damaged index", func(root string) error { return cachedir.Write(root, "proven-maps.json", "no index") }, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())

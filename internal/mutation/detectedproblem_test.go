@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -38,7 +38,7 @@ func TestDetectedKeepsResultsPastAProblem(t *testing.T) {
 	for _, m := range metricsNamed(t, c.Metrics, "pass 2 mutant") {
 		logged = append(logged, m["id"].(string))
 	}
-	if !strings.Contains(problem, "could not apply") || !slices.Equal(logged, []string{"m1", "m3"}) || covcache.LoadKillers(root)["m1"] == (lang.UnitID{}) {
-		t.Errorf("problem %q, logged %v, killers %v; want the problem, m1 and m3 logged, m1's killer saved", problem, logged, covcache.LoadKillers(root))
+	if !strings.Contains(problem, "could not apply") || !slices.Equal(logged, []string{"m1", "m3"}) || cachedir.LoadKillers(root)["m1"] == (lang.UnitID{}) {
+		t.Errorf("problem %q, logged %v, killers %v; want the problem, m1 and m3 logged, m1's killer saved", problem, logged, cachedir.LoadKillers(root))
 	}
 }

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -93,7 +93,7 @@ func TestCheckTreeOfLeavesNothingBehind(t *testing.T) {
 	tree := treeWith(t, root, map[string]string{"calc.toy": "add() {\n\techo $(($2 + $1))\n}\n"})
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + t.TempDir()}) // the outcomes of all projects: not among the projects' caches
 	t.Setenv("TMPDIR", t.TempDir())
-	own, err := covcache.Path(root, "x")
+	own, err := cachedir.Path(root, "x")
 	if err != nil {
 		t.Fatal(err)
 	}

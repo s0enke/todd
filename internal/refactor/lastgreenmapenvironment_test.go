@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
-	"github.com/s0enke/todd/internal/covcache"
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
@@ -43,7 +43,7 @@ func mapElsewhere(t *testing.T, files map[string]string, units []lang.Unit) stri
 			m.Tree.Tests[f] = covermap.TestFile{Tests: tests}
 		}
 	}
-	if err := covcache.Write(root, "last-green-map.json", m); err != nil {
+	if err := cachedir.Write(root, "last-green-map.json", m); err != nil {
 		t.Fatal(err)
 	}
 	return root

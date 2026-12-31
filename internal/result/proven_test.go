@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covcache"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/git"
@@ -63,9 +64,9 @@ func lastGreenOf(t *testing.T, l lang.Language, root string, units []lang.Unit) 
 // provenIn are the proven maps of root, newest first.
 func provenIn(root string) []covermap.Taken {
 	var proven []covermap.Taken
-	idx, _ := covcache.Read[[]struct{ File string }](root, "proven-maps.json")
+	idx, _ := cachedir.Read[[]struct{ File string }](root, "proven-maps.json")
 	for _, e := range idx {
-		if c, ok := covcache.Read[covermap.Taken](root, e.File); ok {
+		if c, ok := cachedir.Read[covermap.Taken](root, e.File); ok {
 			proven = append(proven, c)
 		}
 	}
@@ -256,7 +257,7 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 		{"no last green", func(*testing.T, lang.Language, string) {}, provenRow{Gate: "closed", Why: "gate-closed"}},
 		{"no write", func(t *testing.T, l lang.Language, root string) {
 			lastGreenOf(t, l, root, hundred())
-			index, _ := covcache.Path(root, "proven-maps.json")
+			index, _ := cachedir.Path(root, "proven-maps.json")
 			if err := os.Mkdir(index, 0o755); err != nil {
 				t.Fatal(err)
 			}
