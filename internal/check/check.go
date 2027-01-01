@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
@@ -30,10 +31,10 @@ func Check(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.
 	defer func(start time.Time) {
 		if c.Outcomes != nil { // the check got as far as its outcome cache
 			lookups, took := c.Outcomes.Lookups()
-			c.LogLine("store lookups", "lookups", lookups, "ms", took.Milliseconds()) // the key's cost (#1591)
+			c.Emit(domainevent.StoreLookupsCounted{Lookups: lookups, Took: took}) // the key's cost (#1591)
 		}
 		loads, loading := c.Listings.Loads() // of the type checker (#2234)
-		c.LogLine("check", "file", file, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds(), "mutants_off", c.MutantsOff, "bindings_loads", loads, "bindings_ms", loading.Milliseconds())
+		c.Emit(domainevent.CheckEnded{File: file, Verdict: verdict.Verdict, Cause: verdict.Cause, Took: time.Since(start), MutantsOff: c.MutantsOff, BindingsLoads: loads, BindingsTook: loading})
 	}(time.Now())
 	if l == nil {
 		return judge.Denied("todd-error", "todd found no project root at or above "+root+": run todd inside a project (a go.mod marks one)")

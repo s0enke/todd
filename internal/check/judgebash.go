@@ -81,8 +81,7 @@ func JudgeBash(broker runner.MapsBroker, kept testrun.KeptMaps, v vcs.VCS, l lan
 	for _, ch := range c.Changes {
 		kinds[l.Classify(ch.Path)]++
 	}
-	cfg.LogLine("bash bracket", "route", b.Route, "production", kinds[lang.Production], "test", kinds[lang.Test],
-		"green_before", checked, "refs_moved", c.RefsMoved, "put_back", putBack, "ms", time.Since(start).Milliseconds())
+	cfg.Emit(domainevent.BashBracketJudged{Route: b.Route, Production: kinds[lang.Production], Test: kinds[lang.Test], GreenBefore: checked, RefsMoved: c.RefsMoved, PutBack: putBack, Took: time.Since(start)})
 	return b
 }
 

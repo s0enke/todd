@@ -5,6 +5,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -164,6 +165,6 @@ func firstPass(vcs vcs.VCS, l lang.Language, c runner.Config, root string, kind 
 			unreached = append(unreached, u)
 		}
 	}
-	c.LogLine("first pass", "packages", len(first), "reached", len(first)-len(unreached), "fallback", o.Next == judge.RunBeforeFailed)
+	c.Emit(domainevent.FirstPassRan{Packages: len(first), Reached: len(first) - len(unreached), Fallback: o.Next == judge.RunBeforeFailed})
 	return o, reached, unreached, ""
 }

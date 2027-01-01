@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/added"
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/refactor"
@@ -169,7 +170,7 @@ func testEdited(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l 
 func upstreamMoved(vcs vcs.VCS, c runner.Config, root string, r base.Record) []string {
 	now, files := r.UpstreamMoved(vcs, root)
 	if len(files) > 0 {
-		c.LogLine("last green upstream moved", "old", r.Base, "new", now, "files", files)
+		c.Emit(domainevent.LastGreenUpstreamMoved{Old: r.Base, New: now, Files: files})
 	}
 	return files
 }

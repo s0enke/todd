@@ -113,12 +113,20 @@ func mapRunsIn(events []domainevent.Event) (n int) {
 	return n
 }
 
-// A check that is denied before it starts has no events.
-func TestCheckEventsOfNoProjectAreNone(t *testing.T) {
+// A check that is denied before it starts has one event: its end (#1877).
+func TestCheckEventsOfNoProjectAreOnlyItsEnd(t *testing.T) {
 	v, events := CheckEvents(runwire.Broker, runwire.Kept, git.Adapter{}, nil, runner.Config{}, t.TempDir(), "calc.toy", "")
 
-	if v.Cause != "todd-error" || len(events) != 0 {
-		t.Errorf("got %+v and events %v, want a todd-error and none", v, events)
+	if v.Cause != "todd-error" || len(events) != 1 {
+		t.Fatalf("got %+v and events %v, want a todd-error and one event", v, events)
+	}
+	ended, _ := events[0].(domainevent.CheckEnded)
+	if ended.Took <= 0 {
+		t.Errorf("the check took %v, want more than 0: a check takes time", ended.Took)
+	}
+	ended.Took = 0 // another time in each run
+	if want := (domainevent.CheckEnded{File: "calc.toy", Verdict: "deny", Cause: "todd-error"}); ended != want {
+		t.Errorf("event %+v, want %+v", events[0], want)
 	}
 }
 
