@@ -84,9 +84,8 @@ func answerIn(c runner.Config, kept testrun.KeptAnswers, places []place, q testr
 // mappedPackageIn is pass one of the functions funcs of package pkg through
 // the answers of the detection map in store, with r's runs: tree is the view
 // of the production files, ids the package's test ids as the key has them. It
-// gives the mutants
-// on lines keep accepts that no test of pkg detects. A function's answer is
-// keyed on r's argv for it alone, with its test selection (#1237) and no limit
+// gives the mutants on lines keep accepts that no test of pkg detects. A
+// function's answer is keyed on r's argv for it alone, with its test selection (#1237) and no limit
 // (#1743): a run of other tests is another answer. With r.tests, the ids and
 // the selection are in the answer and not in the key (#2133): it counts while
 // it holds. Of a function whose answer does not, r.partial runs only the
