@@ -96,17 +96,13 @@ func judgeCode(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		}
 		return v
 	}
-	return prodEditSteps(broker, kept, vcs, l, c, root, file, content, judge.State{})
+	return prodEditSteps(broker, kept, vcs, l, c, root, file, content, judge.State{}, judge.State{})
 }
 
 // runAfter runs the tests with file set to content, a production edit on a
 // tree in the state before. It returns before with the results of a rerun on
 // that tree, and the state after the edit with its facts.
 func runAfter(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) (was, after judge.State, problem string) {
-	if c.Checkpoint != nil { // the whole change since the base, on a tree that CheckTree found green: no map to move
-		after, problem := result.State(kept, vcs, l, c, root, map[string]string{file: content}, false)
-		return before, after, problem
-	}
 	if before.Result == lang.Green { // one run for the verdict and the map (Q91, #548)
 		after, problem := result.AfterGreen(kept, vcs, l, c, root, map[string]string{file: content})
 		// A removal (#1000): the last green's map says which tests ran

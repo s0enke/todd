@@ -74,8 +74,8 @@ type State struct {
 	// EndedAtDirty: the tests do not build after a production edit on a green
 	// or an amber tree, so the check of its affected tests waits for the next
 	// step that builds (#606). On an amber tree the check ended at its dirty
-	// run; on a green one a plain rerun may have found it (#1023). The loop
-	// leaves it false on a red tree and at a checkpoint of a green one.
+	// run; on a green one a plain rerun may have found it (#1023). It stays
+	// false on a red tree and at a checkpoint.
 	EndedAtDirty bool
 }
 

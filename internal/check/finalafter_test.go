@@ -23,7 +23,7 @@ func TestProdEditStepsTakesAFinalTransition(t *testing.T) {
 	})
 	red := judge.State{Result: lang.Red}
 
-	v := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom(nil), root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", red)
+	v := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom(nil), root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", red, judge.State{})
 
 	if want := judge.Allowed("red", red); v != want {
 		t.Errorf("got %+v, want %+v", v, want)

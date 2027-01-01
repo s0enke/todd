@@ -62,7 +62,7 @@ func TestRedEditThatStopsTheBuildDeniesAtTheDirtyRun(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
-	got := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before, judge.State{})
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))
@@ -86,7 +86,7 @@ func TestRedEditThatStopsTheBuildOfFailingTestsRunsOn(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{}}
 
-	got := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before, judge.State{})
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))

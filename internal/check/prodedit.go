@@ -9,28 +9,30 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// prodEditSteps asks the state machine for the next step of the production edit
-// of file to content and runs it, until there is a verdict (#1341). before is
-// the state before the edit: a checkpoint knows it, an edit's check gives the
-// zero State and the loop runs the tests for it.
-func prodEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
+// prodEditSteps asks the state machine for each next step of the production
+// edit of file to content and runs it (#1341). before and after are the states
+// that the caller knows: a checkpoint knows both, the check of an edit gives
+// the zero State for a run that is still to do. The order of the steps is
+// fixed, so there is no loop: a step that did not run cannot repeat.
+func prodEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before, after judge.State) judge.Verdict {
 	files := map[string]string{file: content}
-	var after judge.State
 	var problem string
-	for {
-		o := transition(kept, vcs, l, c, root, lang.Production, before, after)
-		switch o.Next {
-		case judge.RunBefore:
-			before, problem = result.BeforeOf(kept, vcs, l, c, root, files)
-		case judge.RunAfter:
-			before, after, problem = runAfter(kept, vcs, l, c, root, file, content, before)
-		case judge.Final:
-			return sinceSkipBase(kept, vcs, l, c, root, files, after, after.EndedAtDirty, o.Verdict)
-		default: // judge.RefactorCheck, from broken code too (#643), or judge.OverImplementedGate
-			return sinceSkipBase(kept, vcs, l, c, root, files, after, false, prodGate(broker, kept, vcs, l, c, root, file, content, o.Next == judge.RefactorCheck))
-		}
-		if problem != "" {
+	o := transition(kept, vcs, l, c, root, lang.Production, before, after)
+	if o.Next == judge.RunBefore {
+		if before, problem = result.BeforeOf(kept, vcs, l, c, root, files); problem != "" {
 			return judge.Denied("todd-error", problem)
 		}
+		o = transition(kept, vcs, l, c, root, lang.Production, before, after)
 	}
+	if o.Next == judge.RunAfter {
+		if before, after, problem = runAfter(kept, vcs, l, c, root, file, content, before); problem != "" {
+			return judge.Denied("todd-error", problem)
+		}
+		o = transition(kept, vcs, l, c, root, lang.Production, before, after)
+	}
+	if o.Next == judge.Final {
+		return sinceSkipBase(kept, vcs, l, c, root, files, after, after.EndedAtDirty, o.Verdict)
+	}
+	// judge.RefactorCheck, from broken code too (#643), or judge.OverImplementedGate
+	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, prodGate(broker, kept, vcs, l, c, root, file, content, o.Next == judge.RefactorCheck))
 }
