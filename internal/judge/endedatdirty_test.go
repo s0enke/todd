@@ -17,3 +17,14 @@ func TestTransitionEndedAtDirtyAllowsAmber(t *testing.T) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 }
+
+// On a red tree a build that stops a passing test is denied at the dirty run
+// too (#1132): only an amber tree waits for the skip base.
+func TestTransitionEndedAtDirtyOnRedDeniesBreaksBuild(t *testing.T) {
+	before := State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", ""}: false, {"p", "TestA"}: true}}
+	after := State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{{"p", ""}: false}, EndedAtDirty: true}
+
+	if got := Transition(lang.Production, before, after); got.Verdict.Cause != "breaks-build" {
+		t.Errorf("got %+v, want deny breaks-build", got)
+	}
+}

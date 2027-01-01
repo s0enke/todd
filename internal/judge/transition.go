@@ -120,7 +120,7 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Denied("amber/"+before.Cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code"))
 	case after.Result == 0:
 		return Outcome{Next: RunAfter}
-	case after.EndedAtDirty: // the rerun of the tree before waits for the skip base (Q119)
+	case before.Result == lang.Amber && after.EndedAtDirty: // the rerun of the tree before waits for the skip base (Q119)
 		return final(Allowed("amber", after))
 	}
 	if before.Result != lang.Green {
