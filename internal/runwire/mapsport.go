@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/savedby"
@@ -63,7 +64,8 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 	}
 	now.Bindings = bindings
 	check := runner.CacheOf(vcs, c)
-	check.Log = func(string, ...any) {} // cached.Maps logs the hits
+	check.Log = func(string, ...any) {}  // cached.Maps logs the hits
+	check.Events = domainevent.Discard{} // cached.Maps emits the hits
 	run := plain.Maps{L: l, C: c, Dir: shadow}
 	var inner cached.Runs = run
 	if b, ok := l.(lang.UnseenBuilder); ok && q.Unseen {

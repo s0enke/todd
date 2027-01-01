@@ -143,14 +143,18 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	return a.(testrun.MapA)
 }
 
-// emit emits ran, of a question asked at start, to the listener, if there is
-// one.
-func (m Maps) emit(start time.Time, ran domainevent.CoverageMapRan) {
+// listener is Events, or an Emitter that drops each event if nobody listens.
+func (m Maps) listener() domainevent.Emitter {
 	if m.Events == nil {
-		return
+		return domainevent.Discard{}
 	}
+	return m.Events
+}
+
+// emit emits ran, of a question asked at start.
+func (m Maps) emit(start time.Time, ran domainevent.CoverageMapRan) {
 	ran.Took = time.Since(start)
-	m.Events.Emit(ran)
+	m.listener().Emit(ran)
 }
 
 // fromKept answers q, of the tree s, from the nearest kept map: it picks the
@@ -175,7 +179,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	asked := &orders{ask: s.Order}
 	if !all {
 		var stale leftStale
-		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covermap.Taken) (left leftStale) {
+		kept, stale = refreshStart(m.Kept, m.listener(), q.Root, s.Now, func(from covermap.Taken) (left leftStale) {
 			if !listed {
 				return leftStale{every: true}
 			}
@@ -190,12 +194,14 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		all = stale.every
 		now.Orders = stale.order.Orders
 		if !all {
-			logUnknown(m.Log, stale.order.Unknown)
+			for _, unknown := range unknownOrders(stale.order.Unknown) {
+				m.listener().Emit(unknown)
+			}
 			taken, whose = m.taken(q, kept.Map, stale.units)
 		}
 		if len(taken) > 0 {
 			only = slices.DeleteFunc(only, func(u lang.Unit) bool { return taken[lang.UnitID{u.Package, u.Test}] })
-			m.Log("store hit", append([]any{"store", "tests", "hits", len(taken), "runs", len(only)}, savedby.Counted(whose...)...)...) // the hit rate, as the plain run's (#698)
+			m.listener().Emit(domainevent.StoreHits{Store: "tests", Hits: whose, Runs: len(only)}) // the hit rate, as the plain run's (#698)
 		}
 		only = append(only, stale.units...)
 		if q.Unseen && !all {

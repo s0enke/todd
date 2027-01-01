@@ -4,6 +4,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/logfile"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/staleness"
 )
@@ -35,14 +37,28 @@ type Store interface {
 	NearestProven(root string, now covermap.Tree) []covermap.Taken
 }
 
-// refreshBase is the map the coverage map refresh of now starts from, and
+// logged hears each domain event as its line in the log, until the callers of
+// refreshBase hand in an Emitter (#2357).
+type logged func(msg string, args ...any)
+
+func (l logged) Emit(e domainevent.Event) {
+	msg, args := logfile.EventLine(e)
+	l(msg, args...)
+}
+
+// refreshBase is refreshStart for a caller with a log.
+func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Taken) leftStale) (from covermap.Taken, stale leftStale) {
+	return refreshStart(maps, logged(log), root, now, staleOf)
+}
+
+// refreshStart is the map the coverage map refresh of now starts from, and
 // what it leaves stale: the nearest kept map of root or, its gate open, the
 // proven map with the fewest stale units, if it has fewer (#1769, Q140). A
 // proven map that notes a missing data set is not taken (#2060). The gate is open if the kept map's are more than 1 in 100 of its units. The
-// log says how many each map leaves and the ms from the start of the first
-// stale read to the line (#1964); nothing if the kept map leaves none.
+// event says how many each map leaves and the time from the start of the first
+// stale read to the event (#1964); none if the kept map leaves none.
 // Without a kept map every unit is stale and no proven map is read.
-func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Taken) leftStale) (from covermap.Taken, stale leftStale) {
+func refreshStart(maps Store, events domainevent.Emitter, root string, now covermap.Tree, staleOf func(covermap.Taken) leftStale) (from covermap.Taken, stale leftStale) {
 	from, _ = maps.Nearest(root, now) // none yet: every unit is stale
 	start := time.Now()
 	stale = staleOf(from)
@@ -70,6 +86,6 @@ func refreshBase(maps Store, log func(msg string, args ...any), root string, now
 			}
 		}
 	}
-	log("map refresh", append([]any{"ms", time.Since(start).Milliseconds(), "gate", gate, "picked", picked, "kept", kept, "proven", proven}, from.SavedBy.Field()...)...)
+	events.Emit(domainevent.MapRefreshed{Took: time.Since(start), Gate: gate, Picked: picked, Kept: kept, Proven: proven, Clone: from.SavedBy})
 	return from, stale
 }

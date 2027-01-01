@@ -67,10 +67,9 @@ func (c Check) TakeFrom(q testrun.UnitsQ) (known map[lang.UnitID]bool, whose map
 		return ok
 	})
 	if len(known) > 0 {
-		clones := savedby.Counted(slices.Collect(maps.Values(whose))...)
-		c.Log("store hit", append([]any{"store", "tests", "hits", len(known), "runs", len(rest)}, clones...)...)
+		c.Events.Emit(domainevent.StoreHits{Store: "tests", Hits: slices.Collect(maps.Values(whose)), Runs: len(rest)})
 	} else if looked {
-		c.Log("store miss", "store", "tests", "runs", len(rest))
+		c.Events.Emit(domainevent.StoreMissOfTests{Store: "tests", Runs: len(rest)})
 	}
 	return known, whose, rest
 }

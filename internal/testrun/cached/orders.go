@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+
+	"github.com/s0enke/todd/internal/domainevent"
 )
 
 // orders asks for the order of initialization of a package once (#2233): the
@@ -31,14 +33,15 @@ func (o *orders) of(pkg string) []string {
 	return order
 }
 
-// logUnknown logs one line for each reason in unknown (package -> why it has
-// no order to compare), with its packages: their tests run whole.
-func logUnknown(log func(msg string, args ...any), unknown map[string]string) {
+// unknownOrders gives one event for each reason in unknown (package -> why it
+// has no order to compare), with its packages: their tests run whole.
+func unknownOrders(unknown map[string]string) (events []domainevent.OrderUnknown) {
 	by := map[string][]string{}
 	for _, pkg := range slices.Sorted(maps.Keys(unknown)) {
 		by[unknown[pkg]] = append(by[unknown[pkg]], pkg)
 	}
 	for _, reason := range slices.Sorted(maps.Keys(by)) {
-		log("order unknown", "reason", reason, "packages", by[reason])
+		events = append(events, domainevent.OrderUnknown{Reason: reason, Packages: by[reason]})
 	}
+	return events
 }
