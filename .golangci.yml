@@ -173,6 +173,11 @@ linters:
       # The debt list of the rule run-cached (#1729): it goes when the wiring of
       # the results leaves the run package (#1598). It may only shrink.
       - {linters: [depguard], path: ^internal/runner/resultsport\.go$, source: '"github\.com/s0enke/todd/internal/testrun/cached"'}
+      # The debt list of the rule run-store (#2387): the files of the run package
+      # that still name the outcome store (#1598). It may only shrink: a file leaves
+      # it when the wiring of the results leaves the run package; never add one.
+      - {linters: [depguard], path: ^internal/runner/resultsport\.go$, source: '"github\.com/s0enke/todd/internal/outcomes"'}
+      - {linters: [depguard], path: ^internal/runner/run\.go$, source: '"github\.com/s0enke/todd/internal/outcomes"'}
       # The debt list of the rule run-wiring (#1729): the files of the core that
       # still fetch the port from the wiring themselves (#1598). It may only shrink:
       # a file leaves it when it takes the port as a parameter; never add one.
@@ -288,6 +293,17 @@ linters:
           deny:
             - pkg: github.com/s0enke/todd/internal/testrun/cached$
               desc: only the Configurator and the wiring name the caching adapter and its file store; ask the test run port (testrun.Maps, testrun.Results, testrun.KeptMaps)
+        # The outcome store is the affair of the cache layer (#2387, Q177).
+        run-store:
+          files:
+            - $all
+            - "!**/internal/runwire/**"
+            - "!**/internal/testrun/cached/**"
+            - "!**/internal/outcomes/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/outcomes$
+              desc: only the cache layer (internal/testrun/cached) and the wiring name the outcome store; ask the test run port (testrun.Results, testrun.Outcomes, testrun.Passes)
         run-plain:
           files:
             - $all
