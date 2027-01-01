@@ -43,17 +43,17 @@ func TestPassTwoEmitsAnEventForEachMutantItRan(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	got := heard.Events()
-	for i, e := range got {
+	var got []domainevent.Event
+	for _, e := range heard.Events() {
 		ran, ok := e.(domainevent.MutantNeededPassTwo)
 		if !ok {
-			continue
+			continue // an event of the runner: a tool run
 		}
 		if ran.Took <= 0 {
 			t.Errorf("%s took %v, want more than 0: a run takes time", ran.ID, ran.Took)
 		}
 		ran.Took = 0 // another time in each run
-		got[i] = ran
+		got = append(got, ran)
 	}
 	want := []domainevent.Event{
 		domainevent.MutantNeededPassTwo{File: "calc.toy", Line: 2, Mutator: "statement/remove", ID: "m2", Units: 1, Package: ".", Test: "test_add"},

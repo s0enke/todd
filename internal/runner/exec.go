@@ -102,7 +102,7 @@ func (c Exec) RunLimited(dir string, limit time.Duration, argv []string) (Ran, e
 // if there are any, and returns its tail.
 func (c Exec) logStderr(argv []string, all string) string {
 	if all != "" {
-		c.LogLine("tool stderr", "argv", argv, "stderr", lastLines(all, 50))
+		c.Emit(domainevent.ToolStderrKept{Argv: argv, Stderr: lastLines(all, 50)})
 	}
 	return tail(all, 3)
 }
@@ -294,7 +294,7 @@ func (c Exec) command(argv []string, dir string) (string, *exec.Cmd) {
 // A write failure is ignored: metrics never change a verdict. A failed
 // open leaves f nil, and a nil *os.File only returns os.ErrInvalid.
 func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool) {
-	c.LogLine("tool run", "argv", argv, "ms", took.Milliseconds(), "exit", exit, "timed_out", timedOut)
+	c.Emit(domainevent.ToolRan{Argv: argv, Took: took, Exit: exit, TimedOut: timedOut})
 }
 
 // LogLine appends one JSON line with msg and the key/value args to the

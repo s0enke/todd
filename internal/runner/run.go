@@ -391,8 +391,7 @@ func logPackageTimes(l lang.Language, c Config, units []lang.Unit, stdout []byte
 		if p.Passed {
 			result = "pass"
 		}
-		c.LogLine("package time", "package", pkg, "expected_ms", expected, "actual_ms", p.Elapsed.Milliseconds(),
-			"result", result, "limit", c.handed[pkg].String())
+		c.Emit(domainevent.PackageTimed{Package: pkg, ExpectedMs: expected, Actual: p.Elapsed, Result: result, Limit: c.handed[pkg]})
 	}
 }
 
