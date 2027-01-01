@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -13,12 +12,11 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// caughtStoreConfig is a config with pass one on, a store of its own and
-// metrics, for Caught's checks on one store (#1096).
+// caughtStoreConfig is a config with pass one on and a store of its own, for
+// Caught's checks on one store (#1096).
 func caughtStoreConfig(t *testing.T) runner.Config {
 	c := runner.LoadConfig()
 	c.PassOne, c.TestTimeout, c.Cache = true, 60*time.Second, t.TempDir()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	return c
 }
 

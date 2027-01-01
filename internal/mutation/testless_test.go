@@ -148,11 +148,10 @@ func checkingRoot(t *testing.T) string {
 	})
 }
 
-// checkingConfig has the pass-one helper on, a store and a metrics file.
+// checkingConfig has the pass-one helper on and a store.
 func checkingConfig(t *testing.T, l lang.Language, root string) runner.Config {
 	t.Helper()
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	return c
 }
