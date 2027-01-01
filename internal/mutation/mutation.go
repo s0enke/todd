@@ -531,7 +531,7 @@ func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.La
 			}
 		}
 		logRun(0, "helper")
-		_, r.Bytes, r.Problem = helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, listingBytes, pl)
+		r.Bytes, r.Problem = helperReport(vcs, l, po, mutator, c, root, pkg, files, funcs, listingBytes, pl)
 		return testrun.ReportA{r}
 	}
 	argv, _ := keyed(mutator).Mutation(pkg, funcs)
@@ -638,7 +638,7 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 		})
 		read := make(testrun.ReportA, len(a))
 		for j, i := range left {
-			_, read[j].Bytes, read[j].Problem = shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, a[j].Bytes, a[j].Problem)
+			read[j].Bytes, read[j].Problem = shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, a[j].Bytes, a[j].Problem)
 			if read[j].Problem != "" {
 				return read // the package has its problem: no rerun for the others
 			}
@@ -665,18 +665,18 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 	return set, ""
 }
 
-// shardRead reads report b of m's run of funcs, or its problem, into a set
-// once resolved, with the resolved report (#974).
-func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, un unmutated, b []byte, problem string) (map[lang.Mutant]bool, []byte, string) {
+// shardRead is report b of m's run of funcs once resolved, or its problem
+// (#974): that of the run, or that parse does not read the report.
+func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, un unmutated, b []byte, problem string) ([]byte, string) {
 	if problem == "" {
 		logPassOne(l, m, c, b)
 		b, problem = resolvedWith(vcs, l, m, c, root, pkg, files, funcs, b, un, nil)
 	}
 	if problem != "" {
-		return nil, nil, problem
+		return nil, problem
 	}
-	set, problem := Parse(parse, b)
-	return set, b, problem
+	_, problem = Parse(parse, b)
+	return b, problem
 }
 
 // partsOf is listingMut's listing of funcs, split by p into n parts. The
@@ -696,16 +696,16 @@ func partsOf(vcs vcs.VCS, l, listingMut lang.Language, p lang.Partitioner, c run
 	return listingBytes, parts, ""
 }
 
-// helperSet runs the pass-one helper's run of pl over funcs, mutator's
-// mutants, and reads its report b into set (#1090). If pl.spared leaves no
-// mutant, the helper does not start and b is nil (#2135).
-func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b []byte, problem string) {
+// helperReport is the resolved report of the pass-one helper's run of pl over
+// funcs, mutator's mutants (#1090). If pl.spared leaves no mutant, the helper
+// does not start and b is nil (#2135).
+func helperReport(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, listingBytes []byte, pl helperRun) (b []byte, problem string) {
 	por, problem := helperRunOf(vcs, l, c, root, pkg, files, listingBytes, pl)
 	if problem != "" {
-		return nil, nil, problem
+		return nil, problem
 	}
 	if pl.spared.any() && len(por.Mutants) == 0 {
-		return nil, nil, ""
+		return nil, ""
 	}
 	if r, ok := mutator.(running); ok { // its reruns alone stop where the helper's run does (#1903)
 		r.limit = por.Limit
@@ -727,13 +727,12 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 		b, problem = resolvedWith(vcs, l, mutator, c, root, pkg, files, funcs, b, pl.unmutated, done)
 	}
 	if problem != "" {
-		return nil, nil, problem
+		return nil, problem
 	}
-	set, problem = Parse(parse, b)
-	return set, b, problem
+	return b, ""
 }
 
-// rerunsFollow says whether helperSet reruns a mutant of the helper's report
+// rerunsFollow says whether helperReport reruns a mutant of the helper's report
 // b alone: one of timedOut (timedOutAlone) or an unconfirmed one
 // (resolvedWith).
 func rerunsFollow(l lang.Language, b []byte, timedOut []lang.Mutant) bool {
