@@ -14,7 +14,7 @@ type Emitter interface{ Emit(Event) }
 
 // MutantNeededPassTwo: a mutant ran against the units of the coverage map
 // that reach it. Pass two emits it, and so does the run of the same kind on
-// the tree of the last green, so one check can emit two for one mutant.
+// the tree before a test edit, so one check can emit two for one mutant.
 type MutantNeededPassTwo struct {
 	File     string
 	Line     int
