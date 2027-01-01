@@ -30,7 +30,7 @@ type MutantNeededPassTwo struct {
 func (MutantNeededPassTwo) event() {}
 
 // DetectionMapKeyNotUsed: pass one could not use a narrower key of the
-// detection map, so a wider one holds the answer (#2068, #2069).
+// detection map, and why. Only a wider one can have the answer (#2068, #2069).
 type DetectionMapKeyNotUsed struct {
 	Key      string // the narrower key: functions or reach
 	Package  string
@@ -41,10 +41,10 @@ type DetectionMapKeyNotUsed struct {
 
 func (DetectionMapKeyNotUsed) event() {}
 
-// DetectionMapMissed: no answer of the detection map holds for a function, so
-// pass one runs mutants of it.
+// DetectionMapMissed: pass one has no answer of the detection map that holds
+// for a function. A function with a chosen test without an id is not looked up.
 type DetectionMapMissed struct {
-	Key  string   // the narrowest key that was asked
+	Key  string   // the narrowest key that the answer could be under
 	Argv []string // what the key says of the function and its run
 }
 

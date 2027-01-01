@@ -39,22 +39,23 @@ func (s Selection) functionAnswers(oc *outcomes.Check, pkg string, mutated, prod
 	if why := s.beyond(pkg, dirs); why != "" {
 		return nil, why
 	}
-	// A linked production file leaves the key of the tree: the key of a
-	// function and its answer hold what counts of it.
-	linked := func(path string) bool {
-		return built[path] && dirs[filepath.Dir(path)] && !vendored(s.l, path) && s.l.Classify(path) == lang.Production
+	// The code of the tree that leaves its key. In a linked folder, the key of
+	// a function and its answer hold what counts of it. Nothing depends on the
+	// rest (leaves).
+	code := func(path string) bool {
+		return built[path] && !vendored(s.l, path) && s.l.Classify(path) == lang.Production
 	}
 	srcs := map[string]string{}
 	for dir := range dirs {
 		maps.Copy(srcs, sources(s.root, dir, mutated))
 	}
-	maps.DeleteFunc(srcs, func(path, _ string) bool { return !linked(path) })
+	maps.DeleteFunc(srcs, func(path, _ string) bool { return !code(path) })
 	p, why := functionkey.Of(s.l, pkg, srcs, calls)
 	if why != "" {
 		return nil, why
 	}
 	read := s.reads(pkg)
-	out := func(path string) bool { return linked(path) || leaves(s.l, built, dirs, path) && !read[path] }
+	out := func(path string) bool { return code(path) || leaves(s.l, built, dirs, path) && !read[path] }
 	// The ids hold the test files of pkg, the key of the tree holds the rest.
 	held := func(path string) bool {
 		if s.l.Classify(path) == lang.Test {

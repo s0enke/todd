@@ -118,6 +118,17 @@ func TestKeyOfFunctionAtTheEnds(t *testing.T) {
 	}
 }
 
+// The first line of the file is in the key if it is next to the function.
+func TestKeyHoldsTheFirstLine(t *testing.T) {
+	key := func(first string) string {
+		k, _ := of(t, map[string]string{"calc/one.toy": first + "\none() {\n\techo 1\n}\n"}, nil).Key("one")
+		return k
+	}
+	if key("# a") == key("# b") {
+		t.Error("the key does not hold the first line")
+	}
+}
+
 // A function of the same name in another folder is not the mutated one.
 func TestKeyOfFunctionInOtherFolder(t *testing.T) {
 	if key, why := of(t, srcs(), calls()).Key("used"); key != "" || why != "function used is in no file" {

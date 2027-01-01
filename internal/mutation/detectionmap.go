@@ -376,12 +376,11 @@ func (r mappedRun) places(c runner.Config, pkg, f string, ids map[string]string,
 		case a.of == nil:
 			ps = append(ps, place{*a, under{tests: ids}})
 		default:
-			u, why := a.of(f, ids)
-			if why != "" {
+			if u, why := a.of(f, ids); why == "" {
+				ps = append(ps, place{*a, u})
+			} else {
 				c.Emit(domainevent.DetectionMapKeyNotUsed{Key: a.key, Package: pkg, Function: f, Why: why})
-				continue
 			}
-			ps = append(ps, place{*a, u})
 		}
 	}
 	return ps
@@ -392,7 +391,7 @@ func (r mappedRun) places(c runner.Config, pkg, f string, ids map[string]string,
 // does, it is the one that keeps the most mutants, of the narrowest key if two
 // keep as many (#2069).
 func answerIn(c runner.Config, places []place, argv []string) (best answer, by under, hit bool) {
-	most := -1
+	var most []detection // the mutants that best keeps
 	for _, p := range places {
 		var found answer
 		b, whose, _ := p.oc.ReportFrom(p.production, p.command(argv))
@@ -406,14 +405,9 @@ func answerIn(c runner.Config, places []place, argv []string) (best answer, by u
 			logHit(c, "map pass one", whose, "key", p.key, "argv", argv)
 			return found, p.under, true
 		}
-		n := 0
-		for _, d := range found.Mutants {
-			if p.keeps(found, d) {
-				n++
-			}
-		}
-		if n > most {
-			best, by, most = found, p.under, n
+		kept := slices.DeleteFunc(slices.Clone(found.Mutants), func(d detection) bool { return !p.keeps(found, d) })
+		if best.Mutants == nil || len(kept) > len(most) { // an answer that keeps none still names the tests that ran
+			best, by, most = found, p.under, kept
 		}
 	}
 	return best, by, false

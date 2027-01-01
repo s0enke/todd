@@ -155,7 +155,6 @@ func (p Package) digest(could map[lang.Function]bool, held func(string) bool) (d
 		fn, ok := in.shape.Funcs[f.Name]
 		if !ok {
 			why = max(why, "could call function "+f.Name+" of "+f.File+", which no linked file has") // max: the map has no order
-			continue
 		}
 		bodies[fmt.Sprintf("%q %q", f.File, f.Name)] = fn.Body
 	}
