@@ -359,6 +359,33 @@ func baseGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	return s.Result == lang.Green, problem
 }
 
+// runAfterNotGreen is runAfter on a red or amber tree (#7, #222).
+func runAfterNotGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) (was, after judge.State, problem string) {
+	files := map[string]string{file: content}
+	skipped := false // the step ended at its dirty run (#606)
+	if before.Result == lang.Red {
+		// A build the edit fails that stops a test building which passed
+		// before (Q67) is denied at the dirty run: no affected run can undo
+		// it (#1132).
+		after, problem = result.StateUnless(kept, vcs, l, c, root, files, func(s judge.State) bool {
+			var o judge.Outcome
+			o, before = transitionReran(kept, vcs, l, c, root, lang.Production, before, removalSoFar(kept, vcs, l, c, root, file, content, s))
+			return o.Verdict.Cause == "breaks-build"
+		})
+	} else if before.Result == lang.Amber {
+		// On an amber tree, whatever made it amber, a dirty run that does
+		// not build ends the check (#606): a test broken meanwhile is found
+		// at the next step that builds.
+		after, problem = result.StateUnless(kept, vcs, l, c, root, files, func(judge.State) bool {
+			skipped = true
+			return true
+		})
+	}
+	after.EndedAtDirty = skipped
+	after = removalSoFar(kept, vcs, l, c, root, file, content, after) // a removal goes on (#1003)
+	return before, sinceLastGreen(vcs, l, c, root, after), problem
+}
+
 // testResult runs the tests in dir (only units unless nil). problem says
 // why the tests could not run, or is "".
 func testResult(l lang.Language, c runner.Config, dir string, units []lang.Unit) (r lang.Result, cause, problem string) {
