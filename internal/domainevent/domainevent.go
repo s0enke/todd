@@ -1,0 +1,29 @@
+// Package domainevent holds the domain events (#1805): typed facts about what
+// happened while todd worked, and the Emitter, the port they go through. It
+// imports nothing else of todd.
+package domainevent
+
+import "time"
+
+// Event is a domain event. Only the types of this package are events.
+type Event interface{ event() }
+
+// Emitter is the port that core code emits domain events through. Emit is a
+// plain synchronous call.
+type Emitter interface{ Emit(Event) }
+
+// MutantNeededPassTwo: no test of its own package detected the mutant, so
+// pass two ran it.
+type MutantNeededPassTwo struct {
+	File     string
+	Line     int
+	Mutator  string
+	ID       string
+	Units    int           // the units of its full plan
+	Survived bool          // no unit detected it
+	Package  string        // of the unit that detected it; "" if none can be told
+	Test     string        // that unit's test
+	Took     time.Duration // its run
+}
+
+func (MutantNeededPassTwo) event() {}
