@@ -1,9 +1,10 @@
 package mutation
 
 import (
-	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -17,38 +18,39 @@ func (statsPassOne) PassOneStats([]byte) lang.PassOneStats {
 	return lang.PassOneStats{Reruns: 2, TypeCheckRemoved: 1, TypeCheckRemovedMutants: []lang.PassOneRemoved{{File: "calc.toy", Line: 2, Mutator: "statement/remove", ID: "m2"}}}
 }
 
-// Each pass-one run of Caught that reads logs the helper's "pass 1 stats" and
-// one "pass 1 type-check removed" line per removed mutant, as SetBy does
-// (#1169); a failed run logs neither.
+// Each pass-one run of Caught that reads emits the helper's stats and one
+// MutantRemovedByTypeCheck per removed mutant, as SetBy does (#1169); a
+// failed run emits neither.
 func TestCaughtInLogsPassOneStats(t *testing.T) {
 	root := caughtInRoot(t)
 	units := map[string][]lang.Unit{"m1": {{Package: ".", Test: "test_weak"}}, "m2": {{Package: ".", Test: "test_add"}}}
 	mutants := []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}
 	for _, tc := range []struct {
 		script string
-		lines  int
+		events int
 	}{
 		{"printf 'k m1\\n' > report", 1},
 		{"exit 3", 0},
 	} {
+		var heard domaineventtest.Memory
 		c := runner.LoadConfig()
 		c.PassOne = true
-		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+		c.Events = &heard
 
 		_, _ = caughtWithCPU(git.Adapter{}, statsPassOne{newCaughtPassOne(tc.script)}, c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
 
-		stats, removed := metricsNamed(t, c.Metrics, "pass 1 stats"), metricsNamed(t, c.Metrics, "pass 1 type-check removed")
-		if len(stats) != tc.lines || len(removed) != tc.lines {
-			t.Fatalf("%s: %d stats lines, %d removed lines; want %d each", tc.script, len(stats), len(removed), tc.lines)
+		stats, removed := eventsOf[domainevent.PassOneStatsRead](&heard), eventsOf[domainevent.MutantRemovedByTypeCheck](&heard)
+		if len(stats) != tc.events || len(removed) != tc.events {
+			t.Fatalf("%s: %d stats events, %d removed events; want %d each", tc.script, len(stats), len(removed), tc.events)
 		}
-		if tc.lines == 0 {
+		if tc.events == 0 {
 			continue
 		}
-		if s := stats[0]; s["package"] != "." || s["reruns"] != 2.0 || s["typeCheckRemoved"] != 1.0 || s["ms"] == nil {
-			t.Errorf("%s: stats line %v; want package ., 2 reruns, 1 removed, ms", tc.script, s)
+		if s := stats[0]; s.Package != "." || s.Reruns != 2 || s.TypeCheckRemoved != 1 {
+			t.Errorf("%s: stats event %+v; want package ., 2 reruns, 1 removed", tc.script, s)
 		}
-		if r := removed[0]; r["package"] != "." || r["file"] != "calc.toy" || r["line"] != 2.0 || r["mutator"] != "statement/remove" || r["id"] != "m2" {
-			t.Errorf("%s: removed line %v; want package ., calc.toy:2 statement/remove m2", tc.script, r)
+		if want := (domainevent.MutantRemovedByTypeCheck{Package: ".", File: "calc.toy", Line: 2, Mutator: "statement/remove", ID: "m2"}); removed[0] != want {
+			t.Errorf("%s: removed event %+v; want %+v", tc.script, removed[0], want)
 		}
 	}
 }

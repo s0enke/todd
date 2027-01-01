@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
@@ -19,14 +20,15 @@ func TestListIsOneRun(t *testing.T) {
 		dir := t.TempDir()
 		base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, filepath.Join(dir, "argvs")}, filepath.Join(dir, "log"), "exit 3"}
 		l := preparingPassOne{base, nil}
-		c := runner.Config{MutationTimeout: time.Minute, PassOne: passOne, Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
+		var heard domaineventtest.Memory
+		c := runner.Config{MutationTimeout: time.Minute, PassOne: passOne, Exec: runner.Exec{Events: &heard}}
 
 		if _, problem := List(git.Adapter{}, l, c, root, nil, ".", []string{"A", "B"}); problem != "" {
 			t.Fatal(problem)
 		}
 
-		if lines := preambleRunLines(t, c.Metrics); len(lines) != 1 || lines[0]["shards"] != 1.0 {
-			t.Errorf("pass one %v: pass 1 run lines %v; want one with 1 shard", passOne, lines)
+		if runs := plannedRuns(t, &heard); len(runs) != 1 || runs[0].Shards != 1 {
+			t.Errorf("pass one %v: planned runs %+v; want one with 1 shard", passOne, runs)
 		}
 	}
 }

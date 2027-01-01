@@ -2,12 +2,9 @@ package mutation
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
-	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -49,23 +46,3 @@ func (p preparing) Planned(argv []string, run lang.MutationRun) []string {
 
 // prepareRan says whether a preparing's file log has a preamble's line.
 func prepareRan(log []byte) bool { return bytes.Contains(log, []byte("preamble ")) }
-
-// preambleRunLines are the pass 1 run lines of the metrics file path.
-func preambleRunLines(t *testing.T, path string) []map[string]any {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []map[string]any
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var l map[string]any
-		if err := d.Decode(&l); err != nil {
-			t.Fatal(err)
-		}
-		if l["msg"] == "pass 1 run" {
-			out = append(out, l)
-		}
-	}
-	return out
-}

@@ -5,11 +5,12 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -71,7 +72,7 @@ func TestSetByPassOneStoresOnlyReadReports(t *testing.T) {
 }
 
 // TestSetPassOneLogsVetFindings and TestSetPassOneLogsVetStats through
-// SetBy (#1362): the "pass 1 stats" line carries the helper's vet findings
+// SetBy (#1362): the PassOneStatsRead event carries the helper's vet findings
 // by analyzer, its vet views and its vet time (#1276).
 func TestSetByPassOneLogsVet(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
@@ -80,14 +81,15 @@ func TestSetByPassOneLogsVet(t *testing.T) {
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
 	l := statsReporting{preparingPassOne{base, resolveRun{script: "printf 'e e1\\nk k1\\n' > report"}}, lang.PassOneStats{VetFindings: map[string]int{"composites": 3}, VetViews: 2, VetMs: 30}}
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
-	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	if _, problem := setByAnswering(l, plainSelection(l, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
-	lines := metricsNamed(t, c.Metrics, "pass 1 stats")
-	if want := map[string]any{"composites": float64(3)}; len(lines) != 1 || !reflect.DeepEqual(lines[0]["vetFindings"], want) || lines[0]["vetViews"] != float64(2) || lines[0]["vetMs"] != float64(30) {
-		t.Errorf("pass 1 stats lines = %v; want one with vetFindings %v, vetViews 2, vetMs 30", lines, want)
+	stats := eventsOf[domainevent.PassOneStatsRead](&heard)
+	if want := map[string]int{"composites": 3}; len(stats) != 1 || !maps.Equal(stats[0].VetFindings, want) || stats[0].VetViews != 2 || stats[0].VetMs != 30 {
+		t.Errorf("PassOneStatsRead events = %+v; want one with VetFindings %v, VetViews 2, VetMs 30", stats, want)
 	}
 }

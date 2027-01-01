@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -146,11 +148,10 @@ func checkingRoot(t *testing.T) string {
 	})
 }
 
-// checkingConfig has the pass-one helper on, a store and a metrics file.
+// checkingConfig has the pass-one helper on and a store.
 func checkingConfig(t *testing.T, l lang.Language, root string) runner.Config {
 	t.Helper()
 	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	return c
 }
@@ -165,13 +166,12 @@ func checkingPassOne(by passOneForm, l lang.Language, c runner.Config, root stri
 	return by(git.Adapter{}, targets, l, s, c, root, map[string]string{}, func(lang.Mutant) bool { return true })
 }
 
-// passOnePaths are the paths of the pass 1 run lines of the metrics file.
-func passOnePaths(t *testing.T, metrics string) string {
+// plannedPaths are the paths of the planned runs that heard has.
+func plannedPaths(t *testing.T, heard *domaineventtest.Memory) string {
 	t.Helper()
 	var out []string
-	for _, l := range preambleRunLines(t, metrics) {
-		path, _ := l["path"].(string)
-		out = append(out, path)
+	for _, run := range plannedRuns(t, heard) {
+		out = append(out, run.Path)
 	}
 	return strings.Join(out, " ")
 }
@@ -186,20 +186,22 @@ func TestPassOneChecksTheMutantsOfAPackageWithoutTests(t *testing.T) {
 			var runs []lang.PassOneRun
 			l := checking{runs: &runs}
 			c := checkingConfig(t, l, root)
+			var heard domaineventtest.Memory
+			c.Events = &heard
 
 			for i := range 2 {
 				left, problem := checkingPassOne(by, l, c, root)
 
-				lines := preambleRunLines(t, c.Metrics)
-				if problem != "" || !slices.Equal(lineNumbers(left), []int{2}) || len(lines) != i+1 || lines[i]["path"] != "listing" || lines[i]["stored"] != float64(i) {
-					t.Errorf("run %d: survivors on lines %v, problem %q, pass 1 runs %v; want line 2, listed", i, lineNumbers(left), problem, lines)
+				planned := plannedRuns(t, &heard)
+				if problem != "" || !slices.Equal(lineNumbers(left), []int{2}) || len(planned) != i+1 || planned[i].Path != "listing" || planned[i].Stored != i {
+					t.Errorf("run %d: survivors on lines %v, problem %q, planned runs %+v; want line 2, listed", i, lineNumbers(left), problem, planned)
 				}
 			}
 			if len(runs) != 1 || !runs[0].CheckOnly || len(runs[0].Mutated) != 2 || len(runs[0].Listing) == 0 {
 				t.Errorf("runs of the helper: %+v; want one that checks both mutants", runs)
 			}
-			if stats := metricsNamed(t, c.Metrics, "pass 1 stats"); len(stats) != 1 || stats[0]["package"] != "calc" {
-				t.Errorf("pass 1 stats %v, want one line for calc", stats)
+			if stats := eventsOf[domainevent.PassOneStatsRead](&heard); len(stats) != 1 || stats[0].Package != "calc" {
+				t.Errorf("PassOneStatsRead events %+v, want one for calc", stats)
 			}
 		})
 	}
@@ -222,10 +224,12 @@ func TestPassOneRunsAPackageWithoutTestsItCannotCheck(t *testing.T) {
 			root := checkingRoot(t)
 			cfg := checkingConfig(t, c.l, root)
 			cfg.PassOne = !c.off
+			var heard domaineventtest.Memory
+			cfg.Events = &heard
 
 			left, problem := checkingPassOne(formPassOneBy, c.l, cfg, root)
 
-			lines, paths := lineNumbers(left), passOnePaths(t, cfg.Metrics)
+			lines, paths := lineNumbers(left), plannedPaths(t, &heard)
 			slices.Sort(lines)
 			if problem != "" || !slices.Equal(lines, []int{2, 3}) || paths != c.paths {
 				t.Errorf("survivors on lines %v, problem %q, paths %q; want lines 2 and 3, %q", lines, problem, paths, c.paths)
@@ -253,10 +257,12 @@ func TestPassOneCheckThatFailsIsAProblem(t *testing.T) {
 			var runs []lang.PassOneRun
 			l := checking{list: c.list, check: c.check, runs: &runs}
 			cfg := checkingConfig(t, l, root)
+			var heard domaineventtest.Memory
+			cfg.Events = &heard
 
 			left, problem := checkingPassOne(formPassOneBy, l, cfg, root)
 
-			paths := passOnePaths(t, cfg.Metrics)
+			paths := plannedPaths(t, &heard)
 			if !strings.Contains(problem, c.want) || len(left) != 0 || len(runs) != c.runs || paths != "listing" {
 				t.Errorf("problem %q, survivors %v, %d runs of the helper, paths %q; want a problem with %q, none, %d and listing", problem, left, len(runs), paths, c.want, c.runs)
 			}

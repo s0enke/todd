@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -142,7 +143,8 @@ func TestBoundSelectionsTestThatTheMapLacksRunsOnceMore(t *testing.T) {
 	var runs []lang.PassOneRun
 	var reruns []lang.MutationRun
 	l := answeredPassOne{recordingPassOne{deferringPassOne{preparingPassOne{base, nil}, &runs}, &reruns}}
-	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
+	var heard domaineventtest.Memory
+	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Events: &heard}}
 	add, two := boundUnit("test_add", 1, 3), boundUnit("test_two", 1, 3)
 	port := answeringAgain{testrun.MapA{Map: boundMap(add)}, testrun.MapA{Map: boundMap(add, two), Ran: []lang.Unit{two}}}
 	s := BoundSelection(port, l, c, root, files, SelectionFacts{File: "calc_test.toy", Content: files["calc_test.toy"]})
@@ -155,7 +157,7 @@ func TestBoundSelectionsTestThatTheMapLacksRunsOnceMore(t *testing.T) {
 	if len(runs) == 0 || !slices.Equal(runs[0].Tests, []string{"test_add", "test_two"}) {
 		t.Errorf("helper runs %+v, want one of test_add and test_two", runs)
 	}
-	if lines := preambleRunLines(t, c.Metrics); len(lines) != 1 || lines[0]["path"] != "helper" || lines[0]["preamble why"] != nil {
-		t.Errorf("pass 1 run lines %v, want one of the helper, with no reason", lines)
+	if planned := plannedRuns(t, &heard); len(planned) != 1 || planned[0].Path != "helper" || planned[0].PreambleWhy != "" {
+		t.Errorf("planned runs %+v, want one of the helper, with no reason", planned)
 	}
 }

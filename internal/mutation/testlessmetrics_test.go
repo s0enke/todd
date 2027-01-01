@@ -1,18 +1,19 @@
 package mutation
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
-// The metrics tell a check of a package without tests (#2130) as one shard,
+// The events tell a check of a package without tests (#2130) as one shard,
 // and whether it was of the whole package. The second check takes the stored
 // report, and one store hit tells it.
 func TestPassOneCheckOfAPackageWithoutTestsInTheMetrics(t *testing.T) {
@@ -28,6 +29,8 @@ func TestPassOneCheckOfAPackageWithoutTestsInTheMetrics(t *testing.T) {
 			var runs []lang.PassOneRun
 			l := checking{runs: &runs}
 			cfg := checkingConfig(t, l, root)
+			var heard domaineventtest.Memory
+			cfg.Events = &heard
 			s := BoundSelection(testruntest.MapOf(testlessCov()), l, cfg, root, nil, SelectionFacts{})
 
 			for range 2 {
@@ -38,18 +41,18 @@ func TestPassOneCheckOfAPackageWithoutTestsInTheMetrics(t *testing.T) {
 				}
 			}
 
-			lines := preambleRunLines(t, cfg.Metrics)
-			if len(lines) != 2 {
-				t.Fatalf("pass 1 runs %v, want two", lines)
+			planned := plannedRuns(t, &heard)
+			if len(planned) != 2 {
+				t.Fatalf("planned runs %+v, want two", planned)
 			}
-			for _, line := range lines {
-				if line["shards"] != 1.0 || line["whole"] != c.whole {
-					t.Errorf("pass 1 run %v, want 1 shard, whole %v", line, c.whole)
+			for _, run := range planned {
+				if run.Shards != 1 || run.Whole != c.whole {
+					t.Errorf("planned run %+v, want 1 shard, whole %v", run, c.whole)
 				}
 			}
 			hits := 0
-			for _, hit := range metricsNamed(t, cfg.Metrics, "store hit") {
-				if hit["store"] == "report" && strings.Contains(fmt.Sprint(hit["argv"]), "pass-one check fp") {
+			for _, hit := range eventsOf[domainevent.StoreHitOfRun](&heard) {
+				if hit.Store == "report" && strings.Contains(strings.Join(hit.Argv, " "), "pass-one check fp") {
 					hits++
 				}
 			}

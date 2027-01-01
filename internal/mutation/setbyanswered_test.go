@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -66,7 +67,8 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			var runs []lang.PassOneRun
 			var reruns []lang.MutationRun
 			l := answeredPassOne{recordingPassOne{deferringPassOne{preparingPassOne{base, nil}, &runs}, &reruns}}
-			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
+			var heard domaineventtest.Memory
+			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Events: &heard}}
 			port := &testruntest.Maps{A: tc.answer}
 
 			set, problem := setByAsking(nil, port, git.Adapter{}, l, BoundSelection(testruntest.MapOf(tc.cov), l, c, root, tree, tc.facts), c, parseStatus("e"), root, ".", tree, nil)
@@ -90,9 +92,9 @@ func TestSetByAskingInPlaceOfThePrepareRun(t *testing.T) {
 			if len(alone) != 1 || alone[0].Mutant != "u1" || alone[0].Limit != tc.limit {
 				t.Errorf("reruns alone %+v; want u1's at %v", alone, tc.limit)
 			}
-			lines := preambleRunLines(t, c.Metrics)
-			if len(lines) != 1 || lines[0]["path"] != "helper" || lines[0]["preamble ms"] != nil || lines[0]["preamble why"] != nil {
-				t.Errorf("pass 1 run lines %v; want one of the helper, with no preamble", lines)
+			planned := plannedRuns(t, &heard)
+			if len(planned) != 1 || planned[0].Path != "helper" || planned[0].Preamble != nil || planned[0].PreambleWhy != "" {
+				t.Errorf("planned runs %+v; want one of the helper, with no preamble", planned)
 			}
 		})
 	}

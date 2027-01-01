@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -31,7 +32,8 @@ func TestPassOneByPassingNoneListsWithTheSelectionsListing(t *testing.T) {
 	base := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, filepath.Join(dir, "argvs")}, log, "echo 7 > pre"}
 	l := listedPassOne{preparingPassOne{base, resolveRun{script: "exit 3"}}, "", &got}
 	sl := setByLister{testsRunning{Language: l, script: "exit 3"}}
-	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
+	var heard domaineventtest.Memory
+	c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Exec: runner.Exec{Events: &heard}}
 	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), sl, c, root, nil, SelectionFacts{Passing: []lang.UnitID{}})
 	targets := map[string]cycle.Target{".": {Funcs: []string{"add"}}}
 
@@ -48,7 +50,7 @@ func TestPassOneByPassingNoneListsWithTheSelectionsListing(t *testing.T) {
 	if !reflect.DeepEqual(got, lang.PassOneRun{}) {
 		t.Errorf("helper run %+v, want none", got)
 	}
-	if lines := preambleRunLines(t, c.Metrics); len(lines) != 1 || lines[0]["path"] != "listing" {
-		t.Errorf("pass 1 run lines %v; want one with path listing", lines)
+	if runs := plannedRuns(t, &heard); len(runs) != 1 || runs[0].Path != "listing" {
+		t.Errorf("planned runs %+v; want one with path listing", runs)
 	}
 }

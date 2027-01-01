@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -23,7 +22,7 @@ func TestSetByAsksOnceForTheReportOfTheHelper(t *testing.T) {
 		problem string
 		confirm bool // the second check is a confirmation run
 		asked   []string
-		paths   []string // the path in the line of each check
+		paths   []string // the path of the planned run of each check
 	}{
 		"stored":             {"e e1", "", false, []string{"miss pass-one helper fp", "hit pass-one helper fp"}, []string{"helper", "wrapper"}},
 		"does not read":      {"bad", "todd could not read the mutation report (every mutant errored)", false, []string{"miss pass-one helper fp", "miss pass-one helper fp"}, []string{"helper", "helper"}},
@@ -34,7 +33,7 @@ func TestSetByAsksOnceForTheReportOfTheHelper(t *testing.T) {
 			l := preparingPassOne{preparing{}, resolveRun{script: "echo '" + tc.report + "' > report"}}
 			var heard domaineventtest.Memory
 			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir()}
-			c.Metrics, c.Events = filepath.Join(t.TempDir(), "metrics.jsonl"), &heard
+			c.Events = &heard
 			for _, confirm := range []bool{false, tc.confirm} {
 				c.Confirm = confirm
 				c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
@@ -55,8 +54,8 @@ func TestSetByAsksOnceForTheReportOfTheHelper(t *testing.T) {
 				t.Errorf("asked %q, want %q", got, tc.asked)
 			}
 			var paths []string
-			for _, line := range preambleRunLines(t, c.Metrics) {
-				paths = append(paths, line["path"].(string))
+			for _, run := range plannedRuns(t, &heard) {
+				paths = append(paths, run.Path)
 			}
 			if !slices.Equal(paths, tc.paths) {
 				t.Errorf("paths %q, want %q", paths, tc.paths)

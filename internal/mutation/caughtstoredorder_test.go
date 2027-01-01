@@ -1,9 +1,9 @@
 package mutation
 
 import (
-	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -16,6 +16,8 @@ import (
 func TestCaughtStoredReportKeyHoldsNoOrder(t *testing.T) {
 	root := caughtInRoot(t)
 	c := caughtStoreConfig(t)
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	l := newCaughtPassOne("printf 'k m1\\ns m2\\n' > report")
 	for _, run := range []struct {
 		mutants []lang.Mutant
@@ -33,7 +35,7 @@ func TestCaughtStoredReportKeyHoldsNoOrder(t *testing.T) {
 	if len(*l.runs) != 1 {
 		t.Errorf("%d helper runs; want 1, the second check's from the store", len(*l.runs))
 	}
-	if hits := caughtStoreHits(t, c); len(hits) != 1 || !slices.ContainsFunc(hits, func(h map[string]any) bool { return h["package"] == "." }) {
+	if hits := caughtReportHits(&heard); len(hits) != 1 || hits[0].Package != "." {
 		t.Errorf("store hits %v; want one of package .", hits)
 	}
 }

@@ -1,12 +1,13 @@
 package mutation
 
 import (
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -205,7 +206,7 @@ func TestCaughtInMapNoUnits(t *testing.T) {
 	}
 }
 
-// Each pass-one run of Caught logs one line (#1148): its package, how many
+// Each pass-one run of Caught emits one event (#1148): its package, how many
 // mutants it took, how many the report named killed and survived, how many fell
 // back to their own run, and the run's problem, so a measurement shows pass one
 // fired.
@@ -215,7 +216,7 @@ func TestCaughtInLogsPassOne(t *testing.T) {
 	mutants := []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2"), caughtInMutant("m4")}
 	for _, tc := range []struct {
 		script                     string
-		killed, survived, fallback float64
+		killed, survived, fallback int
 		problem                    bool
 	}{
 		{"printf 'k m1\\ns m2\\n' > report", 1, 1, 1, false},
@@ -223,17 +224,18 @@ func TestCaughtInLogsPassOne(t *testing.T) {
 	} {
 		c := runner.LoadConfig()
 		c.PassOne = true
-		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+		var heard domaineventtest.Memory
+		c.Events = &heard
 
 		_, _ = caughtWithCPU(git.Adapter{}, newCaughtPassOne(tc.script), c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
 
-		lines := metricsNamed(t, c.Metrics, "pass 1 caught")
-		if len(lines) != 1 {
-			t.Fatalf("%s: %d pass 1 caught lines; want 1", tc.script, len(lines))
+		events := eventsOf[domainevent.PassOneCaught](&heard)
+		if len(events) != 1 {
+			t.Fatalf("%s: %d PassOneCaught events; want 1", tc.script, len(events))
 		}
-		l := lines[0]
-		if l["package"] != "." || l["mutants"] != 3.0 || l["killed"] != tc.killed || l["survived"] != tc.survived || l["fallback"] != tc.fallback || (l["problem"] != "") != tc.problem {
-			t.Errorf("%s: line %v; want package ., 3 mutants, %v killed, %v survived, %v fallback, problem %v", tc.script, l, tc.killed, tc.survived, tc.fallback, tc.problem)
+		e := events[0]
+		if e.Package != "." || e.Mutants != 3 || e.Killed != tc.killed || e.Survived != tc.survived || e.Fallback != tc.fallback || (e.Problem != "") != tc.problem {
+			t.Errorf("%s: event %+v; want package ., 3 mutants, %v killed, %v survived, %v fallback, problem %v", tc.script, e, tc.killed, tc.survived, tc.fallback, tc.problem)
 		}
 	}
 }

@@ -1,35 +1,31 @@
 package mutation
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// caughtStoreConfig is a config with pass one on, a store of its own and
-// metrics, for Caught's checks on one store (#1096).
+// caughtStoreConfig is a config with pass one on and a store of its own, for
+// Caught's checks on one store (#1096).
 func caughtStoreConfig(t *testing.T) runner.Config {
 	c := runner.LoadConfig()
 	c.PassOne, c.TestTimeout, c.Cache = true, 60*time.Second, t.TempDir()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	return c
 }
 
-// caughtStoreHits are the store hits of Caught's pass-one reports in c's
-// metrics.
-func caughtStoreHits(t *testing.T, c runner.Config) []map[string]any {
-	var hits []map[string]any
-	for _, line := range metricsNamed(t, c.Metrics, "store hit") {
-		if line["store"] == "pass one caught" {
-			hits = append(hits, line)
-		}
-	}
-	return hits
+// caughtReportHits are the store hits of Caught's pass-one reports that heard
+// has (#1880).
+func caughtReportHits(heard *domaineventtest.Memory) []domainevent.StoreHitOfPackage {
+	return slices.DeleteFunc(eventsOf[domainevent.StoreHitOfPackage](heard), func(hit domainevent.StoreHitOfPackage) bool {
+		return hit.Store != "pass one caught"
+	})
 }
 
 // A retry of a check gives Caught's pass one a head start (#1096): the
@@ -41,6 +37,8 @@ func caughtStoreHits(t *testing.T, c runner.Config) []map[string]any {
 func TestCaughtStoresHelperReport(t *testing.T) {
 	root := caughtInRoot(t)
 	c := caughtStoreConfig(t)
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	units := map[string][]lang.Unit{"m1": {{Package: ".", Test: "test_weak"}}, "m2": {{Package: ".", Test: "test_add"}}}
 	of := func(m lang.Mutant) []lang.Unit { return units[m.ID] }
 	mutants := []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2")}
@@ -57,7 +55,7 @@ func TestCaughtStoresHelperReport(t *testing.T) {
 	if len(*l.runs) != 1 {
 		t.Errorf("%d helper runs; want 1, the second check's from the store", len(*l.runs))
 	}
-	if hits := caughtStoreHits(t, c); len(hits) != 1 || hits[0]["package"] != "." {
+	if hits := caughtReportHits(&heard); len(hits) != 1 || hits[0].Package != "." {
 		t.Errorf("store hits %v; want one of package .", hits)
 	}
 }

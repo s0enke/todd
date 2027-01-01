@@ -3,11 +3,12 @@ package mutation
 import (
 	"bytes"
 	"encoding/json"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -50,8 +51,8 @@ func TestCaughtInPassOneStreamCut(t *testing.T) {
 	for name, tc := range map[string]struct {
 		script                              string
 		want                                []bool
-		killed, survived, removed, fallback float64
-		skipped                             any // the count in the log; nil: no line
+		killed, survived, removed, fallback int
+		skipped                             int // the count in the event; 0: no event
 	}{
 		"amid its verdicts": {`printf 'k m4\n' > verdicts
 echo '{"verdict":{"is":"r m3"}}'
@@ -60,30 +61,31 @@ echo '{"verdict":{"is":"torn"'
 echo '{"verdict":3}'
 echo '{"verdict":{"is":"s m2"}}'
 printf '{"verdict":{"is":"k m4"}}'
-sleep 30`, []bool{true, false, true, true}, 1, 1, 1, 1, 2.0},
-		"before a verdict": {`printf 'k m1\n' > verdicts; sleep 30`, []bool{false, true, false, true}, 0, 0, 0, 4, nil},
+sleep 30`, []bool{true, false, true, true}, 1, 1, 1, 1, 2},
+		"before a verdict": {`printf 'k m1\n' > verdicts; sleep 30`, []bool{false, true, false, true}, 0, 0, 0, 4, 0},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := runner.LoadConfig()
 			c.PassOne = true
 			c.MutationTimeout = 2 * time.Second
 			c.KillGrace = time.Millisecond
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events = &heard
 
 			got, problem := caughtWithCPU(git.Adapter{}, streamCutPassOne{cutPassOne{newCaughtPassOne(tc.script)}}, c, map[string]string{".": "."}, root, nil, mutants, func(m lang.Mutant) []lang.Unit { return units[m.ID] })
 
 			if problem != "" || !slices.Equal(got, tc.want) {
 				t.Errorf("caught %v, problem %q; want %v", got, problem, tc.want)
 			}
-			lines := metricsNamed(t, c.Metrics, "pass 1 caught")
-			if len(lines) != 1 {
-				t.Fatalf("%d pass 1 caught lines; want 1", len(lines))
+			events := eventsOf[domainevent.PassOneCaught](&heard)
+			if len(events) != 1 {
+				t.Fatalf("%d PassOneCaught events; want 1", len(events))
 			}
-			if l := lines[0]; l["killed"] != tc.killed || l["survived"] != tc.survived || l["removed"] != tc.removed || l["fallback"] != tc.fallback || l["problem"] == "" {
-				t.Errorf("line %v; want %v killed, %v survived, %v removed, %v fallback and the cut as problem", l, tc.killed, tc.survived, tc.removed, tc.fallback)
+			if e := events[0]; e.Killed != tc.killed || e.Survived != tc.survived || e.Removed != tc.removed || e.Fallback != tc.fallback || e.Problem == "" {
+				t.Errorf("event %+v; want %v killed, %v survived, %v removed, %v fallback and the cut as problem", e, tc.killed, tc.survived, tc.removed, tc.fallback)
 			}
-			skipped := metricsNamed(t, c.Metrics, "pass 1 skipped lines")
-			if tc.skipped == nil && len(skipped) != 0 || tc.skipped != nil && (len(skipped) != 1 || skipped[0]["lines"] != tc.skipped) {
+			skipped := eventsOf[domainevent.StreamLinesSkipped](&heard)
+			if tc.skipped == 0 && len(skipped) != 0 || tc.skipped != 0 && (len(skipped) != 1 || skipped[0].Lines != tc.skipped) {
 				t.Errorf("skipped %v, want a count of %v", skipped, tc.skipped)
 			}
 		})
@@ -97,6 +99,8 @@ func TestCaughtStoresNoStreamCut(t *testing.T) {
 	c := caughtStoreConfig(t)
 	c.MutationTimeout = 2 * time.Second
 	c.KillGrace = time.Millisecond
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	l := newCaughtPassOne(`echo '{"verdict":{"is":"k m1"}}'; sleep 30`)
 
 	for i := range 2 {
@@ -107,7 +111,7 @@ func TestCaughtStoresNoStreamCut(t *testing.T) {
 		}
 	}
 
-	if hits := caughtStoreHits(t, c); len(*l.runs) != 2 || len(hits) != 0 {
+	if hits := caughtReportHits(&heard); len(*l.runs) != 2 || len(hits) != 0 {
 		t.Errorf("%d helper runs, store hits %v; want 2 and none", len(*l.runs), hits)
 	}
 }

@@ -2,7 +2,6 @@ package mutation
 
 import (
 	"fmt"
-	"path/filepath"
 	"runtime"
 	"slices"
 	"strings"
@@ -87,20 +86,20 @@ func TestSetByAsksOnceForTheReportOfEachRun(t *testing.T) {
 		bad     string
 		confirm bool // the second check is a confirmation run
 		asked   []string
-		stored  []float64 // the stored reports in the line of each check
+		stored  []int // the stored reports in the planned run of each check
 	}{
-		"each is stored":           {both, "", false, []string{"miss A", "miss B", "hit A", "hit B"}, []float64{0, 2}},
-		"one is stored":            {[]string{"A"}, "", false, []string{"miss A", "hit A", "miss B"}, []float64{0, 1}},
-		"the first does not read":  {both, "A", false, []string{"miss A", "miss B", "miss A", "miss B"}, []float64{0, 0}},
-		"the second does not read": {both, "B", false, []string{"miss A", "miss B", "hit A", "miss B"}, []float64{0, 1}},
-		"a confirmation run":       {both, "", true, []string{"miss A", "miss B"}, []float64{0, 0}},
+		"each is stored":           {both, "", false, []string{"miss A", "miss B", "hit A", "hit B"}, []int{0, 2}},
+		"one is stored":            {[]string{"A"}, "", false, []string{"miss A", "hit A", "miss B"}, []int{0, 1}},
+		"the first does not read":  {both, "A", false, []string{"miss A", "miss B", "miss A", "miss B"}, []int{0, 0}},
+		"the second does not read": {both, "B", false, []string{"miss A", "miss B", "hit A", "miss B"}, []int{0, 1}},
+		"a confirmation run":       {both, "", true, []string{"miss A", "miss B"}, []int{0, 0}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := fixture.Committed(t, toolRoot)
 			l, tool := resolving{}, namedRun{bad: tc.bad}
 			var heard domaineventtest.Memory
 			c := runner.Config{MutationTimeout: time.Minute, Cache: t.TempDir()}
-			c.Metrics, c.Events = filepath.Join(t.TempDir(), "metrics.jsonl"), &heard
+			c.Events = &heard
 			check := func(funcs []string) {
 				t.Helper()
 				c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
@@ -121,9 +120,9 @@ func TestSetByAsksOnceForTheReportOfEachRun(t *testing.T) {
 			if got := reportsAsked(&heard); !slices.Equal(got, tc.asked) {
 				t.Errorf("asked %q, want %q", got, tc.asked)
 			}
-			var stored []float64
-			for _, line := range preambleRunLines(t, c.Metrics) {
-				stored = append(stored, line["stored"].(float64))
+			var stored []int
+			for _, run := range plannedRuns(t, &heard) {
+				stored = append(stored, run.Stored)
 			}
 			if !slices.Equal(stored, tc.stored) {
 				t.Errorf("stored %v, want %v", stored, tc.stored)

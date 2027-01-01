@@ -4,6 +4,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -17,6 +19,8 @@ import (
 func TestCaughtStoredReportKeyHoldsStoredRuns(t *testing.T) {
 	root := caughtInRoot(t)
 	c := caughtStoreConfig(t)
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	weak, add := lang.Unit{Package: ".", Test: "test_weak"}, lang.Unit{Package: ".", Test: "test_add"}
 	units := map[string][]lang.Unit{"m1": {weak}, "m2": {add}, "m3": {weak, add}}
 	mutants := []lang.Mutant{caughtInMutant("m1"), caughtInMutant("m2"), caughtInMutant("m3")}
@@ -33,17 +37,19 @@ func TestCaughtStoredReportKeyHoldsStoredRuns(t *testing.T) {
 	if len(*l.runs) != 1 {
 		t.Errorf("%d helper runs; want 1, the second check's from the store", len(*l.runs))
 	}
-	if hits := caughtStoreHits(t, c); len(hits) != 1 || hits[0]["package"] != "." {
+	if hits := caughtReportHits(&heard); len(hits) != 1 || hits[0].Package != "." {
 		t.Errorf("store hits %v; want one of package .", hits)
 	}
 }
 
 // A package whose mutants all have a stored own run gets no pass one (#1758):
-// no helper run and no "pass 1 caught" line. The first check's report names
+// no helper run and no PassOneCaught event. The first check's report names
 // neither mutant, so both own runs are stored.
 func TestCaughtAllRunsStoredNoPassOne(t *testing.T) {
 	root := caughtInRoot(t)
 	c := caughtStoreConfig(t)
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	units := map[string][]lang.Unit{"m1": {{Package: ".", Test: "test_weak"}}, "m2": {{Package: ".", Test: "test_add"}}}
 	l := newCaughtPassOne(": > report")
 
@@ -55,7 +61,7 @@ func TestCaughtAllRunsStoredNoPassOne(t *testing.T) {
 		}
 	}
 
-	if lines := metricsNamed(t, c.Metrics, "pass 1 caught"); len(*l.runs) != 1 || len(lines) != 1 {
-		t.Errorf("%d helper runs, %d pass 1 caught lines; want 1 each, of the first check", len(*l.runs), len(lines))
+	if events := eventsOf[domainevent.PassOneCaught](&heard); len(*l.runs) != 1 || len(events) != 1 {
+		t.Errorf("%d helper runs, %d PassOneCaught events; want 1 each, of the first check", len(*l.runs), len(events))
 	}
 }
