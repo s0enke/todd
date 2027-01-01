@@ -60,10 +60,8 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content)) // the cycle's own tests changed (#1403)
 	}
 	after.AddsTests = testedit.AddsTests(l, root, file, content)
-	v := testEditSteps(broker, kept, vcs, l, c, root, file, content, after)
-	if c.Mutants == mode.Off {
-		v = v.Unmutated(after.AddsTests) // the hint says what no mutant checked (#2261)
-	}
+	m := mutantsFor(broker, kept, vcs, l, c, root, file, content)
+	v := testEditSteps(m, broker, kept, vcs, l, c, root, file, content, after).Unasked(c.Mutants, m.NotAsked()) // the hint says what todd did not ask (#2261)
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
 		since := base.For(vcs, l, root, c)
 		_, _ = base.MapInStep(kept, vcs, l, c, root, since) // with mutants off no judgement did it (#2261); a problem: the map stays behind
@@ -77,8 +75,7 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 // testEditSteps asks the state machine for the next step of the test edit
 // of file to content and runs it, until there is a verdict (#1337). after is
 // the state after the edit, its facts included.
-func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	m := mutantsFor(broker, kept, vcs, l, c, root, file, content)
+func testEditSteps(m *Mutants, broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
 	o := transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 	for {
 		//exhaustive:enforce
@@ -156,6 +153,10 @@ func (m *Mutants) NewDetections() judge.NewAnswer {
 	}
 	return judge.NewOf(added.Of(m.broker, m.vcs, m.lang, m.config, m.root, m.file, m.text))
 }
+
+// NotAsked are the questions that the check came to and the mode did not ask,
+// on whatever route.
+func (m *Mutants) NotAsked() []mode.Question { return m.notAsked }
 
 // Against names what a test edit is compared with.
 type Against string
