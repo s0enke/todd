@@ -1,0 +1,64 @@
+package domainevent
+
+import (
+	"time"
+
+	"github.com/s0enke/todd/internal/savedby"
+)
+
+// ToolRan: a tool run ended (#75).
+type ToolRan struct {
+	Argv     []string
+	Took     time.Duration
+	Exit     int // -1: never started or never waited for
+	TimedOut bool
+}
+
+func (ToolRan) event() {}
+
+// ToolStderrKept: a command failed after printing; the last lines of its
+// stderr (#940).
+type ToolStderrKept struct {
+	Argv   []string
+	Stderr []string
+}
+
+func (ToolStderrKept) event() {}
+
+// TestFailed: a unit failed in a run; its last output lines (#802).
+type TestFailed struct {
+	Package   string
+	Test      string
+	Output    string
+	Truncated int // the lines cut off before Output
+}
+
+func (TestFailed) event() {}
+
+// StoredRunTaken: a units run was taken from the outcome store (#349).
+type StoredRunTaken struct {
+	Argv  []string
+	Clone savedby.Clone // whose the run is (#2084)
+}
+
+func (StoredRunTaken) event() {}
+
+// PackageTimed: a package's tests ran against the time expected for them (#515).
+type PackageTimed struct {
+	Package    string
+	ExpectedMs any // int64 ms, or nil: a unit of it has no time
+	Actual     time.Duration
+	Result     string        // pass or fail
+	Limit      time.Duration // the limit its test call got
+}
+
+func (PackageTimed) event() {}
+
+// StoreHits: a run took results from the outcome store (#698).
+type StoreHits struct {
+	Store string
+	Hits  []savedby.Clone // one for each hit: whose it is (#2084)
+	Runs  int             // those left to run
+}
+
+func (StoreHits) event() {}
