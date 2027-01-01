@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // wholeKeyed is toy whose runs of units pass test_p and have their limit in
@@ -42,8 +43,8 @@ func TestUnitsRunKey(t *testing.T) {
 			c := ConfigFrom(nil)
 			c.Cache, c.TestTimeout, c.FirstFailure = t.TempDir(), time.Minute, tc.firstFailure
 			c.Outcomes = &OutcomeCache{Lang: l, Root: root}
-			if _, problem := UnitsOutcome(git.Adapter{}, l, c, root, files, []lang.Unit{{Package: ".", Test: "test_p"}}); problem != "" {
-				t.Fatal(problem)
+			if a := Outcomes(git.Adapter{}, l, c).Outcome(testrun.OutcomeQ{Root: root, Files: files, Units: []lang.Unit{{Package: ".", Test: "test_p"}}}); a.Problem != "" {
+				t.Fatal(a.Problem)
 			}
 
 			c.Outcomes = &OutcomeCache{Lang: l, Root: root} // another check

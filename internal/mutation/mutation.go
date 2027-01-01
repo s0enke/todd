@@ -102,28 +102,30 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 		c.TestTimeout, green = confirmLimit(vcs, l, unmutated, root, files, all, timed, mu)
 		limitOf = func([]lang.Unit) time.Duration { return c.TestTimeout }
 	}
-	done, inStore := make([]bool, len(mutants)), make([]bool, len(mutants))
+	done, kept := make([]bool, len(mutants)), make([]testrun.OutcomeA, len(mutants))
 	if ok && green { // a timing run that is not green leaves each mutant to its own run (#1205)
-		passOneCaught(vcs, l, po, c, limitOf, packages, root, files, mutants, units, out, done, inStore)
+		passOneCaught(vcs, l, po, c, limitOf, packages, root, files, mutants, units, out, done, kept)
 	}
+	problems := make([]string, len(mutants))
+	hit := make([]bool, len(mutants))
 	settled, open := 0, false // open: a mutant needs its own run of tests
 	for i, d := range done {
 		us := units(mutants[i])
 		none := us != nil && len(us) == 0 // no test to run; nil runs them all
 		if d {
 			settled++
-		} else if !none && (!inStore[i] || c.Outcomes.Root != root) { // another root's store answers no own run (#1295)
+		} else if kept[i].Stored { // pass one asked the store for its own run (#1595)
+			out[i], hit[i] = Detected(kept[i].Result, kept[i].Cause), true
+		} else if !none {
 			open = true
 		}
 	}
 	if mapped && open { // an own run keeps the limit of a timing run (Q136)
 		c.TestTimeout, _ = confirmLimit(vcs, l, unmutated, root, files, all, timed, mu)
 	}
-	problems := make([]string, len(mutants))
-	hit := make([]bool, len(mutants))
 	limit := runtime.GOMAXPROCS(0)
 	runner.Parallel(len(mutants), limit, func(i int) {
-		if done[i] {
+		if done[i] || hit[i] {
 			return
 		}
 		m := mutants[i]
@@ -163,8 +165,9 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // units span test packages joins the run of each (#1739), until one catches it. A mutant one
 // report names as killed is caught and done; one that every report of its
 // runs names as survived is not caught, and done. A run that fails, or a
-// mutant a report does not name, leaves it to its own run, as is a mutant
-// whose run the outcome store has (#1739), which stored then says. A run cut off at
+// mutant a report does not name, leaves it to its own run. A mutant whose own
+// run the check may take from the store needs no helper run (#1739): kept then
+// holds that outcome, and the store is not asked again (#1595). A run cut off at
 // TODD_MUTATION_TIMEOUT settles the mutants its helper named before the cut,
 // and is never stored (#1732). Core
 // applies each mutant's diff and sends the mutated files in the run (#1137); a
@@ -185,9 +188,10 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // names killed or removed goes to no later package, and a package with no
 // mutant left gets no helper run (#238). The key's whole group holds the
 // caught mutants too.
-func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Config, limitOf func([]lang.Unit) time.Duration, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done, stored []bool) {
+func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Config, limitOf func([]lang.Unit) time.Duration, packages map[string]string, root string, files map[string]string, mutants []lang.Mutant, units func(lang.Mutant) []lang.Unit, out, done []bool, kept []testrun.OutcomeA) {
 	groups := map[string][]int{}
 	srcs := make([]string, len(mutants))
+	stored := make([]bool, len(mutants))
 	runs, survivedIn := make([]int, len(mutants)), make([]int, len(mutants)) // a mutant's runs, and those whose report names it survived
 	for i, m := range mutants {
 		us := units(m)
@@ -196,7 +200,11 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 		if problem != "" {
 			continue
 		}
-		stored[i] = storedRun(vcs, l, c, files, m, srcs[i], us)
+		set := map[string]string{}
+		maps.Copy(set, files)
+		set[filepath.Clean(m.File)] = srcs[i]
+		kept[i] = runner.Outcomes(vcs, l, c).Stored(testrun.OutcomeQ{Root: root, Files: set, Units: us, Mutant: &m})
+		stored[i] = kept[i].Stored
 		for _, u := range us {
 			if dir := packages[u.Package]; !slices.Contains(groups[dir], i) {
 				groups[dir] = append(groups[dir], i)
