@@ -47,7 +47,7 @@ func TestRemovalStepRunsEachDirsPassingUnits(t *testing.T) {
 		{".", "test_add"}: true, {"sub", "test_add"}: false, {"sub", "test_other"}: true,
 	}}
 
-	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after)
+	got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after))
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want test-weakened", got)

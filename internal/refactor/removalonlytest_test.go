@@ -42,7 +42,7 @@ func TestRemovalStepOfTheOnlyTestLosesItsMutant(t *testing.T) {
 	}
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{}}
 
-	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", ". ./calc.toy\n", after)
+	got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", ". ./calc.toy\n", after))
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:2", got)

@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -59,7 +60,7 @@ func TestChangedTestsSinceConfirmsLeftUpToFirst(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n")
+	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "other.toy", "other() {\n\techo else\n}\n"))
 
 	b, _ := os.ReadFile(c.Metrics)
 	var confirms []map[string]any

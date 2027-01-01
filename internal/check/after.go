@@ -45,7 +45,7 @@ func prodGate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l la
 	// green are judged too (#1579); a test edit judged them before its gate.
 	// Mutants judge them, so nothing does with mutants off (#2260).
 	if v.Verdict == "allow" && c.Mutants != mode.Off {
-		if w := refactor.ChangedTestsSince(broker, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
+		if w := judge.OfLost(refactor.LostBeforeMove(broker, kept, vcs, l, c, root, file, content)); w.Verdict != "allow" {
 			return w
 		}
 	}

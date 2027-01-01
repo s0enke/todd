@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -74,7 +75,7 @@ func TestLastGreenConfirmsPassOneKillsAlone(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), lastGreenKiller{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every)
+	got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, lastGreenKiller{}, c, root, "round_test.toy", ". ./round.toy\n. ./keep.toy\n", every))
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want a refactor allow: no run alone repeats pass one's kill", got)

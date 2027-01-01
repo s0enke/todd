@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -46,7 +47,7 @@ func TestUnchangedSinceWithStaleLastGreenMap(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken) // a red tree before the edit
 
-	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened)
+	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened))
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want a todd-error naming round.toy", got)

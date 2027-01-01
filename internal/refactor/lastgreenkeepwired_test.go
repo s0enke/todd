@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -59,7 +60,7 @@ func TestLastGreenAsksOnlyEditedTests(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{{".", "test_idle"}}}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle)
+	got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n", idle))
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow: the edited test_idle detected nothing at the last green", got)

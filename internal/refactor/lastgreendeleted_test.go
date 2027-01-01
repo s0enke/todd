@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -83,7 +84,7 @@ func TestLastGreenJudgesDeletedTestFile(t *testing.T) {
 				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), tc.l, c, root, nil, mutation.SelectionFacts{Passing: tc.passing}), vcs: git.Adapter{}, broker: runwire.Broker}
 			}
 
-			got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected)
+			got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, tc.l, c, root, "a_test.toy", a, selected))
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

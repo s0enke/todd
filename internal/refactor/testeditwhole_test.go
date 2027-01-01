@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
@@ -24,7 +25,7 @@ func TestOfTestEditOfMoreThanTestsLogsTheWholePackage(t *testing.T) {
 	conf := headConfig()
 	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, conf, root, "calc_test.toy", toySeeded)
+	v := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, conf, root, "calc_test.toy", toySeeded))
 
 	b, _ := os.ReadFile(conf.Metrics)
 	var wholes []string

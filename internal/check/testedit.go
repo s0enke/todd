@@ -100,16 +100,16 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		case judge.OwnTestsAtLastGreen: // a verdict, or the cycle-end gate is next (#1403)
 			o = before.OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests)
 		case judge.RemovalStep:
-			after.Refactor = refactor.RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
+			after.Refactor = judge.OfLost(refactor.LostSinceLastGreen(broker, kept, vcs, l, c, root, file, content, after))
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.TestLastGreen:
-			after.Refactor = refactor.LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
+			after.Refactor = judge.OfLost(refactor.LostSinceLastGreen(broker, kept, vcs, l, c, root, file, content, after))
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.OverImplementedGate:
 			// The tests changed since the last green are judged first (#1187).
 			// That needs mutants, so nothing does with mutants off (#2261).
 			if c.Mutants != mode.Off {
-				if v := refactor.UnchangedSince(broker, kept, vcs, l, c, root, file, content); v.Verdict != "allow" {
+				if v := judge.OfLost(refactor.LostByChangedTests(broker, kept, vcs, l, c, root, file, content)); v.Verdict != "allow" {
 					return v
 				}
 			}
@@ -118,7 +118,7 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 			// These never come here: the caller ran the tests after the edit,
 			// transition does the rerun, and the last is of a production edit.
 			judge.RunAfter, judge.RunBeforeFailed, judge.RefactorCheck:
-			after.Refactor = refactor.TestRefactorCheck(broker, vcs, l, c, root, file, content)
+			after.Refactor = judge.OfLost(refactor.LostByGreenEdit(broker, vcs, l, c, root, file, content))
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		}
 	}
@@ -159,7 +159,7 @@ func weakenedCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 // stays.
 func testEdited(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if c.Mutants != mode.Off && base.TestEditMoves(vcs, l, root, file, content, v) {
-		if w := refactor.ChangedTestsSince(broker, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
+		if w := judge.OfLost(refactor.LostBeforeMove(broker, kept, vcs, l, c, root, file, content)); w.Verdict != "allow" {
 			return w
 		}
 	}

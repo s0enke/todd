@@ -74,7 +74,7 @@ func TestLastGreenCheckSelectsTests(t *testing.T) {
 	l := lastGreenSelected{mu: &sync.Mutex{}, tests: &runs, plain: new(int)}
 	after := judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	got := LastGreenCheck(runwire.Broker, runwire.Kept, git.Adapter{}, l, headConfig(), root, "calc_test.toy", content, after)
+	got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, l, headConfig(), root, "calc_test.toy", content, after))
 
 	if len(runs) == 0 || *l.plain != 0 {
 		t.Errorf("got %+v, selected runs %v, runs of all tests %d; want only selected runs", got, runs, *l.plain)

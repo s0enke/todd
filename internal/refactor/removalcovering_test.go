@@ -44,7 +44,7 @@ func TestRemovalStepRunsUnitsOutsideTheDirtyRun(t *testing.T) {
 	}
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{}}
 
-	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after)
+	got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after))
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor: test_add detects add's mutant", got)

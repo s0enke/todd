@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -23,7 +24,7 @@ func (elsewhereRunFails) Units(time.Duration, []lang.Unit) *lang.Analysis {
 func TestChangedTestsSinceNamesTheFailedRunWithNoMap(t *testing.T) {
 	root := helperElsewhere(t)
 
-	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, elsewhereRunFails{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, elsewhereRunFails{}, headConfig(), root, "calc.toy", sinceCalc))
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") || !strings.Contains(got.Reason, ": put helper_test.toy back to the last green's content") {
 		t.Errorf("got %+v, want todd-error naming the coverage map run and the way out", got)

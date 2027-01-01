@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -33,7 +34,7 @@ func TestOfDropsMissedMutantsTheChangedTestsNeverRan(t *testing.T) {
 			k := toyScripted{named: toyGreen, profile: toyAddRan, cov: tc.cov, after: toyReport("survived", toyAdd),
 				before: toyReport("killed"), log: filepath.Join(t.TempDir(), "runs")}
 
-			v := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded)
+			v := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded))
 
 			got := runs(t, k.log)
 			if ran := slices.Contains(got, "units+test_add+test_sub"); v.Cause != "refactor" || ran != tc.before {

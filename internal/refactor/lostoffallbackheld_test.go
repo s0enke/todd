@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -29,7 +30,7 @@ func TestLostOfFallbackConfirmsOnlyHeld(t *testing.T) {
 		return nil, ""
 	}
 
-	v := lostOf([]lang.Mutant{unmovable, held, unheld}, was, passTwo, confirm)
+	v := judge.OfLost(lostAnswer([]lang.Mutant{unmovable, held, unheld}, was, passTwo, confirm))
 
 	if !slices.Equal(asked, []lang.Mutant{held}) || v.Verdict != "allow" {
 		t.Errorf("confirmed %v, verdict %+v; want only the held mutant confirmed, allow", asked, v)

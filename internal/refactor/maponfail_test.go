@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun"
@@ -21,7 +22,7 @@ func TestOfMissedMutantWithoutAMap(t *testing.T) {
 	k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd), mapFails: true, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
 
-	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, c, root, "calc_test.toy", toyReworded)
+	got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, c, root, "calc_test.toy", toyReworded))
 
 	_, problem := testrun.UnitsMap(runwire.Broker.For(git.Adapter{}, k, c), root, nil)
 	if got.Verdict != "deny" || got.Cause != "todd-error" || problem == "" || got.Reason != problem {

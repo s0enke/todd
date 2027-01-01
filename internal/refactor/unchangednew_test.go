@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -58,7 +59,7 @@ func TestUnchangedSinceJudgesOtherTestFilesBesideANewOne(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), strings.Replace(test, " && [ \"$(keep)\" = kept ]", "", 1)) // weakened in amber, not this edit's
 	fixture.WriteFile(t, filepath.Join(root, "new_test.toy"), strings.Replace(added, "= 20 ]", "= 99 ]", 1))                // a red tree before the edit
 
-	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, newFileEdit{}, headConfig(), root, "new_test.toy", added)
+	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, newFileEdit{}, headConfig(), root, "new_test.toy", added))
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

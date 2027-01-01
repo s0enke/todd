@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -44,7 +45,7 @@ func TestChangedTestsSinceMapsATestTheMapLacks(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc))
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -61,7 +62,7 @@ func TestChangedTestsSinceMapsNothingWithAMapInStep(t *testing.T) {
 	root := sinceRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc))
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -84,7 +85,7 @@ func TestChangedTestsSinceDeniesAMapRunsProblem(t *testing.T) {
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 
-	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, unmappable{}, headConfig(), root, "calc.toy", sinceCalc)
+	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, unmappable{}, headConfig(), root, "calc.toy", sinceCalc))
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "coverage map") {
 		t.Errorf("got %+v, want todd-error naming the coverage map run", got)

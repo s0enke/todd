@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -52,7 +53,7 @@ func TestUnchangedSinceAsksOnlyEditedTests(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "keep.toy"), "keep() {\n\techo kept\n}\n")
 
-	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, idleOnly{}, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n")
+	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, idleOnly{}, headConfig(), root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\t:\n}\n"))
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want an allow: the edited test_idle detected nothing at the last green", got)

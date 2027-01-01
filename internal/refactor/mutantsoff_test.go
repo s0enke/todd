@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutants/mode"
@@ -22,7 +23,7 @@ func TestTestRefactorCheckMutantsOff(t *testing.T) {
 	c := headConfig()
 	c.Mutants = mode.Off
 
-	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak)
+	got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak))
 
 	if got.Verdict != "allow" || got.Cause != "refactor" || got.After != lang.Green.String() {
 		t.Errorf("got %+v, want allow refactor with green after it", got)
@@ -35,10 +36,10 @@ func TestLastGreenRunByMutantsOff(t *testing.T) {
 	c := headConfig()
 	c.Mutants = mode.Off
 
-	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, t.TempDir(), "calc_test.toy", toyTests, func(lang.CoverageMap) lastGreenRun {
+	got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, t.TempDir(), "calc_test.toy", toyTests, func(lang.CoverageMap) lastGreenRun {
 		t.Error("a run was made")
 		return selectionRun{}
-	})
+	}))
 
 	if got.Verdict != "allow" || got.Cause != "refactor" || got.After != lang.Green.String() {
 		t.Errorf("got %+v, want allow refactor with green after it", got)

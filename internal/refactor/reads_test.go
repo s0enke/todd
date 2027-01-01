@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -29,7 +30,7 @@ func TestOfMissedMutantFileGone(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyGone), log: filepath.Join(t.TempDir(), "runs")}
 
-	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, headConfig(), root, "calc_test.toy", toyReworded)
+	got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, headConfig(), root, "calc_test.toy", toyReworded))
 
 	if want := "todd could not apply the mutant gone.toy:1 statement/remove (line 1 does not match the diff)"; got.Verdict != "deny" || got.Cause != "todd-error" || got.Reason != want {
 		t.Errorf("got %s %q (%s), want deny todd-error: %s", got.Verdict, got.Cause, got.Reason, want)
@@ -60,7 +61,7 @@ func TestOfTestOnlyPackageWithDirNamedLikeCode(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "e2e/e2e_test.toy": toyE2E, "e2e/gen.toy/README": "generated\n"})
 	k := toyScripted{named: toyGreen, cov: toyCovE2E, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}
 
-	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded)
+	got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded))
 
 	ran := runs(t, k.log)
 	if got.Verdict != "allow" || got.Cause != "refactor" || slices.ContainsFunc(ran, func(r string) bool { return strings.HasPrefix(r, "coverage+") }) {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -31,7 +32,7 @@ func TestChangedTestsSinceSharesPassOne(t *testing.T) {
 			c := headConfig()
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, edit.file, edit.content)
+			got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, edit.file, edit.content))
 
 			b, _ := os.ReadFile(c.Metrics)
 			runs := 0

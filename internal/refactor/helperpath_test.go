@@ -138,7 +138,7 @@ func TestOfRunsTheHelperOnTheTreeAfterTheEdit(t *testing.T) {
 			c := headConfig()
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := TestRefactorCheck(runwire.Broker, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit)
+			got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit))
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
@@ -193,7 +193,7 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 			after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-			got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after)
+			got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after))
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)

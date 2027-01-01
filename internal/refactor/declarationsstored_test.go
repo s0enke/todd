@@ -10,6 +10,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -41,7 +42,7 @@ func TestDeclarationsMetricsLineStored(t *testing.T) {
 	l := storedDeclared{declared{answered: &answered, named: &named}}
 	check := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
-		TestRefactorCheck(runwire.Broker, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`))
+		judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`)))
 	}
 	check()
 

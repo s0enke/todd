@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -23,7 +24,7 @@ func TestLostOfWasProblemFallsBackToPassTwo(t *testing.T) {
 		return slices.DeleteFunc(slices.Clone(missed), func(m lang.Mutant) bool { return m == unmovable }), ""
 	}
 
-	if v := lostOf([]lang.Mutant{unmovable}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }); v.Verdict != "allow" {
+	if v := judge.OfLost(lostAnswer([]lang.Mutant{unmovable}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" })); v.Verdict != "allow" {
 		t.Errorf("verdict %+v; want allow: pass two kills the mutant was could not move", v)
 	}
 }

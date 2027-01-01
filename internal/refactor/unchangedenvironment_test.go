@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
@@ -15,7 +16,7 @@ func TestUnchangedSinceProductionEditWithAMapOfAnotherEnvironment(t *testing.T) 
 	root := helperElsewhere(t)
 	fixture.WriteFile(t, filepath.Join(root, "helper_test.toy"), helperFile)
 
-	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc[len("add() {\n\techo $(($1 + $2))\n}\n"):])
+	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc[len("add() {\n\techo $(($1 + $2))\n}\n"):]))
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)
@@ -38,7 +39,7 @@ func TestUnchangedSinceWithAMapOfAnotherEnvironment(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "helper_test.toy"), helperFile)
 			fixture.WriteFile(t, filepath.Join(root, tc.file), tc.disk)
 
-			got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc)
+			got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, headConfig(), root, "calc.toy", sinceCalc))
 
 			if got.Reason != tc.want {
 				t.Errorf("got %+v, want the reason %q", got, tc.want)

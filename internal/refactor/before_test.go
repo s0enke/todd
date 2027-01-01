@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -32,7 +33,7 @@ func TestTestOnlyRefactorBeforeRunsOnlyChangedTests(t *testing.T) {
 	cfg.TestTimeout = 10 * time.Second
 	cfg.Base = "HEAD"
 
-	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded)
+	got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded))
 
 	ran := runs(t, k.log)
 	if got.Verdict != "allow" || got.Cause != "refactor" || !slices.Equal(ran[max(len(ran)-1, 0):], []string{"units+test_e2e"}) {

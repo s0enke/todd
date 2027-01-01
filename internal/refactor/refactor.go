@@ -26,13 +26,6 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// RemovalStep judges a removal's test deletions, at each step, against the
-// last green (#1026, #1028): before the edit a broken test fails or doesn't
-// build.
-func RemovalStep(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	return LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
-}
-
 // passingRunOf gives, for the last green's map, the run of only the units that
 // pass after the edit of file to content, by the map of the tree with that
 // edit (#2128). It asks for that map once, and only for a target.
@@ -79,22 +72,22 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 	return production, tested, err
 }
 
-// UnchangedSince judges the tests of file changed since the last green,
+// LostByChangedTests judges the tests of file changed since the last green,
 // also in steps todd did not judge (amber), against it (#1187): on the
 // lines of production unchanged since then, moved back there by todd's line
 // diff (#1194, #555).
-func UnchangedSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func LostByChangedTests(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.LostAnswer {
 	c.Route = "changed-tests-since"
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(vcs, root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
 	// A green test edit leaves the map behind its record (#1197).
 	m, problem := base.MapInStep(kept, vcs, l, c, root, since)
 	if problem != "" {
-		return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, file, since))
+		return judge.LostUnknown(problem + mapWayOut(vcs, l, root, file, since))
 	}
 	if _, ok := base.Load(root); ok { // before the first last green the map is T0's own (#1422); not checked here, also if it is a lost record's (GreenMap)
 		if f := m.Stale(vcs); f != "" {
-			return judge.Denied("todd-error", "the last green's map is of another version of "+f+" (#1187)"+mapWayOut(vcs, l, root, file, since))
+			return judge.LostUnknown("the last green's map is of another version of " + f + " (#1187)" + mapWayOut(vcs, l, root, file, since))
 		}
 	}
 	// The other test files changed since then too, as they are on disk (#1192).
@@ -171,9 +164,9 @@ func UnchangedSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS
 	reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
 	chosen := selectionRun{s: mutation.BoundSelection(broker.For(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}), vcs: vcs, broker: broker}
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
-	v := judge.Allow("refactor")
+	v := judge.NoneLost()
 	for _, e := range judged {
-		if v = lostSinceOf(broker, vcs, l, run, c, root, edited, e.pkg, e.tests, cov, was, confirm); v.Verdict != "allow" {
+		if v = lostSinceIn(broker, vcs, l, run, c, root, edited, e.pkg, e.tests, cov, was, confirm); v.Stands() {
 			return v
 		}
 	}
@@ -182,12 +175,12 @@ func UnchangedSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS
 
 // lacksMap denies, and says so, if the map m of the last green cannot judge
 // a test file of edits that changed since then.
-func lacksMap(edits map[string][]byte, since cycle.Base, vcs vcs.VCS, root string, m base.GreenMap, l lang.Language, file string) (judge.Verdict, bool) {
+func lacksMap(edits map[string][]byte, since cycle.Base, vcs vcs.VCS, root string, m base.GreenMap, l lang.Language, file string) (judge.LostAnswer, bool) {
 	for _, f := range slices.Sorted(maps.Keys(edits)) {
 		was, err := since.File(vcs, root, f)
 		if !m.Held() && err == nil && l.Classify(f) == lang.Test { // which tests its helpers reach is unknown (#1833)
 			if adds, err := testedit.OnlyAdds(l, was, edits[f]); !adds || err != nil {
-				return judge.Denied("todd-error", "todd has no map of the last green to judge "+f+" against, changed since then (#1833)"+mapWayOut(vcs, l, root, file, since)), true
+				return judge.LostUnknown("todd has no map of the last green to judge " + f + " against, changed since then (#1833)" + mapWayOut(vcs, l, root, file, since)), true
 			}
 		}
 		named, _ := l.Tests(was)
@@ -196,11 +189,11 @@ func lacksMap(edits map[string][]byte, since cycle.Base, vcs vcs.VCS, root strin
 			// A test of the last green changed or removed is judged on the map's
 			// coverage of it: none (no map) or an older one's is not the last green's.
 			if is[name] != named[name] {
-				return judge.Denied("todd-error", "todd has no map of the last green's "+name+", changed since then, to judge it against (#1187)"+mapWayOut(vcs, l, root, file, since)), true
+				return judge.LostUnknown("todd has no map of the last green's " + name + ", changed since then, to judge it against (#1187)" + mapWayOut(vcs, l, root, file, since)), true
 			}
 		}
 	}
-	return judge.Verdict{}, false
+	return judge.NoneLost(), false
 }
 
 // spanningMutantReason is the todd-error for a mutant of a kept line that
@@ -219,14 +212,14 @@ func addChangedTests(since cycle.Base, vcs vcs.VCS, root string, edits map[strin
 	}
 }
 
-// ChangedTestsSince judges an edit of file to content, before its green
+// LostBeforeMove judges an edit of file to content, before its green
 // verdict moves the last green (#1579): each test file changed since then,
 // also by a step todd did not see, is judged from its content there to
 // disk, on the tree with the edit (editsSince, sharedRun). For a test
 // edit, file is judged from its content there to content. No test file of
 // the last green changed: no run, also with new ones (#1586). A judging
 // logs one "changed tests since" line, unless the map run has a problem.
-func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func LostBeforeMove(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.LostAnswer {
 	since := base.For(vcs, l, root, c)
 	var tests []string
 	for _, f := range since.ChangedBy(vcs, root) {
@@ -235,7 +228,7 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 		}
 	}
 	if len(tests) == 0 {
-		return judge.Allow("refactor")
+		return judge.NoneLost()
 	}
 	c.Route = "changed-tests-since" // the map's runs too, not only UnchangedSince's
 	start := time.Now()
@@ -250,52 +243,52 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 		problem := base.LastGreenMapped(kept, vcs, l, c, root)
 		mapMs = time.Since(mapped).Milliseconds()
 		if problem != "" {
-			return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, file, since))
+			return judge.LostUnknown(problem + mapWayOut(vcs, l, root, file, since))
 		}
 	}
-	v := UnchangedSince(broker, kept, vcs, l, c, root, file, content)
-	v = judge.SinceTests(v, tests)
-	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", v.Cause) // the route's cost (#1579)
+	v := LostByChangedTests(broker, kept, vcs, l, c, root, file, content)
+	v = v.Since(tests)
+	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", judge.OfLost(v).Cause) // the route's cost (#1579)
 	return v
 }
 
-// LastGreenCheck judges a test edit against the last green (#1104), with
+// LostSinceLastGreen judges a test edit against the last green (#1104), with
 // only the units that pass after it, as after says (#1328).
-func LastGreenCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	return lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, vcs, l, c, root, file, content, after))
+func LostSinceLastGreen(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.LostAnswer {
+	return lostAtLastGreen(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, vcs, l, c, root, file, content, after))
 }
 
-// TestRefactorCheck judges a test edit before and after which the tests
+// LostByGreenEdit judges a test edit before and after which the tests
 // pass (Q56): they must still detect every mutant they detected before it.
-func TestRefactorCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func LostByGreenEdit(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.LostAnswer {
 	if c.Mutants == mode.Off { // only mutants tell what the edit no longer detects (#2261)
-		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+		return judge.NoneLost()
 	}
 	pkg := filepath.Dir(file)
 	oldKept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {
 	case problem != "":
-		return judge.Denied("todd-error", problem)
+		return judge.LostUnknown(problem)
 	case oldKept:
-		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+		return judge.NoneLost()
 	}
 	production, tested, err := packageKinds(l, root, pkg)
 	if err != nil {
-		return judge.Denied("todd-error", "todd could not list the package of "+file+" ("+err.Error()+")")
+		return judge.LostUnknown("todd could not list the package of " + file + " (" + err.Error() + ")")
 	}
 	if !production {
-		return testOnlyRefactor(broker, vcs, l, c, root, file, content)
+		return lostTestOnly(broker, vcs, l, c, root, file, content)
 	}
 	if !tested {
 		// No tests before the edit: they detected no mutant, none is lost.
-		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+		return judge.NoneLost()
 	}
 	funcs, problem := testedit.Covered(broker, vcs, l, c, root, pkg, file, content)
 	if problem != "" {
-		return judge.Denied("todd-error", problem)
+		return judge.LostUnknown(problem)
 	}
 	if funcs != nil && len(funcs) == 0 {
-		return testOnlyRefactor(broker, vcs, l, c, root, file, content) // what they ran is elsewhere (#484)
+		return lostTestOnly(broker, vcs, l, c, root, file, content) // what they ran is elsewhere (#484)
 	}
 	// The tests after the edit first (#185): a mutant they detect is not
 	// lost, so only the rest, if any, run before it, each alone (#960).
@@ -311,7 +304,7 @@ func TestRefactorCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c
 		return true
 	})
 	if problem != "" {
-		return judge.Denied("todd-error", problem)
+		return judge.LostUnknown(problem)
 	}
 	missed := map[lang.Mutant]bool{}
 	for _, m := range survived {
@@ -328,19 +321,19 @@ func TestRefactorCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c
 	// The declarations the edited tests reach (#855): lost ones deny alone.
 	gone, caught, problem := declarationsIn(broker, vcs, l, c, root, file, content, []string{pkg})
 	if problem != "" {
-		return judge.Denied("todd-error", problem)
+		return judge.LostUnknown(problem)
 	}
-	if v := judge.RefactorTests(gone, caught); v.Cause != "refactor" {
+	if v := judge.LostAmong(gone, caught); v.Stands() {
 		return v
 	}
 	if len(missed) == 0 {
-		return judge.Allowed("refactor", judge.State{Result: lang.Green})
+		return judge.NoneLost()
 	}
 	was, problem := rerunLost(broker, vcs, l, c, root, pkg, missed, missed) // each alone, before the edit (Q89, #960)
 	if problem != "" {
-		return judge.Denied("todd-error", problem)
+		return judge.LostUnknown(problem)
 	}
-	return judge.RefactorLost(slices.Collect(maps.Keys(missed)), slices.Collect(maps.Keys(was)))
+	return judge.LostAlone(slices.Collect(maps.Keys(missed)), slices.Collect(maps.Keys(was)))
 }
 
 // dropUnran deletes from missed the mutants on statements that the edited
@@ -362,11 +355,11 @@ func dropUnran(broker runner.MapsBroker, missed map[lang.Mutant]bool, vcs vcs.VC
 	}
 }
 
-// testOnlyRefactor judges a test edit in a package without production code
+// lostTestOnly judges a test edit in a package without production code
 // (#180): its mutants are in the code the edited tests ran, in other
 // packages. A mutant is lost if a test detected it before the edit and none
 // does after it.
-func testOnlyRefactor(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func lostTestOnly(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.LostAnswer {
 	c.Route = "test-only"
 	cov, problem := testrun.UnitsMap(broker.For(vcs, l, c), root, nil)
 	targets, sources := testedit.RanTargets(l, root, cov, file, content)
@@ -427,12 +420,12 @@ func testOnlyRefactor(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c 
 		declGone, declWas, problem = declarationsIn(broker, vcs, l, c, root, file, content, slices.Sorted(maps.Keys(targets)))
 	}
 	if problem != "" {
-		return judge.Denied("todd-error", problem)
+		return judge.LostUnknown(problem)
 	}
-	if v := judge.RefactorTests(declGone, declWas); v.Cause != "refactor" {
+	if v := judge.LostAmong(declGone, declWas); v.Stands() {
 		return v
 	}
-	return judge.RefactorLost(detected, keptLost)
+	return judge.LostAlone(detected, keptLost)
 }
 
 // rerunLost confirms the mutants a test edit lost through todd's own runs on
