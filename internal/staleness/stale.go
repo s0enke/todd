@@ -38,13 +38,36 @@ type declarer interface {
 // during a run (#286). So is what .toddignore lists (Q78).
 func Scan(vcs vcs.VCS, root string, l Shaper) (covermap.Tree, error) {
 	t := covermap.Tree{Files: map[string]string{}, Shapes: map[string]lang.Shape{}, Tests: map[string]covermap.TestFile{}, Decls: map[string][]lang.Decl{}, Children: true}
+	err := walk(vcs, root, l, func(rel, hash string, kind lang.Kind, b []byte, err error) error {
+		t.Files[rel] = hash
+		switch kind {
+		case lang.Production:
+			t.Shapes[rel], err = l.Shape(b)
+			if d, ok := l.(declarer); ok { // what a new file adds (#720)
+				t.Decls[rel], _ = d.Decls(b)
+			}
+		case lang.Test:
+			if f, err := testFile(l, b); err == nil { // else no tests to compare: its package re-runs whole
+				t.Tests[rel] = f
+			}
+		}
+		return err // unreadable (never as root in Docker): every unit reruns (#556)
+	})
+	return t, err
+}
+
+// walk gives visit each file that Scan reads: its path (slash-separated,
+// under root), its hash, its kind, its content and the error of reading it.
+// A link has the hash of its target, since it may be a directory. It is
+// lang.Other and has no content. An error of visit ends the walk.
+func walk(vcs vcs.VCS, root string, l Shaper, visit func(rel, hash string, kind lang.Kind, b []byte, err error) error) error {
 	var vendor string
 	if v, ok := l.(lang.Vendored); ok {
 		vendor, _ = v.Vendor()
 	}
 	listed := toddignore.Listed(vcs, root)
 	tree := os.DirFS(root)
-	err := fs.WalkDir(tree, ".", func(rel string, d fs.DirEntry, err error) error { // rel: slash-separated, under root
+	return fs.WalkDir(tree, ".", func(rel string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -54,33 +77,29 @@ func Scan(vcs vcs.VCS, root string, l Shaper) (covermap.Tree, error) {
 		if rel == vendor || d.IsDir() || listed[rel] {
 			return nil
 		}
-		if d.Type()&fs.ModeSymlink != 0 { // by its target: it may be a directory
+		if d.Type()&fs.ModeSymlink != 0 {
 			target, err := fs.ReadLink(tree, rel)
-			t.Files[rel] = covermap.FileHash([]byte("symlink " + target))
-			return err
+			return visit(rel, covermap.FileHash([]byte("symlink "+target)), lang.Other, nil, err)
 		}
-		b, err := fs.ReadFile(tree, rel) // unreadable (never as root in Docker): returned below, so every unit reruns (#556)
-		t.Files[rel] = covermap.FileHash(b)
-		switch l.Classify(rel) {
-		case lang.Production:
-			t.Shapes[rel], err = l.Shape(b)
-			if d, ok := l.(declarer); ok { // what a new file adds (#720)
-				t.Decls[rel], _ = d.Decls(b)
-			}
-		case lang.Test:
-			if tests, err := l.Tests(b); err == nil { // else no tests to compare: its package re-runs whole
-				nonTests, _ := l.NonTests(b) // the same parse as Tests
-				shape, _ := l.Shape(b)
-				var decls []lang.Decl // none: the adapter can't tell (Q90)
-				if d, ok := l.(declarer); ok {
-					decls, _ = d.Decls(b)
-				}
-				t.Tests[rel] = covermap.TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names, Decls: decls}
-			}
-		}
-		return err
+		b, err := fs.ReadFile(tree, rel)
+		return visit(rel, covermap.FileHash(b), l.Classify(rel), b, err)
 	})
-	return t, err
+}
+
+// testFile gives the facts of a test file with the content src. Its error
+// says that src does not parse.
+func testFile(l Shaper, src []byte) (covermap.TestFile, error) {
+	tests, err := l.Tests(src)
+	if err != nil {
+		return covermap.TestFile{}, err
+	}
+	nonTests, _ := l.NonTests(src) // the same parse as Tests
+	shape, _ := l.Shape(src)
+	var decls []lang.Decl // none: the adapter can't tell (Q90)
+	if d, ok := l.(declarer); ok {
+		decls, _ = d.Decls(src)
+	}
+	return covermap.TestFile{NonTests: nonTests, Tests: tests, Names: shape.Names, Decls: decls}, nil
 }
 
 // StaleThrough says which units of c must run again for the code in now,
