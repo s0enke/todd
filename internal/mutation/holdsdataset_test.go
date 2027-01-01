@@ -28,12 +28,12 @@ func TestHoldsNamedByDataSet(t *testing.T) {
 		{"the whole test", map[string]string{"TestX": "1", "TestXY": "2"}, false},
 		{"none of the test", map[string]string{"TestXY": "2"}, false},
 	} {
-		if got := a.holds(tc.now); got != tc.want {
+		if got := (under{tests: tc.now}).holds(a); got != tc.want {
 			t.Errorf("%s: holds %v, want %v", tc.name, got, tc.want)
 		}
 	}
 	a.Tests = map[string]string{"TestXY": "2"}
-	if a.holds(map[string]string{"TestXY": "2"}) {
+	if (under{tests: map[string]string{"TestXY": "2"}}).holds(a) {
 		t.Error("the run did not choose the named test: holds, want not")
 	}
 }

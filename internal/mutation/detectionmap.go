@@ -52,18 +52,12 @@ type answer struct {
 	Mutants []detection
 }
 
-// holds says whether a still answers each of its mutants if the tests now,
-// ids by name, would run on it (#2133). The test that caught a mutant is
-// trusted while it is unchanged, with the same data sets where the run chose
-// only some (#2134); a mutant caught by no named test needs the
-// same tests, one not caught needs that no test is new or changed, and one
-// that does not compile needs nothing.
-func (a answer) holds(now map[string]string) bool {
-	return !slices.ContainsFunc(a.Mutants, func(d detection) bool { return !a.keeps(d, now) })
-}
-
-// keeps says whether a still answers its mutant d if the tests now would run
-// on it, by the rule of holds.
+// keeps says whether a still answers its mutant d if the tests now, ids by
+// name, would run on it (#2133). The test that caught a mutant is trusted
+// while it is unchanged, with the same data sets where the run chose only some
+// (#2134); a mutant caught by no named test needs the same tests, one not
+// caught needs that no test is new or changed, and one that does not compile
+// needs nothing.
 func (a answer) keeps(d detection, now map[string]string) bool {
 	of := func(tests map[string]string, top string) map[string]string {
 		out := maps.Clone(tests)
@@ -101,7 +95,7 @@ func (a answer) fresh(now map[string]string) []string {
 // the reach of its package's tests, where s knows it: #1389) and with the
 // same tests in its package, take that answer without a run. With an l that
 // names the test that caught a mutant (lang.CatchNamer), the answer holds the
-// tests, and is taken as long as each of its mutants allows it (answer.holds,
+// tests, and is taken as long as each of its mutants allows it (answer.keeps,
 // #2133). Of an answer that is not taken whole, the mutants that it keeps are
 // taken, and only the others run (#2135); a new answer replaces it. The other
 // functions of a package run in one call, and their answers are kept: those
@@ -348,9 +342,10 @@ func (p place) command(argv []string) outcomes.Command {
 	return func(func([]lang.Unit) time.Duration) []string { return slices.Concat(argv, p.code) }
 }
 
-// holds is answer.holds for an answer a under u's key (#2069).
+// holds says whether an answer a under u's key still answers each of its
+// mutants (#2069).
 func (u under) holds(a answer) bool {
-	return a.holds(u.tests) && !slices.ContainsFunc(a.Mutants, func(d detection) bool { return !u.keeps(a, d) })
+	return !slices.ContainsFunc(a.Mutants, func(d detection) bool { return !u.keeps(a, d) })
 }
 
 // keeps is answer.keeps for an answer a under u's key. A mutant that does not
@@ -536,7 +531,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 						}
 						continue
 					}
-					b, _ := json.Marshal(answer{p.under.tests, ds}) // strings, ints and bools: no error
+					b, _ := json.Marshal(answer{p.tests, ds}) // strings, ints and bools: no error
 					p.oc.PutReport(p.production, p.command(keys[f]), b)
 					if p.of == nil { // the narrowest key that is not of the functions (#2069)
 						break
