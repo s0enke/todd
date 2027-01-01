@@ -23,7 +23,7 @@ func TestAnswersTakesAStoredAnswerInTheCheckOfAnEdit(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-			c := LoadConfig()
+			c := ConfigFrom(nil) // no TODD_EXEC: the toy fingerprint runs in the fixture
 			c.Cache = t.TempDir()
 			check := func() testrun.KeptAnswers {
 				if tc.edit {
