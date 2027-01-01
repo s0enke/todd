@@ -920,6 +920,13 @@ type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
 }
 
+// stdinMutation is a mutator whose run gets an input on its stdin (#1813,
+// Q148): Report passes it to that run. The run of another mutator has an
+// empty stdin.
+type stdinMutation interface {
+	MutationStdin(pkg string, funcs []string) []byte
+}
+
 // logProgressLine logs rec as a "pass 1 progress" line of pkg, with the
 // fields of rec in the order of their names.
 func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
@@ -966,6 +973,9 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		if err := runner.WriteFiles(shadow, fm.MutationFiles(pkg, funcs)); err != nil {
 			return nil, "todd could not write the mutation tool's files (" + err.Error() + ")"
 		}
+	}
+	if sm, ok := mutator.(stdinMutation); ok {
+		c.Stdin = sm.MutationStdin(pkg, funcs)
 	}
 	path := filepath.Join(shadow, report)
 	if report != "" { // "": the run answers on stdout, which holds nothing old (#1809)
