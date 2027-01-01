@@ -97,7 +97,8 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		case judge.OwnTestsAtLastGreen: // a verdict, or the cycle-end gate is next (#1403)
 			o = refactor.OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests)
 		case judge.RemovalStep:
-			return refactor.RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
+			after.Refactor = refactor.RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
+			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.TestLastGreen:
 			after.Refactor = refactor.LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)

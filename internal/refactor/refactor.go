@@ -96,11 +96,7 @@ func OfGated(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lan
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
 func RemovalStep(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	v := LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
-	if v.Verdict == "allow" && after.Result == lang.Red {
-		return judge.Allowed("red", after)
-	}
-	return v
+	return LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
 }
 
 // passingRunOf gives, for the last green's map, the run of only the units that
@@ -335,7 +331,8 @@ func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 	// The caller ran the weakened-test check (Q71).
 	after.Weakened = judge.Allow("red")
 	if judge.Transition(lang.Test, judge.State{}, after).Next == judge.RemovalStep { // before the result before the edit is asked for: a removal step needs none
-		return RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
+		after.Refactor = RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
+		return judge.Transition(lang.Test, judge.State{}, after).Verdict
 	}
 	before, cause, problem := BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
 	if problem != "" {

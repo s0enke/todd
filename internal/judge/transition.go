@@ -64,8 +64,9 @@ type State struct {
 	// AddsTests: the test edit keeps every old test and adds at least one
 	// (Q58).
 	AddsTests bool
-	// Refactor: the verdict of the test refactor check (Q56) or of the
-	// last-green check (#1104) on a test edit; the zero Verdict is not run.
+	// Refactor: the verdict of the test refactor check (Q56), of the
+	// last-green check (#1104) or of the removal step (#1340) on a test edit;
+	// the zero Verdict is not run.
 	Refactor Verdict
 	// Added: the verdict of the added-tests check (Q58, #1339); the zero
 	// Verdict is not run.
@@ -339,6 +340,8 @@ func testEdit(before, after State) Outcome {
 	switch {
 	case after.Added.Verdict != "":
 		return final(after.Added)
+	case after.Refactor.Verdict == "allow" && after.Result == lang.Red: // a removal step that leaves tests red (#1028, #1340)
+		return final(Allowed("red", after))
 	case after.Refactor.Cause == "refactor" && after.AddsTests: // allowed: what do the added tests detect? (Q58)
 		return Outcome{Next: AddedCheck}
 	case after.Refactor.Verdict != "":
