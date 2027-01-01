@@ -22,18 +22,6 @@ func caughtStoreConfig(t *testing.T) runner.Config {
 	return c
 }
 
-// caughtStoreHits are the store hits of Caught's pass-one reports in c's
-// metrics.
-func caughtStoreHits(t *testing.T, c runner.Config) []map[string]any {
-	var hits []map[string]any
-	for _, line := range metricsNamed(t, c.Metrics, "store hit") {
-		if line["store"] == "pass one caught" {
-			hits = append(hits, line)
-		}
-	}
-	return hits
-}
-
 // caughtReportHits are the store hits of Caught's pass-one reports that heard
 // has (#1880).
 func caughtReportHits(heard *domaineventtest.Memory) []domainevent.StoreHitOfPackage {
