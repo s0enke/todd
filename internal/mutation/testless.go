@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
@@ -82,7 +83,7 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 	}
 	b, whose, stored := oc.ReportFrom(production, command)
 	if stored {
-		logHit(c, "report", whose, "argv", command(nil))
+		c.Emit(domainevent.StoreHitOfRun{Store: "report", Argv: command(nil), Clone: whose})
 		logRun(1)
 	} else {
 		logRun(0)

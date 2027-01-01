@@ -220,7 +220,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 		}
 		run.CPULimit = runner.CPULimit(timed(dir)) // the map's CPU times of its units (#1439)
 		if run.CPULimit == 0 {
-			c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", 0, "survived", 0, "removed", 0, "fallback", len(is), "problem", "a test has no CPU time in the map")
+			c.Emit(domainevent.PassOneCaught{Package: dir, Mutants: len(is), Killed: 0, Survived: 0, Removed: 0, Fallback: len(is), Problem: "a test has no CPU time in the map"})
 			continue // no helper run without a CPU limit (#1791)
 		}
 		command := caughtCommand(po, dir, whole)
@@ -245,7 +245,7 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 				named[false]++
 			}
 		}
-		c.LogLine("pass 1 caught", "package", dir, "mutants", len(is), "killed", named[true], "survived", named[false], "removed", nRemoved, "fallback", len(is)-named[true]-named[false]-nRemoved, "problem", problem)
+		c.Emit(domainevent.PassOneCaught{Package: dir, Mutants: len(is), Killed: named[true], Survived: named[false], Removed: nRemoved, Fallback: len(is) - named[true] - named[false] - nRemoved, Problem: problem})
 	}
 	for i := range mutants {
 		if runs[i] > 0 && survivedIn[i] == runs[i] {
@@ -309,7 +309,7 @@ func caughtReport(oc *outcomes.Check, files map[string]string, command outcomes.
 	var problem string
 	var removed []lang.PassOneRemoved
 	if hit {
-		logHit(c, "pass one caught", whose, "package", dir)
+		c.Emit(domainevent.StoreHitOfPackage{Store: "pass one caught", Package: dir, Clone: whose})
 		removed = po.PassOneStats(b).TypeCheckRemovedMutants
 	} else {
 		start := time.Now()
@@ -702,7 +702,7 @@ func storedReport(oc *outcomes.Check, c runner.Config, parse func([]byte) ([]lan
 	if !ok {
 		return nil, false, ""
 	}
-	logHit(c, "report", whose, "argv", command(nil))
+	c.Emit(domainevent.StoreHitOfRun{Store: "report", Argv: command(nil), Clone: whose})
 	set, problem = Parse(parse, b)
 	return set, true, problem
 }
@@ -859,15 +859,15 @@ func helperRunOf(vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string
 // run's wall time. It returns the stats it logged.
 func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms int64) lang.PassOneStats {
 	s := po.PassOneStats(b)
-	c.LogLine("pass 1 stats", "package", pkg, "ms", ms, "reruns", s.Reruns, "ownBuilds", s.OwnBuilds, "wholeFallback", s.WholeFallback, "typeCheckRemoved", s.TypeCheckRemoved, "typeCheckMs", s.TypeCheckMs, "typeCheckProblem", s.TypeCheckProblem, "vetViews", s.VetViews, "vetMs", s.VetMs, "vetFindings", s.VetFindings, "cpuLimited", s.CPULimited)
+	c.Emit(domainevent.PassOneStatsRead{Package: pkg, Ms: ms, Reruns: s.Reruns, OwnBuilds: s.OwnBuilds, WholeFallback: s.WholeFallback, TypeCheckRemoved: s.TypeCheckRemoved, TypeCheckMs: s.TypeCheckMs, TypeCheckProblem: s.TypeCheckProblem, VetViews: s.VetViews, VetMs: s.VetMs, VetFindings: s.VetFindings, CPULimited: s.CPULimited})
 	if s.WholeFallback {
-		c.LogLine("pass 1 whole fallback", "package", pkg, "output", strings.Join(s.WholeFallbackOutput, "\n"))
+		c.Emit(domainevent.PassOneFellBackWhole{Package: pkg, Output: strings.Join(s.WholeFallbackOutput, "\n")})
 	}
 	for _, m := range s.TypeCheckRemovedMutants {
-		c.LogLine("pass 1 type-check removed", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID)
+		c.Emit(domainevent.MutantRemovedByTypeCheck{Package: pkg, File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID})
 	}
 	for _, m := range s.OwnBuildMutants {
-		c.LogLine("pass 1 own build", "package", pkg, "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "kind", m.Kind)
+		c.Emit(domainevent.MutantBuiltAlone{Package: pkg, File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID, Kind: m.Kind})
 	}
 	return s
 }
@@ -1105,7 +1105,7 @@ func rerunAlone(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pk
 		survived, _ := l.ParseSurvivors(rb) // errored alone: an error, neither
 		killed, _ := l.ParseMutation(rb)
 		s, k := slices.ContainsFunc(survived, isM), slices.ContainsFunc(killed, isM)
-		c.LogLine("pass 1 rerun", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "detected", !s, "timed out", !s && !k)
+		c.Emit(domainevent.MutantRerunAlone{File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID, Detected: !s, TimedOut: !s && !k})
 	}
 	return ""
 }
@@ -1124,7 +1124,7 @@ func logPassOne(l, mutator lang.Language, c runner.Config, b []byte) {
 	unconfirmed, _ := r.ParseUnconfirmed(b)
 	for outcome, ms := range map[string][]lang.Mutant{"killed": killed, "survived": survived, "unconfirmed": unconfirmed} {
 		for _, m := range ms {
-			c.LogLine("pass 1 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "outcome", outcome)
+			c.Emit(domainevent.MutantMetPassOne{File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID, Outcome: outcome})
 		}
 	}
 }
@@ -1325,7 +1325,7 @@ func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 		undetected[i] = map[string]bool{}
 		var ids []string
 		if b, whose, ok := oc.ReportFrom(production, command(m)); ok && !c.Confirm {
-			logHit(c, "map pass two", whose, "file", m.File, "mutant", m.ID)
+			c.Emit(domainevent.StoreHitOfMutant{Store: "map pass two", File: m.File, Mutant: m.ID, Clone: whose})
 			_ = json.Unmarshal(b, &ids) // a report todd wrote: a list of strings
 		}
 		for _, id := range ids {
@@ -1481,7 +1481,7 @@ func runMutant(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	if fast, slow := tiers(p.Rest); len(fast) > 0 && len(slow) > 0 {
 		o, problem := runner.UnitsOutcome(vcs, l, runner.UnitsLimit(c, fast), root, set, fast)
 		detected := Detected(o.Result, o.Cause)
-		c.LogLine("pass 2 tiers", "file", m.File, "line", m.Line, "id", m.ID, "fast", len(fast), "slow", len(slow), "slow ran", !detected)
+		c.Emit(domainevent.MutantRanInTiers{File: m.File, Line: m.Line, ID: m.ID, Fast: len(fast), Slow: len(slow), SlowRan: !detected})
 		if detected {
 			return false, covermap.FirstFailed(p.Among, o.Units), problem
 		}
@@ -1526,7 +1526,7 @@ func mutantResultHit(vcs vcs.VCS, problems []string, i int, l lang.Language, c r
 	oc := c.Outcomes.Start(vcs, c)
 	command := runner.UnitsOutcomeCommand(l, c, units(m))
 	if o, whose, ok := oc.GetFrom(set, command); ok && !c.Confirm {
-		logHit(c, "mutant", whose, "file", m.File, "mutant", m.ID)
+		c.Emit(domainevent.StoreHitOfMutant{Store: "mutant", File: m.File, Mutant: m.ID, Clone: whose})
 		return o.Result, true
 	}
 	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {

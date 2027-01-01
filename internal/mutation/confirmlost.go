@@ -3,6 +3,7 @@ package mutation
 import (
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
 	"github.com/s0enke/todd/internal/runner"
@@ -20,6 +21,6 @@ func ConfirmLost(vcs vcs.VCS, l lang.Language, c runner.Config, root string, fil
 		tried++
 		return caught(ms, u)
 	})
-	c.LogLine("lost confirm", "candidates", len(candidates), "tried", tried, "confirmed", len(confirmed), "ms", time.Since(start).Milliseconds())
+	c.Emit(domainevent.LostConfirmed{Candidates: len(candidates), Tried: tried, Confirmed: len(confirmed), Took: time.Since(start)})
 	return confirmed, problem
 }
