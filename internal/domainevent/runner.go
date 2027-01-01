@@ -29,7 +29,7 @@ type TestFailed struct {
 	Package   string
 	Test      string
 	Output    string // the last lines
-	Truncated int // the lines cut off before Output
+	Truncated int    // the lines cut off before Output
 }
 
 func (TestFailed) event() {}
