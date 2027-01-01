@@ -29,7 +29,8 @@ func TestPassOneMappedByKeysAGrownReachOnItsNewFiles(t *testing.T) {
 	add := removed("calc/calc.toy", 2, "\techo $(($1 + $2))")
 	k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	heard := hear(&c)
 	check := func(reach map[string]bool) {
 		cov := lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}}
 		facts := SelectionFacts{
@@ -51,7 +52,7 @@ func TestPassOneMappedByKeysAGrownReachOnItsNewFiles(t *testing.T) {
 
 	check(map[string]bool{"calc": true, "other": true})
 
-	if hits := storeHits(t, c.Metrics); len(hits) != 0 {
+	if hits := storesHit(heard); len(hits) != 0 {
 		t.Errorf("store hits %v, want none: other's file joins the key once the reach grows", hits)
 	}
 }

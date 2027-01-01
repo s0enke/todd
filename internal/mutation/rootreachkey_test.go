@@ -27,7 +27,8 @@ func TestPassOneMappedByKeysTheRootPackageOnTheWholeTree(t *testing.T) {
 	add := removed("calc.toy", 2, "\techo $(($1 + $2))")
 	k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	heard := hear(&c)
 	cov := lang.CoverageMap{Packages: map[string]string{"example": ".", "example/other": "other"}, Units: []lang.Unit{{Package: "example", Test: "test_add", Read: &lang.Reads{}}}}
 	facts := SelectionFacts{
 		Reach: map[string]map[string]bool{".": {".": true}},
@@ -49,7 +50,7 @@ func TestPassOneMappedByKeysTheRootPackageOnTheWholeTree(t *testing.T) {
 
 	check()
 
-	if hits := storeHits(t, c.Metrics); len(hits) != 0 {
+	if hits := storesHit(heard); len(hits) != 0 {
 		t.Errorf("store hits %v, want none: the root package's answer is keyed on the whole tree", hits)
 	}
 }

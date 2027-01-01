@@ -49,7 +49,8 @@ func editReachKeyHits(t *testing.T, file string) []string {
 	add := removed("calc/calc.toy", 2, "\techo $(($1 + $2))")
 	k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	heard := hear(&c)
 	cov := lang.CoverageMap{Packages: map[string]string{"example/calc": "calc", "example/other": "other"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}}
 	facts := SelectionFacts{
 		Reach: map[string]map[string]bool{"calc": {"calc": true}},
@@ -66,5 +67,5 @@ func editReachKeyHits(t *testing.T, file string) []string {
 	}
 	check("one() {\n\techo 2\n}\n")
 	check("one() {\n\techo 3\n}\n")
-	return storeHits(t, c.Metrics)
+	return storesHit(heard)
 }

@@ -36,7 +36,8 @@ func TestMutantResultOffRootSkipsStore(t *testing.T) {
 			other := fixture.Committed(t, files)
 			k := offRootMutantUnits{passTwoUnits{log: filepath.Join(t.TempDir(), "runs.log")}}
 			c := runner.LoadConfig()
-			c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+			heard := hear(&c)
 			for _, off := range []bool{tc.first, tc.second} {
 				in := root
 				if off {
@@ -50,7 +51,7 @@ func TestMutantResultOffRootSkipsStore(t *testing.T) {
 				}
 			}
 
-			if hits := storeHits(t, c.Metrics); len(hits) > 0 {
+			if hits := storesHit(heard); len(hits) > 0 {
 				t.Errorf("store hits %v, want none", hits)
 			}
 		})
