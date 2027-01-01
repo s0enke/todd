@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -68,7 +69,7 @@ func TestOwnTestsFailed(t *testing.T) {
 				c.Done = done
 			}
 
-			got := OwnTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+			got := before.OwnTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 			if tc.problem {
 				tc.want = "todd-error"

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 )
@@ -33,7 +34,7 @@ func TestOwnTestsFailedNamesTheChangedFiles(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := OwnTestsFailed(git.Adapter{}, othersToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := before.OwnTestsFailed(git.Adapter{}, othersToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if !strings.Contains(got.Verdict.Reason, "Changed since the last green") || !strings.Contains(got.Verdict.Reason, "other_test.toy") {
 		t.Errorf("got %+v, want the changed files named", got)

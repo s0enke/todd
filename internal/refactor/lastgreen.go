@@ -463,11 +463,3 @@ func (r passingRun) passOne(targets map[string]cycle.Target, l lang.Language, c 
 	}
 	return selectionRun{r.sel(), r.vcs, r.broker}.passOne(targets, l, c, root, after, keep)
 }
-
-// LastGreenMap is the last green's map for a check with c (base.Map),
-// moved to the tree as it is (#1026), through each production file changed
-// since, which must only delete, or why it can't (base.GreenMap.Moved,
-// #1331).
-func LastGreenMap(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, since cycle.Base) (lang.CoverageMap, string) {
-	return base.MapAgainst(kept, l, c, root, since).Moved(vcs)
-}

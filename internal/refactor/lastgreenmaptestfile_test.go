@@ -41,7 +41,7 @@ func TestLastGreenMapOfAnotherTestFileVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, problem := LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
+	_, problem := base.LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
 
 	if problem != "" {
 		t.Errorf("problem = %q, want none: only production files must match the record", problem)

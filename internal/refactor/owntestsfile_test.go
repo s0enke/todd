@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 )
@@ -37,7 +38,7 @@ func TestOwnTestsFailedKeepsTheEditedTestFile(t *testing.T) {
 	c := headConfig()
 	c.T0 = true // the record is the last green
 
-	got := OwnTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+	got := before.OwnTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 	if got.Verdict.Cause != "test-passes" {
 		t.Errorf("got %+v, want test-passes", got)

@@ -32,7 +32,7 @@ func TestLastGreenMapOfAnotherVersionThanT0(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# moved\n"+toyCalc)
 
-	_, problem := LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
+	_, problem := base.LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, base.Of(git.Adapter{}, toy.Toy{}, root))
 
 	if want := "the last green's map is of another version of calc.toy"; problem != want {
 		t.Errorf("problem = %q, want %q", problem, want)

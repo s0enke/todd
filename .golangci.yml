@@ -60,7 +60,7 @@ linters:
         path: ^internal/refactor/lastgreen\.go$
         source: 'old, _ := since\.File\(vcs, root, f\)'
       - linters: [gocritic]
-        path: ^internal/refactor/owntests\.go$
+        path: ^internal/before/owntests\.go$
         source: 'last, _ := since\.File\(vcs, root, file\)'
       - linters: [gocritic]
         path: ^internal/refactor/refactor\.go$
@@ -154,8 +154,9 @@ linters:
       - {linters: [depguard], path: ^internal/parsing/parsing\.go$, source: '"(io/fs|os)"'}
       - {linters: [depguard], path: ^internal/refactor/declarations\.go$, source: '"os"'}
       - {linters: [depguard], path: ^internal/refactor/lastgreen\.go$, source: '"os"'}
-      - {linters: [depguard], path: ^internal/refactor/owntests\.go$, source: '"os"'}
-      - {linters: [depguard], path: ^internal/refactor/packageentries\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/before/owntests\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/testedit/packageentries\.go$, source: '"os"'}
+      - {linters: [depguard], path: ^internal/before/before\.go$, source: '"os"'}
       - {linters: [depguard], path: ^internal/refactor/refactor\.go$, source: '"os"'}
       - {linters: [depguard], path: ^internal/result/aftergreen\.go$, source: '"os"'}
       - {linters: [depguard], path: ^internal/result/atbase\.go$, source: '"os"'}

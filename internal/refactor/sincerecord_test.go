@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -32,7 +33,7 @@ func TestBeforeResultTestOnlySinceTheRecord(t *testing.T) {
 	cfg.TestTimeout = 10 * time.Second
 	cfg.Base = "HEAD"
 
-	got, cause, problem := BeforeResult(runwire.Kept, git.Adapter{}, k, cfg, root, ".")
+	got, cause, problem := before.BeforeResult(runwire.Kept, git.Adapter{}, k, cfg, root, ".")
 
 	if ran := runs(t, k.log); got != lang.Green || cause != "" || problem != "" || !slices.Equal(ran, []string{"named+test_add+test_sub"}) {
 		t.Errorf("got %v %q (problem %q), runs %v; want green, runs [named+test_add+test_sub]", got, cause, problem, ran)

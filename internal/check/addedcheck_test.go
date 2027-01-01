@@ -5,11 +5,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -23,7 +23,7 @@ func TestCheckTestAddedAgainstTheLastGreen(t *testing.T) {
 	c := runner.LoadConfig()
 	c.T0 = true          // an edit's check: it maps the last green
 	c.MutantsOff = false // whatever TODD_MUTANTS says here: the step needs mutants
-	if before, _, problem := refactor.BeforeResult(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "."); before != lang.Red || problem != "" {
+	if before, _, problem := before.BeforeResult(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "."); before != lang.Red || problem != "" {
 		t.Fatalf("before the edit: got %v %q, want red: else the last-green check does not run", before, problem)
 	}
 

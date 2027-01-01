@@ -3,6 +3,7 @@ package refactor
 import (
 	"testing"
 
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -13,7 +14,7 @@ func TestMissingPackageDirHoldsNothing(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 
-	if names, problem := packageTests(toy.Toy{}, root, "e2e"); problem != "" || len(names) != 0 {
+	if names, problem := before.PackageTests(toy.Toy{}, root, "e2e"); problem != "" || len(names) != 0 {
 		t.Errorf("names %v, problem %q; want no names and no problem", names, problem)
 	}
 	if production, tested, err := packageKinds(toy.Toy{}, root, "e2e"); production || tested || err != nil {

@@ -42,7 +42,7 @@ func TestLastGreenMapLacksATestOfANewFile(t *testing.T) {
 	since := base.Of(git.Adapter{}, toy.Toy{}, root) // the last green has more_test.toy
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), "# calc\nadd() {\n"+toyAddLine+"\n}\nsub() {\n}\n")
 
-	_, problem := LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
+	_, problem := base.LastGreenMap(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.Config{}, root, since)
 
 	if want := "todd has no map of the last green's test_more to judge it against (#1315)"; problem != want {
 		t.Errorf("problem = %q, want %q", problem, want)

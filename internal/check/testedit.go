@@ -7,6 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/added"
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -66,7 +67,7 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
 		since := base.For(vcs, l, root, c)
 		_, _ = base.MapInStep(kept, vcs, l, c, root, since) // with mutants off no judgement did it (#2261); a problem: the map stays behind
-		if cov, p := refactor.LastGreenMap(kept, vcs, l, c, root, since); p == "" {
+		if cov, p := base.LastGreenMap(kept, vcs, l, c, root, since); p == "" {
 			return base.RemovalEndedRun(kept, vcs, l, c, root, file, content, v, cov, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 		}
 	}
@@ -90,13 +91,13 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 			after.Added = addedCheck(broker, vcs, l, c, root, file, content, after)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.RunBefore:
-			before, cause, problem := refactor.BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
+			before, cause, problem := before.BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
 			if problem != "" {
 				return judge.Denied("todd-error", problem)
 			}
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{Result: before, Cause: cause}, after)
 		case judge.OwnTestsAtLastGreen: // a verdict, or the cycle-end gate is next (#1403)
-			o = refactor.OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests)
+			o = before.OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests)
 		case judge.RemovalStep:
 			after.Refactor = refactor.RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)

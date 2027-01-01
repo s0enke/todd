@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -72,7 +73,7 @@ func TestBeforeResult(t *testing.T) {
 				cfg.Until = time.Now().Add(time.Second)
 			}
 
-			got, cause, problem := BeforeResult(runwire.Kept, git.Adapter{}, k, cfg, root, filepath.Join(".", c.pkg))
+			got, cause, problem := before.BeforeResult(runwire.Kept, git.Adapter{}, k, cfg, root, filepath.Join(".", c.pkg))
 
 			ran := runs(t, k.log)
 			if (problem != "") != c.problem || !c.problem && (got != c.result || cause != c.cause) || c.runs != nil && !slices.Equal(ran, c.runs) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/before"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
@@ -44,7 +45,7 @@ func TestPackageTestsUnreadableFile(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	_, problem := packageTests(toyScripted{}, root, ".")
+	_, problem := before.PackageTests(toyScripted{}, root, ".")
 
 	if !strings.Contains(problem, filepath.Join(root, "broken_test.toy")) {
 		t.Errorf("problem %q, want the read of broken_test.toy", problem)
