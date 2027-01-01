@@ -66,12 +66,7 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		}
 		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content)) // the cycle's own tests changed (#1403)
 	}
-	if o := transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after); o.Next == judge.Final {
-		return o.Verdict
-	}
-	v := refactor.OfGated(broker, kept, vcs, l, c, root, file, content, after, func() judge.Verdict {
-		return gate(broker, kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
-	})
+	v := testEditSteps(broker, kept, vcs, l, c, root, file, content, after)
 	adds := testedit.AddsTests(l, root, file, content)
 	if c.MutantsOff {
 		v = v.Unmutated(adds) // the hint says what no mutant checked (#2261)
@@ -88,6 +83,42 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 	}
 	kills, problem := added.Of(broker, vcs, l, c, root, file, content)
 	return testEdited(broker, kept, vcs, l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
+}
+
+// testEditSteps asks the state machine for the next step of the test edit
+// of file to content and runs it, until there is a verdict (#1337). after is
+// the state after the edit, its facts included.
+func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	o := transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
+	for {
+		switch o.Next {
+		case judge.Final:
+			return o.Verdict
+		case judge.RunBefore:
+			before, cause, problem := refactor.BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
+			if problem != "" {
+				return judge.Denied("todd-error", problem)
+			}
+			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{Result: before, Cause: cause}, after)
+		case judge.OwnTestsAtLastGreen: // a verdict, or the cycle-end gate is next (#1403)
+			o = refactor.OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests)
+		case judge.RemovalStep:
+			return refactor.RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
+		case judge.TestLastGreen:
+			return refactor.LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
+		case judge.OverImplementedGate:
+			// The tests changed since the last green are judged first (#1187).
+			// That needs mutants, so nothing does with mutants off (#2261).
+			if !c.MutantsOff {
+				if v := refactor.UnchangedSince(broker, kept, vcs, l, c, root, file, content); v.Verdict != "allow" {
+					return v
+				}
+			}
+			return gate(broker, kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
+		default: // judge.TestRefactorCheck
+			return refactor.TestRefactorCheck(broker, vcs, l, c, root, file, content)
+		}
+	}
 }
 
 // testEdited is base.TestEdited for v, a test edit's verdict, after the

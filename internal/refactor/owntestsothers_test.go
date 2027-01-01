@@ -64,7 +64,7 @@ func TestOwnTestsFailedOtherTestsChanged(t *testing.T) {
 			c := headConfig()
 			c.T0 = true // the record is the last green
 
-			got := ownTestsFailed(git.Adapter{}, othersToy{}, c, root, "calc_test.toy", tc.content, []string{"test_sub"})
+			got := OwnTestsFailed(git.Adapter{}, othersToy{}, c, root, "calc_test.toy", tc.content, []string{"test_sub"})
 
 			if got.Verdict.Cause != tc.want || (tc.want == "") != (got.Next == judge.OverImplementedGate) {
 				t.Errorf("got %+v, want cause %q", got, tc.want)

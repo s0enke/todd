@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// OfGated calls unchangedSince without ChangedTestsSince: the runs of that
+// OfGated calls UnchangedSince without ChangedTestsSince: the runs of that
 // judging name the route of changed tests too (#1463).
 func TestUnchangedSinceLogsItsRouteItself(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
@@ -23,7 +23,7 @@ func TestUnchangedSinceLogsItsRouteItself(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	unchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
+	UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {

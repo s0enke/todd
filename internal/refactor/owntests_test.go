@@ -25,7 +25,7 @@ func (ownToy) NamedTestsCommand(_ time.Duration, names []string) []string {
 	return append([]string{"sh", "-c", `for t; do if grep -q '= 4' calc_test.toy || [ ! -e sub.toy ] || grep -q v1 calc.toy; then echo "fail $t"; else echo "pass $t"; fi; done`, "sh"}, names...)
 }
 
-// ownTestsFailed runs the cycle's own tests before the edit and with it at
+// OwnTestsFailed runs the cycle's own tests before the edit and with it at
 // the last green's production: each production file changed since is put
 // back, a new one removed, a test file left as it is (#1403). They must
 // fail at both for the gate; a run that can't start is a problem.
@@ -68,7 +68,7 @@ func TestOwnTestsFailed(t *testing.T) {
 				c.Done = done
 			}
 
-			got := ownTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+			got := OwnTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 			if tc.problem {
 				tc.want = "todd-error"

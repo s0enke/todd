@@ -28,8 +28,8 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// beforeResult is the tests' result before a test edit in package pkg.
-func beforeResult(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
+// BeforeResult is the tests' result before a test edit in package pkg.
+func BeforeResult(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, pkg string) (lang.Result, string, string) {
 	before := lang.Green
 	var cause, problem string
 	since := base.For(vcs, l, root, c) // the last green (Q86, #559), else T0 (#560)
@@ -149,11 +149,11 @@ func packageKinds(l lang.Language, root, pkg string) (production, tested bool, e
 	return production, tested, err
 }
 
-// unchangedSince judges the tests of file changed since the last green,
+// UnchangedSince judges the tests of file changed since the last green,
 // also in steps todd did not judge (amber), against it (#1187): on the
 // lines of production unchanged since then, moved back there by todd's line
 // diff (#1194, #555).
-func unchangedSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+func UnchangedSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	c.Route = "changed-tests-since"
 	since := base.For(vcs, l, root, c)
 	old, _ := since.File(vcs, root, file) // not at the last green: an empty version, so each of its tests is added (#1582)
@@ -307,10 +307,10 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 	if len(tests) == 0 {
 		return judge.Allow("refactor")
 	}
-	c.Route = "changed-tests-since" // the map's runs too, not only unchangedSince's
+	c.Route = "changed-tests-since" // the map's runs too, not only UnchangedSince's
 	start := time.Now()
 	// A map behind its record is mapped again at the last green (#1197), here
-	// for the line's map_ms: unchangedSince then runs no map again. With no map
+	// for the line's map_ms: UnchangedSince then runs no map again. With no map
 	// of the check's environment, the last green is mapped there (#1833).
 	m := base.MapAgainst(kept, l, c, root, since)
 	behind := !m.Held() || m.Behind() != ""
@@ -323,7 +323,7 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 			return judge.Denied("todd-error", problem+mapWayOut(vcs, l, root, file, since))
 		}
 	}
-	v := unchangedSince(broker, kept, vcs, l, c, root, file, content)
+	v := UnchangedSince(broker, kept, vcs, l, c, root, file, content)
 	if v.Cause == "test-weakened" {
 		v.Reason += " (the tests changed since the last green, in " + strings.Join(tests, ", ") + "): put the tests back there, or go back to the last commit for the production code too"
 	}
@@ -335,7 +335,7 @@ func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 	if judge.Transition(lang.Test, judge.State{}, after).Next == judge.RemovalStep { // before the result before the edit is asked for: a removal step needs none
 		return RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
 	}
-	before, cause, problem := beforeResult(kept, vcs, l, c, root, filepath.Dir(file))
+	before, cause, problem := BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -351,7 +351,7 @@ func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 	case judge.OwnTestsAtLastGreen:
 		// The cycle's own tests face the gates below once each fails
 		// before the edit and at the last green (#1403).
-		if own := ownTestsFailed(vcs, l, c, root, file, content, after.OwnTests); own.Next == judge.Final {
+		if own := OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests); own.Next == judge.Final {
 			return own.Verdict
 		}
 		fallthrough
@@ -361,7 +361,7 @@ func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 		// changed since the last green face it (#1187). That step needs
 		// mutants, so off skips it (#2261).
 		if !c.MutantsOff {
-			if v := unchangedSince(broker, kept, vcs, l, c, root, file, content); v.Verdict != "allow" {
+			if v := UnchangedSince(broker, kept, vcs, l, c, root, file, content); v.Verdict != "allow" {
 				return v
 			}
 		}

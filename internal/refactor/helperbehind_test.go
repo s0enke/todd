@@ -70,7 +70,7 @@ func TestAHelperTheMapIsBehindInIsJudgedAtTheLastGreen(t *testing.T) {
 			return ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc)
 		},
 		"a cycle's end": func(root string) judge.Verdict {
-			return unchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "helper_test.toy", weakHelper)
+			return UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "helper_test.toy", weakHelper)
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -96,7 +96,7 @@ func TestAFailedRunForAMapBehindNamesTheWayOut(t *testing.T) {
 			return ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "calc.toy", sinceCalc)
 		},
 		"a cycle's end": func(root string) judge.Verdict {
-			return unchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "helper_test.toy", weakHelper)
+			return UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "helper_test.toy", weakHelper)
 		},
 		"the way back to green": func(root string) judge.Verdict {
 			return lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "helper_test.toy", weakHelper, nil)
