@@ -1,9 +1,10 @@
 package passone
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -42,19 +43,23 @@ func TestMutantOfABuiltProgramSurvives(t *testing.T) {
 	}
 	fixture.WriteFiles(t, root, files)
 
-	argv, file := helper.Mutation(".", nil)
+	argv, _ := helper.Mutation(".", nil)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir, cmd.Env = root, append(os.Environ(), "GOFLAGS=")
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("helper: %v\n%s", err, out)
-	}
-	report, err := os.ReadFile(filepath.Join(root, file))
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("helper: %v\n%s%s", err, out, stderr.Bytes())
+	}
+	lines := bytes.Split(bytes.TrimSpace(out), []byte("\n"))
+	var event struct{ Report json.RawMessage }
+	if err := json.Unmarshal(lines[len(lines)-1], &event); err != nil {
+		t.Fatalf("stdout %q: %v; want the report as its last line", out, err)
 	}
 
-	survived, err := golang.Go{}.ParseSurvivors(report)
+	survived, err := golang.Go{}.ParseSurvivors(event.Report)
 	if err != nil || !slices.Equal(survived, []lang.Mutant{m}) {
-		t.Errorf("survived %v, %v; want the constant's mutant\n%s", survived, err, report)
+		t.Errorf("survived %v, %v; want the constant's mutant\n%s", survived, err, event.Report)
 	}
 }

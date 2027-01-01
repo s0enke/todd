@@ -1029,6 +1029,9 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", ran.Exit, ran.Stderr)
 	}
 	if report == "" {
+		if _, ok := mutator.(streamMutation); ok && ran.Stdout == nil {
+			return nil, "todd could not read the mutation report (the run sent none)"
+		}
 		return ran.Stdout, ""
 	}
 	b, err := os.ReadFile(path)

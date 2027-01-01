@@ -34,7 +34,7 @@ func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
 	t.Setenv("TODD_MUTANT", "")
 	t.Chdir(root)
 
-	main()
+	reported := mainReport(t)
 
 	b, err := os.ReadFile(log)
 	if err != nil {
@@ -50,11 +50,8 @@ func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
 		t.Errorf("test commands %q, want %q", got, want)
 	}
 	var rep report
-	if b, err = os.ReadFile(".todd-passone/report.json"); err != nil {
-		t.Fatal(err)
-	}
-	if err := json.Unmarshal(b, &rep); err != nil || len(rep.Killed) != 1 {
-		t.Errorf("report %s, %v; want the mutant killed", b, err)
+	if err := json.Unmarshal(reported, &rep); err != nil || len(rep.Killed) != 1 {
+		t.Errorf("report %s, %v; want the mutant killed", reported, err)
 	}
 }
 

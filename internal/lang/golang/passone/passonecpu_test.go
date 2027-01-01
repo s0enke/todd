@@ -28,12 +28,8 @@ func TestPassOneCPULimit(t *testing.T) {
 	}
 	t.Chdir(root)
 
-	main()
+	b := mainReport(t)
 
-	b, err := os.ReadFile(filepath.Join(root, ".todd-passone", "report.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var got report
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatalf("report %q: %v", b, err)
