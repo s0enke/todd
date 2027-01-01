@@ -29,9 +29,6 @@ type Config struct {
 	// (#1090), by default since #1093; TODD_PASS_ONE=wrapper selects the
 	// mutation tool's own run.
 	PassOne bool
-	// MutantsOff switches the mutant runs of a check off (TODD_MUTANTS=off,
-	// #2260); they are on by default.
-	MutantsOff bool
 	// Mutants says which mutant questions a check asks (TODD_MUTANTS, Q163).
 	Mutants mode.Mode
 	// Bad names each TODD_* time setting that is no duration, and a
@@ -160,7 +157,6 @@ func ConfigFrom(kvs []string) Config {
 		case "TODD_PASS_ONE":
 			c.PassOne = v != "wrapper"
 		case "TODD_MUTANTS":
-			c.MutantsOff = v == "off"
 			m, err := mode.Parse(v)
 			if err != nil {
 				c.Bad = errors.Join(c.Bad, fmt.Errorf("%s: %w", k, err))
