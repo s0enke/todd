@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // The hit line of the package pass counts each package once: it is another
@@ -43,7 +44,7 @@ func TestThePackagePassCountsTheClones(t *testing.T) {
 			c := config(asking)
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			PackagesPassed(git.Adapter{}, c, nil, []lang.Unit{{Package: "p"}, {Package: "q"}}, cov)
+			Passes(git.Adapter{}, c).Passes(testrun.PassesQ{Root: asking, Units: []lang.Unit{{Package: "p"}, {Package: "q"}}, Tests: cov.Units})
 
 			var got []string
 			for _, rec := range toytest.Records(t, c.Metrics) {

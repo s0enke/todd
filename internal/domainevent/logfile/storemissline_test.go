@@ -21,6 +21,10 @@ func TestEventLineOfAStoreMiss(t *testing.T) {
 			domainevent.StoreMissOfPackage{Store: "pass one caught", Package: "calc"},
 			`["store miss","store","pass one caught","package","calc"]`,
 		},
+		"the store had nothing for a question of several runs": {
+			domainevent.StoreMissOfTests{Store: "package pass", Runs: 3},
+			`["store miss","store","package pass","runs",3]`,
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			msg, args := EventLine(c.event)

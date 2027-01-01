@@ -36,6 +36,12 @@ func Outcomes(vcs vcs.VCS, l lang.Language, c Config) testrun.Outcomes {
 	}
 }
 
+// Passes is the port for the package pass as todd wires it (#1595): the
+// caching adapter, with the check's store. Nothing runs.
+func Passes(vcs vcs.VCS, c Config) testrun.Passes {
+	return cached.PackagePasses{Check: CacheOf(vcs, c)}
+}
+
 // Answers is the port for the answers that the detection map keeps, as todd
 // wires it (#1596): the caching adapter, with the check's store.
 func Answers(vcs vcs.VCS, c Config) testrun.KeptAnswers {

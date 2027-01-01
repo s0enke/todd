@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // A whole package's unit is answered by the stored passes of the tests the
@@ -44,7 +45,8 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			c.Confirm = tc.confirm
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			passed, rest := PackagesPassed(git.Adapter{}, c, nil, []lang.Unit{whole, named}, cov)
+			a := Passes(git.Adapter{}, c).Passes(testrun.PassesQ{Root: root, Units: []lang.Unit{whole, named}, Tests: cov.Units})
+			passed, rest := a.Passed, a.Rest
 
 			wantPassed, want := map[lang.UnitID]bool{}, []lang.Unit{whole, named}
 			if tc.passed {
