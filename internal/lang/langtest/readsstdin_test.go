@@ -10,7 +10,9 @@ import (
 // asked is helped whose helper gets its input on stdin (#1813).
 type asked struct{ helped }
 
-func (a asked) PassOneFor(run lang.PassOneRun) lang.Language { return askedRun{helperRun{a.helped, run}} }
+func (a asked) PassOneFor(run lang.PassOneRun) lang.Language {
+	return askedRun{helperRun{a.helped, run}}
+}
 
 // askedRun is the run of that helper: its report is its stdin.
 type askedRun struct{ helperRun }

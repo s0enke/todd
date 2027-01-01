@@ -915,7 +915,7 @@ func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
 
 // A mutator whose run needs files of its own beside the project — a helper
 // program and its overlays — implements filesMutation; Report writes them into
-// the shadow before the run (#1090). Today's mutators carry none.
+// the shadow before the run (#1090).
 type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
 }

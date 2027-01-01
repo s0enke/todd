@@ -428,7 +428,7 @@ func TestRunBinUsesDir(t *testing.T) {
 	}
 }
 
-// main reads the config, the plan and the listing todd gives it on stdin,
+// main reads the config, the plan and the listing that todd gives it on stdin,
 // builds each mutant from its overlay and runs it, and sends mutago's report
 // to stdout: a mutant its tests catch is killed, one they miss escaped, one
 // that does not compile left out.
@@ -705,7 +705,7 @@ func TestMutantMissingOverlay(t *testing.T) {
 	}
 }
 
-// inputs reads the config, plan and listing todd gives it on stdin. A missing
+// inputs reads the config, the plan and the listing that todd gives it on stdin. A missing
 // or corrupt input, or a worker count below one (which would wedge
 // the pool), is a problem the helper reports rather than running a vacuous or
 // deadlocked plan.
@@ -753,7 +753,7 @@ func TestInputs(t *testing.T) {
 		}
 	})
 	t.Run("corrupt listing", func(t *testing.T) {
-		write(t, with(map[string]string{"listing": `{not json`}))
+		write(t, with(map[string]string{"listing": `{}`})) // the document decodes, the listing does not
 		if _, _, _, problem := inputs(); problem == "" {
 			t.Error("corrupt listing: want a problem")
 		}

@@ -64,8 +64,8 @@ func TestPassOneMutation(t *testing.T) {
 }
 
 // MutationFiles writes the helper into the shadow (#1090), and MutationStdin
-// gives it its inputs (#1813): the config with the package, the run plan at
-// t0's limit, and the listing's entries carried verbatim.
+// gives it its inputs (#1813): the config with the package, the run plan at the
+// limit of t0, and the entries of the listing carried verbatim.
 func TestPassOneFiles(t *testing.T) {
 	listing := []byte(`{"killed":[` +
 		`{"ID":"m1","Diff":"d1","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":3,"MutatorName":"arithmetic/base"}},` +
