@@ -7,7 +7,6 @@ import (
 
 	"github.com/s0enke/todd/internal/functionkey"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -28,10 +27,9 @@ func productionBut(l lang.Language, out func(path string) bool) *testrun.View {
 }
 
 // functionAnswers are the answers of package dir pkg under the function key
-// (#2069): mutated are the files over the run's tree, production those of
-// production, and oc the outcomes without the test files. why says what makes
-// the key unknown for the whole package, "" for nothing.
-func (s Selection) functionAnswers(oc *outcomes.Check, pkg string, mutated, production map[string]string) (a *answers, why string) {
+// (#2069): mutated are the files over the run's tree. why says what makes the
+// key unknown for the whole package, "" for nothing.
+func (s Selection) functionAnswers(pkg string, mutated map[string]string) (a *answers, why string) {
 	calls, known := s.f.Calls.Of[pkg]
 	dirs, built := s.f.Calls.Reach[pkg], s.f.Calls.Built
 	_, names := s.l.(lang.CatchNamer)

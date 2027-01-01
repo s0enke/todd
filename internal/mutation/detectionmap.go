@@ -7,14 +7,12 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -116,7 +114,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 			_, checks := s.checker(l, c, pkg)
 			return checks || s.choosesNone(pkg, names)
 		},
-		mapped: func(oc *outcomes.Check, pkg string, names []string, ids map[string]string, production map[string]string) ([]lang.Mutant, string) {
+		mapped: func(pkg string, names []string, ids map[string]string) ([]lang.Mutant, string) {
 			partial := func(sp spared, known func([]byte), parse func([]byte) ([]lang.Mutant, error), miss []string) (map[lang.Mutant]bool, string) {
 				return setBySparing(sp, known, broker.For(vcs, l, c), vcs, l, s, c, parse, root, pkg, mutated, miss)
 			}
@@ -151,7 +149,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 			}
 			if _, ok := l.(lang.TestCaller); ok {
 				var why string
-				if r.functions, why = s.functionAnswers(oc, pkg, mutated, production); why != "" {
+				if r.functions, why = s.functionAnswers(pkg, mutated); why != "" {
 					c.Emit(domainevent.DetectionMapKeyNotUsed{Key: "functions", Package: pkg, Why: why})
 				}
 			}
@@ -198,7 +196,7 @@ func keyed(m lang.Language) lang.Language {
 // and plain runs the package as PassOneBy.
 type mappedRuns struct {
 	none   func(pkg string, names []string) bool
-	mapped func(oc *outcomes.Check, pkg string, names []string, ids map[string]string, production map[string]string) ([]lang.Mutant, string)
+	mapped func(pkg string, names []string, ids map[string]string) ([]lang.Mutant, string)
 	plain  func(pkg string, t cycle.Target) ([]lang.Mutant, string)
 }
 
@@ -206,10 +204,6 @@ type mappedRuns struct {
 // run in one of slots (#1427).
 func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
-	test := func(path string) bool { return l.Classify(path) == lang.Test }
-	oc := c.Outcomes.Start(vcs, c).Production(test)
-	production := maps.Clone(mutated)
-	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
 	pkgs := slices.Sorted(maps.Keys(targets))
 	mores, problems := make([][]lang.Mutant, len(pkgs)), make([]string, len(pkgs))
 	packagesIn(slots, len(pkgs), func(i int) {
@@ -228,7 +222,7 @@ func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Langua
 			ids, mapped = packageTestIDs(l, ider, root, pkg, mutated)
 		}
 		if mapped {
-			mores[i], problems[i] = r.mapped(oc, pkg, names, ids, production)
+			mores[i], problems[i] = r.mapped(pkg, names, ids)
 		} else {
 			mores[i], problems[i] = r.plain(pkg, t)
 		}
@@ -307,11 +301,6 @@ func vendored(l lang.Language, path string) bool {
 		}
 	}
 	return false
-}
-
-// command is the command of p's key for a function whose run has key argv.
-func (p place) command(argv []string) outcomes.Command {
-	return func(func([]lang.Unit) time.Duration) []string { return slices.Concat(argv, p.code) }
 }
 
 // holds says whether an answer a under u's key still answers each of its

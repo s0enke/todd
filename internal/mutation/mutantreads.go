@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
@@ -17,12 +16,10 @@ import (
 // says how the answer of function f, whose chosen tests have ids, is kept under
 // the key, or why the key is unknown for f (#2069); nil: with the ids alone.
 type answers struct {
-	key        string
-	view       *testrun.View
-	oc         *outcomes.Check
-	production map[string]string
-	fresh      func(*lang.Reads) string
-	of         func(f string, ids map[string]string) (u under, why string)
+	key   string
+	view  *testrun.View
+	fresh func(*lang.Reads) string
+	of    func(f string, ids map[string]string) (u under, why string)
 }
 
 // unfit is the first mutant of ds that an answer under a's key can't have, and
