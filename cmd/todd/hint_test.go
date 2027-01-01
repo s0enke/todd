@@ -1,45 +1,55 @@
 package main
 
 import (
-	"fmt"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/domainevent"
 )
 
-// pass2 is a check log line for a pass-2 mutant (mutation's metrics line).
-func pass2(file string, line int, id, pkg, test string, ms int) string {
-	return fmt.Sprintf(`{"msg":"pass 2 mutant","file":%q,"line":%d,"mutator":"branch/if","id":%q,"package":%q,"test":%q,"ms":%d}`+"\n", file, line, id, pkg, test, ms)
+// pass2 is the event of a pass-2 mutant.
+func pass2(file string, line int, id, pkg, test string, ms int) domainevent.Event {
+	return domainevent.MutantNeededPassTwo{File: file, Line: line, Mutator: "branch/if", ID: id, Package: pkg, Test: test, Took: time.Duration(ms) * time.Millisecond}
 }
+
+// otherKind is an event of a kind that no hint knows, also if it holds the
+// fields of one that a hint knows.
+type otherKind struct{ domainevent.Event }
 
 // When the check ran pass 2, an allow's hint lists those mutants, costliest
 // first, and says a unit test in their own package would catch them in
-// pass 1 (#250).
+// pass 1 (#250). It takes them from the events of the check by their type
+// (#1874).
 func TestPass2Hint(t *testing.T) {
 	for _, c := range []struct {
-		name, log, want string
+		name   string
+		events []domainevent.Event
+		want   string
 	}{
-		{"no pass 2", `{"msg":"tool run","ms":5}` + "\n", ""},
-		{"pass 2, costliest first", pass2("a/a.go", 3, "a", "", "", 2000) + `{"msg":"tool run","ms":5}` + "\n" + pass2("b/b.go", 7, "b", "example.com/m", "TestB", 480000),
+		{"no event", nil, ""},
+		{"no pass 2", []domainevent.Event{otherKind{}, mapRun}, ""},
+		{"pass 2, costliest first", []domainevent.Event{pass2("a/a.go", 3, "a", "", "", 2000), otherKind{pass2("c/c.go", 9, "c", "", "", 5)}, pass2("b/b.go", 7, "b", "example.com/m", "TestB", 480000)},
 			"\ntodd: 2 mutant(s) needed pass 2 (8m2s): their own package's tests miss them.\n" +
 				"  b/b.go:7 branch/if: caught by TestB (example.com/m, 8m0s)\n" +
 				"  a/a.go:3 branch/if: no test catches it (2s)\n" +
 				"A unit test in the mutant's own package would catch it in pass 1, in seconds."},
-		{"the same mutant twice", pass2("a/a.go", 3, "a", "example.com/m", "TestA", 3000) + pass2("a/a.go", 3, "a", "", "", 1000),
+		{"the same mutant twice", []domainevent.Event{pass2("a/a.go", 3, "a", "example.com/m", "TestA", 3000), pass2("a/a.go", 3, "a", "", "", 1000)},
 			"\ntodd: 1 mutant(s) needed pass 2 (4s): their own package's tests miss them.\n" +
 				"  a/a.go:3 branch/if: caught by TestA (example.com/m, 4s)\n" +
 				"A unit test in the mutant's own package would catch it in pass 1, in seconds."},
-		{"two mutants on one line", pass2("a/a.go", 3, "a1", "example.com/m", "TestA", 3000) + pass2("a/a.go", 3, "a2", "", "", 1000),
+		{"two mutants on one line", []domainevent.Event{pass2("a/a.go", 3, "a1", "example.com/m", "TestA", 3000), pass2("a/a.go", 3, "a2", "", "", 1000)},
 			"\ntodd: 2 mutant(s) needed pass 2 (4s): their own package's tests miss them.\n" +
 				"  a/a.go:3 branch/if: caught by TestA (example.com/m, 3s)\n" +
 				"  a/a.go:3 branch/if: no test catches it (1s)\n" +
 				"A unit test in the mutant's own package would catch it in pass 1, in seconds."},
-		{"a torn last line", pass2("a/a.go", 3, "a", "", "", 1000) + `{"msg":"pass 2 mu`,
-			"\ntodd: 1 mutant(s) needed pass 2 (1s): their own package's tests miss them.\n" +
-				"  a/a.go:3 branch/if: no test catches it (1s)\n" +
+		{"whole milliseconds", []domainevent.Event{domainevent.MutantNeededPassTwo{File: "a/a.go", Line: 3, Mutator: "branch/if", Took: 1500*time.Millisecond + 700*time.Microsecond}},
+			"\ntodd: 1 mutant(s) needed pass 2 (1.5s): their own package's tests miss them.\n" +
+				"  a/a.go:3 branch/if: no test catches it (1.5s)\n" +
 				"A unit test in the mutant's own package would catch it in pass 1, in seconds."},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := pass2Hint([]byte(c.log)); got != c.want {
+			if got := pass2Hint(c.events); got != c.want {
 				t.Errorf("got\n%s\nwant\n%s", got, c.want)
 			}
 		})
@@ -48,10 +58,10 @@ func TestPass2Hint(t *testing.T) {
 
 // The list keeps the ten costliest; a line counts the rest, if any.
 func TestPass2HintCapped(t *testing.T) {
-	var log string
+	var events []domainevent.Event
 	for i := 1; i <= 12; i++ {
-		log += pass2("a/a.go", i, "", "", "", i*1000)
-		got := pass2Hint([]byte(log))
+		events = append(events, pass2("a/a.go", i, "", "", "", i*1000))
+		got := pass2Hint(events)
 		if i == 10 && strings.Contains(got, "more") {
 			t.Errorf("ten mutants: got\n%s\nwant no line for more", got)
 		}

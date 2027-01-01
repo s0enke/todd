@@ -31,15 +31,6 @@ func (o *orders) of(pkg string) []string {
 	return order
 }
 
-// cost is how many orders were built and the ms of all builds, for the
-// coverage map line; nothing if none was.
-func (o *orders) cost() []any {
-	if o.builds == 0 {
-		return nil
-	}
-	return []any{"order_builds", o.builds, "order_ms", o.took.Milliseconds()}
-}
-
 // logUnknown logs one line for each reason in unknown (package -> why it has
 // no order to compare), with its packages: their tests run whole.
 func logUnknown(log func(msg string, args ...any), unknown map[string]string) {

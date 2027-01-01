@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -20,8 +21,8 @@ func TestHookPreHintNamesTheStepByTheKindOfTheFile(t *testing.T) {
 	t.Setenv("TODD_METRICS", "")
 	dir := t.TempDir()
 	fixture.WriteFile(t, filepath.Join(dir, "toy.mod"), "")
-	stillRed := func(vcs.VCS, lang.Language, runner.Config, string, string, string) judge.Verdict {
-		return judge.Verdict{Verdict: "allow", Cause: "red", After: "red"}
+	stillRed := func(vcs.VCS, lang.Language, runner.Config, string, string, string) (judge.Verdict, []domainevent.Event) {
+		return judge.Verdict{Verdict: "allow", Cause: "red", After: "red"}, nil
 	}
 	for file, want := range map[string]string{
 		"calc.toy":      "todd allow · tests now: RED (red phase: a test still fails; make it pass next)",

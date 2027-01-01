@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -63,13 +64,13 @@ func TestHookPreDeniesAtTheBackstop(t *testing.T) {
 		case <-time.After(5 * time.Second):
 		}
 	})
-	stuck := func(v vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	stuck := func(v vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (judge.Verdict, []domainevent.Event) {
 		c.After = func(time.Duration) <-chan time.Time {
 			fire := make(chan time.Time, 1)
 			fire <- time.Now()
 			return fire
 		}
-		return check.Check(runwire.Broker, runwire.Kept, v, stuckHookLang{Language: l, calls: calls, release: release, ended: ended}, c, root, file, content)
+		return check.CheckEvents(runwire.Broker, runwire.Kept, v, stuckHookLang{Language: l, calls: calls, release: release, ended: ended}, c, root, file, content)
 	}
 	payload, _ := json.Marshal(map[string]any{"tool_name": "Edit", "tool_input": toolInput{
 		FilePath: filepath.Join(dir, "calc.toy"), OldString: "$1 + $2", NewString: "$2 + $1",

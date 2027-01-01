@@ -122,6 +122,7 @@ func TestMapsLogsTheUnitsOfARelinkedPackage(t *testing.T) {
 			}
 		},
 	}
+	m.Events = lined(m.Log)
 
 	m.Map(testrun.MapQ{Root: "/root"})
 

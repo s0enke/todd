@@ -8,6 +8,7 @@ import (
 	"runtime/trace"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -22,7 +23,7 @@ func profiled(edit checker) checker {
 	if dir == "" {
 		return edit
 	}
-	return func(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+	return func(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (judge.Verdict, []domainevent.Event) {
 		defer profile(dir)()
 		return edit(vcs, l, c, root, file, content)
 	}

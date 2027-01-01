@@ -1,0 +1,137 @@
+package check
+
+import (
+	"path/filepath"
+	"reflect"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
+	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
+	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/runwire"
+)
+
+// The events of a check come back beside its verdict, in their order, and
+// the listener that was set before hears each of them too (#1874). An event
+// that comes after the answer, from work that a deadline left behind, does
+// not change the answer.
+func TestRecordedReturnsTheEventsOfTheCheck(t *testing.T) {
+	first, second := domainevent.MutantNeededPassTwo{ID: "m1"}, domainevent.CoverageMapRan{Units: 2}
+	late := domainevent.MutantNeededPassTwo{ID: "late"}
+	var before domaineventtest.Memory
+	var left runner.Config // of the work left behind
+
+	v, events := recorded(runner.Config{Exec: runner.Exec{Events: &before}}, func(c runner.Config) judge.Verdict {
+		left = c
+		c.Emit(first)
+		c.Emit(second)
+		return judge.Allow("red")
+	})
+	left.Emit(late)
+
+	if v.Cause != "red" {
+		t.Errorf("verdict %+v, want the one of the check", v)
+	}
+	if want := []domainevent.Event{first, second}; !reflect.DeepEqual(events, want) {
+		t.Errorf("events %v, want %v", events, want)
+	}
+	if got, want := before.Events(), []domainevent.Event{first, second, late}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the listener before heard %v, want %v", got, want)
+	}
+}
+
+// A check that nobody listened to before returns its events too.
+func TestRecordedNeedsNoListener(t *testing.T) {
+	event := domainevent.MutantNeededPassTwo{ID: "m1"}
+
+	_, events := recorded(runner.Config{}, func(c runner.Config) judge.Verdict {
+		c.Emit(event)
+		return judge.Allow("red")
+	})
+
+	if want := []domainevent.Event{event}; !reflect.DeepEqual(events, want) {
+		t.Errorf("events %v, want %v", events, want)
+	}
+}
+
+// stuckListener holds the check at its first map run until release closes,
+// and then ends the goroutine of the check.
+type stuckListener struct{ stuck, release chan struct{} }
+
+func (s stuckListener) Emit(e domainevent.Event) {
+	if _, ok := e.(domainevent.CoverageMapRan); !ok {
+		return
+	}
+	close(s.stuck)
+	<-s.release
+	runtime.Goexit()
+}
+
+// A check that its deadline stops returns the events so far (#1874): here
+// the first map run. The fake timer fires when the check is stuck there.
+func TestCheckEventsAtTheBackstopReturnsTheEventsSoFar(t *testing.T) {
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
+	root := fixture.Committed(t, map[string]string{"calc.toy": toyTreeAdd("$1 + $2"), "calc_test.toy": bashWriteFiles["calc_test.toy"]})
+	l := stuckListener{make(chan struct{}), make(chan struct{})}
+	t.Cleanup(func() { close(l.release) })
+	c := runner.ConfigFrom([]string{"TODD_DEADLINE=1h"})
+	c.Events = l
+	c.After = func(time.Duration) <-chan time.Time {
+		fire := make(chan time.Time, 1)
+		go func() {
+			<-l.stuck
+			fire <- time.Now()
+		}()
+		return fire
+	}
+
+	v, events := CheckEvents(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", toyTreeAdd("$1 * $2"))
+
+	if v.Cause != "todd-error" || !strings.Contains(v.Reason, "TODD_DEADLINE") {
+		t.Errorf("got %+v, want the deadline deny", v)
+	}
+	if n := mapRunsIn(events); n != 1 {
+		t.Errorf("events %v: %d map runs, want the first one", events, n)
+	}
+}
+
+// mapRunsIn is how many of events are a CoverageMapRan.
+func mapRunsIn(events []domainevent.Event) (n int) {
+	for _, e := range events {
+		if _, ok := e.(domainevent.CoverageMapRan); ok {
+			n++
+		}
+	}
+	return n
+}
+
+// A check that is denied before it starts has no events.
+func TestCheckEventsOfNoProjectAreNone(t *testing.T) {
+	v, events := CheckEvents(runwire.Broker, runwire.Kept, git.Adapter{}, nil, runner.Config{}, t.TempDir(), "calc.toy", "")
+
+	if v.Cause != "todd-error" || len(events) != 0 {
+		t.Errorf("got %+v and events %v, want a todd-error and none", v, events)
+	}
+}
+
+// A Bash call judged as a Write returns the events of its check: one for
+// each line of them in the log of the check (#1874).
+func TestJudgeBashOfAWriteReturnsTheEventsOfItsCheck(t *testing.T) {
+	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
+	s := judgeBashRun(t, func(root string) { fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), red) })
+
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+
+	lines := strings.Count(string(got.Log), `"msg":"coverage map"`)
+	if n := mapRunsIn(got.Events); n == 0 || n != lines {
+		t.Errorf("%d map runs in the events, want one for each of the %d lines in the log, and at least one", n, lines)
+	}
+}

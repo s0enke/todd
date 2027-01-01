@@ -1,23 +1,23 @@
 package main
 
 import (
-	"bytes"
 	"cmp"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/s0enke/todd/internal/domainevent"
 )
 
 // listed is how many pass-2 mutants an allow's hint names; a line counts
 // the rest.
 const listed = 10
 
-// pass2Hint lists the pass-2 mutants of a check's log on lines of their
-// own, costliest first (#250): each reached pass 2 because its own
+// pass2Hint lists the pass-2 mutants among a check's events on lines of
+// their own, costliest first (#250): each reached pass 2 because its own
 // package's tests missed it. "" with none.
-func pass2Hint(log []byte) string {
+func pass2Hint(events []domainevent.Event) string {
 	type mutant struct {
 		at, pkg, test string
 		took          time.Duration
@@ -25,31 +25,24 @@ func pass2Hint(log []byte) string {
 	var mutants []*mutant
 	seen := map[string]*mutant{}
 	var total time.Duration
-	for d := json.NewDecoder(bytes.NewReader(log)); d.More(); {
-		var rec struct {
-			Msg, File, Mutator, Package, Test, ID string
-			Line                                  int
-			Ms                                    int64
-		}
-		if d.Decode(&rec) != nil {
-			break // a torn line ends what can be read
-		}
-		if rec.Msg != "pass 2 mutant" {
+	for _, e := range events {
+		ran, ok := e.(domainevent.MutantNeededPassTwo)
+		if !ok {
 			continue
 		}
 		// One mutant, run in more than one pass, is one entry: by its ID, as
 		// two mutants on one line can share file, line and mutator.
-		at := fmt.Sprintf("%s:%d %s", rec.File, rec.Line, rec.Mutator)
-		m := seen[at+" "+rec.ID]
+		at := fmt.Sprintf("%s:%d %s", ran.File, ran.Line, ran.Mutator)
+		m := seen[at+" "+ran.ID]
 		if m == nil {
 			m = &mutant{at: at}
-			seen[at+" "+rec.ID] = m
+			seen[at+" "+ran.ID] = m
 			mutants = append(mutants, m)
 		}
-		if rec.Test != "" {
-			m.pkg, m.test = rec.Package, rec.Test
+		if ran.Test != "" {
+			m.pkg, m.test = ran.Package, ran.Test
 		}
-		took := time.Duration(rec.Ms) * time.Millisecond
+		took := ran.Took.Truncate(time.Millisecond) // as its line in the log
 		m.took += took
 		total += took
 	}

@@ -43,6 +43,7 @@ func TestCoverageMapLineSplitsTheRunsTime(t *testing.T) {
 					got[args[i].(string)] = args[i+1]
 				}
 			}
+			m.Events = lined(m.Log)
 
 			m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
 

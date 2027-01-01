@@ -49,3 +49,46 @@ type DetectionMapMissed struct {
 }
 
 func (DetectionMapMissed) event() {}
+
+// MapKind is how a question for the coverage map was answered.
+type MapKind string
+
+const (
+	MapStale  MapKind = "stale"  // only the stale units ran
+	MapFull   MapKind = "full"   // every unit ran
+	MapKept   MapKind = "kept"   // no unit ran, but a test binary was built for its order
+	MapUnread MapKind = "unread" // the tree could not be read
+)
+
+// CoverageMapRan: a question for the coverage map of a tree ran units, or
+// built a test binary, or could not read the tree (#532).
+type CoverageMapRan struct {
+	Took     time.Duration
+	Kind     MapKind
+	Units    int    // the units that ran; 0 of a failed run
+	Total    int    // the units the map holds; 0 of a failed run
+	TimedOut bool   // of a failed run
+	Problem  string // of a failed run; "" otherwise
+	// The stale entries by cause (#1015).
+	ByFunc, ByDir, ByTest, ByRead, ByUnseen, ByDecl, ByConv, ByLink int
+
+	WholePkgs   int           // the packages that are stale whole
+	ByFailed    int           // the units that ran again as they failed in another tree (#2095)
+	OrderBuilds int           // the builds for an order of initialization (#2233)
+	OrderTook   time.Duration // all of these builds
+	Times       *MapTimes     // nil: not measured
+}
+
+// MapTimes is where the time of a map run went (#1511).
+type MapTimes struct {
+	Build, Tests, Sets time.Duration
+	Packages           []PackageTime
+}
+
+// PackageTime is the time of the build and of the test list of one package.
+type PackageTime struct {
+	Package     string
+	Build, List time.Duration
+}
+
+func (CoverageMapRan) event() {}

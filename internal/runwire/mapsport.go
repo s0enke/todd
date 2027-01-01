@@ -98,6 +98,7 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 			return s, ""
 		},
 		Log:    c.LogLine,
+		Events: c,
 		Flight: c.FlightGroup(),
 	}.Map(q)
 	return a, now
