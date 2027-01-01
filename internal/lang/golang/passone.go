@@ -16,12 +16,6 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
 )
 
-// CutFile is where the helper wrote each final verdict before they were
-// stream events (#1811). It writes no such file now; #1812 removes the method.
-func (passOne) CutFile() string {
-	return ".todd-passone/verdicts.jsonl"
-}
-
 // CutReport is the verdict lines b of a cut run as a report of those verdicts
 // (#1732): the killed, escaped and type-check removed mutants by their
 // listing entries, with the tests that caught them (#2134), read as the
@@ -223,12 +217,6 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 // verdicts (#1811), which todd keeps when it cuts the run (#1732), and its
 // report (#1812).
 func (passOne) StreamsEvents() {}
-
-// ProgressFile is where the helper wrote its progress lines before they were
-// stream events (#1807). It writes no such file now; #1812 removes the method.
-func (passOne) ProgressFile() string {
-	return ".todd-passone/progress.jsonl"
-}
 
 // PassOneStats reads the helper report's per-package counts (#1092, #1118,
 // #1119): the reruns, own-build fallbacks, whole-package fallback and

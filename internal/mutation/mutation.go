@@ -920,28 +920,6 @@ type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
 }
 
-// A mutator that writes progress lines as it runs, one JSON object each,
-// names their file in the shadow (#1344); Report logs them after the run,
-// whether it ended or was cut off.
-type progressMutation interface {
-	ProgressFile() string
-}
-
-// logProgress logs each JSON line of the file at path as a "pass 1 progress"
-// line of pkg, with the line's fields, up to the end of the file or a line
-// cut off midway; a missing file logs none.
-func logProgress(c runner.Config, pkg, path string) {
-	b, _ := os.ReadFile(path)
-	d := json.NewDecoder(strings.NewReader(string(b)))
-	for {
-		var rec map[string]any
-		if d.Decode(&rec) != nil {
-			return
-		}
-		logProgressLine(pkg, rec, c)
-	}
-}
-
 // logProgressLine logs rec as a "pass 1 progress" line of pkg, with the
 // fields of rec in the order of their names.
 func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
@@ -969,7 +947,6 @@ func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg st
 // (#1732): a streamMutation on its stdout (#1811), another one in its CutFile.
 // CutReport reads these lines as a report of those verdicts.
 type cutMutation interface {
-	CutFile() string
 	CutReport(file []byte) []byte
 }
 
@@ -995,27 +972,14 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 			return nil, "todd could not clear the mutation report (" + err.Error() + ")"
 		}
 	}
-	if cm, ok := mutator.(cutMutation); ok {
-		// Only this run's verdicts count (roborev 3001).
-		if err := os.Remove(filepath.Join(shadow, cm.CutFile())); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, "todd could not clear the mutation verdicts (" + err.Error() + ")"
-		}
-	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
 	ran, err := runMutator(c, mutator, shadow, pkg, argv)
-	if pm, ok := mutator.(progressMutation); ok {
-		logProgress(c, pkg, filepath.Join(shadow, pm.ProgressFile()))
-	}
 	var failed runner.ErrTestCommand
 	switch {
 	case ran.TimedOut:
 		var cut []byte
 		if cm, ok := mutator.(cutMutation); ok {
-			verdicts := ran.Stdout // of a streamMutation: those that arrived (#1811)
-			if _, ok := mutator.(streamMutation); !ok {
-				verdicts, _ = os.ReadFile(filepath.Join(shadow, cm.CutFile()))
-			}
-			cut = cm.CutReport(verdicts)
+			cut = cm.CutReport(ran.Stdout) // the verdicts that arrived (#1811)
 		}
 		if ran.AtDeadline {
 			return cut, "the mutation run was stopped at the check's deadline, TODD_DEADLINE (" + c.Deadline.String() + ")"
