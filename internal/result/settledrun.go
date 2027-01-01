@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -30,7 +31,7 @@ func rerunIn(l lang.Language, c runner.Config, shadow string) func([]lang.Unit) 
 	return func(units []lang.Unit) lang.Result {
 		start := time.Now()
 		r, _, _, problem := runner.Tests(l, c, shadow, units)
-		c.LogLine("rerun", "units", len(units), "result", r.String(), "ms", time.Since(start).Milliseconds(), "problem", problem)
+		c.Emit(domainevent.RerunRan{Units: len(units), Result: r.String(), Took: time.Since(start), Problem: problem})
 		return r
 	}
 }

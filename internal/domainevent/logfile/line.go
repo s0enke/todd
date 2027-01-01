@@ -94,6 +94,18 @@ func EventLine(e domainevent.Event) (string, []any) {
 		return "skip base run", []any{"units", e.Units, "ms", e.Took.Milliseconds()}
 	case domainevent.BashBracketJudged:
 		return "bash bracket", []any{"route", e.Route, "production", e.Production, "test", e.Test, "green_before", e.GreenBefore, "refs_moved", e.RefsMoved, "put_back", e.PutBack, "ms", e.Took.Milliseconds()}
+	case domainevent.LostSinceHeld:
+		return "lost since held", []any{"missed", e.Missed, "held", e.Held}
+	case domainevent.ChangedTestsSinceJudged:
+		return "changed tests since", []any{"tests", e.Tests, "last_green_mapped", e.LastGreenMapped, "map_ms", e.MapMs, "ms", e.Took.Milliseconds(), "cause", e.Cause}
+	case domainevent.DeclarationsJudged:
+		return "declarations", []any{"mutants", e.Mutants, "settled", e.Settled, "stored", e.Stored, "runs", e.Runs, "ms", e.Took.Milliseconds()}
+	case domainevent.AffectedUnitsChosen:
+		return "affected choice", append([]any{"gate", e.Gate, "picked", e.Picked, "last_green", e.LastGreen, "proven", e.Proven}, e.Clone.Field()...)
+	case domainevent.ProvenMapDecided:
+		return "proven map", []any{"gate", e.Gate, "asked", e.Asked, "last_green_units", e.LastGreenUnits, "ran", e.Ran, "saved", e.Saved, "why", e.Why, "missing", e.Missing}
+	case domainevent.RerunRan:
+		return "rerun", []any{"units", e.Units, "result", e.Result, "ms", e.Took.Milliseconds(), "problem", e.Problem}
 	default:
 		panic(fmt.Sprintf("the domain event %T has no line: add it to EventLine", e))
 	}
