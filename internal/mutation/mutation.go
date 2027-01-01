@@ -542,7 +542,7 @@ func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.La
 		Runs:  []testrun.MutationRun{testrun.HelperRun{Argv: argv, Fingerprint: po.PassOneFingerprint(), Planned: pl.cov.Units != nil, Kept: pl.spared.kept, Only: pl.spared.only}},
 		Keep:  readBy(parse),
 	})[0]
-	if why != "" || r.Problem != "" || r.Bytes == nil { // no bytes: no mutant was left to run (#2135)
+	if r.Bytes == nil { // the helper did not run, its run failed, or no mutant was left to run (#2135)
 		return nil, why, r.Problem
 	}
 	if set, problem = Parse(parse, r.Bytes); problem != "" {
@@ -637,14 +637,14 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 			}
 			a[j].Bytes, a[j].Problem = Report(vcs, l, rerunning{mutatorFor(shards[i]), planned(l, argv, lang.MutationRun{Limit: un.limit}), reports[i]}, c, root, pkg, in, shards[i])
 		})
+		read := make(testrun.ReportA, len(a))
 		for j, i := range left {
-			_, a[j].Bytes, a[j].Problem = shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, a[j].Bytes, a[j].Problem)
-			if a[j].Problem != "" {
-				clear(a[j+1:]) // the package has its problem: no rerun for the others
-				break
+			_, read[j].Bytes, read[j].Problem = shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, a[j].Bytes, a[j].Problem)
+			if read[j].Problem != "" {
+				return read // the package has its problem: no rerun for the others
 			}
 		}
-		return a
+		return read
 	}
 	set := map[lang.Mutant]bool{}
 	for _, r := range runner.Reports(vcs, c, run).Report(testrun.ReportQ{Root: root, Files: files, Runs: runs, Keep: readBy(parse)}) {

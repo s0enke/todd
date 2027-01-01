@@ -76,9 +76,9 @@ func (r reports) take(run testrun.MutationRun) testrun.Report {
 		return testrun.Report{}
 	}
 	keys := [][]string{reportKey(run)}
-	if h, ok := run.(testrun.HelperRun); ok && len(h.Kept)+len(h.Only) > 0 {
+	if h, ok := run.(testrun.HelperRun); ok {
 		h.Kept, h.Only = nil, nil
-		keys = [][]string{reportKey(h), keys[0]} // the whole run has each mutant of it too (#2135)
+		keys = [][]string{reportKey(h), keys[0]} // the whole run has each mutant of a run in part too (#2135)
 	}
 	for _, key := range keys {
 		if b, whose, ok := r.store.ReportFrom(r.files, storeKey(key)); ok {

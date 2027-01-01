@@ -1,6 +1,7 @@
 package cached
 
 import (
+	"maps"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -46,6 +47,9 @@ func TestReportKeys(t *testing.T) {
 		{"the helper, in part", testrun.HelperRun{Argv: mutate, Fingerprint: "fp", Kept: map[string]bool{"a": true}, Only: map[string][]string{"b": {"TestB"}}},
 			[]string{"mutate", "p", "pass-one helper fp", "spared f73f1ee70134586928c226a162277d6b85cd54b0e26943ca96718b111943dee3"},
 			"store miss [store report argv [mutate p pass-one helper fp spared f73f1ee70134586928c226a162277d6b85cd54b0e26943ca96718b111943dee3]]"},
+		{"the helper, one mutant kept", testrun.HelperRun{Argv: mutate, Fingerprint: "fp", Kept: map[string]bool{"a": true}},
+			[]string{"mutate", "p", "pass-one helper fp", "spared 532b6a086601f3cf8d8ac8aa782b6d3a6711a28c3a6a01b64c0e1ab9c9ab548c"},
+			"store miss [store report argv [mutate p pass-one helper fp spared 532b6a086601f3cf8d8ac8aa782b6d3a6711a28c3a6a01b64c0e1ab9c9ab548c]]"},
 		{"a type check", testrun.CheckRun{Argv: mutate, Fingerprint: "fp"}, []string{"mutate", "p", "pass-one check fp"},
 			"store miss [store report argv [mutate p pass-one check fp]]"},
 		{"chosen mutants", testrun.CaughtRun{Fingerprint: "fp", Package: "p", Tests: map[string][]string{"m2": {"TestB", "TestA"}, "m1": {"TestC"}}},
@@ -286,14 +290,15 @@ func TestReportsSeesTheFilesOfTheView(t *testing.T) {
 		{"a view of each file", none, edit("2"), true},
 	} {
 		ran = nil
+		files := maps.Clone(tc.files) // the key leaves files out of a copy
 
 		a := r.Report(testrun.ReportQ{Root: c.Root, Files: tc.files, View: tc.view, Runs: []testrun.MutationRun{toolRun("a")}, Keep: reads})
 
 		if a[0].Stored != tc.stored {
 			t.Errorf("%s: stored %v; want %v", tc.name, a[0].Stored, tc.stored)
 		}
-		if !tc.stored && !reflect.DeepEqual(ran, []map[string]string{tc.files}) {
-			t.Errorf("%s: ran with %q; want %q", tc.name, ran, tc.files)
+		if !tc.stored && !reflect.DeepEqual(ran, []map[string]string{files}) {
+			t.Errorf("%s: ran with %q; want %q", tc.name, ran, files)
 		}
 	}
 }
