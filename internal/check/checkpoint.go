@@ -89,7 +89,7 @@ func CheckTree(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		return judge.Denied("todd-error", problem)
 	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(broker, kept, vcs, l, c, root, file, files[file], before)
+	return prodEditSteps(broker, kept, vcs, l, c, root, file, files[file], before)
 }
 
 // baseState is the state before the whole change since the base. A problem

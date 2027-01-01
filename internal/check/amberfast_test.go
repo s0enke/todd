@@ -30,7 +30,7 @@ func TestAmberEditWithCompileErrorIsAllowedAtTheDirtyRun(t *testing.T) {
 	c.Base = "HEAD"
 	before := judge.State{Result: lang.Amber, Cause: "compile-error"}
 
-	got := checkRed(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
+	got := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, runsLogged{log: log}, c, root, "calc.toy", "add() {\n", before)
 
 	b, _ := os.ReadFile(log)
 	runs := strings.Fields(string(b))

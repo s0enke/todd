@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/start"
@@ -96,27 +95,7 @@ func judgeCode(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		}
 		return v
 	}
-	before, problem := result.BeforeOf(kept, vcs, l, c, root, map[string]string{file: content})
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
-	}
-	if o := judge.Transition(lang.Production, before, judge.State{}); o.Next == judge.Final {
-		return o.Verdict
-	}
-	if before.Result == lang.Green { // one run for the verdict and the map (Q91, #548)
-		after, problem := result.AfterGreen(kept, vcs, l, c, root, map[string]string{file: content})
-		if problem != "" {
-			return judge.Denied("todd-error", problem)
-		}
-		// A removal (#1000): the last green's map says which tests ran
-		// the lines the edit deletes. A new file has none to delete.
-		m, _ := base.Map(kept, l, c, root)
-		old, _ := os.ReadFile(filepath.Join(root, file))
-		v := judgeAfter(broker, kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
-		base.Checked(root) // a green tree ends the skip base (#606)
-		return sinceSkipBase(kept, vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
-	}
-	return checkRed(broker, kept, vcs, l, c, root, file, content, before)
+	return prodEditSteps(broker, kept, vcs, l, c, root, file, content, judge.State{})
 }
 
 // toddignored guards an edit to .toddignore. Since #1082 the base honors it,

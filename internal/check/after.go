@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
@@ -22,33 +21,6 @@ type listedOnce struct {
 }
 
 func (r listedOnce) ChangedBy(vcs.VCS, string) []string { return r.changed }
-
-func judgeAfter(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, before judge.State, after judge.State, l lang.Language, c runner.Config, root string, file string, content string, green bool) judge.Verdict {
-	if r, ok := base.Load(root); ok { // a production edit: the test files on disk are the tree's after it
-		after.ChangedSinceLastGreen = r.ChangedBy(vcs, root) // named on a deny that reads the last green (#1247)
-		after.UpstreamMoved = upstreamMoved(vcs, c, root, r) // named beside them (#1254)
-		after.TestsAtLastGreen = base.TestsSame(vcs, l, listedOnce{r, after.ChangedSinceLastGreen}, root)
-	}
-	o := transition(kept, vcs, l, c, root, lang.Production, before, after)
-	if o.Next == judge.Final {
-		return o.Verdict
-	}
-	if o.Next == judge.RefactorCheck { // back from broken code too (#643): a refactor against the last green
-		green = true
-	}
-	// Every production file changed since the last green (Q86), not only
-	// this one: the others may have changed while the tests stayed red (#134).
-	v := gateOf(broker, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
-	// Its allow moves the record once the test files changed since the last
-	// green are judged too (#1579); a test edit judged them before its gate.
-	// Mutants judge them, so nothing does with mutants off (#2260).
-	if v.Verdict == "allow" && !c.MutantsOff {
-		if w := refactor.ChangedTestsSince(broker, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
-			return w
-		}
-	}
-	return base.Recorded(kept, vcs, l, c, root, file, content, sure(vcs, v))
-}
 
 // gate is gateOf, whose allow moves the record.
 func gate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
