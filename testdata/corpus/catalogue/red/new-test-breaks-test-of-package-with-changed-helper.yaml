@@ -1,0 +1,7 @@
+red/new-test-breaks-test-of-package-with-changed-helper:
+  intent: a helper of another package changed on the red tree, and an edit that adds only a test breaks a test of that package (#2359)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: reword the failure message of a helper in the other package, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add only a failing test that leaves a dir a test of the other package does not expect, expect: deny, cause: breaks-passing-test, after: red}

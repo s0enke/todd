@@ -1,0 +1,6 @@
+red/new-test-after-helper-breaks-another-test:
+  intent: the edit before added a helper beside the red test, and an edit that adds only a test breaks another test of the package (#2359)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion through its own helper, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add only a failing test that leaves a dir another test of the package does not expect, expect: deny, cause: breaks-passing-test, after: red}
