@@ -30,6 +30,8 @@ func TestTestEditBreaksPassing(t *testing.T) {
 		{"no dirty run told: the red stands", State{}, State{Result: lang.Red, Units: map[lang.UnitID]bool{{"p", "TestOther"}: false}}, Final, "red"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			tc.after.Weakened = Allow("red") // the weakened-test check is done (#1338)
+
 			o := Transition(lang.Test, tc.before, tc.after)
 
 			named := tc.cause != "breaks-passing-test" || strings.Contains(o.Verdict.Reason, "TestOther")

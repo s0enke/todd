@@ -58,6 +58,9 @@ type State struct {
 	// UpstreamMoved: those of them upstream delivered when its base under
 	// the last green moved (#1254).
 	UpstreamMoved []string
+	// Weakened: the verdict of the weakened-test check on a test edit that
+	// ends red (Q71, #1338); the zero Verdict is not run.
+	Weakened Verdict
 }
 
 // Next is what Transition asks for after it.
@@ -77,6 +80,9 @@ const (
 	// whose touched tests are this cycle's runs them before it and at the
 	// last green's production, for OwnTestsFailed (#1403).
 	OwnTestsAtLastGreen
+	// WeakenedCheck: whether a test edit that ends red lost a mutant that
+	// the tests it touched caught before it (Q71, #1338).
+	WeakenedCheck
 )
 
 // Outcome of Transition: a Verdict when Next is Final.
@@ -321,6 +327,12 @@ func testEdit(before, after State) Outcome {
 	case 0:
 		return Outcome{Next: RunAfter}
 	case lang.Red:
+		switch after.Weakened.Verdict { // first: a lost mutant denies whatever else the edit is (Q71)
+		case "":
+			return Outcome{Next: WeakenedCheck}
+		case "deny":
+			return final(after.Weakened)
+		}
 		if after.RemovalTests { // a removal's step: against the last green too (#1028)
 			return Outcome{Next: RemovalStep}
 		}

@@ -14,8 +14,8 @@ func TestRemovalRedStep(t *testing.T) {
 		after State
 		want  Outcome
 	}{
-		"inside the broken tests": {State{Result: lang.Red, RemovalTests: true}, Outcome{Next: RemovalStep}},
-		"another test edit":       {State{Result: lang.Red}, final(Allowed("red", State{Result: lang.Red}))},
+		"inside the broken tests": {State{Result: lang.Red, RemovalTests: true, Weakened: Allow("red")}, Outcome{Next: RemovalStep}},
+		"another test edit":       {State{Result: lang.Red, Weakened: Allow("red")}, final(Allowed("red", State{Result: lang.Red}))},
 	} {
 		t.Run(name, func(t *testing.T) {
 			if got := Transition(lang.Test, State{}, tc.after); got.Next != tc.want.Next || got.Verdict.Verdict != tc.want.Verdict.Verdict || got.Verdict.Cause != tc.want.Verdict.Cause {

@@ -21,6 +21,8 @@ func TestTransitionRerunsBefore(t *testing.T) {
 		Result: lang.Red,
 		Units:  map[lang.UnitID]bool{{".", "test_new"}: false, {".", "test_other"}: false},
 		Dirty:  map[lang.UnitID]bool{{".", "test_new"}: true},
+
+		Weakened: judge.Allow("red"), // the weakened-test check is done (#1338)
 	}
 	for _, tc := range []struct {
 		name  string

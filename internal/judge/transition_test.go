@@ -78,7 +78,7 @@ func TestTransition(t *testing.T) {
 		{lang.Production, green, green, next(RefactorCheck)},
 		// Test edits: after first, before only when after is green.
 		{lang.Test, notRun, notRun, next(RunAfter)},
-		{lang.Test, notRun, red, allow("red", "red")},
+		{lang.Test, notRun, State{Result: lang.Red, Weakened: Allow("red")}, allow("red", "red")},
 		{lang.Test, notRun, amber("compile-error"), allow("amber", "amber/compile-error")},
 		{lang.Test, notRun, amber("panic"), allow("amber", "amber/panic")},
 		{lang.Test, notRun, amber("zero-tests"), deny("amber/zero-tests")},
@@ -90,7 +90,7 @@ func TestTransition(t *testing.T) {
 		{lang.Test, green, green, next(TestRefactorCheck)},
 		// A step of a removal, red or its end, is judged against the last green,
 		// whatever the result before it: the tests before are not run (#1028).
-		{lang.Test, notRun, State{Result: lang.Red, RemovalTests: true}, next(RemovalStep)},
+		{lang.Test, notRun, State{Result: lang.Red, RemovalTests: true, Weakened: Allow("red")}, next(RemovalStep)},
 		{lang.Test, notRun, State{Result: lang.Green, RemovalTests: true}, next(RemovalStep)},
 		{lang.Test, red, State{Result: lang.Green, RemovalTests: true}, next(RemovalStep)},
 		{lang.Test, green, State{Result: lang.Green, RemovalTests: true}, next(RemovalStep)},
