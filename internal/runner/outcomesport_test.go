@@ -47,8 +47,8 @@ func TestOutcomesTakesTheRunOfAnEarlierCheck(t *testing.T) {
 		}
 		var lines []map[string]any
 		for _, rec := range toytest.Records(t, c.Metrics) {
-			if rec["msg"] != "store miss" && rec["msg"] != "stored run" {
-				continue
+			if rec["store"] != "units run" && rec["msg"] != "stored run" {
+				continue // such as the lines of the stored tests of the run
 			}
 			got := map[string]any{"msg": rec["msg"], "argv": rec["argv"]}
 			if rec["store"] != nil {
