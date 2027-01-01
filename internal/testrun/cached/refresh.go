@@ -5,7 +5,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/domainevent"
-	"github.com/s0enke/todd/internal/domainevent/logfile"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/staleness"
 )
@@ -35,20 +34,6 @@ type Store interface {
 	Nearest(root string, now covermap.Tree) (covermap.Taken, bool)
 	Save(root string, c covermap.Taken) error
 	NearestProven(root string, now covermap.Tree) []covermap.Taken
-}
-
-// logged hears each domain event as its line in the log, until the callers of
-// refreshBase hand in an Emitter (#2357).
-type logged func(msg string, args ...any)
-
-func (l logged) Emit(e domainevent.Event) {
-	msg, args := logfile.EventLine(e)
-	l(msg, args...)
-}
-
-// refreshBase is refreshStart for a caller with a log.
-func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Taken) leftStale) (from covermap.Taken, stale leftStale) {
-	return refreshStart(maps, logged(log), root, now, staleOf)
 }
 
 // refreshStart is the map the coverage map refresh of now starts from, and

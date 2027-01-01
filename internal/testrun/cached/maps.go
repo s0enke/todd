@@ -51,15 +51,14 @@ type Scanned struct {
 // Maps answers for the coverage map of a tree from the map in Kept it is
 // nearest to (#145): Inner runs only the units that map leaves stale, for a
 // tree that todd has not run also those that failed in it (#2095). Scan
-// reads the tree asked for, or says why it cannot, and Log takes the metrics
-// lines. Take gives those of units that have a stored result for the tree
-// asked for, with whether each passed and whose it is; nil: none has.
+// reads the tree asked for, or says why it cannot. Take gives those of units
+// that have a stored result for the tree asked for, with whether each passed
+// and whose it is; nil: none has.
 type Maps struct {
 	Inner Runs
 	Kept  Store
 	Take  func(q testrun.MapQ, units []lang.Unit) (known map[lang.UnitID]bool, whose map[lang.UnitID]savedby.Clone)
 	Scan  func(q testrun.MapQ) (Scanned, string)
-	Log   func(msg string, args ...any)
 	// Events hears the domain events. Nil: nobody listens.
 	Events domainevent.Emitter
 	// Flight holds the check's questions being answered now: a second asker

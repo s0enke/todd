@@ -64,7 +64,6 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 	}
 	now.Bindings = bindings
 	check := runner.CacheOf(vcs, c)
-	check.Log = func(string, ...any) {}  // cached.Maps logs the hits
 	check.Events = domainevent.Discard{} // cached.Maps emits the hits
 	run := plain.Maps{L: l, C: c, Dir: shadow}
 	var inner cached.Runs = run
@@ -99,7 +98,6 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 			}
 			return s, ""
 		},
-		Log:    c.LogLine,
 		Events: c,
 		Flight: c.FlightGroup(),
 	}.Map(q)

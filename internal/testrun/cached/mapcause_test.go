@@ -20,7 +20,6 @@ func TestMapsHandsOnTheCause(t *testing.T) {
 	m := Maps{
 		Inner: unbuilt{},
 		Scan:  func(testrun.MapQ) (Scanned, string) { return Scanned{Now: covermap.Tree{}}, "" },
-		Log:   func(string, ...any) {},
 	}
 
 	a := m.Map(testrun.MapQ{Root: "/root", All: true})

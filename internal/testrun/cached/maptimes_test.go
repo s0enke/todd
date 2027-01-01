@@ -38,12 +38,11 @@ func TestCoverageMapLineSplitsTheRunsTime(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			m, _ := asking(calc(1, "sub", "add2", "old"), timedRun{c.times}, &mapList{kept: c.kept})
 			got := map[string]any{}
-			m.Log = func(msg string, args ...any) {
+			m.Events = lined(func(msg string, args ...any) {
 				for i := 0; msg == "coverage map" && i < len(args); i += 2 {
 					got[args[i].(string)] = args[i+1]
 				}
-			}
-			m.Events = lined(m.Log)
+			})
 
 			m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
 

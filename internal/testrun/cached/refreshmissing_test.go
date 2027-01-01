@@ -20,7 +20,7 @@ func TestRefreshBaseReadsOnAfterAProvenMapWithAMissingDataSet(t *testing.T) {
 		return leftStale{units: c.Map.Units[:left[c.Map.Units[0].Test]]}
 	}
 
-	from, _ := refreshBase(store, func(string, ...any) {}, "/root", covermap.Tree{}, staleOf)
+	from, _ := refreshStart(store, lined(func(string, ...any) {}), "/root", covermap.Tree{}, staleOf)
 
 	if got := names(from.Map.Units); !slices.Equal(got, []string{"p.TestOlder:1", "p.TestSub:5"}) {
 		t.Errorf("started from the map of %v, want the older proven map", got)

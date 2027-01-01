@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -87,7 +88,7 @@ func Before(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	if saved { // else an older record may be there: the next check starts again
 		_ = cachedir.Write(root, seenFile, now) // not saved: the record is of this tree too
 	}
-	c.LogLine("start", "result", s.Result.String(), "cause", cause, "units", ran, "saved", saved, "ms", time.Since(begin).Milliseconds())
+	c.Emit(domainevent.StartRan{Result: s.Result.String(), Cause: cause, Units: ran, Saved: saved, Took: time.Since(begin)})
 	return s, true, ""
 }
 

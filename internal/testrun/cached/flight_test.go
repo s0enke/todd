@@ -66,7 +66,6 @@ func inFlight(run Runs, store Store, flight *singleflight.Group) Maps {
 		Scan: func(q testrun.MapQ) (Scanned, string) {
 			return Scanned{Now: covermap.Tree{Files: q.Files}}, ""
 		},
-		Log: func(string, ...any) {},
 	}
 }
 

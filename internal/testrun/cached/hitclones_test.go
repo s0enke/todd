@@ -45,7 +45,6 @@ func newClonesStore(t *testing.T) clonesStore {
 		asking: Check{
 			Store:  func() *outcomes.Check { return own },
 			Root:   root,
-			Log:    log,
 			Events: lined(log),
 		},
 		lines: &lines, own: own, two: two,

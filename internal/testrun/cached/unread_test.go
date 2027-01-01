@@ -37,13 +37,12 @@ func TestMapsOfATreeItCannotRead(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			run := &cannedRun{a: c.run}
 			var lines []string
-			m := Maps{Inner: run, Scan: func(testrun.MapQ) (Scanned, string) { return Scanned{}, "cannot read" }, Log: func(msg string, args ...any) {
+			m := Maps{Inner: run, Scan: func(testrun.MapQ) (Scanned, string) { return Scanned{}, "cannot read" }, Events: lined(func(msg string, args ...any) {
 				if ms, ok := args[1].(int64); args[0] != "ms" || !ok || ms < 0 || ms > 60_000 {
 					t.Errorf("line %v, want its time first", args)
 				}
 				lines = append(lines, fmt.Sprint(msg, " ", args[2:]))
-			}}
-			m.Events = lined(m.Log)
+			})}
 
 			a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: c.unseen})
 
