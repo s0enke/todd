@@ -3,7 +3,6 @@ package mutation
 import (
 	"fmt"
 	"runtime"
-	"slices"
 	"testing"
 	"time"
 
@@ -102,18 +101,6 @@ func TestStoredKeys(t *testing.T) {
 	})
 }
 
-// The key of a run in part is that of the whole run and the hash of what it is
-// spared, as JSON: [{"a":true},{"b":["TestB"]}] here (#2135).
-func TestStoredKeyOfARunInPart(t *testing.T) {
-	sp := spared{kept: map[string]bool{"a": true}, only: map[string][]string{"b": {"TestB"}}}
-
-	got := sp.key()
-
-	if want := []string{"spared f73f1ee70134586928c226a162277d6b85cd54b0e26943ca96718b111943dee3"}; !slices.Equal(got, want) {
-		t.Errorf("key %q; want %q", got, want)
-	}
-}
-
 // namesNoCatch is an adapter with test ids that is no lang.CatchNamer.
 type namesNoCatch struct {
 	lang.Language
@@ -124,25 +111,4 @@ type namesNoCatch struct {
 // testlessSelection is the selection of a check of checkingRoot's tree.
 func testlessSelection(l lang.Language, c runner.Config, root string) Selection {
 	return BoundSelection(testruntest.MapOf(testlessCov()), l, c, root, nil, SelectionFacts{})
-}
-
-// The key of the helper's report is the argv of the run, then the helper's
-// fingerprint, and "planned" for a run that has the coverage map (#1094).
-func TestHelperArgv(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		cov  lang.CoverageMap
-		want string
-	}{
-		{"by the listing", lang.CoverageMap{}, "pass-one helper fp"},
-		{"planned", lang.CoverageMap{Units: []lang.Unit{}}, "pass-one helper fp planned"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			got := helperArgv(listingFiles{}, preparingPassOne{}, tc.cov, ".", []string{"add"})
-
-			if want := []string{"sh", "-c", "ls > report", tc.want}; !slices.Equal(got, want) {
-				t.Errorf("key %q; want %q", got, want)
-			}
-		})
-	}
 }

@@ -31,14 +31,3 @@ func TestCaughtByChild(t *testing.T) {
 		t.Errorf("%d helper runs; want 1, the later checks' from the store", len(*l.runs))
 	}
 }
-
-// The key of Caught's stored report names each mutant with its tests in order.
-func TestCaughtCommand(t *testing.T) {
-	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: lang.Mutant{ID: "m1"}, Tests: []string{"b", "a"}}}}
-
-	got := caughtCommand(newCaughtPassOne(""), "pkg", run)(nil)
-
-	if want := []string{"pass-one caught", "fp", "pkg", "m1", "a b"}; !slices.Equal(got, want) {
-		t.Errorf("key %q; want %q", got, want)
-	}
-}

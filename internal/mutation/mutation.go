@@ -175,10 +175,10 @@ func caughtCountedIn(vcs vcs.VCS, l lang.Language, c runner.Config, packages map
 // its type check removed does not compile, so it is caught and done.
 // caughtCountedIn calls it only when the coverage map or a green timing run
 // says that the mutants' units pass, as the helper
-// does not run the tests of the run unmutated (#1205, #1904, #2058). A run's report goes
-// through the outcome store of the check's own root, keyed by caughtCommand:
+// does not run the tests of the run unmutated (#1205, #1904, #2058). A run's report comes
+// from the port of the reports, which a testrun.CaughtRun asks (#1596):
 // a stored one runs no helper, and a report is stored once it reads with no
-// open timeout (#1096, Q74). The key is of the package's whole group, also of
+// open timeout (#1096, Q74). The question is of the package's whole group, also of
 // the mutants whose own run is stored, so an own run stored since the report
 // does not change it (#1758); the helper runs only the others.
 //
@@ -313,31 +313,6 @@ func groupRuns(limitOf func([]lang.Unit) time.Duration, timed func(dir string) [
 	return is, whole, run
 }
 
-// caughtReport is the report of run over package dir, with why it was cut or
-// failed and the mutants its type check removed: the stored one of command, or
-// that of a helper run, which it stores.
-func caughtReport(oc *outcomes.Check, files map[string]string, command outcomes.Command, c runner.Config, dir string, po lang.PassOner, vcs vcs.VCS, l lang.Language, run lang.PassOneRun, root string) ([]byte, string, []lang.PassOneRemoved) {
-	b, whose, hit := oc.ReportFrom(files, command)
-	var problem string
-	var removed []lang.PassOneRemoved
-	if hit {
-		c.Emit(domainevent.StoreHitOfPackage{Store: "pass one caught", Package: dir, Clone: whose})
-		removed = po.PassOneStats(b).TypeCheckRemovedMutants
-	} else {
-		start := time.Now()
-		b, problem = reportCut(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run names none; a cut one, the verdicts it had (#1732)
-		if problem == "" {
-			removed = logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds()).TypeCheckRemovedMutants
-			if !unconfirmedIn(l, b) {
-				oc.PutReport(files, command, b) // only a report with no open timeout (Q74, #1096)
-			}
-		} else {
-			removed = po.PassOneStats(b).TypeCheckRemovedMutants // never stored
-		}
-	}
-	return b, problem, removed
-}
-
 // storedRun says whether the outcome store has the run of mutant m, from
 // source src, against us, as MutantResult looks it up: its own run then
 // takes the stored outcome and needs no helper run (#1739). A hit that
@@ -350,22 +325,6 @@ func storedRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]s
 	set[filepath.Clean(m.File)] = src
 	_, ok := c.Outcomes.Start(vcs, c).Get(set, runner.UnitsOutcomeCommand(l, c, us))
 	return ok
-}
-
-// caughtCommand is the store key of Caught's pass-one run of package dir
-// (#1096): the helper's fingerprint and each mutant's id with its tests.
-// It holds no limit: that comes anew in each check, from the map or a timing
-// run (#1743, #2058).
-// Nor does it hold an order: the mutants by id, each one's tests sorted, as
-// the callers take both from maps.
-func caughtCommand(po lang.PassOner, dir string, run lang.PassOneRun) outcomes.Command {
-	argv := []string{"pass-one caught", po.PassOneFingerprint(), dir}
-	ms := slices.Clone(run.Mutants)
-	slices.SortFunc(ms, func(a, b lang.PassOneMutant) int { return strings.Compare(a.Mutant.ID, b.Mutant.ID) })
-	for _, m := range ms {
-		argv = append(argv, m.Mutant.ID, strings.Join(slices.Sorted(slices.Values(m.Tests)), " "))
-	}
-	return func(func([]lang.Unit) time.Duration) []string { return argv }
 }
 
 // unconfirmedIn says whether report b of l names a mutant whose run told
@@ -724,36 +683,6 @@ func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]by
 	return set, b, problem
 }
 
-// storedSet reads the stored report of each of n shards, keyed by command,
-// into set; run is the shards with none stored.
-func storedSet(oc *outcomes.Check, c runner.Config, parse func([]byte) ([]lang.Mutant, error), files map[string]string, command func(i int) outcomes.Command, n int) (set map[lang.Mutant]bool, run []int, problem string) {
-	set = map[lang.Mutant]bool{}
-	for i := range n {
-		more, ok, problem := storedReport(oc, c, parse, files, command(i))
-		if !ok {
-			run = append(run, i)
-			continue
-		}
-		if problem != "" {
-			return nil, nil, problem
-		}
-		maps.Copy(set, more)
-	}
-	return set, run, ""
-}
-
-// storedReport reads the stored report of the run command into set; stored
-// says whether there is one.
-func storedReport(oc *outcomes.Check, c runner.Config, parse func([]byte) ([]lang.Mutant, error), files map[string]string, command outcomes.Command) (set map[lang.Mutant]bool, stored bool, problem string) {
-	b, whose, ok := oc.ReportFrom(files, command)
-	if !ok {
-		return nil, false, ""
-	}
-	c.Emit(domainevent.StoreHitOfRun{Store: "report", Argv: command(nil), Clone: whose})
-	set, problem = Parse(parse, b)
-	return set, true, problem
-}
-
 // partsOf is listingMut's listing of funcs, split by p into n parts. The
 // listing is the mutator's restricted one (its whole package, or a diff
 // run's changed lines): in diff mode it lists every mutant of funcs, more
@@ -769,23 +698,6 @@ func partsOf(vcs vcs.VCS, l, listingMut lang.Language, p lang.Partitioner, c run
 		return nil, nil, "todd could not read the mutation listing (" + err.Error() + ")"
 	}
 	return listingBytes, parts, ""
-}
-
-// helperArgv is the pass-one helper's store key for mutator's run of funcs.
-// The mutator's own argv carries pkg and funcs and tells a plain run from a
-// diff-mode / test-selecting one (#1102), so they do not collide; the
-// suffix keeps the helper's report apart from the wrapper's and, with the
-// fingerprint, from an older helper's (#1099). It holds the run's test
-// selection, not its limit (#1743).
-func helperArgv(mutator lang.Language, po lang.PassOner, cov lang.CoverageMap, pkg string, funcs []string) []string {
-	argv, _ := keyed(mutator).Mutation(pkg, funcs)
-	suffix := "pass-one helper"
-	suffix += " " + po.PassOneFingerprint()
-	// A planned run's report is apart from a listing run's (#1094).
-	if cov.Units != nil {
-		suffix += " planned"
-	}
-	return append(argv, suffix)
 }
 
 // helperSet runs the pass-one helper's run of pl over funcs, mutator's
