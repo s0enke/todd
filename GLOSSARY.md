@@ -165,7 +165,7 @@ Everything todd knows about one language: test vs production files, project mani
 _Avoid_: plugin, driver, runner
 
 **Port**:
-An interface that the core owns for one thing it asks of the outside: a language's facts, the result of a run. Adapters implement it, and core reaches an adapter only through its port. todd has more than one port; each has its own name (Q137).
+An interface that the core owns for one thing it asks of or tells the outside: a language's facts, the result of a run, a domain event. Adapters implement it, and core reaches an adapter only through its port. todd has more than one port; each has its own name (Q137).
 
 **Language port**:
 `internal/lang`: what core and a language adapter share. No logic: interfaces and boundary data only. An adapter imports nothing else of todd's, and core reaches an adapter only through it.
@@ -186,6 +186,14 @@ _Avoid_: map cache, runner (that is the package that runs the tests)
 **Maps broker**:
 `runner.MapsBroker`: what the core asks for the coverage maps port (`testrun.Maps`) of a language and a run config (#1728, Q138). The Configurator builds it (`runwire.WiredBroker`, the real chain over the store of the kept maps) and hands it to the core as a parameter. A unit test of the core can pass a broker of its own that answers with maps in memory (`testruntest.Maps`). Most tests still pass the package variable `runwire.Broker` (#1598).
 _Avoid_: factory, map provider
+
+**Domain event**:
+A typed fact about one thing that happened while todd worked, for example that a mutant needed pass two. The core and adapters emit it through the Emitter; an adapter decides what becomes of it. todd may act on a domain event, never on what an adapter wrote from it. The types are in `internal/domainevent`, and only the types of that package are domain events (Q180).
+_Avoid_: event (bare: a harness event, a test event and a stream event are other things), business event, log line, metric (those are what an adapter makes of it)
+
+**Emitter**:
+`domainevent.Emitter`: what core code emits domain events through; the port that the log adapter is to implement (#1805). Until that adapter exists, `Emit` of the run config writes the line of the event and then hands the event to a listener, if one is set. Unit tests listen with the in-memory adapter (`domaineventtest.Memory`).
+_Avoid_: domain event port, telemetry port, logger
 
 **Unmutated result**:
 For one test on one tree, with no mutant in place: whether the test passes, and how long it runs (time and CPU time). A mutant run needs it for each test that it will run: a failed one stops the run, and the times make the limits.

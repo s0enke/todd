@@ -18,6 +18,7 @@ import (
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
@@ -1408,7 +1409,7 @@ func detectedPlanned(vcs vcs.VCS, l lang.Language, c runner.Config, root string,
 			continue
 		}
 		if !plans[i].Skip {
-			c.LogLine("pass 2 mutant", "file", m.File, "line", m.Line, "mutator", m.Mutator, "id", m.ID, "units", len(fulls[i].Among), "survived", survives[i], "package", detected[i][0], "test", detected[i][1], "ms", took[i].Milliseconds())
+			c.Emit(domainevent.MutantNeededPassTwo{File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID, Units: len(fulls[i].Among), Survived: survives[i], Package: detected[i][0], Test: detected[i][1], Took: took[i]})
 		}
 		if survives[i] {
 			left = append(left, m)
