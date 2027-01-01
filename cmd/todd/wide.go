@@ -58,7 +58,8 @@ func wideHint(v judge.Verdict, events []domainevent.Event) string {
 			run = r
 		}
 	}
-	cause, what, most := "", "", 0
+	var cause, what string
+	var most int
 	for _, c := range changedBy {
 		if n := c.of(run); n > most {
 			cause, what, most = c.cause, c.what, n
