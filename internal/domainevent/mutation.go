@@ -24,6 +24,22 @@ type StoreHitOfPackage struct {
 
 func (StoreHitOfPackage) event() {}
 
+// StoreMissOfRun: the outcome store had no report of a run (#1596).
+type StoreMissOfRun struct {
+	Store string
+	Argv  []string // the run's key
+}
+
+func (StoreMissOfRun) event() {}
+
+// StoreMissOfPackage: the outcome store had no report of a package's run.
+type StoreMissOfPackage struct {
+	Store   string
+	Package string
+}
+
+func (StoreMissOfPackage) event() {}
+
 // StoreHitOfMutant: the outcome store had a mutant's result.
 type StoreHitOfMutant struct {
 	Store  string
@@ -33,6 +49,15 @@ type StoreHitOfMutant struct {
 }
 
 func (StoreHitOfMutant) event() {}
+
+// StoreMissOfMutant: the outcome store had no result of a mutant (#1596).
+type StoreMissOfMutant struct {
+	Store  string
+	File   string
+	Mutant string // its id
+}
+
+func (StoreMissOfMutant) event() {}
 
 // DetectionMapHit: pass one has an answer of the detection map that holds for
 // a function. DetectionMapMissed is its opposite.

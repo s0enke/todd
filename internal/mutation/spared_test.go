@@ -117,16 +117,3 @@ func TestInRun(t *testing.T) {
 		}
 	}
 }
-
-// A run that is spared something has another store key than a whole run and
-// than a run that is spared something else (#2135).
-func TestSparedKey(t *testing.T) {
-	if got := (spared{}).key(); got != nil {
-		t.Errorf("a whole run has the key part %q, want none", got)
-	}
-	kept := spared{kept: map[string]bool{"a": true}}
-	only := spared{only: map[string][]string{"a": {"TestNew"}}}
-	if len(kept.key()) != 1 || len(only.key()) != 1 || slices.Equal(kept.key(), only.key()) {
-		t.Errorf("keys %q and %q, want two that differ", kept.key(), only.key())
-	}
-}

@@ -30,8 +30,14 @@ func EventLine(e domainevent.Event) (string, []any) {
 		return "store hit", append([]any{"store", e.Store, "argv", e.Argv}, savedby.Counted(e.Clone)...)
 	case domainevent.StoreHitOfPackage:
 		return "store hit", append([]any{"store", e.Store, "package", e.Package}, savedby.Counted(e.Clone)...)
+	case domainevent.StoreMissOfRun:
+		return "store miss", []any{"store", e.Store, "argv", e.Argv}
+	case domainevent.StoreMissOfPackage:
+		return "store miss", []any{"store", e.Store, "package", e.Package}
 	case domainevent.StoreHitOfMutant:
 		return "store hit", append([]any{"store", e.Store, "file", e.File, "mutant", e.Mutant}, savedby.Counted(e.Clone)...)
+	case domainevent.StoreMissOfMutant:
+		return "store miss", []any{"store", e.Store, "file", e.File, "mutant", e.Mutant}
 	case domainevent.DetectionMapHit:
 		return "store hit", append([]any{"store", "map pass one", "key", e.Key, "argv", e.Argv}, savedby.Counted(e.Clone)...)
 	case domainevent.DetectionMapAsked:

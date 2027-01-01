@@ -1,9 +1,6 @@
 package mutation
 
 import (
-	"crypto/sha256"
-	"encoding/json"
-	"fmt"
 	"maps"
 	"slices"
 
@@ -21,16 +18,6 @@ type spared struct {
 
 // any says whether sp spares the run anything.
 func (sp spared) any() bool { return len(sp.kept)+len(sp.only) > 0 }
-
-// key is sp's part of a run's store key, so that the report of a run in part
-// is not taken for a whole one; none if sp spares nothing.
-func (sp spared) key() []string {
-	if !sp.any() {
-		return nil
-	}
-	b, _ := json.Marshal([]any{sp.kept, sp.only}) // sorted keys; strings and bools: no error
-	return []string{fmt.Sprintf("spared %x", sha256.Sum256(b))}
-}
 
 // within is sp for a run of tests (nil: every test). A mutant of only that
 // needs a test outside the run is spared no test: the run did not check that

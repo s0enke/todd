@@ -28,10 +28,12 @@ func checkOf(t *testing.T) (Check, *[]string) {
 		t.Fatal("no store")
 	}
 	var lines []string
+	log := func(msg string, args ...any) { lines = append(lines, fmt.Sprint(msg, " ", args)) }
 	return Check{
-		Store: func() *outcomes.Check { return store },
-		Root:  root,
-		Log:   func(msg string, args ...any) { lines = append(lines, fmt.Sprint(msg, " ", args)) },
+		Store:  func() *outcomes.Check { return store },
+		Root:   root,
+		Log:    log,
+		Events: lined(log),
 	}, &lines
 }
 
