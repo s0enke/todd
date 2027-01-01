@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -31,7 +32,7 @@ func newFallingBack(dir string, runs *[]lang.PassOneRun) fallingBack {
 // A mutant run takes the pass-one helper only with an answer that has a
 // pass, a time and a CPU time for each test (#1791). Any other answer gives
 // the whole wrapper mode, with its prepare run and its own store key, and the
-// pass 1 run line says why. So a later run with a usable answer runs the
+// planned run says why. So a later run with a usable answer runs the
 // helper, and its stored report is then read before the port is asked.
 func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
@@ -55,7 +56,8 @@ func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 			dir := t.TempDir()
 			var runs []lang.PassOneRun
 			l := newFallingBack(dir, &runs)
-			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir(), Exec: runner.Exec{Metrics: filepath.Join(dir, "metrics.jsonl")}}
+			var heard domaineventtest.Memory
+			c := runner.Config{MutationTimeout: time.Minute, TestTimeout: time.Minute, PassOne: true, Cache: t.TempDir(), Exec: runner.Exec{Events: &heard}}
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 			set := func(port *testruntest.Maps, mapProblem, want string) {
 				t.Helper()
@@ -73,9 +75,9 @@ func TestSetByAskingFallsBackToTheWrapper(t *testing.T) {
 			if len(port.Asked) != tc.asked || len(runs) != 0 || !prepareRan(b) {
 				t.Errorf("asked %d times, helper runs %+v, prepare log %q; want %d, none and a prepare run", len(port.Asked), runs, b, tc.asked)
 			}
-			lines := preambleRunLines(t, c.Metrics)
-			if len(lines) != 1 || lines[0]["path"] != "wrapper" || lines[0]["preamble why"] != tc.why {
-				t.Errorf("pass 1 run lines %v; want one of the wrapper, why %q", lines, tc.why)
+			planned := plannedRuns(t, &heard)
+			if len(planned) != 1 || planned[0].Path != "wrapper" || planned[0].PreambleWhy != tc.why {
+				t.Errorf("planned runs %+v; want one of the wrapper, why %q", planned, tc.why)
 			}
 
 			set(&testruntest.Maps{A: usable}, "", "e1")

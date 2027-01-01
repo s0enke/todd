@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
@@ -28,7 +29,8 @@ func TestSetByRunsOnePreamble(t *testing.T) {
 	l := preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}
 	tool := funcsRun{runs: runs}
 	c := runner.Config{MutationTimeout: time.Minute, Cache: t.TempDir()}
-	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	n := min(runtime.GOMAXPROCS(0), len(funcs))
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
@@ -71,9 +73,9 @@ func TestSetByRunsOnePreamble(t *testing.T) {
 	if !slices.Equal(prepared, want) {
 		t.Errorf("prepared runs %q, want each shard's and U's rerun %q", prepared, want)
 	}
-	lines := preambleRunLines(t, c.Metrics)
-	if len(lines) < 2 || lines[0]["preamble own ms"] != 7.0 || lines[0]["preamble ms"] == nil || lines[1]["preamble ms"] != nil || lines[1]["preamble own ms"] != nil {
-		t.Errorf("pass 1 run lines %v; want the preamble's ms and own 7 ms in the first, neither when all were stored", lines)
+	planned := plannedRuns(t, &heard)
+	if len(planned) < 2 || planned[0].Preamble == nil || planned[0].Preamble.Own != 7*time.Millisecond || planned[1].Preamble != nil {
+		t.Errorf("planned runs %+v; want the preamble with its own 7 ms in the first, none when all were stored", planned)
 	}
 
 	for _, c2 := range []struct{ script, want string }{

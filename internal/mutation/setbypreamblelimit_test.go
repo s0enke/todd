@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
@@ -35,23 +37,24 @@ func TestSetByGivesThePreparedLimit(t *testing.T) {
 	}
 }
 
-// TestSetLogsPreambleTimedAndOwn through SetBy (#1362): the pass 1 run
-// line names the preamble's timed run and its own time (#1075).
+// TestSetLogsPreambleTimedAndOwn through SetBy (#1362): the planned run
+// names the preamble's timed run and its own time (#1075).
 func TestSetByLogsPreambleTimedAndOwn(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
 	argvs, log := filepath.Join(dir, "argvs"), filepath.Join(dir, "log")
 	l := timesApartPreparing{preparing{shardResolving{resolving{fingerprinted: fingerprinted{}}, argvs}, log, "echo 7 > pre"}}
 	c := runner.Config{MutationTimeout: time.Minute}
-	c.Metrics = filepath.Join(dir, "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	if _, problem := SetBy(runwire.Broker, git.Adapter{}, l, plainSelection(funcsRun{runs: filepath.Join(dir, "runs")}, c, root), c, parseStatus("e"), root, ".", nil, []string{"A"}); problem != "" {
 		t.Fatal(problem)
 	}
 
-	lines := preambleRunLines(t, c.Metrics)
-	if len(lines) == 0 || lines[0]["preamble timed ms"] != 7.0 || lines[0]["preamble own ms"] != 50.0 {
-		t.Errorf("pass 1 run lines %v; want preamble timed ms 7 and preamble own ms 50", lines)
+	runs := plannedRuns(t, &heard)
+	if len(runs) == 0 || runs[0].Preamble == nil || *runs[0].Preamble != (domainevent.PreambleTimes{Timed: 7 * time.Millisecond, Own: 50 * time.Millisecond}) {
+		t.Errorf("planned runs %+v; want a preamble with Timed 7ms and Own 50ms", runs)
 	}
 }
 
