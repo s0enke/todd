@@ -1318,18 +1318,20 @@ func applied(root string, files map[string]string, m lang.Mutant) (string, strin
 	return mutated, ""
 }
 
-// storedTiers is the stored run of units as runMutant stores it without a
+// storedTiers is the stored run of q's units as runMutant stores it without a
 // hint (#1291): the fast tier's, then the slow tier's when the fast one
 // passed.
-func storedTiers(vcs vcs.VCS, l lang.Language, c runner.Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
-	fast, slow := tiers(units)
+func storedTiers(port testrun.Outcomes, q testrun.OutcomeQ) testrun.OutcomeA {
+	fast, slow := tiers(q.Units)
 	if len(fast) == 0 || len(slow) == 0 {
-		return runner.StoredUnits(vcs, l, c, set, units)
+		return port.Stored(q)
 	}
-	if o, ok := runner.StoredUnits(vcs, l, c, set, fast); o.Result != lang.Green { // a miss has no result
-		return o, ok
+	q.Units = fast
+	if a := port.Stored(q); a.Result != lang.Green { // a miss has no result
+		return a
 	}
-	return runner.StoredUnits(vcs, l, c, set, slow)
+	q.Units = slow
+	return port.Stored(q)
 }
 
 // runMutant runs mutant m on files as plan p says; full is p without the
@@ -1342,28 +1344,31 @@ func runMutant(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files
 	}
 	set := maps.Clone(files)
 	set[filepath.Clean(m.File)] = mutated
+	outcome := func(units []lang.Unit) testrun.OutcomeA { // at the limit of these units
+		return runner.Outcomes(vcs, l, runner.UnitsLimit(c, units)).Outcome(testrun.OutcomeQ{Root: root, Files: set, Units: units})
+	}
 	if p.Alone != nil {
-		if o, ok := storedTiers(vcs, l, c, set, full.Rest); ok { // all its units, stored before the hint
-			return o.Result == lang.Green, covermap.FirstFailed(full.Among, o.Units), ""
+		if a := storedTiers(runner.Outcomes(vcs, l, c), testrun.OutcomeQ{Root: root, Files: set, Units: full.Rest}); a.Stored { // all its units, stored before the hint
+			return a.Result == lang.Green, covermap.FirstFailed(full.Among, a.Units), ""
 		}
-		o, problem := runner.UnitsOutcome(vcs, l, runner.UnitsLimit(c, p.Alone), root, set, p.Alone)
-		if Detected(o.Result, o.Cause) { // a problem leaves no result
-			return false, covermap.FirstFailed(p.Alone, o.Units), problem
+		a := outcome(p.Alone)
+		if Detected(a.Result, a.Cause) { // a problem leaves no result
+			return false, covermap.FirstFailed(p.Alone, a.Units), a.Problem
 		}
 	}
 	// The units of packages under 30 s run first; a slower package's run
 	// only for a mutant they leave alive (#1291).
 	if fast, slow := tiers(p.Rest); len(fast) > 0 && len(slow) > 0 {
-		o, problem := runner.UnitsOutcome(vcs, l, runner.UnitsLimit(c, fast), root, set, fast)
-		detected := Detected(o.Result, o.Cause)
+		a := outcome(fast)
+		detected := Detected(a.Result, a.Cause)
 		c.Emit(domainevent.MutantRanInTiers{File: m.File, Line: m.Line, ID: m.ID, Fast: len(fast), Slow: len(slow), SlowRan: !detected})
 		if detected {
-			return false, covermap.FirstFailed(p.Among, o.Units), problem
+			return false, covermap.FirstFailed(p.Among, a.Units), a.Problem
 		}
 		p.Rest = slow
 	}
-	o, problem := runner.UnitsOutcome(vcs, l, runner.UnitsLimit(c, p.Rest), root, set, p.Rest)
-	return !Detected(o.Result, o.Cause), covermap.FirstFailed(p.Among, o.Units), problem
+	a := outcome(p.Rest)
+	return !Detected(a.Result, a.Cause), covermap.FirstFailed(p.Among, a.Units), a.Problem
 }
 
 // tiers splits units into those of packages whose units take under 30 s by
