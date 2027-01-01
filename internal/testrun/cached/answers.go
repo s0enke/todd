@@ -24,6 +24,20 @@ func NewAnswers(c Check) *Answers {
 	return &Answers{check: c, views: map[*testrun.View]*outcomes.Check{}}
 }
 
+// PassOne logs nothing: only the caller knows whether the answer still holds.
+func (a *Answers) PassOne(q testrun.PassOneQ) testrun.PassOneA {
+	b, whose, _ := a.store(q.Root, q.View).ReportFrom(seen(q.View, q.Files), passOneKey(q))
+	return testrun.PassOneA{Bytes: b, Whose: whose}
+}
+
+func (a *Answers) KeepPassOne(q testrun.PassOneQ, answer []byte) {
+	a.store(q.Root, q.View).PutReport(seen(q.View, q.Files), passOneKey(q), answer)
+}
+
+func passOneKey(q testrun.PassOneQ) outcomes.Command {
+	return storeKey(append(q.Name(), q.Code...))
+}
+
 // PassTwo logs a hit or a miss (#698). A confirmation run (Q89) takes nothing.
 func (a *Answers) PassTwo(q testrun.PassTwoQ) (ids []string) {
 	store := a.store(q.Root, q.View)

@@ -11,6 +11,11 @@ type PassTwoQ struct {
 // KeptAnswers is the port for the answers that the detection map (Q94) keeps
 // between checks (#1596).
 type KeptAnswers interface {
+	// PassOne is the answer to q as it was kept: the caller says whether it
+	// still holds.
+	PassOne(q PassOneQ) PassOneA
+	// KeepPassOne keeps answer as the answer to q, in place of the one before.
+	KeepPassOne(q PassOneQ, answer []byte)
 	// PassTwo are the ids of the tests that are known not to detect the mutant
 	// of q; nil: none is known.
 	PassTwo(q PassTwoQ) []string
