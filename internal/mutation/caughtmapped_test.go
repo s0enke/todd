@@ -199,7 +199,7 @@ func TestCaughtTimesNoMutantWithoutUnits(t *testing.T) {
 
 // A mutant whose own run the check's store has needs no run, so no timing run
 // either (#2058). The store of another root answers no own run (#1295): the
-// mutant then runs, at a timing run's limit.
+// mutant then joins pass one, with the same verdict (#1595).
 func TestCaughtTimesNoStoredOwnRun(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
@@ -207,7 +207,7 @@ func TestCaughtTimesNoStoredOwnRun(t *testing.T) {
 		want  []string
 	}{
 		{"own root", false, nil},
-		{"another root", true, []string{"timing", "own"}},
+		{"another root", true, []string{"shared"}},
 	} {
 		checked := caughtInRoot(t)
 		root := checked
@@ -215,7 +215,7 @@ func TestCaughtTimesNoStoredOwnRun(t *testing.T) {
 			root = caughtInRoot(t)
 		}
 		c := caughtStoreConfig(t)
-		l := newMappedPassOne(map[string]string{".": "printf 's m1\\n' > report"})
+		l := newMappedPassOne(map[string]string{".": "printf 'k m1\\n' > report"})
 		of := func(lang.Mutant) []lang.Unit { return []lang.Unit{mappedUnit(".", "test_add", 100)} }
 		c.Outcomes = &runner.OutcomeCache{Lang: fingerprinted{}, Root: checked}
 		if _, problem := Caught(git.Adapter{}, l, c, nil, checked, nil, []lang.Mutant{caughtInMutant("m1")}, of); problem != "" {

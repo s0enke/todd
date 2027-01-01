@@ -24,10 +24,11 @@ type StoreHitOfPackage struct {
 
 func (StoreHitOfPackage) event() {}
 
-// StoreMissOfRun: the outcome store had no report of a run (#1596).
+// StoreMissOfRun: the outcome store had no report (#1596) or no outcome
+// (#1595) of a run.
 type StoreMissOfRun struct {
 	Store string
-	Argv  []string // the run's key
+	Argv  []string // the key of a report; the command of a units run, with its real limit
 }
 
 func (StoreMissOfRun) event() {}

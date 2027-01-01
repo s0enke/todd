@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // The line of a stored run says whether the clone or another one stored it
@@ -32,11 +34,12 @@ func TestAStoredRunSaysWhoseItIs(t *testing.T) {
 				return c
 			}
 			stored := config(tc.storedIn)
-			stored.Outcomes.Start(git.Adapter{}, stored).Put(nil, UnitsOutcomeCommand(l, stored, units), outcomes.Outcome{Result: lang.Green})
+			command := func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommand(l, stored, limit, units) }
+			stored.Outcomes.Start(git.Adapter{}, stored).Put(nil, command, outcomes.Outcome{Result: lang.Green})
 			c := config(asking)
 			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			StoredUnits(git.Adapter{}, l, c, nil, units)
+			Outcomes(git.Adapter{}, l, c).Stored(testrun.OutcomeQ{Root: asking, Units: units})
 
 			var got []string
 			for _, rec := range toytest.Records(t, c.Metrics) {

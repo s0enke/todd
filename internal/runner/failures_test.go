@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // A run that fails has no result: never green, whatever a caller makes of
@@ -93,10 +94,11 @@ func TestStoredUnitsLogsHit(t *testing.T) {
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	units := []lang.Unit{{Package: ".", Test: "test_p"}}
-	UnitsOutcome(git.Adapter{}, l, c, root, nil, units)     // stores its outcome
+	q := testrun.OutcomeQ{Root: root, Units: units}
+	Outcomes(git.Adapter{}, l, c).Outcome(q)                // stores its outcome
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl") // the hit's lines only
 
-	_, ok := StoredUnits(git.Adapter{}, l, c, nil, units)
+	ok := Outcomes(git.Adapter{}, l, c).Stored(q).Stored
 
 	b, _ := os.ReadFile(c.Metrics) // no file: no line
 	var msgs []string

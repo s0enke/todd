@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // chance is toy whose units run fails while marker is missing, and makes
@@ -36,17 +37,17 @@ func TestConfirmRunsPastTheStore(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: k, Root: root}
-	units := []lang.Unit{{Package: ".", Test: "test_add"}}
+	q := testrun.OutcomeQ{Root: root, Units: []lang.Unit{{Package: ".", Test: "test_add"}}}
 
-	first, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
-	stored, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
+	first := Outcomes(git.Adapter{}, k, c).Outcome(q)
+	stored := Outcomes(git.Adapter{}, k, c).Outcome(q)
 	c.Confirm = true
-	confirmed, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
+	confirmed := Outcomes(git.Adapter{}, k, c).Outcome(q)
 	c.Confirm = false
 	if err := os.Remove(k.marker); err != nil { // a run now would fail
 		t.Fatal(err)
 	}
-	next, _ := UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
+	next := Outcomes(git.Adapter{}, k, c).Outcome(q)
 
 	if first.Result != lang.Red || stored.Result != lang.Red || confirmed.Result != lang.Green || next.Result != lang.Green {
 		t.Errorf("runs %v, %v, confirmed %v, next %v; want red, the stored red, green, the stored green", first, stored, confirmed, next)
@@ -65,7 +66,7 @@ func TestConfirmRunsAlone(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(git.Adapter{}, k, c, root, nil, units)
+		Outcomes(git.Adapter{}, k, c).Outcome(testrun.OutcomeQ{Root: root, Units: units})
 	}()
 
 	waitsForAlone(t, done, "the confirmation ran beside a run in flight")
@@ -82,7 +83,7 @@ func TestRunsBesideRunsInFlight(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(git.Adapter{}, k, LoadConfig(), root, nil, units)
+		Outcomes(git.Adapter{}, k, LoadConfig()).Outcome(testrun.OutcomeQ{Root: root, Units: units})
 	}()
 
 	select {
