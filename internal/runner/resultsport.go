@@ -23,6 +23,17 @@ func Reports(vcs vcs.VCS, c Config, run func(testrun.ReportQ) testrun.ReportA) t
 	return cached.Reports{Run: run, Check: CacheOf(vcs, c)}
 }
 
+// Outcomes is the port for the outcomes of whole runs of units as todd wires it
+// (#1595): the caching adapter, with the check's store, over the real run.
+func Outcomes(vcs vcs.VCS, l lang.Language, c Config) testrun.Outcomes {
+	return cached.Outcomes{
+		Run:     func(q testrun.OutcomeQ) testrun.OutcomeA { return outcomeRun(vcs, l, c, q) },
+		Command: func(units []lang.Unit) outcomes.Command { return UnitsOutcomeCommand(l, c, units) },
+		Argv:    func(units []lang.Unit) []string { return UnitsCommand(l, c, c.unitsLimit(), units) },
+		Check:   CacheOf(vcs, c),
+	}
+}
+
 // Answers is the port for the answers that the detection map keeps, as todd
 // wires it (#1596): the caching adapter, with the check's store.
 func Answers(vcs vcs.VCS, c Config) testrun.KeptAnswers {

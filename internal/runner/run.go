@@ -325,16 +325,23 @@ func UnitsOutcome(vcs vcs.VCS, l lang.Language, c Config, root string, set map[s
 	if o, ok := StoredUnits(vcs, l, c, set, units); ok {
 		return o, ""
 	}
+	a := outcomeRun(vcs, l, c, testrun.OutcomeQ{Root: root, Files: set, Units: units})
+	o := outcomes.Outcome{Result: a.Result, Cause: a.Cause, Units: a.Units}
+	c.Outcomes.Start(vcs, c).Put(set, UnitsOutcomeCommand(l, c, units), o)
+	return o, a.Problem
+}
+
+// outcomeRun runs the units of q, once more after a timeout (Q77). A run of
+// all tests is alone from its start (#865).
+func outcomeRun(vcs vcs.VCS, l lang.Language, c Config, q testrun.OutcomeQ) (a testrun.OutcomeA) {
 	rerun := c.Rerun
-	if units == nil { // all tests (#865)
+	if q.Units == nil {
 		rerun = c.RunAlone
 	}
-	r, cause, results, problem := rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
-		return UnitsRunBy(vcs, l, c, root, set, units)
+	a.Result, a.Cause, a.Units, a.Problem = rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
+		return UnitsRunBy(vcs, l, c, q.Root, q.Files, q.Units)
 	})
-	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
-	c.Outcomes.Start(vcs, c).Put(set, UnitsOutcomeCommand(l, c, units), o)
-	return o, problem
+	return a
 }
 
 // UnitsResult is result.Of for only these test units, or all if nil,
