@@ -16,16 +16,16 @@ import (
 	"github.com/s0enke/todd/internal/lang/golang/passoneplan"
 )
 
-// CutFile is where the helper writes each final verdict as it has it
-// (#1732); todd reads it after a run cut off at TODD_MUTATION_TIMEOUT.
+// CutFile is where the helper wrote each final verdict before they were
+// stream events (#1811). It writes no such file now; #1812 removes the method.
 func (passOne) CutFile() string {
 	return ".todd-passone/verdicts.jsonl"
 }
 
-// CutReport is the helper's verdicts file b as a report of those verdicts
+// CutReport is the verdict lines b of a cut run as a report of those verdicts
 // (#1732): the killed, escaped and type-check removed mutants by their
 // listing entries, with the tests that caught them (#2134), read as the
-// helper's report is. A last line the cut tore off ends the read.
+// helper's report is. A line that is not whole ends the read.
 func (passOne) CutReport(b []byte) []byte {
 	r := struct {
 		Killed   []json.RawMessage `json:"killed"`
@@ -219,7 +219,8 @@ func (passOne) Mutation(string, []string) ([]string, string) {
 }
 
 // StreamsEvents says that the helper's stdout carries stream events (#1807):
-// its progress (#1344), which todd logs while the helper runs.
+// its progress (#1344), which todd logs while the helper runs, and its final
+// verdicts (#1811), which todd keeps when it cuts the run (#1732).
 func (passOne) StreamsEvents() {}
 
 // ProgressFile is where the helper wrote its progress lines before they were

@@ -93,8 +93,8 @@ func TestCaughtByLastRun(t *testing.T) {
 	if first != "killed" || second != "escaped" || !maps.Equal(named, map[string]string{"a": "TestA"}) || len(rr.caughtBy()) != 0 {
 		t.Errorf("%s by %v, then %s by %v; want killed by TestA, then escaped by none", first, named, second, rr.caughtBy())
 	}
-	if after, _ := filepath.Glob(filepath.Join(root, ".todd-passone", "*")); len(after) != len(before)+1 {
-		t.Errorf("files %v, want %v and the verdicts", after, before)
+	if after, _ := filepath.Glob(filepath.Join(root, ".todd-passone", "*")); len(after) != len(before) {
+		t.Errorf("files %v, want %v", after, before)
 	}
 }
 
@@ -335,21 +335,6 @@ func TestCaughtByOwnBuild(t *testing.T) {
 	v := rr.mutant(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: []string{"^(TestNone|TestAdd)$"}}, nil, "calc")
 	if got := rr.caughtBy(); v != "killed" || !maps.Equal(got, map[string]string{"a": "TestAdd"}) {
 		t.Errorf("%s by %v, want killed by TestAdd", v, got)
-	}
-}
-
-// The line of a verdict has the name of the test that caught the mutant
-// (#2134), so a run cut at the deadline keeps it.
-func TestVerdictLineNamesTheTest(t *testing.T) {
-	root := failing(t, runA+failA, "exit 1")
-	rr := realRunner(root)
-	v := rr.switched(mutant{N: 1, ID: "a", LimitMs: 60000, Runs: []string{"^(TestA)$"}}, "calc")
-	rr.verdict(v, raw(`{"ID":"a"}`))
-	rr.verdict(v, raw(`{"ID":"b"}`))
-	b, _ := os.ReadFile(filepath.Join(root, ".todd-passone", "verdicts.jsonl"))
-	want := `{"verdict":"killed","entry":{"ID":"a"},"test":"TestA"}` + "\n" + `{"verdict":"killed","entry":{"ID":"b"}}` + "\n"
-	if string(b) != want {
-		t.Errorf("verdicts %q, want %q", b, want)
 	}
 }
 

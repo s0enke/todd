@@ -965,8 +965,9 @@ func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg st
 	return b, ""
 }
 
-// cutMutation is a mutator that writes each final verdict to its CutFile as
-// it has it (#1732); CutReport reads that file as a report of those verdicts.
+// cutMutation is a mutator that gives each final verdict as it has it
+// (#1732): a streamMutation on its stdout (#1811), another one in its CutFile.
+// CutReport reads these lines as a report of those verdicts.
 type cutMutation interface {
 	CutFile() string
 	CutReport(file []byte) []byte
@@ -1010,8 +1011,11 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 	case ran.TimedOut:
 		var cut []byte
 		if cm, ok := mutator.(cutMutation); ok {
-			b, _ := os.ReadFile(filepath.Join(shadow, cm.CutFile()))
-			cut = cm.CutReport(b)
+			verdicts := ran.Stdout // of a streamMutation: those that arrived (#1811)
+			if _, ok := mutator.(streamMutation); !ok {
+				verdicts, _ = os.ReadFile(filepath.Join(shadow, cm.CutFile()))
+			}
+			cut = cm.CutReport(verdicts)
 		}
 		if ran.AtDeadline {
 			return cut, "the mutation run was stopped at the check's deadline, TODD_DEADLINE (" + c.Deadline.String() + ")"
