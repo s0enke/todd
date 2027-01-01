@@ -36,6 +36,8 @@ func TestOfKeepsAnswersOverAChangeThatTheTestsCouldNotCall(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TODD_TEST_TIMEOUT", "60s")
+			t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
+			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{
 				"calc/calc.toy":      "add() {\n\tused\n}\n",
 				"calc/calc_test.toy": old,

@@ -53,14 +53,14 @@ func ListReachBuiltBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 // (#2069), from one listing of the run's tree: root's with edited over it. The
 // zero value, unknown, if l does not give them or the listing fails or does
 // not parse, and, without a listing, if no target can have the key: the root
-// package never has it (beyond).
+// package never has it (beyond), nor does a package that runs whole.
 func ListCalls(vcs vcs.VCS, l lang.Language, c runner.Config, root string, edited map[string]string, targets map[string]cycle.Target) Calls {
 	t, ok := l.(interface {
 		lang.TestCaller
 		lang.TestDepDirser
 	})
 	dirs := slices.Collect(maps.Keys(targets))
-	if !ok || !slices.ContainsFunc(dirs, func(d string) bool { return d != "." }) {
+	if !ok || !slices.ContainsFunc(dirs, func(d string) bool { return d != "." && !targets[d].Whole }) {
 		return Calls{}
 	}
 	stdout, reach, built := listed(vcs, l, t, c, root, edited, t.TestCallsCommand(dirs), dirs)

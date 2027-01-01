@@ -80,3 +80,18 @@ func TestListCalls(t *testing.T) {
 		})
 	}
 }
+
+// A package that runs whole does not go through the detection map, so there is
+// no listing for it alone (#2069).
+func TestListCallsListsNothingForAPackageThatRunsWhole(t *testing.T) {
+	root := fixture.Committed(t, map[string]string{
+		"calc/calc.toy":      "add() {\n\techo 5\n}\n",
+		"calc/calc_test.toy": ". ./calc/calc.toy\ntest_add() {\n\tadd\n}\n",
+	})
+
+	got := ListCalls(git.Adapter{}, toy.Toy{}, runner.Config{TestTimeout: time.Minute}, root, nil, map[string]cycle.Target{".": {}, "calc": {Whole: true}})
+
+	if !reflect.DeepEqual(got, Calls{}) {
+		t.Errorf("calls %v, want none", got)
+	}
+}

@@ -35,8 +35,6 @@ const (
 // has the edit of the first when the second starts.
 func callsLines(t *testing.T, root string, judge func(c runner.Config, check int) judge.Verdict) []string {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	c := headConfig()
 	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
 	for check := range 2 {
@@ -49,10 +47,18 @@ func callsLines(t *testing.T, root string, judge func(c runner.Config, check int
 	return slices.DeleteFunc(passOneLines(t, c.Metrics), func(line string) bool { return !strings.HasSuffix(line, " functions") })
 }
 
+// ownUserCache gives the test a user cache of its own.
+func ownUserCache(t *testing.T) {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+}
+
 // The judging of the tests changed since the last green keys the answers of a
 // package on the functions that its tests could call, on the tree with the edit
 // (#2069): minus calls less only there.
 func TestChangedTestsSinceKeepsAnswersOverAChangeThatTheTestsCouldNotCall(t *testing.T) {
+	ownUserCache(t)
 	lib := strings.Replace(callsMinus, "echo $(($1 - $2))", "less $1 $2", 1) + strings.Replace(callsMinus, "minus", "less", 1)
 	files := map[string]string{"calc/calc.toy": callsSub, "calc/calc_test.toy": callsTests, "lib/lib.toy": callsMinus + callsSpare}
 	root := fixture.Committed(t, files)
@@ -80,6 +86,7 @@ func TestChangedTestsSinceKeepsAnswersOverAChangeThatTheTestsCouldNotCall(t *tes
 
 // So does pass one of an edit of a test-only package (#2069).
 func TestOfTestOnlyPackageKeepsAnswersOverAChangeThatTheTestsCouldNotCall(t *testing.T) {
+	ownUserCache(t)
 	e2e := strings.Replace(callsTests, "test_sub", "test_e2e", 1)
 	root := fixture.Committed(t, map[string]string{
 		"calc/calc.toy":      callsSub,
