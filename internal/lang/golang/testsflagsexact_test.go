@@ -8,7 +8,7 @@ import (
 // Each data set runs exactly (roborev 767): a pattern per data set, each of
 // its levels whole, so nested data sets of one parent neither cross (TestT/a/y,
 // TestT/b/x) nor cut to a shallower level (TestT/b/z). A selection wider than
-// the given units can give a false allow in removalStep.
+// the given units can give a false allow in refactor.RemovalStep.
 func TestTestsFlagsSelectsExactlyTheDataSets(t *testing.T) {
 	for _, c := range []struct {
 		tests []string

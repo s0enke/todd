@@ -88,6 +88,12 @@ func TestTransition(t *testing.T) {
 		{lang.Test, amber("panic"), green, deny("test-passes")},
 		{lang.Test, amber("compile-error"), green, deny("test-passes")},
 		{lang.Test, green, green, next(TestRefactorCheck)},
+		// A step of a removal, red or its end, is judged against the last green,
+		// whatever the result before it: the tests before are not run (#1028).
+		{lang.Test, notRun, State{Result: lang.Red, RemovalTests: true}, next(RemovalStep)},
+		{lang.Test, notRun, State{Result: lang.Green, RemovalTests: true}, next(RemovalStep)},
+		{lang.Test, red, State{Result: lang.Green, RemovalTests: true}, next(RemovalStep)},
+		{lang.Test, green, State{Result: lang.Green, RemovalTests: true}, next(RemovalStep)},
 		// A test edit reaching green while production is the last green's is judged
 		// against the last green, not denied test-passes (#1104, Q116).
 		{lang.Test, red, State{Result: lang.Green, ProdAtLastGreen: true}, next(TestLastGreen)},

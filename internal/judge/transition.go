@@ -70,6 +70,7 @@ const (
 	OverImplementedGate
 	RefactorCheck
 	TestRefactorCheck
+	RemovalStep     // a step of a removal, red or its end: judged against the last green (#1001, #1028)
 	TestLastGreen   // a test edit reaching green from a broken tree whose production is the last green's (#1104)
 	RunBeforeFailed // the units that failed after, on the tree before (Q67)
 	// OwnTestsAtLastGreen: a test edit reaching green from a broken tree
@@ -321,7 +322,7 @@ func testEdit(before, after State) Outcome {
 		return Outcome{Next: RunAfter}
 	case lang.Red:
 		if after.RemovalTests { // a removal's step: against the last green too (#1028)
-			return Outcome{Next: TestRefactorCheck}
+			return Outcome{Next: RemovalStep}
 		}
 		// A test outside the dirty ones that fails after the edit and passed
 		// before it is broken, as by a production edit (Q67, #755). Without
@@ -340,13 +341,13 @@ func testEdit(before, after State) Outcome {
 		}
 		return final(Allowed("amber", after)) // broken code: a test may call code that does not exist yet (ADR 0009)
 	}
+	if after.RemovalTests { // the end of a removal: against the last green, so the result before is not asked for (#1001, #1028)
+		return Outcome{Next: RemovalStep}
+	}
 	switch before.Result {
 	case 0:
 		return Outcome{Next: RunBefore}
 	case lang.Green:
-		return Outcome{Next: TestRefactorCheck}
-	}
-	if after.RemovalTests { // the end of a removal: the weakened-test check judges it (#1001)
 		return Outcome{Next: TestRefactorCheck}
 	}
 	if after.ProdAtLastGreen { // production is the last green's: judge the test edit against it, not the broken tree (#1104)
