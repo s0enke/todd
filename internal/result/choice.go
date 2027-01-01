@@ -6,6 +6,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/savedby"
@@ -77,7 +78,7 @@ func choose(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 			}
 		}
 	}
-	c.LogLine("affected choice", append([]any{"gate", gate, "picked", picked, "last_green", greenAsks, "proven", proven}, ch.from.SavedBy.Field()...)...)
+	c.Emit(domainevent.AffectedUnitsChosen{Gate: gate, Picked: picked, LastGreen: greenAsks, Proven: proven, Clone: ch.from.SavedBy})
 	return ch, ""
 }
 
