@@ -156,6 +156,10 @@ _Avoid_: repo, workspace, cwd
 The code base that a project root is a copy of. Two clones or worktrees of one repository hold the same project; two project roots in one repository are two projects. The VCS port names it (Q174).
 _Avoid_: project root (that is the folder of one copy), repo, clone
 
+**Clone** (of a project):
+One copy of a project on the disk, known by the path of its project root. A worktree counts as a clone too. The clones of a project share stored answers and coverage maps (Q174, Q176). The metrics say of a shared answer or map whether the clone that asks saved it (**own**), another one did (**other**), or it is not known (`internal/savedby`, Q179).
+_Avoid_: origin (that is a git remote), copy, workspace
+
 **Language adapter**:
 Everything todd knows about one language: test vs production files, project manifest, test command, result parsing (later mutation, coverage, linter). Built into todd.
 _Avoid_: plugin, driver, runner

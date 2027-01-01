@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -20,13 +21,13 @@ type Check struct {
 	mu      sync.Mutex
 	trees   map[string]hash.Cloner // the key's tree part by files set (#1591)
 	hashed  int                    // the tree parts hashed
-	lookups int                    // the Gets and Reports
+	lookups int                    // the questions for an outcome or a report
 	took    time.Duration          // their total time
 	clock   func() time.Time       // time.Now when nil
 	origin  *Check                 // the check Production derived this one from, which counts its lookups
 }
 
-// Lookups is the count of the check's store lookups (Get, Report) and their
+// Lookups is the count of the check's store lookups (Get, GetFrom, ReportFrom) and their
 // total time (#1591), those of the checks Production derives from it
 // included.
 func (c *Check) Lookups() (int, time.Duration) {
@@ -89,7 +90,7 @@ func StartWith(vcs vcs.VCS, cache string, base Run, fingerprint []byte, ran bool
 		return nil
 	}
 	base.Tree, base.Fingerprint = tree, string(fingerprint)
-	return &Check{store: Open(dir), base: base}
+	return &Check{store: Open(dir).of(base.Clone), base: base}
 }
 
 // key is the key of the check's run with files set and command. The tree
@@ -131,14 +132,28 @@ func (c *Check) Get(files map[string]string, command Command) (Outcome, bool) {
 	return c.store.Get(c.key(files, command))
 }
 
-// Report is the stored report of the mutation-tool call with files set and
-// command (#350).
-func (c *Check) Report(files map[string]string, command Command) ([]byte, bool) {
+// GetFrom is Get, and whose the outcome is (#2084).
+func (c *Check) GetFrom(files map[string]string, command Command) (Outcome, savedby.Clone, bool) {
 	if c == nil {
-		return nil, false
+		return Outcome{}, savedby.Unknown, false
 	}
 	defer c.looked(c.now())
-	return c.store.Report(c.key(files, command))
+	return c.store.getFrom(c.key(files, command))
+}
+
+// ReportFrom is the stored report of the mutation-tool call with files set and
+// command (#350), and whose it is (#2084).
+func (c *Check) ReportFrom(files map[string]string, command Command) ([]byte, savedby.Clone, bool) {
+	if c == nil {
+		return nil, savedby.Unknown, false
+	}
+	defer c.looked(c.now())
+	key := c.key(files, command)
+	report, ok := c.store.Report(key)
+	if !ok {
+		return nil, savedby.Unknown, false
+	}
+	return report, c.store.reportOf(key), true
 }
 
 // PutReport stores report for the mutation-tool call with files set and

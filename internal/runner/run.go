@@ -13,6 +13,7 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -243,7 +244,7 @@ func MapEnvironment(l lang.Language, c Config, root string) string {
 // run is the part of the check's runs that c gives, for the outcome key
 // and the coverage map alike.
 func (oc *OutcomeCache) run(c Config) outcomes.Run {
-	return outcomes.Run{Root: oc.Root, Project: c.Project, ExecPrefix: c.ExecPrefix, Env: c.Env}
+	return outcomes.Run{Root: oc.Root, Project: c.Project, Clone: cloneAt(oc.Root), ExecPrefix: c.ExecPrefix, Env: c.Env}
 }
 
 // fingerprinted runs the toolchain fingerprint once per check (#967).
@@ -305,9 +306,9 @@ func StoredUnits(vcs vcs.VCS, l lang.Language, c Config, set map[string]string, 
 	if c.Confirm {
 		return outcomes.Outcome{}, false
 	}
-	o, ok := c.Outcomes.Start(vcs, c).Get(set, UnitsOutcomeCommand(l, c, units))
+	o, whose, ok := c.Outcomes.Start(vcs, c).GetFrom(set, UnitsOutcomeCommand(l, c, units))
 	if ok {
-		c.LogLine("stored run", "argv", UnitsCommand(l, c, c.unitsLimit(), units))
+		c.LogLine("stored run", append([]any{"argv", UnitsCommand(l, c, c.unitsLimit(), units)}, savedby.Counted(whose)...)...)
 	}
 	return o, ok
 }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -50,14 +51,14 @@ type Scanned struct {
 // nearest to (#145): Inner runs only the units that map leaves stale, for a
 // tree that todd has not run also those that failed in it (#2095). Scan
 // reads the tree asked for, or says why it cannot, and Log takes the metrics
-// lines. Stored gives those of units that have a stored result for the tree
-// asked for, with whether each passed; nil: none has.
+// lines. Take gives those of units that have a stored result for the tree
+// asked for, with whether each passed and whose it is; nil: none has.
 type Maps struct {
-	Inner  Runs
-	Kept   Store
-	Stored func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool
-	Scan   func(q testrun.MapQ) (Scanned, string)
-	Log    func(msg string, args ...any)
+	Inner Runs
+	Kept  Store
+	Take  func(q testrun.MapQ, units []lang.Unit) (known map[lang.UnitID]bool, whose map[lang.UnitID]savedby.Clone)
+	Scan  func(q testrun.MapQ) (Scanned, string)
+	Log   func(msg string, args ...any)
 	// Flight holds the check's questions being answered now: a second asker
 	// of one waits and takes its answer, which is read only (#2067). Each
 	// adapter of the check gets the same one. Nil: each asker is on its own.
@@ -66,10 +67,11 @@ type Maps struct {
 
 // taken are the units asked beside the map that need no run (#1476): each
 // has a stored pass for the tree and an entry in kept that is not failed,
-// and no other unit of the run, asked or stale, runs it anyway.
-func (m Maps) taken(q testrun.MapQ, kept lang.CoverageMap, stale []lang.Unit) map[lang.UnitID]bool {
-	if m.Stored == nil {
-		return nil
+// and no other unit of the run, asked or stale, runs it anyway. whose has the
+// clone of each of these passes (#2084).
+func (m Maps) taken(q testrun.MapQ, kept lang.CoverageMap, stale []lang.Unit) (known map[lang.UnitID]bool, whose []savedby.Clone) {
+	if m.Take == nil {
+		return nil, nil
 	}
 	mapped := map[lang.UnitID]bool{}
 	for _, u := range kept.Units {
@@ -83,9 +85,12 @@ func (m Maps) taken(q testrun.MapQ, kept lang.CoverageMap, stale []lang.Unit) ma
 			fresh = append(fresh, u)
 		}
 	}
-	known := m.Stored(q, fresh)
+	known, by := m.Take(q, fresh)
 	maps.DeleteFunc(known, func(_ lang.UnitID, passed bool) bool { return !passed })
-	return known
+	for id := range known {
+		whose = append(whose, by[id])
+	}
+	return known, whose
 }
 
 // withTaken is ran and the taken units it lacks, as m, the tree's map, has
@@ -145,6 +150,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	var causes []any
 	var kept covermap.Taken // not read if all
 	var taken map[lang.UnitID]bool
+	var whose []savedby.Clone     // of the taken passes
 	var links map[string][]string // what the packages of the tree link (Q66)
 	listed := true
 	if s.Deps != nil {
@@ -173,11 +179,11 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		now.Orders = stale.order.Orders
 		if !all {
 			logUnknown(m.Log, stale.order.Unknown)
-			taken = m.taken(q, kept.Map, stale.units)
+			taken, whose = m.taken(q, kept.Map, stale.units)
 		}
 		if len(taken) > 0 {
 			only = slices.DeleteFunc(only, func(u lang.Unit) bool { return taken[lang.UnitID{u.Package, u.Test}] })
-			m.Log("store hit", "store", "tests", "hits", len(taken), "runs", len(only)) // the hit rate, as the plain run's (#698)
+			m.Log("store hit", append([]any{"store", "tests", "hits", len(taken), "runs", len(only)}, savedby.Counted(whose...)...)...) // the hit rate, as the plain run's (#698)
 		}
 		only = append(only, stale.units...)
 		failed := 0

@@ -19,7 +19,7 @@ func TestProductionLookupsCountOnTheCheck(t *testing.T) {
 	c := &Check{base: Run{Root: "/p", Tree: Tree{"a.go": "1111", "a_test.go": "2222"}}, clock: tick}
 
 	p := c.Production(test)
-	p.Report(nil, goTestAll)
+	p.ReportFrom(nil, goTestAll)
 	p.Production(test).Get(nil, goTestAll)
 	c.Get(nil, goTestAll)
 

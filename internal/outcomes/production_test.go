@@ -21,15 +21,15 @@ func TestProductionLeavesTestsOut(t *testing.T) {
 	first.PutReport(nil, mutago, []byte("run"))
 	first.Production(test).PutReport(nil, mutago, []byte("entry"))
 
-	if got, ok := first.Report(nil, mutago); !ok || string(got) != "run" {
+	if got, _, ok := first.ReportFrom(nil, mutago); !ok || string(got) != "run" {
 		t.Errorf("the check's own key: got %q (hit %v), want the run", got, ok)
 	}
 	write(t, root, "calc_test.go", "package calc // changed\n")
-	if got, ok := start().Production(test).Report(nil, mutago); !ok || string(got) != "entry" {
+	if got, _, ok := start().Production(test).ReportFrom(nil, mutago); !ok || string(got) != "entry" {
 		t.Errorf("a test file changed: got %q (hit %v), want the entry", got, ok)
 	}
 	write(t, root, "calc.go", "package calc // changed\n")
-	if _, ok := start().Production(test).Report(nil, mutago); ok {
+	if _, _, ok := start().Production(test).ReportFrom(nil, mutago); ok {
 		t.Error("a production file changed: want a miss")
 	}
 	var off *outcomes.Check

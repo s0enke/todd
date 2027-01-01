@@ -23,7 +23,7 @@ func checkOf(t *testing.T) (Check, *[]string) {
 	if err := os.WriteFile(filepath.Join(root, "calc.toy"), []byte("add\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	store := outcomes.StartWith(vcstest.Memory{T: t, Top: root, NoRepo: true}, t.TempDir(), outcomes.Run{Root: root}, []byte("toolchain"), true)
+	store := outcomes.StartWith(vcstest.Memory{T: t, Top: root, NoRepo: true}, t.TempDir(), outcomes.Run{Root: root, Clone: root}, []byte("toolchain"), true)
 	if store == nil {
 		t.Fatal("no store")
 	}
@@ -75,13 +75,13 @@ func TestCheckTakesStoredResults(t *testing.T) {
 	}{
 		{"a part stored", nil, unitsOf("p", "a", "b", "a/x", "c"),
 			map[lang.UnitID]bool{{"p", "a"}: true, {"p", "b"}: false, {"p", "a/x"}: true}, unitsOf("p", "c"),
-			[]string{"store hit [store tests hits 3 runs 1]"}},
+			[]string{"store hit [store tests hits 3 runs 1 own_clone 3]"}},
 		{"each stored", nil, unitsOf("p", "a", "b"),
 			map[lang.UnitID]bool{{"p", "a"}: true, {"p", "b"}: false}, unitsOf("p"),
-			[]string{"store hit [store tests hits 2 runs 0]"}},
+			[]string{"store hit [store tests hits 2 runs 0 own_clone 2]"}},
 		{"one stored", nil, unitsOf("p", "a"),
 			map[lang.UnitID]bool{{"p", "a"}: true}, unitsOf("p"),
-			[]string{"store hit [store tests hits 1 runs 0]"}},
+			[]string{"store hit [store tests hits 1 runs 0 own_clone 1]"}},
 		{"none stored", nil, unitsOf("p", "c", "d"),
 			map[lang.UnitID]bool{}, unitsOf("p", "c", "d"),
 			[]string{"store miss [store tests runs 2]"}},

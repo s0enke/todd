@@ -85,7 +85,7 @@ func TestAnotherCopyOfTheProjectFindsWhatOneStored(t *testing.T) {
 		if o, ok := other.Get(edited, goTest); ok != c.hit || ok && o.Result != lang.Red {
 			t.Errorf("%s: the run %+v (hit %v), want hit %v", name, o, ok, c.hit)
 		}
-		if r, ok := other.Report(edited, mutago); ok != c.hit || ok && string(r) != string(report) {
+		if r, _, ok := other.ReportFrom(edited, mutago); ok != c.hit || ok && string(r) != string(report) {
 			t.Errorf("%s: the report %q (hit %v), want hit %v", name, r, ok, c.hit)
 		}
 	}

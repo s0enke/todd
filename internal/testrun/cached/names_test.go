@@ -2,6 +2,7 @@ package cached
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -28,7 +29,9 @@ func TestResultsRunsOnlyTheNamesNotStored(t *testing.T) {
 	green := func(units results) testrun.NamedA { return testrun.NamedA{Result: lang.Green, Units: units} }
 	red := func(units results) testrun.NamedA { return testrun.NamedA{Result: lang.Red, Units: units} }
 	zero := testrun.NamedA{Result: lang.Amber, Cause: "zero-tests"}
-	hit := func(line string) []string { return []string{"store hit [store named tests " + line + "]"} }
+	hit := func(line string) []string { // the clone stored each hit itself
+		return []string{"store hit [store named tests " + line + " own_clone " + strings.Fields(line)[1] + "]"}
+	}
 	miss := func(line string) []string { return []string{"store miss [store named tests " + line + "]"} }
 	of := unitsOf{"a": {pa, qa}, "b": {pb}, "c": {pc}}
 	for _, tc := range []struct {

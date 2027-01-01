@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -29,7 +30,8 @@ type choice struct {
 // proven maps, the nearest to the tree now (#2081). The gate is open if the
 // last green's are more than 1 in 100 of its map's units. A proven map asks
 // for whole top-level tests. The log says what each map that can answer
-// asks for. With a problem there is no choice, and no copy to remove.
+// asks for, and whose the picked one is (#2084). With a problem there is no
+// choice, and no copy to remove.
 func choose(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (ch choice, problem string) {
 	dir, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -45,6 +47,7 @@ func choose(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 		return choice{}, problem
 	}
 	if known { // else every unit
+		ch.from.SavedBy = savedby.Own // no clone shares its last green
 		if ch.units, problem = runnableUnits(l, c, dir, from.Map.Packages, affected(from)); problem != "" {
 			_ = os.RemoveAll(dir)
 			return choice{}, problem
@@ -74,7 +77,7 @@ func choose(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 			}
 		}
 	}
-	c.LogLine("affected choice", "gate", gate, "picked", picked, "last_green", greenAsks, "proven", proven)
+	c.LogLine("affected choice", append([]any{"gate", gate, "picked", picked, "last_green", greenAsks, "proven", proven}, ch.from.SavedBy.Field()...)...)
 	return ch, ""
 }
 

@@ -71,6 +71,7 @@ type Fingerprinter interface {
 type Run struct {
 	Root        string
 	Project     string            // the project Root is a copy of (vcs.VCS.Project); "" = none: Root's path counts
+	Clone       string            // Root's absolute path, for the metrics only (#2084); "" = not known; no part of the key
 	Tree        Tree              // the project root's files
 	Files       map[string]string // set on top of Tree: path -> content (the check's files, the mutant)
 	Fingerprint string            // the toolchain fingerprint's stdout

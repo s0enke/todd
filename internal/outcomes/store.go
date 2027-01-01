@@ -9,6 +9,7 @@ import (
 
 	"github.com/rogpeppe/go-internal/cache"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/savedby"
 )
 
 // Expired says whether an entry that nobody used for age is past the age limit
@@ -30,11 +31,15 @@ type entry struct {
 	Cause  string
 	Passed []lang.UnitID
 	Failed []lang.UnitID
+	Clone  string `json:",omitempty"` // the clone that stored it, for the metrics only (#2084)
 }
 
 // Store keeps outcomes by run key in Go's build cache format: safe across
 // processes and kills. A nil Store keeps nothing.
-type Store struct{ c *cache.Cache }
+type Store struct {
+	c     *cache.Cache
+	clone string // the root of the clone that asks and stores; empty: not known
+}
 
 // Dir is the store's directory: cache (TODD_CACHE) when set, else
 // todd/outcomes in the user cache dir, shared by all projects.
@@ -56,18 +61,32 @@ func Open(dir string) *Store {
 		return nil
 	}
 	_ = c.Trim()
-	return &Store{c}
+	return &Store{c: c}
+}
+
+// of is s for clone, the absolute path of its root.
+func (s *Store) of(clone string) *Store {
+	if s == nil {
+		return nil
+	}
+	return &Store{c: s.c, clone: clone}
 }
 
 // Get is the outcome stored for key; a miss when none can be read.
 func (s *Store) Get(key [32]byte) (Outcome, bool) {
+	o, _, ok := s.getFrom(key)
+	return o, ok
+}
+
+// getFrom is Get, and whose the outcome is.
+func (s *Store) getFrom(key [32]byte) (Outcome, savedby.Clone, bool) {
 	if s == nil {
-		return Outcome{}, false
+		return Outcome{}, savedby.Unknown, false
 	}
 	b, _, err := s.c.GetBytes(key)
 	var e entry
 	if err != nil || json.Unmarshal(b, &e) != nil {
-		return Outcome{}, false
+		return Outcome{}, savedby.Unknown, false
 	}
 	o := Outcome{Result: e.Result, Cause: e.Cause, Units: map[lang.UnitID]bool{}}
 	for _, u := range e.Passed {
@@ -76,7 +95,7 @@ func (s *Store) Get(key [32]byte) (Outcome, bool) {
 	for _, u := range e.Failed {
 		o.Units[u] = false
 	}
-	return o, true
+	return o, savedby.Of(e.Clone, s.clone), true
 }
 
 // Report is the report stored for key, as written; a miss when none can be
@@ -93,9 +112,20 @@ func (s *Store) Report(key [32]byte) ([]byte, bool) {
 // runs again.
 func (s *Store) PutReport(key [32]byte, report []byte) {
 	if s != nil {
+		_ = s.c.PutBytes(cloneKey(key), []byte(s.clone))
 		_ = s.c.PutBytes(key, report)
 	}
 }
+
+// reportOf is whose the report stored for key is. The clone has an entry of
+// its own, as an older todd reads the bytes of a report as they are.
+func (s *Store) reportOf(key [32]byte) savedby.Clone {
+	clone, _, _ := s.c.GetBytes(cloneKey(key)) // none: not known
+	return savedby.Of(string(clone), s.clone)
+}
+
+// cloneKey is the key of the clone that stored the report for key.
+func cloneKey(key [32]byte) [32]byte { return cache.Subkey(key, "clone") }
 
 // Put stores o for key, unless it is a timeout, no result or zero tests
 // (which Parse also gives for output it can't read): those run again. A
@@ -104,7 +134,7 @@ func (s *Store) Put(key [32]byte, o Outcome) {
 	if s == nil || o.Result == 0 || o.Cause == "timeout" || o.Cause == "zero-tests" {
 		return
 	}
-	e := entry{Result: o.Result, Cause: o.Cause}
+	e := entry{Result: o.Result, Cause: o.Cause, Clone: s.clone}
 	for u, passed := range o.Units {
 		if passed {
 			e.Passed = append(e.Passed, u)

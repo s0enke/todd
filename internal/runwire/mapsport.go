@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/staleness"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/testrun/cached"
@@ -73,9 +74,9 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 	a = cached.Maps{
 		Inner: cached.PassesStored{Inner: inner, Check: check},
 		Kept:  kept,
-		Stored: func(q testrun.MapQ, units []lang.Unit) map[lang.UnitID]bool {
-			known, _ := check.Take(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
-			return known
+		Take: func(q testrun.MapQ, units []lang.Unit) (map[lang.UnitID]bool, map[lang.UnitID]savedby.Clone) {
+			known, whose, _ := check.TakeFrom(testrun.UnitsQ{Root: q.Root, Files: q.Files, Units: units})
+			return known, whose
 		},
 		Scan: func(q testrun.MapQ) (cached.Scanned, string) {
 			if unread != nil {
