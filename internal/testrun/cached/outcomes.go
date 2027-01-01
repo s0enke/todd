@@ -21,11 +21,10 @@ type Outcomes struct {
 // run takes none (Q89). It logs a hit (#698). It logs no miss, as no run
 // follows.
 func (o Outcomes) Stored(q testrun.OutcomeQ) testrun.OutcomeA {
-	store := o.store(q)
-	if store == nil || o.Check.Confirm {
+	if o.Check.Confirm {
 		return testrun.OutcomeA{}
 	}
-	kept, whose, ok := store.GetFrom(q.Files, o.Command(q.Units))
+	kept, whose, ok := o.store(q).GetFrom(q.Files, o.Command(q.Units)) // no store: not stored
 	if !ok {
 		return testrun.OutcomeA{}
 	}
