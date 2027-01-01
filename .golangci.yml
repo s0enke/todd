@@ -336,6 +336,12 @@ linters:
         - pattern: ^filepath\.(Walk|WalkDir|Glob|EvalSymlinks|Abs)$
           pkg: ^path/filepath$
           msg: the core reads no disk; ask a port
+    # Only a switch with the comment //exhaustive:enforce must name each value of
+    # its type: the steps of judge.Next (#1343). make lint runs this linter on its
+    # own, without new-from-merge-base: a new value leaves the line of the switch
+    # unchanged, so the filter would hide the finding.
+    exhaustive:
+      explicit-exhaustive-switch: true
     gocritic:
       disable-all: true
       enabled-checks:
