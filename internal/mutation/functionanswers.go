@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/functionkey"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // Calls are the facts of the function key (#2069), all from one listing of the
@@ -18,6 +19,12 @@ type Calls struct {
 	Of    map[string]map[string]map[lang.Function]bool
 	Reach map[string]map[string]bool
 	Built map[string]bool
+}
+
+// productionBut is the view of a tree without l's test files and without the
+// files that out names.
+func productionBut(l lang.Language, out func(path string) bool) *testrun.View {
+	return &testrun.View{Without: func(path string) bool { return l.Classify(path) == lang.Test || out(path) }}
 }
 
 // functionAnswers are the answers of package dir pkg under the function key
@@ -68,7 +75,7 @@ func (s Selection) functionAnswers(oc *outcomes.Check, pkg string, mutated, prod
 	inKey := maps.Clone(production)
 	maps.DeleteFunc(inKey, func(path, _ string) bool { return out(path) })
 	return &answers{
-		key: "functions", oc: oc.Production(out), production: inKey, fresh: s.freshReads(pkg),
+		key: "functions", view: productionBut(s.l, out), oc: oc.Production(out), production: inKey, fresh: s.freshReads(pkg),
 		of: func(f string, ids map[string]string) (under, string) {
 			code, why := p.Key(f)
 			if why != "" {

@@ -5,10 +5,11 @@ import (
 
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // answers is where the detection map keeps the answers of a package's
-// functions under one key (#1391, #2068): oc and production give the key, and
+// functions under one key (#1391, #2068): view has the files in the key, and
 // key is its name in the metrics, "functions", "reach" or "tree". fresh says
 // what a mutant read that the key does not cover ("": nothing), nil for the key
 // of the whole tree, which takes every answer. That key holds no test file, so
@@ -17,6 +18,7 @@ import (
 // the key, or why the key is unknown for f (#2069); nil: with the ids alone.
 type answers struct {
 	key        string
+	view       *testrun.View
 	oc         *outcomes.Check
 	production map[string]string
 	fresh      func(*lang.Reads) string

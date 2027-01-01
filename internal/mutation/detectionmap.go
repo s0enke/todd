@@ -133,7 +133,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 				out := func(path string) bool { return leaves(l, s.f.Built, dirs, path) && !read[path] }
 				inReach := maps.Clone(production)
 				maps.DeleteFunc(inReach, func(path, _ string) bool { return out(path) })
-				r.reach = &answers{key: "reach", oc: oc.Production(out), production: inReach, fresh: s.freshReads(pkg)}
+				r.reach = &answers{key: "reach", view: productionBut(l, out), oc: oc.Production(out), production: inReach, fresh: s.freshReads(pkg)}
 			}
 			inKey := idLines(ids)
 			if _, ok := l.(lang.CatchNamer); ok { // the answer holds the ids and the choice of tests (#2133)
