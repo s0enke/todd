@@ -15,6 +15,7 @@ import (
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -31,6 +32,8 @@ type Config struct {
 	// MutantsOff switches the mutant runs of a check off (TODD_MUTANTS=off,
 	// #2260); they are on by default.
 	MutantsOff bool
+	// Mutants says which mutant questions a check asks (TODD_MUTANTS, Q163).
+	Mutants mode.Mode
 	// Bad names each TODD_* time setting that is no duration, and a
 	// TODD_MUTANTS that is not on or off; a check denies at its start (#523).
 	Bad error
