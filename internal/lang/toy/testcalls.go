@@ -72,9 +72,6 @@ func (t Toy) ParseTestCalls(dirs []string, stdout []byte) (map[string]map[string
 	return out, err
 }
 
-// ListsTest: a test function (#2069), the one kind of test toy has.
-func (Toy) ListsTest(name string) bool { return isTest(name) }
-
 // sourced are the project's files by path, and the files that each sources.
 type sourced struct {
 	files   map[string]parsedFile

@@ -31,7 +31,7 @@ func Of(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config,
 		// tests, none that the edit adds (#2126). No map: the selection logs
 		// the whole package and why (#1326).
 		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-		sel := mutation.BoundSelection(broker.For(vcs, l, c), l, c, root, sources, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built})
+		sel := mutation.BoundSelection(broker.For(vcs, l, c), l, c, root, sources, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built, Calls: mutation.ListCalls(vcs, l, c, root, sources, targets)})
 		// Pass one through the detection map (#660): the old tests' answers
 		// hold while only test code elsewhere changed, or code outside the
 		// reach of the package's tests (#1391).

@@ -402,10 +402,6 @@ type TestCaller interface {
 	// too. A larger set is safe. A dir is absent if its
 	// answer is unknown, and present without a test if it has none.
 	ParseTestCalls(dirs []string, stdout []byte) (map[string]map[string]map[Function]bool, error)
-	// ListsTest says whether name is of a kind of test that ParseTestCalls
-	// lists in full: such a test of a known dir that it lacks is not in the
-	// tree. One of another kind that it lacks is unknown.
-	ListsTest(name string) bool
 }
 
 // TestFilePackager is an adapter that names the package of a test file with

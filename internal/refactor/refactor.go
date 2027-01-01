@@ -224,7 +224,7 @@ func UnchangedSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS
 	// (#1800); the runs at the last green keep the key of the whole tree.
 	targets, _ := ranByEdits(edited, judged, l, root, cov)
 	reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-	chosen := selectionRun{s: mutation.BoundSelection(broker.For(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}), vcs: vcs, broker: broker}
+	chosen := selectionRun{s: mutation.BoundSelection(broker.For(vcs, l, c), l, c, root, edited, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built, Calls: mutation.ListCalls(vcs, l, c, root, edited, targets)}), vcs: vcs, broker: broker}
 	run := sharedRun(chosen, l, c, root, edited, cov, judged) // a package runs once for all of them (#1799)
 	v := judge.Allow("refactor")
 	for _, e := range judged {
@@ -434,7 +434,7 @@ func testOnlyRefactor(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c 
 	var missed []lang.Mutant
 	if len(targets) > 0 { // without a target, as with a problem, nothing is mutated, and no map is needed
 		reach, built := mutation.ListReachOfTargets(vcs, l, c, root, file, content, targets)
-		sel := mutation.BoundSelection(broker.For(vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built}) // one map of the tree after the edit (#2127), not one per function (#1325)
+		sel := mutation.BoundSelection(broker.For(vcs, l, c), l, c, root, after, mutation.SelectionFacts{File: file, Content: content, Reach: reach, Built: built, Calls: mutation.ListCalls(vcs, l, c, root, after, targets)}) // one map of the tree after the edit (#2127), not one per function (#1325)
 		// Pass one through the detection map (#657): the mutated packages'
 		// tests are not the edited ones.
 		missed, problem = mutation.PassOneMappedBy(broker, vcs, targets, l, sel, c, root, after, func(m lang.Mutant) bool {
