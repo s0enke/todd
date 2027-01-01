@@ -14,7 +14,6 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -41,11 +40,8 @@ type lastGreenRun interface {
 // each package's dir (#1207, #1362), e.g. of only the tests that pass
 // after the edit: a broken test fails on every mutant, so it would seem to
 // detect them all. A run where no unit passes: none detects a mutant of
-// the code the deleted tests ran. With mutants off (#2261) nothing is judged.
+// the code the deleted tests ran.
 func lostAtLastGreen(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.LostAnswer {
-	if c.Mutants == mode.Off {
-		return judge.NoneLost()
-	}
 	c.Route = "against-last-green"
 	since := base.For(vcs, l, root, c)
 	// The map is brought in step with its record first, then moved (#1197).
