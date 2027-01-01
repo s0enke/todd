@@ -17,6 +17,12 @@ func Results(vcs vcs.VCS, l lang.Language, c Config) testrun.Results {
 	return cached.Results{Inner: plainResults{vcs, l, c}, Check: CacheOf(vcs, c)}
 }
 
+// Reports is the port for the reports of mutation runs as todd wires it
+// (#1596): the caching adapter, with the check's store, over run.
+func Reports(vcs vcs.VCS, c Config, run func(testrun.ReportQ) testrun.ReportA) testrun.Reports {
+	return cached.Reports{Run: run, Check: CacheOf(vcs, c)}
+}
+
 // CacheOf is the cache of c's check; outside a check it keeps nothing.
 func CacheOf(vcs vcs.VCS, c Config) cached.Check {
 	if c.Outcomes == nil {
@@ -27,6 +33,7 @@ func CacheOf(vcs vcs.VCS, c Config) cached.Check {
 		Root:    c.Outcomes.Root,
 		Confirm: c.Confirm,
 		Log:     c.LogLine,
+		Events:  c,
 	}
 }
 

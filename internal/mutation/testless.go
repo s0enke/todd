@@ -1,14 +1,13 @@
 package mutation
 
 import (
-	"maps"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -70,34 +69,40 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 	if t, ok := l.(lang.TestPackager); ok {
 		raw = t.WithTestPackages(nil)
 	}
-	test := func(path string) bool { return raw.Classify(path) == lang.Test }
-	oc := c.Outcomes.Start(vcs, c).Production(test)
-	production := maps.Clone(files)
-	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
-	command := func(func([]lang.Unit) time.Duration) []string {
-		argv, _ := ls.Mutation(pkg, funcs)
-		return append(argv, "pass-one check "+po.PassOneFingerprint())
-	}
+	argv, _ := ls.Mutation(pkg, funcs)
 	logRun := func(stored int) {
 		c.Emit(domainevent.PassOneRunPlanned{Package: pkg, Shards: 1, Stored: stored, Whole: funcs == nil, Path: "listing"})
 	}
-	b, whose, stored := oc.ReportFrom(production, command)
-	if stored {
-		c.Emit(domainevent.StoreHitOfRun{Store: "report", Argv: command(nil), Clone: whose})
-		logRun(1)
-	} else {
+	run := func(testrun.ReportQ) testrun.ReportA {
 		logRun(0)
-		if b, problem = checked(vcs, l, po, ls, c, root, pkg, files, funcs); problem != "" {
-			return nil, false, problem
-		}
+		b, problem := checked(vcs, l, po, ls, c, root, pkg, files, funcs)
+		return testrun.ReportA{{Bytes: b, Problem: problem}}
 	}
-	if set, problem = Parse(s.l.ParseSurvivors, b); problem != "" {
+	a := runner.Reports(vcs, c, run).Report(testrun.ReportQ{
+		Root:  root,
+		Files: files,
+		View:  &testrun.View{Without: func(path string) bool { return raw.Classify(path) == lang.Test }},
+		Runs:  []testrun.MutationRun{testrun.CheckRun{Argv: argv, Fingerprint: po.PassOneFingerprint()}},
+		Keep:  readBy(s.l.ParseSurvivors),
+	})[0]
+	if a.Stored {
+		logRun(1)
+	}
+	if a.Problem != "" {
+		return nil, false, a.Problem
+	}
+	if set, problem = Parse(s.l.ParseSurvivors, a.Bytes); problem != "" {
 		return nil, false, problem
 	}
-	if !stored {
-		oc.PutReport(production, command, b) // store only a report that read (Q74)
+	return set, po.PassOneStats(a.Bytes).TypeCheckProblem == "", ""
+}
+
+// readBy is the rule that only a report that parse reads is stored (Q74).
+func readBy(parse func([]byte) ([]lang.Mutant, error)) func(report []byte) bool {
+	return func(report []byte) bool {
+		_, problem := Parse(parse, report)
+		return problem == ""
 	}
-	return set, po.PassOneStats(b).TypeCheckProblem == "", ""
 }
 
 // checked is the report of po's helper on the mutants that ls lists, which it
