@@ -287,7 +287,7 @@ func TestTheMetricsSayOnceWhyTheReachKeyIsNotUsed(t *testing.T) {
 	oc := (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c)
 	report := []byte("killed calc/calc.toy 2 \techo $(($1 + $2))\n")
 	r := mappedRun{
-		reach:     &answers{key: "reach", view: productionBut(l, func(string) bool { return false }), oc: oc, production: map[string]string{}, fresh: func(*lang.Reads) string { return "no record" }},
+		reach:     &answers{key: "reach", view: productionBut(l, func(string) bool { return false }), fresh: func(*lang.Reads) string { return "no record" }},
 		argv:      func(f string) []string { return []string{"run", f} },
 		survivors: l.ParseSurvivors,
 		set: func(known func([]byte), parse func([]byte) ([]lang.Mutant, error), _ []string) (map[lang.Mutant]bool, string) {
