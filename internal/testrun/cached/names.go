@@ -71,10 +71,10 @@ func (c Check) storedByName(q testrun.NamedQ, names []string) (known map[lang.Un
 	return known, whose, rest
 }
 
-// logNamed emits the hits or the miss of a question about names, of which runs
+// emitNamed emits the hits or the miss of a question about names, of which runs
 // are left to run (#698): whose has one clone for each hit (#2084). It emits
 // nothing without a store or a name.
-func (c Check) logNamed(names, runs int, whose ...savedby.Clone) {
+func (c Check) emitNamed(names, runs int, whose ...savedby.Clone) {
 	if names == 0 || c.open() == nil {
 		return
 	}

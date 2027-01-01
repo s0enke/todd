@@ -40,7 +40,7 @@ func TestEventLineOfTheCachingAdapterAndTheStart(t *testing.T) {
 		},
 		{
 			"a map of the last green that was behind",
-			domainevent.LastGreenMappedAgain{File: "calc_test.toy", Took: 2 * time.Second},
+			domainevent.LastGreenMapBehind{File: "calc_test.toy", Took: 2 * time.Second},
 			`["last green map behind","file","calc_test.toy","ms",2000]`,
 		},
 		{

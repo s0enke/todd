@@ -61,7 +61,7 @@ func MapInStep(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	}
 	start := time.Now()
 	problem := LastGreenMapped(kept, vcs, l, c, root)
-	c.Emit(domainevent.LastGreenMappedAgain{File: behind, Took: time.Since(start)}) // the condition's cost (#1197)
+	c.Emit(domainevent.LastGreenMapBehind{File: behind, Took: time.Since(start)}) // the condition's cost (#1197)
 	return MapAgainst(kept, l, c, root, since), problem
 }
 

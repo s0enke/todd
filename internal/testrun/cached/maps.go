@@ -178,7 +178,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	asked := &orders{ask: s.Order}
 	if !all {
 		var stale leftStale
-		kept, stale = refreshStart(m.Kept, m.listener(), q.Root, s.Now, func(from covermap.Taken) (left leftStale) {
+		kept, stale = refreshBase(m.Kept, m.listener(), q.Root, s.Now, func(from covermap.Taken) (left leftStale) {
 			if !listed {
 				return leftStale{every: true}
 			}

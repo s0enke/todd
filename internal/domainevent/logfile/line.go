@@ -110,7 +110,7 @@ func EventLine(e domainevent.Event) (string, []any) {
 		return "order unknown", []any{"reason", e.Reason, "packages", e.Packages}
 	case domainevent.MapRefreshed:
 		return "map refresh", append([]any{"ms", e.Took.Milliseconds(), "gate", e.Gate, "picked", e.Picked, "kept", e.Kept, "proven", e.Proven}, e.Clone.Field()...)
-	case domainevent.LastGreenMappedAgain:
+	case domainevent.LastGreenMapBehind:
 		return "last green map behind", []any{"file", e.File, "ms", e.Took.Milliseconds()}
 	case domainevent.StartRan:
 		return "start", []any{"result", e.Result, "cause", e.Cause, "units", e.Units, "saved", e.Saved, "ms", e.Took.Milliseconds()}

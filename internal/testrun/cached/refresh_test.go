@@ -111,7 +111,7 @@ func TestRefreshBasePicksTheMap(t *testing.T) {
 				row += fmt.Sprint(msg, " ", args)
 			}
 
-			from, stale := refreshStart(store, lined(log), "/root", covermap.Tree{}, store.staleOf)
+			from, stale := refreshBase(store, lined(log), "/root", covermap.Tree{}, store.staleOf)
 
 			want, left := covermap.Taken{}, leftStale{every: true}
 			if c.want != nil {
