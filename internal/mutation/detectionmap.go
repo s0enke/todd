@@ -13,6 +13,7 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
@@ -152,7 +153,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 			if _, ok := l.(lang.TestCaller); ok {
 				var why string
 				if r.functions, why = s.functionAnswers(oc, pkg, mutated, production); why != "" {
-					c.LogLine("functions key not used", "package", pkg, "why", why)
+					c.Emit(domainevent.DetectionMapKeyNotUsed{Key: "functions", Package: pkg, Why: why})
 				}
 			}
 			return mappedPackageOf(l, c, oc, root, pkg, names, inKey, mutated, production, keep, r)
@@ -377,7 +378,7 @@ func (r mappedRun) places(c runner.Config, pkg, f string, ids map[string]string,
 		default:
 			u, why := a.of(f, ids)
 			if why != "" {
-				c.LogLine(a.key+" key not used", "package", pkg, "function", f, "why", why)
+				c.Emit(domainevent.DetectionMapKeyNotUsed{Key: a.key, Package: pkg, Function: f, Why: why})
 				continue
 			}
 			ps = append(ps, place{*a, u})
@@ -473,7 +474,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			a, by, hit = answerIn(c, places[f], keys[f])
 		}
 		if !hit {
-			c.LogLine("store miss", "store", "map pass one", "key", places[f][0].key, "argv", keys[f]) // the hit rate's other half
+			c.Emit(domainevent.DetectionMapMissed{Key: places[f][0].key, Argv: keys[f]}) // the hit rate's other half
 			miss = append(miss, f)
 			for _, d := range a.Mutants {
 				switch {
@@ -527,7 +528,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 					if id, why := p.unfit(ds); why != "" {
 						if !told[p.key+" "+f] {
 							told[p.key+" "+f] = true
-							c.LogLine(p.key+" key not used", "package", pkg, "function", f, "mutant", id, "why", why)
+							c.Emit(domainevent.DetectionMapKeyNotUsed{Key: p.key, Package: pkg, Function: f, Mutant: id, Why: why})
 						}
 						continue
 					}

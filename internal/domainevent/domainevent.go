@@ -28,3 +28,24 @@ type MutantNeededPassTwo struct {
 }
 
 func (MutantNeededPassTwo) event() {}
+
+// DetectionMapKeyNotUsed: pass one could not use a narrower key of the
+// detection map, so a wider one holds the answer (#2068, #2069).
+type DetectionMapKeyNotUsed struct {
+	Key      string // the narrower key: functions or reach
+	Package  string
+	Function string // "" if the reason counts for the whole package
+	Mutant   string // the mutant whose record is the reason; "" for none
+	Why      string
+}
+
+func (DetectionMapKeyNotUsed) event() {}
+
+// DetectionMapMissed: no answer of the detection map holds for a function, so
+// pass one runs mutants of it.
+type DetectionMapMissed struct {
+	Key  string   // the narrowest key that was asked
+	Argv []string // what the key says of the function and its run
+}
+
+func (DetectionMapMissed) event() {}
