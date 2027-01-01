@@ -1,0 +1,7 @@
+red/new-failing-row:
+  intent: a new row of a table that fails is allowed, also beside another failing row, and the production edit after it ends the cycle (#2361)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a row that fails on an assertion to a passing table, expect: allow, cause: red, after: red}
+    - {kind: edit, does: add a second row that fails to the same table, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the function, expect: allow, cause: red, after: green}

@@ -30,8 +30,8 @@ func mapRuns(t *testing.T) string {
 
 // A test edit on a clean tree whose dirty tests end amber builds no coverage
 // map (#621): the verdict never reads it, and the map the next checks use is
-// the last green's (#559). One that ends red still refreshes HEAD's map
-// before its later runs read it.
+// the last green's (#559). One that ends red without a map of the last green
+// still refreshes HEAD's map before its later runs read it (#2361).
 func TestTestEditAmberBuildsNoMap(t *testing.T) {
 	for _, tc := range []struct {
 		name, edit string

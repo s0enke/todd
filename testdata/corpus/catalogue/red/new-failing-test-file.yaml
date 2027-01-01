@@ -1,0 +1,7 @@
+red/new-failing-test-file:
+  intent: a new test file with a failing test is allowed on the red tree, and the production edit after it ends the cycle (#2361)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: new test file with a test that fails on an assertion, expect: allow, cause: red, after: red}
+    - {kind: edit, does: implement the function, expect: allow, cause: red, after: green}
