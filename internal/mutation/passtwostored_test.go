@@ -32,6 +32,7 @@ func TestPassTwoAsksTheMapOncePerMutant(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 			root := fixture.Committed(t, map[string]string{
 				"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 				"calc_test.toy": ". ./calc.toy\ntest_add() {\n\tadd 2 3\n}\n",
