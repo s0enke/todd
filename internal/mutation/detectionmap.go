@@ -109,7 +109,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 	c, slots := slotsOf(l, c)
 	kept := runner.Answers(vcs, c)
 	tree := productionBut(l, func(string) bool { return false }) // one for all packages: the port makes its tree once
-	return passOneMappedIn(vcs, targets, l, slots, c, root, mutated, mappedRuns{
+	runs := mappedRuns{
 		none: func(pkg string, names []string) bool {
 			_, checks := s.checker(l, c, pkg)
 			return checks || s.choosesNone(pkg, names)
@@ -158,7 +158,8 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
 			return PassOneBy(broker, vcs, map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)
 		},
-	})
+	}
+	return passOneMappedIn(targets, l, slots, root, mutated, runs)
 }
 
 // chosenIDs are the ids, by name, of the tests that s's run of functions
@@ -202,7 +203,7 @@ type mappedRuns struct {
 
 // passOneMappedIn is PassOneMappedBy with r's runs of each package, each
 // run in one of slots (#1427).
-func passOneMappedIn(vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, c runner.Config, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
+func passOneMappedIn(targets map[string]cycle.Target, l lang.Language, slots *semaphore.Weighted, root string, mutated map[string]string, r mappedRuns) ([]lang.Mutant, string) {
 	ider, ok := l.(testIDer)
 	pkgs := slices.Sorted(maps.Keys(targets))
 	mores, problems := make([][]lang.Mutant, len(pkgs)), make([]string, len(pkgs))

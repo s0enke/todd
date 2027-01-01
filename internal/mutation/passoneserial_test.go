@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -24,7 +23,7 @@ func TestPassOneMappedRunsAPlainAdaptersPackagesOneAtATime(t *testing.T) {
 	}
 
 	_, slots := slotsOf(toy.Toy{}, runner.Config{})
-	passOneMappedIn(git.Adapter{}, targets, toy.Toy{}, slots, runner.Config{}, t.TempDir(), nil, r)
+	passOneMappedIn(targets, toy.Toy{}, slots, t.TempDir(), nil, r)
 
 	if f.max != 1 {
 		t.Errorf("%d package runs at once, want 1", f.max)

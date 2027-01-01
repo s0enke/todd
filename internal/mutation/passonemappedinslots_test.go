@@ -7,10 +7,8 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 )
 
 // passOneMappedIn runs each package in one of its slots (#1427): while a
@@ -32,7 +30,7 @@ func TestPassOneMappedInWaitsForASlot(t *testing.T) {
 		}
 		done := make(chan []lang.Mutant)
 		go func() {
-			left, _ := passOneMappedIn(git.Adapter{}, map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, runner.Config{}, root, nil, r)
+			left, _ := passOneMappedIn(map[string]cycle.Target{"a": {Whole: true}}, toy.Toy{}, slots, root, nil, r)
 			done <- left
 		}()
 
