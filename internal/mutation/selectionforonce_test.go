@@ -1,12 +1,10 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -16,24 +14,16 @@ import (
 
 // A selection chooses for a package's functions once (#1362): SetBy asks
 // For for each run and for the pass-one helper, and a whole-package choice
-// is logged once.
+// is told once.
 func TestSelectionForChoosesOnce(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, runner.Config{Exec: runner.Exec{Metrics: metrics}}, root, nil, SelectionFacts{})
+	var heard domaineventtest.Memory
+	s := BoundSelection(testruntest.MapOf(lang.CoverageMap{}), toy.Toy{}, runner.Config{Exec: runner.Exec{Events: &heard}}, root, nil, SelectionFacts{})
 
 	s.For(".", []string{"add"})
 	s.For(".", []string{"add"})
 
-	b, _ := os.ReadFile(metrics)
-	n := 0
-	for _, l := range strings.Split(strings.TrimSpace(string(b)), "\n") {
-		var rec map[string]any
-		if json.Unmarshal([]byte(l), &rec) == nil && rec["msg"] == "selection" {
-			n++
-		}
-	}
-	if n != 1 {
-		t.Errorf("%d selection lines, want one", n)
+	if got := eventsOf[domainevent.TestsSelected](&heard); len(got) != 1 {
+		t.Errorf("TestsSelected events %+v, want one", got)
 	}
 }

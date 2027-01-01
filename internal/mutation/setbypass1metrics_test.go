@@ -3,18 +3,21 @@ package mutation
 import (
 	"path/filepath"
 	"runtime"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// TestPassOneMetricsLines through SetBy (#1362): pass one logs a line per
-// run, a line per mutant of a run's report and a line per rerun alone
-// (#754); a listing of the mutants logs no mutant lines.
+// TestPassOneMetricsLines through SetBy (#1362): pass one emits an event per
+// run, an event per mutant of a run's report and an event per rerun alone
+// (#754); a listing of the mutants emits no mutant events.
 func TestSetByPassOneMetricsLines(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, toolRoot)
@@ -24,7 +27,8 @@ func TestSetByPassOneMetricsLines(t *testing.T) {
 		"flaky": "echo 'k flaky' > report",
 	}, runs: filepath.Join(t.TempDir(), "runs")}}
 	c := runner.Config{MutationTimeout: time.Minute}
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	tool := resolveRun{script: "printf 'k k1\\ne e1\\nu hang\\nu slow\\nu flaky\\n' > report"}
 
 	if _, problem := SetBy(runwire.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, parseStatus("e"), root, "calc", nil, nil); problem != "" {
@@ -37,28 +41,29 @@ func TestSetByPassOneMetricsLines(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	runs, outcomes, reruns := []pass1Line{}, map[string]string{}, map[string]pass1Line{}
-	for _, line := range pass1Lines(t, c.Metrics) {
-		switch line.Msg {
-		case "pass 1 run":
-			runs = append(runs, line)
-		case "pass 1 mutant":
-			outcomes[line.ID] = line.Outcome
-		case "pass 1 rerun":
-			reruns[line.ID] = line
-		}
+	var runs []domainevent.PassOneRunPlanned
+	for _, run := range eventsOf[domainevent.PassOneRunPlanned](&heard) {
+		run.Path = "" // not of this test
+		runs = append(runs, run)
 	}
-	wantRuns := []pass1Line{
-		{Msg: "pass 1 run", Package: "calc", Shards: 1, Whole: true},
-		{Msg: "pass 1 run", Package: "calc", Shards: min(runtime.GOMAXPROCS(0), 2)},
-		{Msg: "pass 1 run", Package: "calc", Shards: 1, Whole: true},
+	outcomes, reruns := map[string]string{}, map[string]domainevent.MutantRerunAlone{}
+	for _, m := range eventsOf[domainevent.MutantMetPassOne](&heard) {
+		outcomes[m.ID] = m.Outcome
 	}
-	if len(runs) != len(wantRuns) || runs[0] != wantRuns[0] || runs[1] != wantRuns[1] || runs[2] != wantRuns[2] {
-		t.Errorf("run lines %+v, want %+v", runs, wantRuns)
+	for _, m := range eventsOf[domainevent.MutantRerunAlone](&heard) {
+		reruns[m.ID] = m
+	}
+	wantRuns := []domainevent.PassOneRunPlanned{
+		{Package: "calc", Shards: 1, Whole: true},
+		{Package: "calc", Shards: min(runtime.GOMAXPROCS(0), 2)},
+		{Package: "calc", Shards: 1, Whole: true},
+	}
+	if !slices.Equal(runs, wantRuns) {
+		t.Errorf("run events %+v, want %+v", runs, wantRuns)
 	}
 	wantOutcomes := map[string]string{"k1": "killed", "e1": "survived", "hang": "unconfirmed", "slow": "unconfirmed", "flaky": "unconfirmed", "A": "survived", "B": "survived"}
 	if len(outcomes) != len(wantOutcomes) {
-		t.Errorf("mutant lines %v, want %v (none for the listing)", outcomes, wantOutcomes)
+		t.Errorf("mutant events %v, want %v (none for the listing)", outcomes, wantOutcomes)
 	}
 	for id, want := range wantOutcomes {
 		if outcomes[id] != want {
