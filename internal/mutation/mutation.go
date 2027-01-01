@@ -20,7 +20,6 @@ import (
 	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
@@ -1400,25 +1399,12 @@ func MutantResult(vcs vcs.VCS, problems []string, i int, l lang.Language, c runn
 // mutantResultHit is MutantResult with whether its result came from the
 // store (#1739).
 func mutantResultHit(vcs vcs.VCS, problems []string, i int, l lang.Language, c runner.Config, root string, set map[string]string, units func(lang.Mutant) []lang.Unit, m lang.Mutant) (lang.Result, bool) {
-	if c.Outcomes != nil && c.Outcomes.Root != root {
-		c.Outcomes = nil // the store keys a run by the check's root: another root's tree is no key of it (#1295)
+	a := runner.Outcomes(vcs, l, c).Outcome(testrun.OutcomeQ{Root: root, Files: set, Units: units(m), Mutant: &m})
+	problems[i] = a.Problem
+	if !Detected(a.Result, a.Cause) {
+		return lang.Green, a.Stored
 	}
-	oc := c.Outcomes.Start(vcs, c)
-	command := runner.UnitsOutcomeCommand(l, c, units(m))
-	if o, whose, ok := oc.GetFrom(set, command); ok && !c.Confirm {
-		c.Emit(domainevent.StoreHitOfMutant{Store: "mutant", File: m.File, Mutant: m.ID, Clone: whose})
-		return o.Result, true
-	}
-	r, cause, results, problem := c.Rerun(func() (lang.Result, string, map[lang.UnitID]bool, string) {
-		return runner.UnitsRunBy(vcs, l, c, root, set, units(m))
-	})
-	o := outcomes.Outcome{Result: r, Cause: cause, Units: results}
-	oc.Put(set, command, o)
-	problems[i] = problem
-	if !Detected(o.Result, o.Cause) {
-		return lang.Green, false
-	}
-	return r, false
+	return a.Result, a.Stored
 }
 
 // AtStatement is mutant m, from source src, at the start of its statement,
