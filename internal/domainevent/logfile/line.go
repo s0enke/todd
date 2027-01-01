@@ -7,12 +7,45 @@ import (
 	"fmt"
 
 	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/savedby"
 )
 
 // EventLine is the line of e: the name and the key/value pairs. An event
 // type with no line is a programming error, so it panics.
 func EventLine(e domainevent.Event) (string, []any) {
 	switch e := e.(type) {
+	case domainevent.StoreHitOfRun:
+		return "store hit", append([]any{"store", e.Store, "argv", e.Argv}, savedby.Counted(e.Clone)...)
+	case domainevent.StoreHitOfPackage:
+		return "store hit", append([]any{"store", e.Store, "package", e.Package}, savedby.Counted(e.Clone)...)
+	case domainevent.StoreHitOfMutant:
+		return "store hit", append([]any{"store", e.Store, "file", e.File, "mutant", e.Mutant}, savedby.Counted(e.Clone)...)
+	case domainevent.DetectionMapHit:
+		return "store hit", append([]any{"store", "map pass one", "key", e.Key, "argv", e.Argv}, savedby.Counted(e.Clone)...)
+	case domainevent.DetectionMapAsked:
+		return "detection map", []any{"package", e.Package, "kept", e.Kept, "again", e.Again, "newOnly", e.NewOnly, "unnamed", e.Unnamed}
+	case domainevent.LostConfirmed:
+		return "lost confirm", []any{"candidates", e.Candidates, "tried", e.Tried, "confirmed", e.Confirmed, "ms", e.Took.Milliseconds()}
+	case domainevent.TestsSelected:
+		return "selection", []any{"package", e.Package, "whole", e.Whole}
+	case domainevent.PassOneCaught:
+		return "pass 1 caught", []any{"package", e.Package, "mutants", e.Mutants, "killed", e.Killed, "survived", e.Survived, "removed", e.Removed, "fallback", e.Fallback, "problem", e.Problem}
+	case domainevent.PassOneStatsRead:
+		return "pass 1 stats", []any{"package", e.Package, "ms", e.Ms, "reruns", e.Reruns, "ownBuilds", e.OwnBuilds, "wholeFallback", e.WholeFallback, "typeCheckRemoved", e.TypeCheckRemoved, "typeCheckMs", e.TypeCheckMs, "typeCheckProblem", e.TypeCheckProblem, "vetViews", e.VetViews, "vetMs", e.VetMs, "vetFindings", e.VetFindings, "cpuLimited", e.CPULimited}
+	case domainevent.PassOneFellBackWhole:
+		return "pass 1 whole fallback", []any{"package", e.Package, "output", e.Output}
+	case domainevent.StreamLinesSkipped:
+		return "pass 1 skipped lines", []any{"package", e.Package, "lines", e.Lines}
+	case domainevent.MutantRemovedByTypeCheck:
+		return "pass 1 type-check removed", []any{"package", e.Package, "file", e.File, "line", e.Line, "mutator", e.Mutator, "id", e.ID}
+	case domainevent.MutantBuiltAlone:
+		return "pass 1 own build", []any{"package", e.Package, "file", e.File, "line", e.Line, "mutator", e.Mutator, "id", e.ID, "kind", e.Kind}
+	case domainevent.MutantRerunAlone:
+		return "pass 1 rerun", []any{"file", e.File, "line", e.Line, "mutator", e.Mutator, "id", e.ID, "detected", e.Detected, "timed out", e.TimedOut}
+	case domainevent.MutantMetPassOne:
+		return "pass 1 mutant", []any{"file", e.File, "line", e.Line, "mutator", e.Mutator, "id", e.ID, "outcome", e.Outcome}
+	case domainevent.MutantRanInTiers:
+		return "pass 2 tiers", []any{"file", e.File, "line", e.Line, "id", e.ID, "fast", e.Fast, "slow", e.Slow, "slow ran", e.SlowRan}
 	case domainevent.MutantNeededPassTwo:
 		return "pass 2 mutant", []any{"file", e.File, "line", e.Line, "mutator", e.Mutator, "id", e.ID, "units", e.Units, "survived", e.Survived, "package", e.Package, "test", e.Test, "ms", e.Took.Milliseconds()}
 	case domainevent.DetectionMapKeyNotUsed:
