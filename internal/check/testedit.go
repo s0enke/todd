@@ -118,7 +118,7 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 			// These never come here: the caller ran the tests after the edit,
 			// transition does the rerun, and the last is of a production edit.
 			judge.RunAfter, judge.RunBeforeFailed, judge.RefactorCheck:
-			after.Refactor = judge.OfLost(refactor.LostByGreenEdit(broker, vcs, l, c, root, file, content))
+			after.Refactor = judge.OfLost(m.LostDetections(TreeBefore, after))
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		}
 	}
@@ -166,11 +166,17 @@ type Against string
 // TouchedTests: what the tests that a red edit touches detected before it (Q71).
 const TouchedTests Against = "touched tests"
 
+// TreeBefore: the tree before a green edit (Q56).
+const TreeBefore Against = "tree before"
+
 // LostDetections asks which mutants were detected before the edit and are not
 // after it. after is the state of the tests after the edit.
 func (m *Mutants) LostDetections(against Against, after judge.State) judge.LostAnswer {
 	if !m.asks(mode.Lost) {
 		return judge.LostNotAsked
+	}
+	if against == TreeBefore {
+		return refactor.LostByGreenEdit(m.broker, m.vcs, m.lang, m.config, m.root, m.file, m.text)
 	}
 	touched, candidates, lost, problem := weakened.OfLost(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text, after)
 	if problem != "" {
