@@ -29,8 +29,6 @@ func (cutPassOne) PassOneStats(b []byte) lang.PassOneStats {
 // cutPassOneRun is cutPassOne's helper run.
 type cutPassOneRun struct{ caughtPassOneRun }
 
-func (cutPassOneRun) CutFile() string { return "verdicts" }
-
 func (cutPassOneRun) CutReport(b []byte) []byte { return b }
 
 // Report gives no report of a run cut off at TODD_MUTATION_TIMEOUT, also

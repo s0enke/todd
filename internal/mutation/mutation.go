@@ -943,11 +943,11 @@ func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg st
 	return b, ""
 }
 
-// cutMutation is a mutator that gives each final verdict as it has it
-// (#1732): a streamMutation on its stdout (#1811), another one in its CutFile.
-// CutReport reads these lines as a report of those verdicts.
+// cutMutation is a streamMutation that sends each final verdict as it has it
+// (#1732, #1811). CutReport reads these verdicts, one on each line, as a
+// report.
 type cutMutation interface {
-	CutReport(file []byte) []byte
+	CutReport(verdicts []byte) []byte
 }
 
 // reportCut is Report with, beside the problem of a run cut off at

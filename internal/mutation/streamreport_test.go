@@ -17,8 +17,6 @@ type streamReport struct{ reportAt }
 
 func (streamReport) StreamsEvents() {}
 
-func (streamReport) CutFile() string { return "verdicts" }
-
 func (streamReport) CutReport(verdicts []byte) []byte { return append([]byte("cut: "), verdicts...) }
 
 // The report of a stream run is the one of its report line (#1812). A run that
