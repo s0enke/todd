@@ -9,15 +9,28 @@ import (
 
 // answers is where the detection map keeps the answers of a package's
 // functions under one key (#1391, #2068): oc and production give the key, and
-// key is its name in the metrics, "reach" or "tree". fresh says what a mutant
-// read that the key does not cover ("": nothing), nil for the key of the
-// whole tree, which takes every answer. That key holds no test file, so an
-// answer can outlive a change of one that only a mutant read (#2196).
+// key is its name in the metrics, "functions", "reach" or "tree". fresh says
+// what a mutant read that the key does not cover ("": nothing), nil for the key
+// of the whole tree, which takes every answer. That key holds no test file, so
+// an answer can outlive a change of one that only a mutant read (#2196). of
+// says how the answer of function f, whose chosen tests have ids, is kept under
+// the key, or why the key is unknown for f (#2069); nil: with the ids alone.
 type answers struct {
 	key        string
 	oc         *outcomes.Check
 	production map[string]string
 	fresh      func(*lang.Reads) string
+	of         func(f string, ids map[string]string) (u under, why string)
+}
+
+// under is how the answer of one function is kept under a key (#2069): code is
+// what the key holds beside the tree and the command, tests are the values of
+// answer.Tests by chosen test, and could says whether a test could call the
+// function, nil for a key that holds the code of each function.
+type under struct {
+	code  []string
+	tests map[string]string
+	could func(test string) bool
 }
 
 // unfit is the first mutant of ds that an answer under a's key can't have, and

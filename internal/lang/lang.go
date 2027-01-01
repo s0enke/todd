@@ -398,7 +398,8 @@ type TestCaller interface {
 	TestCallsCommand(dirs []string) []string
 	// ParseTestCalls reads its stdout: by dir and test, each function of the
 	// project that a run of the test could call, the code outside functions
-	// that it runs included. A larger set is safe. A dir is absent if its
+	// that it runs included. A function that is named and not called counts
+	// too. A larger set is safe. A dir is absent if its
 	// answer is unknown, and present without a test if it has none.
 	ParseTestCalls(dirs []string, stdout []byte) (map[string]map[string]map[Function]bool, error)
 	// ListsTest says whether name is of a kind of test that ParseTestCalls

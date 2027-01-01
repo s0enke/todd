@@ -2,6 +2,7 @@ package toy
 
 import (
 	"errors"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -48,6 +49,13 @@ func parse(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, e
 // parseTwice is parse that also says whether src declares a test twice
 // (#1582): funcs holds the last function of a name, as bash runs it.
 func parseTwice(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, twice bool, err error) {
+	funcs, skeleton, nonTests, repeated, err := parseRepeated(src)
+	return funcs, skeleton, nonTests, slices.ContainsFunc(repeated, isTest), err
+}
+
+// parseRepeated is parse that also names the functions that src declares
+// again (#2069): funcs lacks their earlier bodies.
+func parseRepeated(src []byte) (funcs map[string]lang.Func, skeleton, nonTests string, repeated []string, err error) {
 	funcs = map[string]lang.Func{}
 	var name, body, layout string
 	var from, n int
@@ -64,8 +72,8 @@ func parseTwice(src []byte) (funcs map[string]lang.Func, skeleton, nonTests stri
 			body += line
 			layout += " " + strconv.Itoa(n-from)
 			if line == "}\n" {
-				if _, ok := funcs[name]; ok && isTest(name) {
-					twice = true
+				if _, ok := funcs[name]; ok {
+					repeated = append(repeated, name)
 				}
 				funcs[name] = lang.Func{Body: body, Layout: layout, From: from, To: n}
 				if !isTest(name) {
@@ -88,7 +96,7 @@ func parseTwice(src []byte) (funcs map[string]lang.Func, skeleton, nonTests stri
 	if name != "" {
 		err = errors.New("toy: " + name + " has no closing }")
 	}
-	return funcs, skeleton, nonTests, twice, err
+	return funcs, skeleton, nonTests, repeated, err
 }
 
 // comment: a line inside a function whose first non-blank character is

@@ -21,8 +21,11 @@ for f in **/*.toy; do printf 'content\t%s\t%s\n' "$f" "$(base64 < "$f" | tr -d '
 // ParseTestCalls reads the functions that each test could call (#2069): those
 // that its body names as a word, or the code outside functions of a file that
 // its test file sources, also through other files, and those that these name in
-// turn. A dir is absent if one of these files is not there, does not parse, or
-// runs a toy file in another way (runsFile).
+// turn. A dir is absent if one of these files is not there, does not parse,
+// defines a function twice (its shape has the last body only, and code between
+// the two runs the first), or runs a toy file in another way (runsFile).
+// An output with a record that lacks a field gives an error. One that ends
+// between two records is not seen: the exit code of the command tells that.
 // Not seen: a name, of a function or of a file, that a test puts together as
 // it runs, and a function in a form that parse does not read as one.
 func (t Toy) ParseTestCalls(dirs []string, stdout []byte) (map[string]map[string]map[lang.Function]bool, error) {
@@ -38,7 +41,7 @@ func (t Toy) ParseTestCalls(dirs []string, stdout []byte) (map[string]map[string
 			if err != nil {
 				return nil, fmt.Errorf("toy: the content of %s: %w", fields[1], err)
 			}
-			if funcs, skeleton, _, err := parse(src); err == nil {
+			if funcs, skeleton, _, repeated, err := parseRepeated(src); err == nil && len(repeated) == 0 {
 				project.files[fields[1]] = parsedFile{funcs: funcs, skeleton: skeleton}
 			}
 		case "sources":
