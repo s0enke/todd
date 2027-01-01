@@ -49,6 +49,7 @@ type DetectionMapMissed struct {
 }
 
 func (DetectionMapMissed) event() {}
+
 // MapKind is how a question for the coverage map was answered.
 type MapKind string
 

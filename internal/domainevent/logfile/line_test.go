@@ -20,6 +20,14 @@ func TestEventLine(t *testing.T) {
 			domainevent.MutantNeededPassTwo{File: "a.go", Line: 7, Mutator: "branch/if", ID: "m1", Units: 3, Survived: true, Package: "m/a", Test: "TestA", Took: 1500 * time.Millisecond},
 			`["pass 2 mutant","file","a.go","line",7,"mutator","branch/if","id","m1","units",3,"survived",true,"package","m/a","test","TestA","ms",1500]`,
 		},
+		"a key of the detection map is not used": {
+			domainevent.DetectionMapKeyNotUsed{Key: "reach", Package: "calc", Function: "add", Mutant: "m1", Why: "no record"},
+			`["reach key not used","package","calc","function","add","mutant","m1","why","no record"]`,
+		},
+		"no answer of the detection map holds": {
+			domainevent.DetectionMapMissed{Key: "tree", Argv: []string{"map", "calc"}},
+			`["store miss","store","map pass one","key","tree","argv",["map","calc"]]`,
+		},
 		"a map run of every unit, without times": {
 			domainevent.CoverageMapRan{Took: 20 * time.Millisecond, Kind: domainevent.MapFull, Units: 3, Total: 3},
 			`["coverage map","ms",20,"cached","full","units",3,"total",3,"timed_out",false]`,
