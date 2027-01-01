@@ -319,20 +319,6 @@ func groupRuns(limitOf func([]lang.Unit) time.Duration, timed func(dir string) [
 	return is, whole, run
 }
 
-// storedRun says whether the outcome store has the run of mutant m, from
-// source src, against us, as MutantResult looks it up: its own run then
-// takes the stored outcome and needs no helper run (#1739). A hit that
-// MutantResult would not take (a confirmation run, another root's store)
-// sends the mutant to an own run in place of pass one and changes no
-// verdict: that run decides it.
-func storedRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]string, m lang.Mutant, src string, us []lang.Unit) bool {
-	set := map[string]string{}
-	maps.Copy(set, files)
-	set[filepath.Clean(m.File)] = src
-	_, ok := c.Outcomes.Start(vcs, c).Get(set, runner.UnitsOutcomeCommand(l, c, us))
-	return ok
-}
-
 // unconfirmedIn says whether report b of l names a mutant whose run told
 // nothing, an open timeout (#754): such a report is not stored (#1096).
 func unconfirmedIn(l lang.Language, b []byte) bool {

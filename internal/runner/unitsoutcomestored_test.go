@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // storedRed is toy whose units run passes test_p. Its fingerprint lets a
@@ -21,7 +22,7 @@ func (storedRed) UnitsCommand(func([]lang.Unit) time.Duration, []lang.Unit) []st
 
 func (storedRed) Fingerprint() []string { return []string{"echo", "stored red"} }
 
-// UnitsOutcome gives a stored run's outcome as it is (#349): the store says
+// Outcomes gives the outcome of a stored run as it is (#349): the store says
 // red where a run of the same units would be green.
 func TestUnitsOutcomeGivesStoredRun(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"})
@@ -31,11 +32,12 @@ func TestUnitsOutcomeGivesStoredRun(t *testing.T) {
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	units := []lang.Unit{{Package: ".", Test: "test_p"}}
 	test := lang.UnitID{".", "test_p"}
-	c.Outcomes.Start(git.Adapter{}, c).Put(nil, UnitsOutcomeCommand(l, c, units), outcomes.Outcome{Result: lang.Red, Units: map[lang.UnitID]bool{test: false}})
+	command := func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommand(l, c, limit, units) }
+	c.Outcomes.Start(git.Adapter{}, c).Put(nil, command, outcomes.Outcome{Result: lang.Red, Units: map[lang.UnitID]bool{test: false}})
 
-	o, problem := UnitsOutcome(git.Adapter{}, l, c, root, nil, units)
+	a := Outcomes(git.Adapter{}, l, c).Outcome(testrun.OutcomeQ{Root: root, Units: units})
 
-	if passed, ok := o.Units[test]; o.Result != lang.Red || !ok || passed || problem != "" {
-		t.Errorf("got %v, problem %q; want the stored red run", o, problem)
+	if passed, ok := a.Units[test]; a.Result != lang.Red || !ok || passed || a.Problem != "" {
+		t.Errorf("got %v, problem %q; want the stored red run", a, a.Problem)
 	}
 }

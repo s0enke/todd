@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // A run of all tests runs alone (#865): one already uses every core, so
@@ -22,7 +23,7 @@ func TestAllTestsRunAlone(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		UnitsOutcome(git.Adapter{}, k, c, root, nil, nil)
+		Outcomes(git.Adapter{}, k, c).Outcome(testrun.OutcomeQ{Root: root})
 	}()
 
 	waitsForAlone(t, done, "the run of all tests ran beside a run in flight")

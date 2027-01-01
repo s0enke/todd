@@ -27,10 +27,12 @@ func Reports(vcs vcs.VCS, c Config, run func(testrun.ReportQ) testrun.ReportA) t
 // (#1595): the caching adapter, with the check's store, over the real run.
 func Outcomes(vcs vcs.VCS, l lang.Language, c Config) testrun.Outcomes {
 	return cached.Outcomes{
-		Run:     func(q testrun.OutcomeQ) testrun.OutcomeA { return outcomeRun(vcs, l, c, q) },
-		Command: func(units []lang.Unit) outcomes.Command { return UnitsOutcomeCommand(l, c, units) },
-		Argv:    func(units []lang.Unit) []string { return UnitsCommand(l, c, c.unitsLimit(), units) },
-		Check:   CacheOf(vcs, c),
+		Run: func(q testrun.OutcomeQ) testrun.OutcomeA { return outcomeRun(vcs, l, c, q) },
+		Command: func(units []lang.Unit) outcomes.Command {
+			return func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommand(l, c, limit, units) }
+		},
+		Argv:  func(units []lang.Unit) []string { return UnitsCommand(l, c, c.unitsLimit(), units) },
+		Check: CacheOf(vcs, c),
 	}
 }
 

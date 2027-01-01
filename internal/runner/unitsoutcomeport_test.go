@@ -7,9 +7,10 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
-// UnitsOutcome passes its port on to the run (#1686): a test file the port
+// Outcomes passes its port on to the run (#1686): a test file the port
 // ignores does not run.
 func TestUnitsOutcomeAsksItsPort(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -22,9 +23,9 @@ func TestUnitsOutcomeAsksItsPort(t *testing.T) {
 	c := ConfigFrom(nil)
 	c.TestTimeout = time.Minute
 
-	o, problem := UnitsOutcome(ignoresBroken{}, toy.Toy{}, c, root, nil, nil)
+	a := Outcomes(ignoresBroken{}, toy.Toy{}, c).Outcome(testrun.OutcomeQ{Root: root})
 
-	if o.Result != lang.Green || problem != "" {
-		t.Errorf("got %v, problem %q; want green without broken_test.toy", o, problem)
+	if a.Result != lang.Green || a.Problem != "" {
+		t.Errorf("got %v, problem %q; want green without broken_test.toy", a, a.Problem)
 	}
 }
