@@ -212,15 +212,16 @@ func (g Go) PassOneFor(run lang.PassOneRun) lang.Language {
 	return p
 }
 
-// Mutation runs the embedded helper from the shadow root; it reads the report
-// the helper writes under .todd-passone.
+// Mutation runs the embedded helper from the shadow root. It names no report
+// file: the report is a stream event (#1812).
 func (passOne) Mutation(string, []string) ([]string, string) {
-	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/readlog.go"}, ".todd-passone/report.json"
+	return []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/readlog.go"}, ""
 }
 
 // StreamsEvents says that the helper's stdout carries stream events (#1807):
-// its progress (#1344), which todd logs while the helper runs, and its final
-// verdicts (#1811), which todd keeps when it cuts the run (#1732).
+// its progress (#1344), which todd logs while the helper runs, its final
+// verdicts (#1811), which todd keeps when it cuts the run (#1732), and its
+// report (#1812).
 func (passOne) StreamsEvents() {}
 
 // ProgressFile is where the helper wrote its progress lines before they were

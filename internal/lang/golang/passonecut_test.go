@@ -7,18 +7,16 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 )
 
-// The pass-one helper names the file it writes each final verdict to
-// (#1732), and reads that file as a report of those verdicts: killed,
-// escaped and type-check removed, each with its listing entry, so a run cut
-// off at TODD_MUTATION_TIMEOUT keeps them. A last line the cut tore off
-// counts for nothing.
+// The pass-one helper reads the verdicts of a cut run as a report of those
+// verdicts (#1732): killed, escaped and type-check removed, each with its
+// listing entry, so a run cut off at TODD_MUTATION_TIMEOUT keeps them. A last
+// line the cut tore off counts for nothing.
 func TestPassOneCutReport(t *testing.T) {
 	h, ok := Go{}.PassOneFor(lang.PassOneRun{}).(interface {
-		CutFile() string
 		CutReport([]byte) []byte
 	})
-	if !ok || h.CutFile() != ".todd-passone/verdicts.jsonl" {
-		t.Fatalf("helper %v names no verdicts file .todd-passone/verdicts.jsonl", ok)
+	if !ok {
+		t.Fatal("the helper reads no verdicts of a cut run")
 	}
 	line := func(v, id string) string {
 		return `{"verdict":"` + v + `","entry":{"Mutator":{"MutatorName":"m","OriginalFilePath":"calc/calc.go","OriginalStartLine":3},"Diff":"d","ID":"` + id + `"}}` + "\n"

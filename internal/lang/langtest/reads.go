@@ -130,6 +130,9 @@ func readsReport(l lang.Language, e runner.Exec, dir, pkg string) (report []byte
 	writeErr := runner.WriteFiles(dir, files)
 	argv, file = helper.Mutation(pkg, nil)
 	report, runErr := mutationReport(e, dir, argv, file)
+	if _, ok := helper.(interface{ StreamsEvents() }); ok && runErr == nil {
+		report, runErr = streamReport(report)
+	}
 	removed = map[string]bool{}
 	for _, m := range po.PassOneStats(report).TypeCheckRemovedMutants {
 		removed[m.ID] = true

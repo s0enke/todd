@@ -1,7 +1,7 @@
 // Command passone runs a todd pass-one plan (#1090): it builds each listed
 // mutant from the overlay todd's core wrote and runs the plan's tests
-// against it, then writes the mutago report it built to
-// .todd-passone/report.json. A problem (an unusable input)
+// against it, then sends the mutago report it built as its last stdout line
+// (#1812). A problem (an unusable input)
 // goes to stderr with a non-zero exit, so the report is the run's alone. todd
 // embeds it and runs it in a shadow copy from the module root. Stdlib only: it
 // compiles in the user's project.
@@ -913,7 +913,6 @@ func main() {
 		fail(problem)
 	}
 	writeReport(os.Stdout, rep, fail)
-	writeReportFile(rep)
 }
 
 func writeReportFile(rep report) {

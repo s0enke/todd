@@ -83,7 +83,7 @@ func TestReportOfACutRunIsNone(t *testing.T) {
 	c := runner.LoadConfig()
 	c.MutationTimeout = 2 * time.Second
 	c.KillGrace = time.Millisecond
-	l := cutPassOne{newCaughtPassOne("printf 'k m1\\n' > verdicts; sleep 30")}
+	l := streamCutPassOne{cutPassOne{newCaughtPassOne(`echo '{"verdict":{"is":"k m1"}}'; sleep 30`)}}
 
 	b, problem := Report(git.Adapter{}, l, l.PassOneFor(lang.PassOneRun{}), c, root, ".", nil, nil)
 

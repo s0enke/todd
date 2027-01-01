@@ -53,14 +53,13 @@ func TestFingerprintCoversEveryShippedFile(t *testing.T) {
 	}
 }
 
-// PassOne's mutator runs todd's embedded helper from the shadow root and reads
-// the report the helper writes there (#1090).
+// PassOne's mutator runs todd's embedded helper from the shadow root (#1090).
 func TestPassOneMutation(t *testing.T) {
-	argv, report := Go{}.PassOneFor(lang.PassOneRun{}).Mutation("calc", nil)
+	argv, _ := Go{}.PassOneFor(lang.PassOneRun{}).Mutation("calc", nil)
 
 	wantArgv := []string{"go", "run", "./.todd-passone/main.go", "./.todd-passone/plan.go", "./.todd-passone/onebuild.go", "./.todd-passone/typecheck.go", "./.todd-passone/astdiff.go", "./.todd-passone/types.go", "./.todd-passone/vetarm.go", "./.todd-passone/emptyif.go", "./.todd-passone/readlog.go"}
-	if !slices.Equal(argv, wantArgv) || report != ".todd-passone/report.json" {
-		t.Errorf("Mutation = %v, %q; want %v, %q", argv, report, wantArgv, ".todd-passone/report.json")
+	if !slices.Equal(argv, wantArgv) {
+		t.Errorf("Mutation = %v; want %v", argv, wantArgv)
 	}
 }
 
