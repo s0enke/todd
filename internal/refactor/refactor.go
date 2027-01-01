@@ -92,11 +92,11 @@ func OfGated(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lan
 	return ofWith(broker, kept, vcs, l, c, root, file, content, after, gate)
 }
 
-// removalStep judges a removal's test deletions, at each step, against the
+// RemovalStep judges a removal's test deletions, at each step, against the
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
-func removalStep(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	v := lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, vcs, l, c, root, file, content, after))
+func RemovalStep(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	v := LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
 	if v.Verdict == "allow" && after.Result == lang.Red {
 		return judge.Allowed("red", after)
 	}
@@ -332,11 +332,10 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 }
 
 func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
-	if after.RemovalTests {
-		return removalStep(broker, kept, vcs, l, c, root, file, content, after)
+	if judge.Transition(lang.Test, judge.State{}, after).Next == judge.RemovalStep { // before the result before the edit is asked for: a removal step needs none
+		return RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
 	}
-	pkg := filepath.Dir(file)
-	before, cause, problem := beforeResult(kept, vcs, l, c, root, pkg)
+	before, cause, problem := beforeResult(kept, vcs, l, c, root, filepath.Dir(file))
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
@@ -348,7 +347,7 @@ func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 		// green's: judge against that last green, not the broken tree, which
 		// detects nothing (#1104). The tests pass after it, so each may mutate,
 		// with only the units that pass after it, as a removal step (#1328).
-		return lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, vcs, l, c, root, file, content, after))
+		return LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
 	case judge.OwnTestsAtLastGreen:
 		// The cycle's own tests face the gates below once each fails
 		// before the edit and at the last green (#1403).
@@ -368,9 +367,22 @@ func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang
 		}
 		return gate()
 	}
+	return TestRefactorCheck(broker, vcs, l, c, root, file, content)
+}
+
+// LastGreenCheck judges a test edit against the last green (#1104), with
+// only the units that pass after it, as after says (#1328).
+func LastGreenCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	return lastGreenRunBy(broker, kept, vcs, l, c, root, file, content, passingRunOf(broker, vcs, l, c, root, file, content, after))
+}
+
+// TestRefactorCheck judges a test edit before and after which the tests
+// pass (Q56): they must still detect every mutant they detected before it.
+func TestRefactorCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
 	if c.MutantsOff { // only mutants tell what the edit no longer detects (#2261)
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
+	pkg := filepath.Dir(file)
 	oldKept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {
 	case problem != "":

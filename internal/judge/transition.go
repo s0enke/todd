@@ -71,7 +71,7 @@ const (
 	RefactorCheck
 	TestRefactorCheck
 	RemovalStep     // a step of a removal, red or its end: judged against the last green (#1001, #1028)
-	TestLastGreen  // a test edit reaching green from a broken tree whose production is the last green's (#1104)
+	TestLastGreen   // a test edit reaching green from a broken tree whose production is the last green's (#1104)
 	RunBeforeFailed // the units that failed after, on the tree before (Q67)
 	// OwnTestsAtLastGreen: a test edit reaching green from a broken tree
 	// whose touched tests are this cycle's runs them before it and at the
