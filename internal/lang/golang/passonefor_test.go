@@ -37,14 +37,14 @@ func TestPassOneFor(t *testing.T) {
 		{"no limit", lang.PassOneRun{Listing: listing}, [][]string{nil, nil}, 0, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			fm := Go{}.PassOneFor(c.run).(filesMutator).MutationFiles("calc", nil)
+			in := passOneStdin(t, c.run, "calc")
 			planned := passoneplan.Plan(mutants, c.wantTests, c.wantLimit)
 			for i := range planned {
 				planned[i].Runs = c.wantRuns
 			}
 			wantPlan, _ := json.Marshal(planned)
-			if !bytes.Equal(fm[".todd-passone/plan.json"], wantPlan) {
-				t.Errorf("plan.json = %s; want %s", fm[".todd-passone/plan.json"], wantPlan)
+			if !bytes.Equal(in["plan"], wantPlan) {
+				t.Errorf("plan = %s; want %s", in["plan"], wantPlan)
 			}
 		})
 	}

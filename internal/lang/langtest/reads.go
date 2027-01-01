@@ -129,6 +129,11 @@ func readsReport(l lang.Language, e runner.Exec, dir, pkg string) (report []byte
 	}).MutationFiles(pkg, nil)
 	writeErr := runner.WriteFiles(dir, files)
 	argv, file = helper.Mutation(pkg, nil)
+	if sm, ok := helper.(interface {
+		MutationStdin(pkg string, funcs []string) []byte
+	}); ok {
+		e.Stdin = sm.MutationStdin(pkg, nil)
+	}
 	report, runErr := mutationReport(e, dir, argv, file)
 	if _, ok := helper.(interface{ StreamsEvents() }); ok && runErr == nil {
 		report, runErr = streamReport(report)

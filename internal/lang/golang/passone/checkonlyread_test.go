@@ -36,6 +36,9 @@ func TestTheAdapterReadsACheckOnlyRunOfItsFiles(t *testing.T) {
 	}
 	root := fixture.Committed(t, files)
 	t.Chdir(root)
+	stdin(t, string(helper.(interface {
+		MutationStdin(pkg string, funcs []string) []byte
+	}).MutationStdin("a", nil)))
 
 	cfg, plan, listing, problem := inputs()
 	if problem != "" {

@@ -17,12 +17,12 @@ func TestPassOneForCrossPackage(t *testing.T) {
 	m2 := lang.Mutant{File: "use/use.go", Line: 5, Mutator: "arithmetic/base", Diff: "d2", ID: "m2"}
 	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m1, Tests: []string{"TestA"}}, {Mutant: m2, Tests: []string{"TestA"}}}, Limit: time.Second}
 
-	fm := Go{}.PassOneFor(run).(filesMutator).MutationFiles("use", nil)
+	in := passOneStdin(t, run, "use")
 
 	var plan []struct {
 		Pkg string `json:"pkg"`
 	}
-	if err := json.Unmarshal(fm[".todd-passone/plan.json"], &plan); err != nil {
+	if err := json.Unmarshal(in["plan"], &plan); err != nil {
 		t.Fatal(err)
 	}
 	var got []string

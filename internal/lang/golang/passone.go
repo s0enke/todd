@@ -165,8 +165,9 @@ func fingerprint(files map[string][]byte) string {
 }
 
 // passOne is todd's embedded pass-one helper as a mutator (#1090): its Mutation
-// runs the helper from the shadow root, and MutationFiles writes the helper and
-// its inputs (the plan, the listing and the mutants' overlays) into the shadow.
+// runs the helper from the shadow root, MutationFiles writes the helper and the
+// mutants' overlays into the shadow, and MutationStdin gives it its other
+// inputs (the config, the plan and the listing, #1813).
 type passOne struct {
 	lang.Language
 	mutants []lang.Mutant
@@ -265,17 +266,55 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	}
 }
 
-// MutationFiles are the helper and its inputs, written into the shadow before
-// the run (#1090): the embedded helper, config for the package, the run plan at
-// the per-mutant limit against the selected tests (#1102) or each mutant against
-// its own tests at its own limit when it carries one (#1094), both carried as
-// the -run patterns UnitsCommand runs them by (#1148); a run with no selection
-// carries no patterns and runs all the package's tests. Then the listing's
-// entries carried verbatim into the report, and each mutant's overlay — the
-// mutated file core sent for it (#1137), numbered in listing order, with the
-// overlay JSON go's build reads to use it. A mutant core sent none for gets no
-// overlay: the helper errors it and todd reruns it alone.
-func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
+// MutationFiles are the files that the Go tools read, written into the shadow
+// before the run (#1090): the embedded helper, and the overlay of each mutant —
+// the mutated file core sent for it (#1137), numbered in listing order, with the
+// overlay JSON that the go command reads to use it. A mutant core sent none for gets no
+// overlay: the helper errors it and todd reruns it alone. The helper gets its
+// inputs on stdin (MutationStdin).
+func (p passOne) MutationFiles(string, []string) map[string][]byte {
+	out := map[string][]byte{
+		".todd-passone/main.go":       passOneHelper,
+		".todd-passone/plan.go":       passOnePlan,
+		".todd-passone/onebuild.go":   passOneOneBuild,
+		".todd-passone/typecheck.go":  passOneTypeCheck,
+		".todd-passone/astdiff.go":    passOneAstDiff,
+		".todd-passone/types.go":      passOneTypes,
+		".todd-passone/vetarm.go":     passOneVetArm,
+		".todd-passone/emptyif.go":    passOneEmptyIf,
+		".todd-passone/readlog.go":    passOneReadLog,
+		".todd-passone/units/main.go": unitsSrc,
+	}
+	for i, m := range p.mutants {
+		mutated, ok := p.mutated[m.ID]
+		if !ok {
+			continue
+		}
+		n := strconv.Itoa(i + 1)
+		over := ".todd-passone/overlays/" + n + ".go"
+		out[over] = []byte(mutated)
+		ov, _ := json.Marshal(struct{ Replace map[string]string }{map[string]string{m.File: over}})
+		out[".todd-passone/overlays/"+n+".json"] = ov
+	}
+	return out
+}
+
+// MutationStdin is the one document that the helper reads on stdin (#1813,
+// Q148): its config, its plan and the entries of the listing.
+func (p passOne) MutationStdin(pkg string, _ []string) []byte {
+	cfg, plan, listing := p.inputs(pkg)
+	b, _ := json.Marshal(map[string]json.RawMessage{"config": cfg, "plan": plan, "listing": listing})
+	return b
+}
+
+// inputs are the config for the package, the run plan and the listing's
+// entries, in this order, each as JSON. The plan runs each mutant at the
+// per-mutant limit against the selected tests (#1102), or against its own tests
+// at its own limit when it carries one (#1094), both carried as the -run
+// patterns UnitsCommand runs them by (#1148); a run with no selection carries
+// no patterns and runs all the package's tests. The entries go verbatim into
+// the report.
+func (p passOne) inputs(pkg string) ([]byte, []byte, []byte) {
 	procs := runtime.GOMAXPROCS(0)
 	if p.reruns == "alone" {
 		procs = 1 // a rerun alone: nothing beside it (Q77, #1427)
@@ -314,31 +353,5 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	}
 	plan, _ := json.Marshal(planned)
 	listing, _ := json.Marshal(p.entries)
-	out := map[string][]byte{
-		".todd-passone/main.go":       passOneHelper,
-		".todd-passone/plan.go":       passOnePlan,
-		".todd-passone/onebuild.go":   passOneOneBuild,
-		".todd-passone/typecheck.go":  passOneTypeCheck,
-		".todd-passone/astdiff.go":    passOneAstDiff,
-		".todd-passone/types.go":      passOneTypes,
-		".todd-passone/vetarm.go":     passOneVetArm,
-		".todd-passone/emptyif.go":    passOneEmptyIf,
-		".todd-passone/readlog.go":    passOneReadLog,
-		".todd-passone/units/main.go": unitsSrc,
-		".todd-passone/config.json":   cfg,
-		".todd-passone/plan.json":     plan,
-		".todd-passone/listing.json":  listing,
-	}
-	for i, m := range p.mutants {
-		mutated, ok := p.mutated[m.ID]
-		if !ok {
-			continue
-		}
-		n := strconv.Itoa(i + 1)
-		over := ".todd-passone/overlays/" + n + ".go"
-		out[over] = []byte(mutated)
-		ov, _ := json.Marshal(struct{ Replace map[string]string }{map[string]string{m.File: over}})
-		out[".todd-passone/overlays/"+n+".json"] = ov
-	}
-	return out
+	return cfg, plan, listing
 }

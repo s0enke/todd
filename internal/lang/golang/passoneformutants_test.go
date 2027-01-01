@@ -19,10 +19,10 @@ func TestPassOneForMutantsRuns(t *testing.T) {
 	m := lang.Mutant{File: "calc/calc.go", Line: 3, Mutator: "arithmetic/base", Diff: "d1", ID: "m1"}
 	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m, Tests: []string{"TestB/y", "TestA/x", "TestC"}}}, Limit: time.Second}
 
-	fm := Go{}.PassOneFor(run).(filesMutator).MutationFiles("calc", nil)
+	in := passOneStdin(t, run, "calc")
 
 	var plan []passoneplan.PlanEntry
-	if err := json.Unmarshal(fm[".todd-passone/plan.json"], &plan); err != nil {
+	if err := json.Unmarshal(in["plan"], &plan); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"^(TestA)$/^(x)$", "^(TestB)$/^(y)$", "^(TestC)$"}
@@ -39,19 +39,19 @@ func TestPassOneForMutants(t *testing.T) {
 	m2 := lang.Mutant{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"}
 	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m1, Tests: []string{"TestA"}}, {Mutant: m2, Tests: []string{"TestB"}}}, Limit: 5 * time.Second}
 
-	fm := Go{}.PassOneFor(run).(filesMutator).MutationFiles("calc", nil)
+	in := passOneStdin(t, run, "calc")
 
 	planned := passoneplan.Plan([]lang.Mutant{m1, m2}, [][]string{{"TestA"}, {"TestB"}}, 5*time.Second)
 	planned[0].Runs, planned[1].Runs = []string{"^(TestA)$"}, []string{"^(TestB)$"}
 	wantPlan, _ := json.Marshal(planned)
-	if !bytes.Equal(fm[".todd-passone/plan.json"], wantPlan) {
-		t.Errorf("plan.json = %s; want %s", fm[".todd-passone/plan.json"], wantPlan)
+	if !bytes.Equal(in["plan"], wantPlan) {
+		t.Errorf("plan = %s; want %s", in["plan"], wantPlan)
 	}
 	var listed []entry
-	if err := json.Unmarshal(fm[".todd-passone/listing.json"], &listed); err != nil {
+	if err := json.Unmarshal(in["listing"], &listed); err != nil {
 		t.Fatal(err)
 	}
 	if got := mutants(listed); !slices.Equal(got, []lang.Mutant{m1, m2}) {
-		t.Errorf("listing.json reads as %v; want %v", got, []lang.Mutant{m1, m2})
+		t.Errorf("listing reads as %v; want %v", got, []lang.Mutant{m1, m2})
 	}
 }

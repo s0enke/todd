@@ -914,10 +914,17 @@ func planned(l lang.Language, argv []string, run lang.MutationRun) []string {
 }
 
 // A mutator whose run needs files of its own beside the project — a helper
-// program and its inputs — implements filesMutation; Report writes them into
-// the shadow before the run (#1090). Today's mutators carry none.
+// program and its overlays — implements filesMutation; Report writes them into
+// the shadow before the run (#1090).
 type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
+}
+
+// stdinMutation is a mutator whose run gets an input on its stdin (#1813,
+// Q148): Report passes it to that run. The run of another mutator has an
+// empty stdin.
+type stdinMutation interface {
+	MutationStdin(pkg string, funcs []string) []byte
 }
 
 // logProgressLine logs rec as a "pass 1 progress" line of pkg, with the
@@ -935,7 +942,8 @@ func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
 // run's stdout where the run names no report file (#1809), and of a
 // streamMutation the report event on it (#1812). A mutator that carries files
 // of its own (filesMutation) has them written into the shadow too; a write
-// that fails is a problem, and the tool does not run.
+// that fails is a problem, and the tool does not run. The run of a
+// stdinMutation gets its input on stdin (#1813).
 func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	b, problem := reportCut(vcs, l, mutator, c, root, pkg, files, funcs)
 	if problem != "" {
@@ -966,6 +974,9 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		if err := runner.WriteFiles(shadow, fm.MutationFiles(pkg, funcs)); err != nil {
 			return nil, "todd could not write the mutation tool's files (" + err.Error() + ")"
 		}
+	}
+	if sm, ok := mutator.(stdinMutation); ok {
+		c.Stdin = sm.MutationStdin(pkg, funcs)
 	}
 	path := filepath.Join(shadow, report)
 	if report != "" { // "": the run answers on stdout, which holds nothing old (#1809)

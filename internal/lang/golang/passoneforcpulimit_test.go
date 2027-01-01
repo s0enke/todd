@@ -24,10 +24,10 @@ func TestPassOneForCPULimit(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m1, Tests: []string{"TestA"}, CPULimit: 16 * time.Second}, {Mutant: m2, Tests: []string{"TestB"}}}, Limit: 5 * time.Second, CPULimit: c.run}
 
-			fm := Go{}.PassOneFor(run).(filesMutator).MutationFiles("calc", nil)
+			in := passOneStdin(t, run, "calc")
 
 			var plan []passoneplan.PlanEntry
-			if err := json.Unmarshal(fm[".todd-passone/plan.json"], &plan); err != nil {
+			if err := json.Unmarshal(in["plan"], &plan); err != nil {
 				t.Fatal(err)
 			}
 			if len(plan) != 2 || plan[0].CPULimitMs != c.want[0] || plan[1].CPULimitMs != c.want[1] {

@@ -6,8 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-
-	"github.com/s0enke/todd/internal/fixture"
 )
 
 // mainReport runs main and returns the report it sent: the one of its last
@@ -39,11 +37,8 @@ func mainReport(t *testing.T) []byte {
 // main sends the report of its run to stdout (#1812). The run here only checks
 // its one mutant, which no type check removes, so it escapes.
 func TestMainSendsTheReport(t *testing.T) {
-	t.Chdir(fixture.Committed(t, map[string]string{
-		".todd-passone/config.json":  `{"Pkg":"calc","Workers":1,"CheckOnly":true}`,
-		".todd-passone/plan.json":    `[{"n":1,"mutant":"a"}]`,
-		".todd-passone/listing.json": `[{"ID":"a"}]`,
-	}))
+	t.Chdir(t.TempDir())
+	stdin(t, `{"config":{"Pkg":"calc","Workers":1,"CheckOnly":true},"plan":[{"n":1,"mutant":"a"}],"listing":[{"ID":"a"}]}`)
 
 	b := mainReport(t)
 

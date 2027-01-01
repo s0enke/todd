@@ -46,6 +46,9 @@ func TestMutantOfABuiltProgramSurvives(t *testing.T) {
 	argv, _ := helper.Mutation(".", nil)
 	cmd := exec.Command(argv[0], argv[1:]...)
 	cmd.Dir, cmd.Env = root, append(os.Environ(), "GOFLAGS=")
+	cmd.Stdin = bytes.NewReader(helper.(interface {
+		MutationStdin(pkg string, funcs []string) []byte
+	}).MutationStdin(".", nil))
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
