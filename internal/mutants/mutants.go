@@ -1,3 +1,5 @@
+// Package mutants answers the mutant questions of a check (GLOSSARY.md). It
+// alone runs mutants for a check.
 package mutants
 
 import (
