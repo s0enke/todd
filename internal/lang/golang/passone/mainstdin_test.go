@@ -50,6 +50,21 @@ func TestInputsFromStdin(t *testing.T) {
 	}
 }
 
+// Empty stdin is a problem, also beside the input files of an older todd: the
+// helper opens none of them (#1813).
+func TestInputsEmptyStdin(t *testing.T) {
+	root := t.TempDir()
+	for name, text := range map[string]string{"config": `{"Pkg":"calc","Workers":1}`, "plan": `[{"n":1,"mutant":"a"}]`, "listing": `[{"ID":"a"}]`} {
+		writeExecutable(t, filepath.Join(root, ".todd-passone", name+".json"), text)
+	}
+	t.Chdir(root)
+	stdin(t, "")
+
+	if _, _, _, problem := inputs(); problem != "todd: the inputs on stdin: unexpected end of JSON input" {
+		t.Errorf("problem %q; want the empty stdin named", problem)
+	}
+}
+
 // Without an input that decodes, the helper prints nothing on stdout, says why
 // on stderr and fails: never an empty answer (Q148, #1813).
 func TestMainReadsStdin(t *testing.T) {

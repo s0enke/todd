@@ -692,12 +692,8 @@ func inputs() (config, []mutant, []entry, string) {
 	var plan []mutant
 	var listing []entry
 	in := map[string]json.RawMessage{}
-	b, _ := io.ReadAll(os.Stdin) // a document that is cut short does not decode
-	if len(b) == 0 {             // the files, until each caller gives the document
-		for _, name := range []string{"config", "plan", "listing"} {
-			in[name], _ = os.ReadFile(".todd-passone/" + name + ".json")
-		}
-	} else if err := json.Unmarshal(b, &in); err != nil {
+	b, _ := io.ReadAll(os.Stdin) // a document that is empty or cut short does not decode
+	if err := json.Unmarshal(b, &in); err != nil {
 		return cfg, plan, listing, "todd: the inputs on stdin: " + err.Error()
 	}
 	for _, part := range []struct {
@@ -909,7 +905,7 @@ func runnerFor(root string, cfg config) runner {
 }
 
 // todd embeds the helper and runs it in a shadow copy from the module root,
-// the plan, listing and config under .todd-passone:
+// the config, the plan and the listing as one document on stdin:
 //
 //	go run ./.todd-passone/main.go
 func main() {

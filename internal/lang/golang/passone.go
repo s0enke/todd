@@ -165,8 +165,9 @@ func fingerprint(files map[string][]byte) string {
 }
 
 // passOne is todd's embedded pass-one helper as a mutator (#1090): its Mutation
-// runs the helper from the shadow root, and MutationFiles writes the helper and
-// its inputs (the plan, the listing and the mutants' overlays) into the shadow.
+// runs the helper from the shadow root, MutationFiles writes the helper and the
+// mutants' overlays into the shadow, and MutationStdin gives it its other
+// inputs (the config, the plan and the listing, #1813).
 type passOne struct {
 	lang.Language
 	mutants []lang.Mutant
@@ -265,18 +266,13 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 	}
 }
 
-// MutationFiles are the helper and its inputs, written into the shadow before
-// the run (#1090): the embedded helper, config for the package, the run plan at
-// the per-mutant limit against the selected tests (#1102) or each mutant against
-// its own tests at its own limit when it carries one (#1094), both carried as
-// the -run patterns UnitsCommand runs them by (#1148); a run with no selection
-// carries no patterns and runs all the package's tests. Then the listing's
-// entries carried verbatim into the report, and each mutant's overlay — the
+// MutationFiles are the files that go's tools read, written into the shadow
+// before the run (#1090): the embedded helper, and each mutant's overlay — the
 // mutated file core sent for it (#1137), numbered in listing order, with the
 // overlay JSON go's build reads to use it. A mutant core sent none for gets no
-// overlay: the helper errors it and todd reruns it alone.
-func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
-	cfg, plan, listing := p.inputs(pkg)
+// overlay: the helper errors it and todd reruns it alone. The helper gets its
+// inputs on stdin (MutationStdin).
+func (p passOne) MutationFiles(string, []string) map[string][]byte {
 	out := map[string][]byte{
 		".todd-passone/main.go":       passOneHelper,
 		".todd-passone/plan.go":       passOnePlan,
@@ -288,9 +284,6 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 		".todd-passone/emptyif.go":    passOneEmptyIf,
 		".todd-passone/readlog.go":    passOneReadLog,
 		".todd-passone/units/main.go": unitsSrc,
-		".todd-passone/config.json":   cfg,
-		".todd-passone/plan.json":     plan,
-		".todd-passone/listing.json":  listing,
 	}
 	for i, m := range p.mutants {
 		mutated, ok := p.mutated[m.ID]

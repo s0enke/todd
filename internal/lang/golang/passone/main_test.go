@@ -428,7 +428,7 @@ func TestRunBinUsesDir(t *testing.T) {
 	}
 }
 
-// main reads the plan, listing and config todd wrote under .todd-passone,
+// main reads the config, the plan and the listing todd gives it on stdin,
 // builds each mutant from its overlay and runs it, and sends mutago's report
 // to stdout: a mutant its tests catch is killed, one they miss escaped, one
 // that does not compile left out.
@@ -676,7 +676,7 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 // TestPassOne can call main() in-process. Re-exec the test binary to pin it.
 func TestMainExitsOnProblem(t *testing.T) {
 	if os.Getenv("TODD_PASSONE_REEXEC") == "1" {
-		main() // a dir with no .todd-passone, so inputs() reports a problem
+		main() // nothing on stdin, so inputs() reports a problem
 		return
 	}
 	dir := t.TempDir()
