@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -46,8 +47,8 @@ func TestCheckTestBackToLastGreenJudgesTheChangedTests(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sub_test.toy"), ". ./calc.toy\ntest_sub() {\n\tsub 5 3 >/dev/null\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(offTestAdd, "= 5 ]", "= 9 ]", 1))
 	c := runner.LoadConfig()
-	c.T0 = true          // an edit's check: it maps the last green
-	c.MutantsOff = false // whatever TODD_MUTANTS says here: the step needs mutants
+	c.T0 = true         // an edit's check: it maps the last green
+	c.Mutants = mode.On // whatever TODD_MUTANTS says here: the step needs mutants
 
 	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", offTestAdd)
 
@@ -67,7 +68,7 @@ func TestCheckTestBackToLastGreenMutantsOff(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(offTestAdd, "= 5 ]", "= 9 ]", 1))
 	c := runner.LoadConfig()
 	c.T0 = true // an edit's check: it maps the last green
-	c.MutantsOff = true
+	c.Mutants = mode.Off
 
 	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", offTestAdd)
 

@@ -10,6 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -21,8 +22,8 @@ func TestCheckTestAddedAgainstTheLastGreen(t *testing.T) {
 	root := greenAt(t, map[string]string{"calc.toy": offAdd + offSub, "calc_test.toy": offTestAdd})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(offTestAdd, "\t[ ", "\t[ -e sub_test.toy ] && [ ", 1))
 	c := runner.LoadConfig()
-	c.T0 = true          // an edit's check: it maps the last green
-	c.MutantsOff = false // whatever TODD_MUTANTS says here: the step needs mutants
+	c.T0 = true         // an edit's check: it maps the last green
+	c.Mutants = mode.On // whatever TODD_MUTANTS says here: the step needs mutants
 	if before, _, problem := before.BeforeResult(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "."); before != lang.Red || problem != "" {
 		t.Fatalf("before the edit: got %v %q, want red: else the last-green check does not run", before, problem)
 	}

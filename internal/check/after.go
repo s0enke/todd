@@ -7,6 +7,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
@@ -43,7 +44,7 @@ func prodGate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l la
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	// Mutants judge them, so nothing does with mutants off (#2260).
-	if v.Verdict == "allow" && !c.MutantsOff {
+	if v.Verdict == "allow" && c.Mutants != mode.Off {
 		if w := refactor.ChangedTestsSince(broker, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}
@@ -86,7 +87,7 @@ func gateOf(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Con
 		return judge.Unrun(green, unrun)
 	}
 	var left []lang.Mutant
-	if !c.MutantsOff {
+	if c.Mutants != mode.Off {
 		// Where the adapter has a diff mode, it mutates only the changed lines,
 		// not the functions holding them (#361, ADR 0010).
 		dl, mutated := cycle.Diffing(vcs, l, root, since, files)

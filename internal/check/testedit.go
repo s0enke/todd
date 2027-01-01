@@ -11,6 +11,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
@@ -61,7 +62,7 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 	}
 	after.AddsTests = testedit.AddsTests(l, root, file, content)
 	v := testEditSteps(broker, kept, vcs, l, c, root, file, content, after)
-	if c.MutantsOff {
+	if c.Mutants == mode.Off {
 		v = v.Unmutated(after.AddsTests) // the hint says what no mutant checked (#2261)
 	}
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
@@ -107,7 +108,7 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		case judge.OverImplementedGate:
 			// The tests changed since the last green are judged first (#1187).
 			// That needs mutants, so nothing does with mutants off (#2261).
-			if !c.MutantsOff {
+			if c.Mutants != mode.Off {
 				if v := refactor.UnchangedSince(broker, kept, vcs, l, c, root, file, content); v.Verdict != "allow" {
 					return v
 				}
@@ -128,7 +129,7 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 // before (Q58)? With mutants off it runs none, and the verdict of the
 // refactor, in after, stands (#2261).
 func addedCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	if c.MutantsOff {
+	if c.Mutants == mode.Off {
 		return after.Refactor
 	}
 	kills, problem := added.Of(broker, vcs, l, c, root, file, content)
@@ -139,7 +140,7 @@ func addedCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner
 // after: a mutant that the tests it touched caught before it must not be
 // lost (Q71). With mutants off it runs none and allows (#2261).
 func weakenedCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	if c.MutantsOff {
+	if c.Mutants == mode.Off {
 		return judge.Allow("red")
 	}
 	touched, candidates, lost, problem := weakened.OfLost(broker, kept, vcs, l, c, root, file, content, after)
@@ -157,7 +158,7 @@ func weakenedCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 // last green (#1579). Their deny stands in its place, and the last green
 // stays.
 func testEdited(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
-	if !c.MutantsOff && base.TestEditMoves(vcs, l, root, file, content, v) {
+	if c.Mutants != mode.Off && base.TestEditMoves(vcs, l, root, file, content, v) {
 		if w := refactor.ChangedTestsSince(broker, kept, vcs, l, c, root, file, content); w.Verdict != "allow" {
 			return w
 		}

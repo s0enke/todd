@@ -8,6 +8,7 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
@@ -19,7 +20,7 @@ func TestTestRefactorCheckMutantsOff(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	weak := strings.Replace(toyTests, "[ \"$(sub 3 2)\" = 1 ]", ":", 1)
 	c := headConfig()
-	c.MutantsOff = true
+	c.Mutants = mode.Off
 
 	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak)
 
@@ -32,7 +33,7 @@ func TestTestRefactorCheckMutantsOff(t *testing.T) {
 // is made (#2261).
 func TestLastGreenRunByMutantsOff(t *testing.T) {
 	c := headConfig()
-	c.MutantsOff = true
+	c.Mutants = mode.Off
 
 	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, t.TempDir(), "calc_test.toy", toyTests, func(lang.CoverageMap) lastGreenRun {
 		t.Error("a run was made")

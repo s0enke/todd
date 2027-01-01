@@ -12,10 +12,10 @@ import (
 	"golang.org/x/sync/semaphore"
 
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
-	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/vcs"
 )
 

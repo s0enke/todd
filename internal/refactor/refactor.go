@@ -19,6 +19,7 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -270,7 +271,7 @@ func LastGreenCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS
 // TestRefactorCheck judges a test edit before and after which the tests
 // pass (Q56): they must still detect every mutant they detected before it.
 func TestRefactorCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	if c.MutantsOff { // only mutants tell what the edit no longer detects (#2261)
+	if c.Mutants == mode.Off { // only mutants tell what the edit no longer detects (#2261)
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
 	pkg := filepath.Dir(file)

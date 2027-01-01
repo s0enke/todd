@@ -9,6 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -94,7 +95,7 @@ func TestRefactorAfterATestEditWithMutantsOff(t *testing.T) {
 		t.Fatalf("the test edit: got %+v, want allow refactor", v)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), weak)
-	c.MutantsOff = false
+	c.Mutants = mode.On
 
 	v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(offAdd, "$1 + $2", "$2 + $1", 1)+offSub)
 

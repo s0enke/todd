@@ -14,6 +14,7 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
+	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -42,7 +43,7 @@ type lastGreenRun interface {
 // detect them all. A run where no unit passes: none detects a mutant of
 // the code the deleted tests ran. With mutants off (#2261) nothing is judged.
 func lastGreenRunBy(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, runOf func(lang.CoverageMap) lastGreenRun) judge.Verdict {
-	if c.MutantsOff {
+	if c.Mutants == mode.Off {
 		return judge.Allowed("refactor", judge.State{Result: lang.Green})
 	}
 	c.Route = "against-last-green"
