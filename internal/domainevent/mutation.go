@@ -50,6 +50,15 @@ type StoreHitOfMutant struct {
 
 func (StoreHitOfMutant) event() {}
 
+// StoreMissOfMutant: the outcome store had no result of a mutant (#1596).
+type StoreMissOfMutant struct {
+	Store  string
+	File   string
+	Mutant string // its id
+}
+
+func (StoreMissOfMutant) event() {}
+
 // DetectionMapHit: pass one has an answer of the detection map that holds for
 // a function. DetectionMapMissed is its opposite.
 type DetectionMapHit struct {
