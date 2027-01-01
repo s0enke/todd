@@ -29,7 +29,7 @@ func TestProdEditStepsAmberPassesNamesChangedSinceLastGreen(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), committed["calc_test.toy"]+"test_more() {\n\t[ \"$(add 2 2)\" = 4 ]\n}\n")
 
-	v :=prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom(nil), root, "calc.toy", committed["calc.toy"], judge.State{Result: lang.Amber, Cause: "compile-error"})
+	v := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom(nil), root, "calc.toy", committed["calc.toy"], judge.State{Result: lang.Amber, Cause: "compile-error"})
 
 	want := judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass. Changed since the last green (also by git: merge, checkout): calc_test.toy")
 	if !reflect.DeepEqual(v, want) {
