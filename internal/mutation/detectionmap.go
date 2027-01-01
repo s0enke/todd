@@ -139,7 +139,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 				out := func(path string) bool { return leaves(l, s.f.Built, dirs, path) && !read[path] }
 				inReach := maps.Clone(production)
 				maps.DeleteFunc(inReach, func(path, _ string) bool { return out(path) })
-				r.reach = &answers{"reach", oc.Production(out), inReach, s.freshReads(pkg)}
+				r.reach = &answers{key: "reach", oc: oc.Production(out), production: inReach, fresh: s.freshReads(pkg)}
 			}
 			inKey := idLines(ids)
 			if _, ok := l.(lang.CatchNamer); ok { // the answer holds the ids and the choice of tests (#2133)
@@ -312,20 +312,109 @@ func vendored(l lang.Language, path string) bool {
 // mappedRun is how mappedPackageOf runs a package: argv is the mutation
 // run of function f alone, its answer's key; survivors reads a run's
 // report; set runs the functions funcs, its report read by parse, and gives
-// known the pass-one helper's report before the reruns alone (#2141); reach
-// keeps the answers under the key of what the package's tests reach (#1391),
-// nil if that is unknown. tests are the ids of the tests that a run of funcs
+// known the pass-one helper's report before the reruns alone (#2141);
+// functions keeps the answers under the key of the functions that the tests
+// could call (#2069), and reach under the key of what the package's tests reach
+// (#1391), each nil if that is unknown. tests are the ids of the tests that a run of funcs
 // chooses, which the answer of a function holds (#2133), not ok if one has no
 // id; nil for an adapter that names no test: argv and the ids in the key say
 // them. partial is set without the mutants and tests that the answers spare it
 // (#2135); nil if the adapter runs a function only whole.
 type mappedRun struct {
+	functions *answers
 	reach     *answers
 	argv      func(f string) []string
 	tests     func(funcs []string) (map[string]string, bool)
 	survivors func([]byte) ([]lang.Mutant, error)
 	set       func(known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
 	partial   func(sp spared, known func(report []byte), parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string)
+}
+
+// place is where the answer of one function can be: the answers under one key,
+// and how this key keeps the one of the function (#2069).
+type place struct {
+	answers
+	under
+}
+
+// command is the command of p's key for a function whose run has key argv.
+func (p place) command(argv []string) outcomes.Command {
+	return func(func([]lang.Unit) time.Duration) []string { return slices.Concat(argv, p.code) }
+}
+
+// holds is answer.holds for an answer a under u's key (#2069).
+func (u under) holds(a answer) bool {
+	return a.holds(u.tests) && !slices.ContainsFunc(a.Mutants, func(d detection) bool { return !u.keeps(a, d) })
+}
+
+// keeps is answer.keeps for an answer a under u's key. A mutant that does not
+// compile may compile after a change of the signature of a callee. Where the
+// key does not hold each function, such a mutant is kept only while a test that
+// could call its function is unchanged (#2069).
+func (u under) keeps(a answer, d detection) bool {
+	if d.Unbuilt && u.could != nil {
+		for test, value := range u.tests {
+			if a.Tests[test] == value && u.could(test) {
+				return true
+			}
+		}
+		return false
+	}
+	return a.keeps(d, u.tests)
+}
+
+// places are where the answer of function f of package pkg can be, the
+// narrowest key first, ids being those of its chosen tests. tree keeps the
+// answers under the key of the whole tree.
+func (r mappedRun) places(c runner.Config, pkg, f string, ids map[string]string, tree answers) []place {
+	var ps []place
+	for _, a := range []*answers{r.functions, r.reach, &tree} {
+		switch {
+		case a == nil:
+		case a.of == nil:
+			ps = append(ps, place{*a, under{tests: ids}})
+		default:
+			u, why := a.of(f, ids)
+			if why != "" {
+				c.LogLine(a.key+" key not used", "package", pkg, "function", f, "why", why)
+				continue
+			}
+			ps = append(ps, place{*a, u})
+		}
+	}
+	return ps
+}
+
+// answerIn is the answer of the function whose run has key argv that holds in
+// the first of places, and how it is kept; hit says that one holds. If none
+// does, it is the one that keeps the most mutants, of the narrowest key if two
+// keep as many (#2069).
+func answerIn(c runner.Config, places []place, argv []string) (best answer, by under, hit bool) {
+	most := -1
+	for _, p := range places {
+		var found answer
+		b, whose, _ := p.oc.ReportFrom(p.production, p.command(argv))
+		if json.Unmarshal(b, &found) != nil { // a miss has no bytes
+			continue
+		}
+		if _, why := p.unfit(found.Mutants); why != "" { // the tests read something else now
+			continue
+		}
+		if p.holds(found) {
+			logHit(c, "map pass one", whose, "key", p.key, "argv", argv)
+			return found, p.under, true
+		}
+		n := 0
+		for _, d := range found.Mutants {
+			if p.keeps(found, d) {
+				n++
+			}
+		}
+		if n > most {
+			best, by, most = found, p.under, n
+		}
+	}
+	return best, by, false
 }
 
 // mappedPackageOf is pass one of the functions funcs of package pkg through
@@ -342,22 +431,17 @@ type mappedRun struct {
 // stored; one with a mutant caught by no named test is not stored if the run
 // of all missed functions chose other tests than its own. The key is per
 // function, not per run, so a run of another set of functions takes each
-// one's answer (#657). An answer is under the key of r.reach only if none of
-// its mutants read something that this key does not cover, and each has a
-// record; any other answer is under the key of the whole tree, and the metrics
-// say why (#2068).
+// one's answer (#657). An answer is under the key of r.functions or of r.reach
+// only if none of its mutants read something that this key does not cover, and
+// each has a record; if it is not, the metrics say why (#2068). An answer under
+// the key of r.functions is also under the narrowest other key that it fits: the
+// answer of a later tree can replace the first one (#2069).
 func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
 	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
 	for _, f := range funcs {
 		keys[f] = append([]string{"detection map, pass one", pkg, f, ids}, r.argv(f)...)
 	}
-	command := func(f string) outcomes.Command {
-		return func(func([]lang.Unit) time.Duration) []string { return keys[f] }
-	}
-	stores := []answers{{key: "tree", oc: oc, production: production}} // the narrowest key first
-	if r.reach != nil {
-		stores = []answers{*r.reach, stores[0]}
-	}
+	places := map[string][]place{} // by function
 	var all []lang.Mutant
 	var miss []string
 	var kept, detected []detection // of the answers that hold, and of the run
@@ -379,37 +463,24 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		if r.tests != nil {
 			now, known = r.tests([]string{f})
 		}
+		places[f] = r.places(c, pkg, f, now, answers{key: "tree", oc: oc, production: production})
 		var a answer
+		var by under
 		hit := false
 		if known {
 			tests[f] = now
-			for _, s := range stores {
-				var found answer
-				b, whose, _ := s.oc.ReportFrom(s.production, command(f))
-				if json.Unmarshal(b, &found) != nil { // a miss has no bytes
-					continue
-				}
-				if _, why := s.unfit(found.Mutants); why != "" { // the tests read something else now
-					continue
-				}
-				a = found
-				if a.holds(now) {
-					hit = true
-					logHit(c, "map pass one", whose, "key", s.key, "argv", command(f)(nil))
-					break
-				}
-			}
+			a, by, hit = answerIn(c, places[f], keys[f])
 		}
 		if !hit {
-			c.LogLine("store miss", "store", "map pass one", "key", stores[0].key, "argv", command(f)(nil)) // the hit rate's other half
+			c.LogLine("store miss", "store", "map pass one", "key", places[f][0].key, "argv", keys[f]) // the hit rate's other half
 			miss = append(miss, f)
 			for _, d := range a.Mutants {
 				switch {
-				case r.partial != nil && a.keeps(d, now):
+				case r.partial != nil && by.keeps(a, d):
 					sp.kept[d.Mutant.ID] = true
 					held[f] = append(held[f], d)
 				case r.partial != nil && !d.Detected:
-					sp.only[d.Mutant.ID] = a.fresh(now)
+					sp.only[d.Mutant.ID] = a.fresh(by.tests)
 					was[d.Mutant.ID] = d.Read
 					newOnly++
 				default:
@@ -438,12 +509,11 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			chosen, _ := r.tests(miss) // one without an id: nil, which no function with a catch chose
 			return maps.Equal(chosen, tests[f])
 		}
-		told := map[string]bool{} // the functions whose line says why: the known report and the whole one store both
+		told := map[string]bool{} // by key and function, the lines that say why: the known report and the whole one store both
 		store := func(by map[string][]detection) {
 			for _, f := range slices.Sorted(maps.Keys(by)) { // the lines below in a fixed order
 				ds := by[f]
-				now, ok := tests[f]
-				if !ok || !sound(f, ds) {
+				if _, ok := tests[f]; !ok || !sound(f, ds) {
 					continue
 				}
 				for i, d := range ds {
@@ -452,16 +522,20 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 					}
 				}
 				ds = append(ds, held[f]...)
-				to := stores[0]
-				if id, why := to.unfit(ds); why != "" {
-					to = stores[1] // the tree: every answer fits
-					if !told[f] {
-						told[f] = true
-						c.LogLine("reach key not used", "package", pkg, "function", f, "mutant", id, "why", why)
+				for _, p := range places[f] { // the last is the tree: every answer fits
+					if id, why := p.unfit(ds); why != "" {
+						if !told[p.key+" "+f] {
+							told[p.key+" "+f] = true
+							c.LogLine(p.key+" key not used", "package", pkg, "function", f, "mutant", id, "why", why)
+						}
+						continue
+					}
+					b, _ := json.Marshal(answer{p.under.tests, ds}) // strings, ints and bools: no error
+					p.oc.PutReport(p.production, p.command(keys[f]), b)
+					if p.of == nil { // the narrowest key that is not of the functions (#2069)
+						break
 					}
 				}
-				b, _ := json.Marshal(answer{now, ds}) // strings, ints and bools: no error
-				to.oc.PutReport(to.production, command(f), b)
 			}
 		}
 		known := func(report []byte) {
