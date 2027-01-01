@@ -74,6 +74,36 @@ type TestsSelected struct {
 
 func (TestsSelected) event() {}
 
+// PassOneRunPlanned: pass one knows which shards of a package's mutant run
+// have a stored report. The others run next.
+type PassOneRunPlanned struct {
+	Package     string
+	Shards      int
+	Stored      int            // the shards with a stored report
+	Whole       bool           // the run is of the whole package, not of some functions
+	Path        string         // helper, wrapper or listing; wrapper also for a stored report of the helper
+	Preamble    *PreambleTimes // nil: no preamble ran
+	PreambleWhy string         // why the pass-one helper did not run (#1791); "" if it was not eligible, or ran
+}
+
+func (PassOneRunPlanned) event() {}
+
+// PreambleTimes are the times of the preamble of a wrapper run (#1075).
+type PreambleTimes struct {
+	Took  time.Duration // its wall time
+	Timed time.Duration // the timed run of its tests
+	Own   time.Duration // its own time
+}
+
+// PassOneProgressed: the pass-one helper sent a progress event (#1807). todd
+// does not know its fields, so they stay a map.
+type PassOneProgressed struct {
+	Package string
+	Fields  map[string]any
+}
+
+func (PassOneProgressed) event() {}
+
 // PassOneCaught: pass one has the results of the mutants that the tests of a
 // test package reach, whatever package their files are in (#1148). They come
 // from one helper run or from a stored report. Without a helper run for want
