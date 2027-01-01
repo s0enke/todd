@@ -115,11 +115,7 @@ func mappedPackageIn(l lang.Language, c runner.Config, store testrun.KeptAnswers
 	was := map[string]*lang.Reads{}  // by mutant of sp.only: what its earlier runs read (#2068)
 	take := func(ds []detection) {
 		kept = append(kept, ds...)
-		for _, d := range ds {
-			if !d.Detected {
-				all = append(all, d.Mutant)
-			}
-		}
+		all = withUndetected(ds, all)
 	}
 	tests := map[string]map[string]string{} // by function; none if a test has no id
 	for _, f := range funcs {
@@ -138,19 +134,7 @@ func mappedPackageIn(l lang.Language, c runner.Config, store testrun.KeptAnswers
 		if !hit {
 			c.Emit(domainevent.DetectionMapMissed{Key: places[f][0].key, Argv: asked[f].Name()}) // the hit rate's other half
 			miss = append(miss, f)
-			for _, d := range a.Mutants {
-				switch {
-				case r.partial != nil && by.keeps(a, d):
-					sp.kept[d.Mutant.ID] = true
-					held[f] = append(held[f], d)
-				case r.partial != nil && !d.Detected:
-					sp.only[d.Mutant.ID] = a.fresh(by.tests)
-					was[d.Mutant.ID] = d.Read
-					newOnly++
-				default:
-					again++
-				}
-			}
+			newOnly, again = spareMutants(a, r, by, sp, held, f, was, newOnly, again)
 			take(held[f])
 			continue
 		}
@@ -167,11 +151,7 @@ func mappedPackageIn(l lang.Language, c runner.Config, store testrun.KeptAnswers
 		// may have caught a mutant of f, and without its name f's answer can't
 		// say so (#2133).
 		sound := func(f string, ds []detection) bool {
-			if r.tests == nil || !slices.ContainsFunc(ds, detection.unnamed) {
-				return true
-			}
-			chosen, _ := r.tests(miss) // one without an id: nil, which no function with a catch chose
-			return maps.Equal(chosen, tests[f])
+			return namesCatches(r, ds, miss, tests, f)
 		}
 		told := map[string]bool{} // by key and function, the lines that say why: the known report and the whole one store both
 		put := func(by map[string][]detection) {
@@ -180,26 +160,9 @@ func mappedPackageIn(l lang.Language, c runner.Config, store testrun.KeptAnswers
 				if _, ok := tests[f]; !ok || !sound(f, ds) {
 					continue
 				}
-				for i, d := range ds {
-					if earlier, ok := was[d.Mutant.ID]; ok {
-						ds[i].Read = joined(earlier, d.Read)
-					}
-				}
+				joinEarlier(ds, was)
 				ds = append(ds, held[f]...)
-				for _, p := range places[f] { // the last is the tree: every answer fits
-					if id, why := p.unfit(ds); why != "" {
-						if !told[p.key+" "+f] {
-							told[p.key+" "+f] = true
-							c.Emit(domainevent.DetectionMapKeyNotUsed{Key: p.key, Package: pkg, Function: f, Mutant: id, Why: why})
-						}
-						continue
-					}
-					b, _ := json.Marshal(answer{p.tests, ds}) // strings, ints and bools: no error
-					store.KeepPassOne(p.asks(asked[f]), b)
-					if p.of == nil { // the narrowest key that is not of the functions (#2069)
-						break
-					}
-				}
+				keepAnswer(places, f, ds, told, c, pkg, store, asked)
 			}
 		}
 		known := func(report []byte) {
@@ -226,19 +189,101 @@ func mappedPackageIn(l lang.Language, c runner.Config, store testrun.KeptAnswers
 		all = append(all, survived...)
 	}
 	if r.tests != nil {
-		unnamed := 0
-		for _, d := range slices.Concat(kept, detected) {
-			if d.unnamed() {
-				unnamed++
-			}
-		}
+		unnamed := countUnnamed(kept, detected)
 		c.Emit(domainevent.DetectionMapAsked{Package: pkg, Kept: len(kept), Again: again, NewOnly: newOnly, Unnamed: unnamed})
 	}
+	left := onLines(all, keep)
+	return left, ""
+}
+
+// namesCatches says whether the answer ds of function f can name the tests that
+// caught its mutants: a run of miss with other tests than those of f cannot, if
+// a catch has no name (#2133).
+func namesCatches(r mappedRun, ds []detection, miss []string, tests map[string]map[string]string, f string) bool {
+	if r.tests == nil || !slices.ContainsFunc(ds, detection.unnamed) {
+		return true
+	}
+	chosen, _ := r.tests(miss) // one without an id: nil, which no function with a catch chose
+	return maps.Equal(chosen, tests[f])
+}
+
+// withUndetected is all and the mutants of ds that no test detects.
+func withUndetected(ds []detection, all []lang.Mutant) []lang.Mutant {
+	for _, d := range ds {
+		if !d.Detected {
+			all = append(all, d.Mutant)
+		}
+	}
+	return all
+}
+
+// keepAnswer stores the answer ds of function f under each of its places that
+// it fits, down to the narrowest key that is not of the functions (#2069). Why
+// it does not fit a key is told once (#2068).
+func keepAnswer(places map[string][]place, f string, ds []detection, told map[string]bool, c runner.Config, pkg string, store testrun.KeptAnswers, asked map[string]testrun.PassOneQ) {
+	for _, p := range places[f] { // the last is the tree: every answer fits
+		if id, why := p.unfit(ds); why != "" {
+			if !told[p.key+" "+f] {
+				told[p.key+" "+f] = true
+				c.Emit(domainevent.DetectionMapKeyNotUsed{Key: p.key, Package: pkg, Function: f, Mutant: id, Why: why})
+			}
+			continue
+		}
+		b, _ := json.Marshal(answer{p.tests, ds}) // strings, ints and bools: no error
+		store.KeepPassOne(p.asks(asked[f]), b)
+		if p.of == nil { // the narrowest key that is not of the functions (#2069)
+			break
+		}
+	}
+}
+
+// spareMutants sorts the mutants of a, the answer of function f that does not
+// hold (#2135): one that it keeps goes to sp.kept and held, an undetected one to
+// sp.only and was, for the new tests only. It counts on newOnly and again.
+func spareMutants(a answer, r mappedRun, by under, sp spared, held map[string][]detection, f string, was map[string]*lang.Reads, newOnly int, again int) (int, int) {
+	for _, d := range a.Mutants {
+		switch {
+		case r.partial != nil && by.keeps(a, d):
+			sp.kept[d.Mutant.ID] = true
+			held[f] = append(held[f], d)
+		case r.partial != nil && !d.Detected:
+			sp.only[d.Mutant.ID] = a.fresh(by.tests)
+			was[d.Mutant.ID] = d.Read
+			newOnly++
+		default:
+			again++
+		}
+	}
+	return newOnly, again
+}
+
+// joinEarlier adds to each mutant of ds what its earlier runs read (#2068).
+func joinEarlier(ds []detection, was map[string]*lang.Reads) {
+	for i, d := range ds {
+		if earlier, ok := was[d.Mutant.ID]; ok {
+			ds[i].Read = joined(earlier, d.Read)
+		}
+	}
+}
+
+// countUnnamed is how many mutants a test caught that has no name (#2133).
+func countUnnamed(kept []detection, detected []detection) int {
+	unnamed := 0
+	for _, d := range slices.Concat(kept, detected) {
+		if d.unnamed() {
+			unnamed++
+		}
+	}
+	return unnamed
+}
+
+// onLines is the mutants of all on lines that keep accepts.
+func onLines(all []lang.Mutant, keep func(lang.Mutant) bool) []lang.Mutant {
 	var left []lang.Mutant
 	for _, m := range all {
 		if keep(m) {
 			left = append(left, m)
 		}
 	}
-	return left, ""
+	return left
 }
