@@ -89,6 +89,8 @@ func TestStoredKeys(t *testing.T) {
 		}
 	})
 	t.Run("detection map, pass two", func(t *testing.T) {
+		t.Setenv("XDG_CACHE_HOME", t.TempDir())
+		t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 		root, _, c, add, _ := mappedByStarted(t)
 		k := passTwoUnits{log: t.TempDir() + "/runs"}
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
