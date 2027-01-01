@@ -50,7 +50,7 @@ type DetectionMapAsked struct {
 	Package string
 	Kept    int // the mutants whose answer is kept
 	Again   int // the mutants that run again, against their tests
-	NewOnly int // the mutants that run again, against new tests only
+	NewOnly int // the mutants planned to run against new or changed tests only
 	Unnamed int // the detected mutants without the test that detected them
 }
 
@@ -69,19 +69,22 @@ func (LostConfirmed) event() {}
 // TestsSelected: the tests of a package's pass-one run were selected.
 type TestsSelected struct {
 	Package string
-	Whole   string // why every test runs; "" if selected
+	Whole   string // why the choice is the whole package, of which only passing units may run; "" if it names tests
 }
 
 func (TestsSelected) event() {}
 
-// PassOneCaught: a package's mutants met its own tests in one pass-one run.
+// PassOneCaught: pass one has the results of the mutants that the tests of a
+// test package reach, whatever package their files are in (#1148). They come
+// from one helper run or from a stored report. Without a helper run for want
+// of a CPU time, all of them are in Fallback and Problem says why (#1791).
 type PassOneCaught struct {
-	Package  string
+	Package  string // the test package
 	Mutants  int
 	Killed   int
 	Survived int
-	Removed  int
-	Fallback int
+	Removed  int // by the type check
+	Fallback int // the mutants left to their own runs
 	Problem  string
 }
 

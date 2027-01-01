@@ -24,7 +24,7 @@ func TestEventLineOfTheMutationRuns(t *testing.T) {
 			domainevent.TestsSelected{Package: "calc", Whole: "no map"},
 			`["selection","package","calc","whole","no map"]`,
 		},
-		"a package's own tests met its mutants": {
+		"pass one has the results of a test package": {
 			domainevent.PassOneCaught{Package: "calc", Mutants: 10, Killed: 4, Survived: 3, Removed: 2, Fallback: 1, Problem: "cut"},
 			`["pass 1 caught","package","calc","mutants",10,"killed",4,"survived",3,"removed",2,"fallback",1,"problem","cut"]`,
 		},
