@@ -32,7 +32,7 @@ func TestJudgeAfterAmberPassesNamesUpstreamMoved(t *testing.T) {
 	fixture.Git(t, origin, "commit", "-q", "-am", "upstream")
 	fixture.Git(t, root, "pull", "-q", "--ff-only")
 
-	v := judgeAfter(runwire.Broker, runwire.Kept, git.Adapter{}, judge.State{Result: lang.Amber, Cause: "compile-error"}, judge.State{Result: lang.Green}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", committed["calc.toy"], false)
+	v := checkRed(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", committed["calc.toy"], judge.State{Result: lang.Amber, Cause: "compile-error"})
 
 	want := judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass. Changed since the last green (also by git: merge, checkout): calc_test.toy; delivered by upstream: calc_test.toy")
 	if !reflect.DeepEqual(v, want) {
