@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/parsing"
@@ -21,7 +22,7 @@ import (
 func CheckTree(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, base string) (verdict judge.Verdict) {
 	defer func(start time.Time) {
 		loads, loading := c.Listings.Loads() // of the type checker (#2234)
-		c.LogLine("checkpoint", "base", base, "verdict", verdict.Verdict, "cause", verdict.Cause, "ms", time.Since(start).Milliseconds(), "mutants_off", c.MutantsOff, "bindings_loads", loads, "bindings_ms", loading.Milliseconds())
+		c.Emit(domainevent.CheckpointEnded{Base: base, Verdict: verdict.Verdict, Cause: verdict.Cause, Took: time.Since(start), MutantsOff: c.MutantsOff, BindingsLoads: loads, BindingsTook: loading})
 	}(time.Now())
 	port := watch(vcs, root)
 	vcs = port

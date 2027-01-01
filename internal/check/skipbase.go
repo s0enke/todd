@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
@@ -100,7 +101,7 @@ func brokenSinceSkipBase(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c 
 	}
 	start := time.Now()
 	results, problem := result.UnitsAtBase(vcs, l, c, root, sb, failing)
-	c.LogLine("skip base run", "units", len(failing), "ms", time.Since(start).Milliseconds())
+	c.Emit(domainevent.SkipBaseRan{Units: len(failing), Took: time.Since(start)})
 	if problem != "" {
 		return judge.Denied("todd-error", problem), true
 	}
