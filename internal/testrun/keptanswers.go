@@ -1,5 +1,31 @@
 package testrun
 
+import "github.com/s0enke/todd/internal/savedby"
+
+// PassOneQ asks for the answer of a function in pass one.
+type PassOneQ struct {
+	Root              string            // the project's root
+	Files             map[string]string // files set over the root's
+	View              *View             // the files that the answer depends on
+	Package, Function string            // the function and its package dir
+	IDs               string            // the ids of the package's tests, where the answer does not hold them
+	Run               []string          // the mutation run of the function alone
+	Code              []string          // the code that the key holds beside the tree
+}
+
+// Name is what the key of q says of the function and its run: the metrics name
+// the answer by it.
+func (q PassOneQ) Name() []string {
+	return append([]string{"detection map, pass one", q.Package, q.Function, q.IDs}, q.Run...)
+}
+
+// PassOneA is a kept answer as its caller wrote it, and whose it is; no Bytes:
+// none is kept.
+type PassOneA struct {
+	Bytes []byte
+	Whose savedby.Clone
+}
+
 // PassTwoQ asks for the tests that do not detect a mutant in pass two.
 type PassTwoQ struct {
 	Root         string            // the project's root
