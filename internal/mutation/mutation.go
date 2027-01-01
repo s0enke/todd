@@ -206,10 +206,6 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			}
 		}
 	}
-	var oc *outcomes.Check
-	if c.Outcomes != nil && c.Outcomes.Root == root { // the check's own root only, as a mutant's run (#1295)
-		oc = c.Outcomes.Start(vcs, c)
-	}
 	timed := func(dir string) []lang.Unit {
 		return groupUnits(groups, dir, stored, units, mutants, packages)
 	}
@@ -223,8 +219,24 @@ func passOneCaught(vcs vcs.VCS, l lang.Language, po lang.PassOner, c runner.Conf
 			c.Emit(domainevent.PassOneCaught{Package: dir, Mutants: len(is), Killed: 0, Survived: 0, Removed: 0, Fallback: len(is), Problem: "a test has no CPU time in the map"})
 			continue // no helper run without a CPU limit (#1791)
 		}
-		command := caughtCommand(po, dir, whole)
-		b, problem, removed := caughtReport(oc, files, command, c, dir, po, vcs, l, run, root)
+		tests := map[string][]string{}
+		for _, m := range whole.Mutants {
+			tests[m.Mutant.ID] = m.Tests
+		}
+		r := runner.Reports(vcs, c, func(testrun.ReportQ) testrun.ReportA {
+			start := time.Now()
+			b, problem := reportCut(vcs, l, po.PassOneFor(run), c, root, dir, files, nil) // a failed run names none; a cut one, the verdicts it had (#1732)
+			if problem == "" {
+				logPassOneStats(po, b, c, dir, time.Since(start).Milliseconds())
+			}
+			return testrun.ReportA{{Bytes: b, Problem: problem}}
+		}).Report(testrun.ReportQ{
+			Root:  root,
+			Files: files,
+			Runs:  []testrun.MutationRun{testrun.CaughtRun{Fingerprint: po.PassOneFingerprint(), Package: dir, Tests: tests}},
+			Keep:  func(b []byte) bool { return !unconfirmedIn(l, b) }, // only a report with no open timeout (Q74, #1096)
+		})[0]
+		b, problem, removed := r.Bytes, r.Problem, po.PassOneStats(r.Bytes).TypeCheckRemovedMutants
 		killed, _ := l.ParseMutation(b)
 		survived, _ := l.ParseSurvivors(b)
 		named := map[bool]int{} // by killed
