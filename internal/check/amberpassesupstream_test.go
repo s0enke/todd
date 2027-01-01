@@ -17,7 +17,8 @@ import (
 
 // A production edit's amber-passes deny names the files upstream delivered
 // when its base under the last green moved (a pull, #1254).
-func TestJudgeAfterAmberPassesNamesUpstreamMoved(t *testing.T) {
+func TestProdEditStepsAmberPassesNamesUpstreamMoved(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	committed := map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n"}
 	origin := fixture.Committed(t, committed)
@@ -32,8 +33,7 @@ func TestJudgeAfterAmberPassesNamesUpstreamMoved(t *testing.T) {
 	fixture.Git(t, origin, "commit", "-q", "-am", "upstream")
 	fixture.Git(t, root, "pull", "-q", "--ff-only")
 
-	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
-	v := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom(nil), root, "calc.toy", committed["calc.toy"], judge.State{Result: lang.Amber, Cause: "compile-error"})
+	v :=prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom(nil), root, "calc.toy", committed["calc.toy"], judge.State{Result: lang.Amber, Cause: "compile-error"})
 
 	want := judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass. Changed since the last green (also by git: merge, checkout): calc_test.toy; delivered by upstream: calc_test.toy")
 	if !reflect.DeepEqual(v, want) {

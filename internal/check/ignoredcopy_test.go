@@ -60,7 +60,8 @@ func TestCopyIgnoredSkipsTheVendorFolder(t *testing.T) {
 
 // A production edit on a green tree that breaks a passing test is denied
 // from the state the edit leaves.
-func TestCheckRedOnGreenTreeJudgesTheEditsState(t *testing.T) {
+func TestProdEditStepsOnGreenTreeJudgesTheEditsState(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",

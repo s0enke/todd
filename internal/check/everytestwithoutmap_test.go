@@ -18,7 +18,7 @@ import (
 // after it (#222, Q67). Without a map of HEAD (it does not build) every
 // test is affected, here test_other, which leaves a marker file when it
 // runs.
-func TestCheckRedRunsEveryTestWithoutAMapWhenNotGreenBefore(t *testing.T) {
+func TestProdEditStepsRunsEveryTestWithoutAMapWhenNotGreenBefore(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":       "add() {\n\techo $(($1 + $2))\n",
