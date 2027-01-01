@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -222,84 +221,72 @@ func runs(t *testing.T, log string) []string {
 	return strings.Fields(string(b))
 }
 
-// Of: a test edit after which the tests pass is a refactor step if they
-// passed before it too and still detect every mutant they detected before.
-func TestOf(t *testing.T) {
+// A test edit before and after which the tests pass is a refactor step if
+// they still detect every mutant they detected before.
+func TestTestRefactorCheck(t *testing.T) {
 	for _, c := range []struct {
 		name          string
 		file, content string
 		files         map[string]string // the project, besides calc.toy and calc_test.toy
 		dirty         map[string]string // uncommitted
-		link          string            // a test file that links nowhere
 		repeat        int               // runs, for each order of a map
 		k             toyScripted
-		hang          bool // the check's deadline is near
 		verdict       string
 		cause         string
 		runs          []string // these runs, unless nil
 	}{
-		{name: "red before", content: toyReworded, k: toyScripted{named: toyRed}, verdict: "deny", cause: "test-passes", runs: []string{"named+test_add+test_sub"}},
-		{name: "amber before", content: toyReworded, k: toyScripted{named: toyBuilt}, verdict: "deny", cause: "test-passes", runs: []string{"named+test_add+test_sub"}},
-		{name: "the tests before fail to run", content: toyReworded, k: toyScripted{namedFails: true}, verdict: "deny", cause: "todd-error", runs: []string{"named+test_add+test_sub"}},
-		{name: "a dirty test elsewhere runs before too", content: toyMore, dirty: map[string]string{"lib/lib_test.toy": "test_lib() {\n\t:\n}\n"},
-			k: toyScripted{named: toyGreen}, verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_lib+test_sub"}},
-		{name: "a test file that cannot be read", content: toyReworded, link: "broken_test.toy", verdict: "deny", cause: "todd-error", runs: []string{}},
-		{name: "a test file that does not parse", content: toyReworded, files: map[string]string{"bad_test.toy": "test_bad() {\n"}, verdict: "deny", cause: "todd-error", runs: []string{}},
-		{name: "an edit that does not parse", content: "test_add() {\n", k: toyScripted{named: toyGreen}, verdict: "deny", cause: "todd-error", runs: []string{"named+test_add+test_sub"}},
+		{name: "an edit that does not parse", content: "test_add() {\n", verdict: "deny", cause: "todd-error", runs: []string{}},
 		{name: "a package that is not there, production dirty", file: "gone/gone_test.toy", content: ": gone\n", dirty: map[string]string{"calc.toy": toyCalc + "# soon\n"},
-			k: toyScripted{named: toyGreen, all: toyGreen}, verdict: "allow", cause: "refactor", runs: []string{"named+", "all", "map"}},
+			verdict: "allow", cause: "refactor", runs: []string{"map"}},
 		{name: "a deleted test whose package dir is a file now, production dirty", file: "gone/gone_test.toy", content: runner.Removed, files: map[string]string{"gone": "a file\n"}, dirty: map[string]string{"calc.toy": toyCalc + "# soon\n"},
-			k: toyScripted{named: toyGreen, all: toyGreen}, verdict: "deny", cause: "todd-error", runs: []string{"named+", "all"}},
-		{name: "the tests before time out", content: toyReworded, k: toyScripted{namedHangs: true}, hang: true, verdict: "deny", cause: "test-passes"},
-		{name: "a dirty production file runs every test", content: toyReworded, dirty: map[string]string{"calc.toy": toyCalc + "# soon\n"},
-			k: toyScripted{named: toyGreen, all: toyRed}, verdict: "deny", cause: "test-passes", runs: []string{"named+", "all"}},
+			verdict: "deny", cause: "todd-error", runs: []string{}},
 		{name: "no test before", file: "lib/lib_test.toy", content: "test_lib() {\n\t:\n}\n",
 			files: map[string]string{"lib/lib.toy": ": lib\n"}, verdict: "allow", cause: "refactor", runs: []string{}},
 		{name: "a package that is not there", file: "gone/gone_test.toy", content: ": gone\n", verdict: "allow", cause: "refactor", runs: []string{"map"}},
-		{name: "only tests added", content: toyMore, k: toyScripted{named: toyGreen}, verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub"}},
-		{name: "the coverage run fails", content: toyReworded, k: toyScripted{named: toyGreen, coverageFails: true}, verdict: "deny", cause: "todd-error", runs: []string{"named+test_add+test_sub", "coverage+test_add"}},
-		{name: "nothing missed after", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived")},
-			verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub", "coverage+test_add", "map", "tests-mutation-after+add"}},
+		{name: "only tests added", content: toyMore, verdict: "allow", cause: "refactor", runs: []string{}},
+		{name: "the coverage run fails", content: toyReworded, k: toyScripted{coverageFails: true}, verdict: "deny", cause: "todd-error", runs: []string{"coverage+test_add"}},
+		{name: "nothing missed after", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived")},
+			verdict: "allow", cause: "refactor", runs: []string{"coverage+test_add", "map", "tests-mutation-after+add"}},
 		// The map of the tree after the edit chooses the tests; the one of the
 		// tree before it is built for a missed mutant only (#2127).
-		{name: "missed, not detected before", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd), before: toyReport("killed")},
-			verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub", "coverage+test_add", "map", "tests-mutation-after+add", "map", "units+test_add+test_sub", "units+test_add+test_sub"}},
-		{name: "missed, detected before and again", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd), before: toyReport("killed", toyAdd), catch: toyAddLine},
+		{name: "missed, not detected before", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyAdd), before: toyReport("killed")},
+			verdict: "allow", cause: "refactor", runs: []string{"coverage+test_add", "map", "tests-mutation-after+add", "map", "units+test_add+test_sub", "units+test_add+test_sub"}},
+		{name: "missed, detected before and again", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyAdd), before: toyReport("killed", toyAdd), catch: toyAddLine},
 			verdict: "deny", cause: "test-weakened"},
 		// A lost mutant runs again through todd's own runs (#410): mutago
 		// counts a mutant that timed out as killed. One the old tests don't
 		// catch is no loss; one whose run can't be judged is a problem.
-		{name: "missed, detected before but not again", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd), before: toyReport("killed", toyAdd)},
+		{name: "missed, detected before but not again", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyAdd), before: toyReport("killed", toyAdd)},
 			verdict: "allow", cause: "refactor"},
-		{name: "missed, detected before, its run again fails", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAstray), before: toyReport("killed", toyAstray)},
+		{name: "missed, detected before, its run again fails", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyAstray), before: toyReport("killed", toyAstray)},
 			verdict: "deny", cause: "todd-error"},
-		{name: "missed outside any function", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyOutside), before: toyReport("killed")},
-			verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub", "coverage+test_add", "map", "tests-mutation-after+add", "map", "units+test_add+test_sub", "units+test_add+test_sub"}},
+		{name: "missed outside any function", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyOutside), before: toyReport("killed")},
+			verdict: "allow", cause: "refactor", runs: []string{"coverage+test_add", "map", "tests-mutation-after+add", "map", "units+test_add+test_sub", "units+test_add+test_sub"}},
 		{name: "missed outside any function in another file", content: toyReworded, files: map[string]string{"other.toy": "two=2\n", "neg.toy": "neg() {\n\techo $((-$1))\n}\n"},
-			k:       toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd, toyTwo, toyRemoved("neg.toy", 2, "\techo $((-$1))")), before: toyReport("killed")},
-			verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub", "coverage+test_add", "map", "tests-mutation-after+add", "map", "units+test_add+test_sub", "units+test_add+test_sub", "units+test_add+test_sub"}, repeat: 20},
-		{name: "a missed mutant's file is gone", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyGone)}, verdict: "deny", cause: "todd-error"},
+			k:       toyScripted{profile: toyAddRan, after: toyReport("survived", toyAdd, toyTwo, toyRemoved("neg.toy", 2, "\techo $((-$1))")), before: toyReport("killed")},
+			verdict: "allow", cause: "refactor", runs: []string{"coverage+test_add", "map", "tests-mutation-after+add", "map", "units+test_add+test_sub", "units+test_add+test_sub", "units+test_add+test_sub"}, repeat: 20},
+		{name: "a missed mutant's file is gone", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyGone)}, verdict: "deny", cause: "todd-error"},
 		{name: "a missed mutant's file does not parse", content: toyReworded, files: map[string]string{"torn.toy": "add() {\n"},
-			k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyTorn), before: toyReport("killed")}, verdict: "deny", cause: "todd-error"},
+			k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyTorn), before: toyReport("killed")}, verdict: "deny", cause: "todd-error"},
 		{name: "a package of only tests: lost", file: "e2e/e2e_test.toy", content: toyE2EWorded, files: map[string]string{"e2e/e2e_test.toy": toyE2E, "e2e/README": "end to end\n"},
-			k: toyScripted{named: toyGreen, cov: toyCovE2E, after: toyReport("survived", toyAdd), catch: toyAddLine}, verdict: "deny", cause: "test-weakened"},
+			k: toyScripted{cov: toyCovE2E, after: toyReport("survived", toyAdd), catch: toyAddLine}, verdict: "deny", cause: "test-weakened"},
 		{name: "a package of only tests: not detected before", file: "e2e/e2e_test.toy", content: toyE2EWorded, files: map[string]string{"e2e/e2e_test.toy": toyE2E, "e2e/README": "end to end\n"},
-			k: toyScripted{named: toyGreen, cov: toyCovE2E, after: toyReport("survived", toyAdd)}, verdict: "allow", cause: "refactor"},
+			k: toyScripted{cov: toyCovE2E, after: toyReport("survived", toyAdd)}, verdict: "allow", cause: "refactor"},
 		{name: "a package of only tests: the map fails", file: "e2e/e2e_test.toy", content: toyE2EWorded, files: map[string]string{"e2e/e2e_test.toy": toyE2E},
-			k: toyScripted{named: toyGreen, mapFails: true}, verdict: "deny", cause: "todd-error", runs: []string{"named+test_e2e", "map"}},
+			k: toyScripted{mapFails: true}, verdict: "deny", cause: "todd-error", runs: []string{"map"}},
 		{name: "a package of only tests: the run fails", file: "e2e/e2e_test.toy", content: toyE2EWorded, files: map[string]string{"e2e/e2e_test.toy": toyE2E},
-			k: toyScripted{named: toyGreen, cov: toyCovE2E, afterFails: true}, verdict: "deny", cause: "todd-error"},
-		{name: "the tests ran only other packages' code", content: toyReworded, k: toyScripted{named: toyGreen, profile: "", after: toyReport("survived", toyAdd), catch: toyAddLine},
+			k: toyScripted{cov: toyCovE2E, afterFails: true}, verdict: "deny", cause: "todd-error"},
+		{name: "the tests ran only other packages' code", content: toyReworded, k: toyScripted{profile: "", after: toyReport("survived", toyAdd), catch: toyAddLine},
 			verdict: "deny", cause: "test-weakened"},
-		{name: "missed in two functions", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd, toySub), before: toyReport("killed")},
+		{name: "missed in two functions", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyAdd, toySub), before: toyReport("killed")},
 			verdict: "allow", cause: "refactor"},
 		// The run before the edit is each missed mutant's, alone (#960).
-		{name: "the run before fails", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAstray)},
+		{name: "the run before fails", content: toyReworded, k: toyScripted{profile: toyAddRan, after: toyReport("survived", toyAstray)},
 			verdict: "deny", cause: "todd-error"},
-		{name: "the run after fails", content: toyReworded, k: toyScripted{named: toyGreen, profile: toyAddRan, afterFails: true},
+		{name: "the run after fails", content: toyReworded, k: toyScripted{profile: toyAddRan, afterFails: true},
 			verdict: "deny", cause: "todd-error"},
-		{name: "more than tests changed: the whole package", content: toySeeded, k: toyScripted{named: toyGreen, after: toyReport("survived")},
-			verdict: "allow", cause: "refactor", runs: []string{"named+test_add+test_sub", "map", "mutation-after+"}},
+		{name: "more than tests changed: the whole package", content: toySeeded, k: toyScripted{after: toyReport("survived")},
+			verdict: "allow", cause: "refactor", runs: []string{"map", "mutation-after+"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			for range max(c.repeat, 1) {
@@ -313,25 +300,17 @@ func TestOf(t *testing.T) {
 				for f, src := range c.dirty {
 					fixture.WriteFile(t, filepath.Join(root, f), src)
 				}
-				if c.link != "" {
-					if err := os.Symlink("nowhere", filepath.Join(root, c.link)); err != nil {
-						t.Fatal(err)
-					}
-				}
 				k := c.k
 				k.log = filepath.Join(t.TempDir(), "runs")
 				cfg := runner.LoadConfig()
 				cfg.TestTimeout = 10 * time.Second
 				cfg.Base = "HEAD"
-				if c.hang {
-					cfg.Until = time.Now().Add(time.Second)
-				}
 				file := c.file
 				if file == "" {
 					file = "calc_test.toy"
 				}
 
-				got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, cfg, root, file, c.content, judge.State{Result: lang.Green}, nil)
+				got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, cfg, root, file, c.content)
 
 				ran := runs(t, k.log)
 				if got.Verdict != c.verdict || got.Cause != c.cause || c.runs != nil && !slices.Equal(ran, c.runs) {

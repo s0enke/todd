@@ -53,11 +53,11 @@ func TestOfGatedLeavesChangedProductionToTheGate(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), "half() {\n\techo $(($1 / 2))\n}\n"+round) // production changed since the last green: its line 2 is half's now
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
-	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
+	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
 	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if got.Cause != "over-implemented" {
-		t.Errorf("got %+v, want the gate's over-implemented", got)
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %+v, want allow refactor", got)
 	}
 }

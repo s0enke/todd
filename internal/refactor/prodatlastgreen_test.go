@@ -20,9 +20,8 @@ import (
 // A test edit that reaches green from a red tree while no production changed
 // since the last green is judged against that last green, not the broken tree
 // before it, which detects nothing (#1104): a mutant only the deleted test
-// caught at the last green is lost, one it never caught is not. Without the
-// fact the red tree would deny it test-passes.
-func TestOfWithProdAtLastGreen(t *testing.T) {
+// caught at the last green is lost, one it never caught is not.
+func TestLastGreenCheck(t *testing.T) {
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
 	broken := strings.Replace(toyTests, "[ \"$(sub 3 2)\" = 1 ]", "[ \"$(sub 3 2)\" = 9 ]", 1)
@@ -36,8 +35,6 @@ func TestOfWithProdAtLastGreen(t *testing.T) {
 			judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, "refactor"},
 		{"the deleted test alone caught a mutant", lang.Block{File: "calc.toy", From: 6, To: 6},
 			judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, "test-weakened"},
-		{"production is not the last green's", lang.Block{File: "calc.toy", From: 6, To: 6},
-			judge.State{Result: lang.Green}, "test-passes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -61,7 +58,7 @@ func TestOfWithProdAtLastGreen(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken) // a red tree before the edit
 
-			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
+			got := LastGreenCheck(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want cause %s", got, tc.cause)

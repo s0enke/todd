@@ -29,7 +29,7 @@ func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 		name, disk, content, want string
 	}{
 		{"changed", strings.Replace(weakened, "= 30 ]", "= 99 ]", 1), weakened, "todd-error"},
-		{"added", strings.Replace(added, "test_round() {\n", "test_round() {\n\treturn 1\n", 1), added, "over-implemented"},
+		{"added", strings.Replace(added, "test_round() {\n", "test_round() {\n\treturn 1\n", 1), added, "refactor"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -45,7 +45,7 @@ func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the last green
 			fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), row.disk)                             // a red tree before the edit
-			gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
+			gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
 			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", row.content, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 

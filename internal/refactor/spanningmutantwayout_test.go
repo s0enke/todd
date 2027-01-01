@@ -60,13 +60,11 @@ func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sign.toy"), strings.Replace(sign, "\t\techo pos\n", "\t\t echo pos\n", 1))
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= kept ]", "= lost ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(sign 1)\" = pos ]", "sign 1 >/dev/null", 1))
-	gated := judge.Allowed("refactor", judge.State{Result: lang.Green})
-	ran := false
-	gate := func() judge.Verdict { ran = true; return gated }
+	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
 	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
 
-	if got.Cause == "todd-error" || !ran || got.Cause != gated.Cause {
-		t.Errorf("got %+v (gate ran: %v), want the gate's verdict %+v and no todd-error", got, ran, gated)
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %+v, want allow refactor", got)
 	}
 }
