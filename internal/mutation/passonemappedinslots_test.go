@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -26,9 +25,6 @@ func TestPassOneMappedInWaitsForASlot(t *testing.T) {
 		ran := make(chan bool, 1)
 		r := mappedRuns{
 			none: func(string, []string) bool { return false },
-			mapped: func(*outcomes.Check, string, []string, map[string]string, map[string]string) ([]lang.Mutant, string) {
-				return nil, ""
-			},
 			plain: func(pkg string, _ cycle.Target) ([]lang.Mutant, string) {
 				ran <- true
 				return []lang.Mutant{{File: pkg}}, ""

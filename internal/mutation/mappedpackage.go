@@ -9,9 +9,11 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
+	"github.com/s0enke/todd/internal/testrun/cached"
 )
 
-// mappedRun is how mappedPackageOf runs a package: argv is the mutation
+// mappedRun is how mappedPackageIn runs a package: argv is the mutation
 // run of function f alone, its answer's key; survivors reads a run's
 // report; set runs the functions funcs, its report read by parse, and gives
 // known the pass-one helper's report before the reruns alone (#2141);
@@ -39,6 +41,12 @@ type place struct {
 	under
 }
 
+// asks is q for the answer that p keeps.
+func (p place) asks(q testrun.PassOneQ) testrun.PassOneQ {
+	q.View, q.Code = p.view, p.code
+	return q
+}
+
 // under is how the answer of one function is kept under a key (#2069): code is
 // what the key holds beside the tree and the command, tests are the values of
 // answer.Tests by chosen test, and could says whether a test could call the
@@ -49,36 +57,43 @@ type under struct {
 	could func(test string) bool
 }
 
-// answerIn is the answer of the function whose run has key argv that holds in
-// the first of places, and how it is kept; hit says that one holds. If none
-// does, it is the one that keeps the most mutants, of the narrowest key if two
-// keep as many (#2069).
-func answerIn(c runner.Config, places []place, argv []string) (best answer, by under, hit bool) {
+// answerIn is the answer to q of kept that holds in the first of places, and
+// how it is kept; hit says that one holds. If none does, it is the one that
+// keeps the most mutants, of the narrowest key if two keep as many (#2069).
+func answerIn(c runner.Config, kept testrun.KeptAnswers, places []place, q testrun.PassOneQ) (best answer, by under, hit bool) {
 	var most []detection // the mutants that best keeps
 	for _, p := range places {
 		var found answer
-		b, whose, _ := p.oc.ReportFrom(p.production, p.command(argv))
-		if json.Unmarshal(b, &found) != nil { // a miss has no bytes
+		a := kept.PassOne(p.asks(q))
+		if json.Unmarshal(a.Bytes, &found) != nil { // a miss has no bytes
 			continue
 		}
 		if _, why := p.unfit(found.Mutants); why != "" { // the tests read something else now
 			continue
 		}
 		if p.holds(found) {
-			c.Emit(domainevent.DetectionMapHit{Key: p.key, Argv: argv, Clone: whose})
+			c.Emit(domainevent.DetectionMapHit{Key: p.key, Argv: q.Name(), Clone: a.Whose})
 			return found, p.under, true
 		}
-		kept := slices.DeleteFunc(slices.Clone(found.Mutants), func(d detection) bool { return !p.keeps(found, d) })
-		if best.Mutants == nil || len(kept) > len(most) { // an answer that keeps none still names the tests that ran
-			best, by, most = found, p.under, kept
+		keeps := slices.DeleteFunc(slices.Clone(found.Mutants), func(d detection) bool { return !p.keeps(found, d) })
+		if best.Mutants == nil || len(keeps) > len(most) { // an answer that keeps none still names the tests that ran
+			best, by, most = found, p.under, keeps
 		}
 	}
 	return best, by, false
 }
 
-// mappedPackageOf is pass one of the functions funcs of package pkg through
-// the detection map oc, with r's runs: production are mutated's production
-// files, ids the package's test ids as the key has them. It gives the mutants
+// mappedPackageOf is mappedPackageIn with the answers in oc.
+func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, _ map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
+	kept := cached.NewAnswers(cached.Check{Store: func() *outcomes.Check { return oc }, Root: root, Events: c})
+	tree := &testrun.View{Without: func(path string) bool { return l.Classify(path) == lang.Test }}
+	return mappedPackageIn(l, c, kept, root, pkg, funcs, ids, mutated, tree, keep, r)
+}
+
+// mappedPackageIn is pass one of the functions funcs of package pkg through
+// the answers of the detection map in store, with r's runs: tree is the view
+// of the production files, ids the package's test ids as the key has them. It
+// gives the mutants
 // on lines keep accepts that no test of pkg detects. A function's answer is
 // keyed on r's argv for it alone, with its test selection (#1237) and no limit
 // (#1743): a run of other tests is another answer. With r.tests, the ids and
@@ -95,10 +110,10 @@ func answerIn(c runner.Config, places []place, argv []string) (best answer, by u
 // each has a record; if it is not, the metrics say why (#2068). An answer under
 // the key of r.functions is also under the narrowest other key that it fits: the
 // answer of a later tree can replace the first one (#2069).
-func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root, pkg string, funcs []string, ids string, mutated, production map[string]string, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
-	keys := map[string][]string{} // asked once: a selecting mutator may load the coverage map for each (roborev 522)
+func mappedPackageIn(l lang.Language, c runner.Config, store testrun.KeptAnswers, root, pkg string, funcs []string, ids string, mutated map[string]string, tree *testrun.View, keep func(lang.Mutant) bool, r mappedRun) ([]lang.Mutant, string) {
+	asked := map[string]testrun.PassOneQ{} // once: a selecting mutator may load the coverage map for each (roborev 522)
 	for _, f := range funcs {
-		keys[f] = append([]string{"detection map, pass one", pkg, f, ids}, r.argv(f)...)
+		asked[f] = testrun.PassOneQ{Root: root, Files: mutated, Package: pkg, Function: f, IDs: ids, Run: r.argv(f)}
 	}
 	places := map[string][]place{} // by function
 	var all []lang.Mutant
@@ -122,16 +137,16 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		if r.tests != nil {
 			now, known = r.tests([]string{f})
 		}
-		places[f] = r.places(c, pkg, f, now, answers{key: "tree", oc: oc, production: production})
+		places[f] = r.places(c, pkg, f, now, answers{key: "tree", view: tree})
 		var a answer
 		var by under
 		hit := false
 		if known {
 			tests[f] = now
-			a, by, hit = answerIn(c, places[f], keys[f])
+			a, by, hit = answerIn(c, store, places[f], asked[f])
 		}
 		if !hit {
-			c.Emit(domainevent.DetectionMapMissed{Key: places[f][0].key, Argv: keys[f]}) // the hit rate's other half
+			c.Emit(domainevent.DetectionMapMissed{Key: places[f][0].key, Argv: asked[f].Name()}) // the hit rate's other half
 			miss = append(miss, f)
 			for _, d := range a.Mutants {
 				switch {
@@ -169,7 +184,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 			return maps.Equal(chosen, tests[f])
 		}
 		told := map[string]bool{} // by key and function, the lines that say why: the known report and the whole one store both
-		store := func(by map[string][]detection) {
+		put := func(by map[string][]detection) {
 			for _, f := range slices.Sorted(maps.Keys(by)) { // the lines below in a fixed order
 				ds := by[f]
 				if _, ok := tests[f]; !ok || !sound(f, ds) {
@@ -190,7 +205,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 						continue
 					}
 					b, _ := json.Marshal(answer{p.tests, ds}) // strings, ints and bools: no error
-					p.oc.PutReport(p.production, p.command(keys[f]), b)
+					store.KeepPassOne(p.asks(asked[f]), b)
 					if p.of == nil { // the narrowest key that is not of the functions (#2069)
 						break
 					}
@@ -199,7 +214,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		}
 		known := func(report []byte) {
 			if by, ok := knownByFunction(l, root, mutated, miss, report, r.survivors); ok {
-				store(by)
+				put(by)
 			}
 		}
 		run := r.set
@@ -216,7 +231,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 		detected = slices.DeleteFunc(detected, func(d detection) bool { return sp.kept[d.Mutant.ID] })
 		survived := slices.DeleteFunc(slices.Collect(maps.Keys(set)), func(m lang.Mutant) bool { return sp.kept[m.ID] })
 		if by, ok := byFunction(l, root, mutated, miss, slices.Concat(detected, undetected(survived, read))); ok {
-			store(by)
+			put(by)
 		}
 		all = append(all, survived...)
 	}

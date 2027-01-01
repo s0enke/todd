@@ -109,6 +109,8 @@ func (a answer) fresh(now map[string]string) []string {
 // kept in package order.
 func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]cycle.Target, l lang.Language, s Selection, c runner.Config, root string, mutated map[string]string, keep func(lang.Mutant) bool) ([]lang.Mutant, string) {
 	c, slots := slotsOf(l, c)
+	kept := runner.Answers(vcs, c)
+	tree := productionBut(l, func(string) bool { return false }) // one for all packages: the port makes its tree once
 	return passOneMappedIn(vcs, targets, l, slots, c, root, mutated, mappedRuns{
 		none: func(pkg string, names []string) bool {
 			_, checks := s.checker(l, c, pkg)
@@ -131,9 +133,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 			if dirs := s.reachDirs(pkg); dirs != nil { // a file that leaves is no input (#1389), the edit's too, unless a test read it (#1528)
 				read := s.reads(pkg)
 				out := func(path string) bool { return leaves(l, s.f.Built, dirs, path) && !read[path] }
-				inReach := maps.Clone(production)
-				maps.DeleteFunc(inReach, func(path, _ string) bool { return out(path) })
-				r.reach = &answers{key: "reach", view: productionBut(l, out), oc: oc.Production(out), production: inReach, fresh: s.freshReads(pkg)}
+				r.reach = &answers{key: "reach", view: productionBut(l, out), fresh: s.freshReads(pkg)}
 			}
 			inKey := idLines(ids)
 			if _, ok := l.(lang.CatchNamer); ok { // the answer holds the ids and the choice of tests (#2133)
@@ -155,7 +155,7 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 					c.Emit(domainevent.DetectionMapKeyNotUsed{Key: "functions", Package: pkg, Why: why})
 				}
 			}
-			return mappedPackageOf(l, c, oc, root, pkg, names, inKey, mutated, production, keep, r)
+			return mappedPackageIn(l, c, kept, root, pkg, names, inKey, mutated, tree, keep, r)
 		},
 		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {
 			return PassOneBy(broker, vcs, map[string]cycle.Target{pkg: t}, l, s, c, root, mutated, keep)

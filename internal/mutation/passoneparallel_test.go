@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -56,9 +55,6 @@ func TestPassOneMappedRunsTwoPackagesAtOnce(t *testing.T) {
 	targets := map[string]cycle.Target{"a": {Whole: true}, "b": {Whole: true}, "c": {Whole: true}}
 	r := mappedRuns{
 		none: func(string, []string) bool { return false },
-		mapped: func(*outcomes.Check, string, []string, map[string]string, map[string]string) ([]lang.Mutant, string) {
-			return nil, ""
-		},
 		plain: func(pkg string, _ cycle.Target) ([]lang.Mutant, string) {
 			f.run()
 			return []lang.Mutant{{File: pkg}}, ""

@@ -72,10 +72,8 @@ func (s Selection) functionAnswers(oc *outcomes.Check, pkg string, mutated, prod
 	}
 	runs := runsIn(s.cov, pkg, s.l)
 	units := slices.DeleteFunc(slices.Clone(s.cov.Units), func(u lang.Unit) bool { return !runs(u.Package) })
-	inKey := maps.Clone(production)
-	maps.DeleteFunc(inKey, func(path, _ string) bool { return out(path) })
 	return &answers{
-		key: "functions", view: productionBut(s.l, out), oc: oc.Production(out), production: inKey, fresh: s.freshReads(pkg),
+		key: "functions", view: productionBut(s.l, out), fresh: s.freshReads(pkg),
 		of: func(f string, ids map[string]string) (under, string) {
 			code, why := p.Key(f)
 			if why != "" {
