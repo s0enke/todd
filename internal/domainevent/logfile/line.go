@@ -80,6 +80,8 @@ func EventLine(e domainevent.Event) (string, []any) {
 		return "check start", []any{"file", e.File, "root", e.Root}
 	case domainevent.CheckEnded:
 		return "check", []any{"file", e.File, "verdict", e.Verdict, "cause", e.Cause, "ms", e.Took.Milliseconds(), "mutants_off", e.MutantsOff, "bindings_loads", e.BindingsLoads, "bindings_ms", e.BindingsTook.Milliseconds()}
+	case domainevent.CheckStoppedAtRed:
+		return "stopped at red", nil
 	case domainevent.StoreLookupsCounted:
 		return "store lookups", []any{"lookups", e.Lookups, "ms", e.Took.Milliseconds()}
 	case domainevent.CheckpointEnded:
