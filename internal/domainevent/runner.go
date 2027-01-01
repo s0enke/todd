@@ -6,7 +6,7 @@ import (
 	"github.com/s0enke/todd/internal/savedby"
 )
 
-// ToolRan: a tool run ended (#75).
+// ToolRan: a tool run ended, or it did not start (#75).
 type ToolRan struct {
 	Argv     []string
 	Took     time.Duration
@@ -16,20 +16,19 @@ type ToolRan struct {
 
 func (ToolRan) event() {}
 
-// ToolStderrKept: a command failed after printing; the last lines of its
-// stderr (#940).
+// ToolStderrKept: a command failed and wrote to its stderr (#940).
 type ToolStderrKept struct {
 	Argv   []string
-	Stderr []string
+	Stderr []string // the last lines
 }
 
 func (ToolStderrKept) event() {}
 
-// TestFailed: a unit failed in a run; its last output lines (#802).
+// TestFailed: a unit failed in a run (#802).
 type TestFailed struct {
 	Package   string
 	Test      string
-	Output    string
+	Output    string // the last lines
 	Truncated int // the lines cut off before Output
 }
 
