@@ -70,6 +70,22 @@ func EventLine(e domainevent.Event) (string, []any) {
 		return "store miss", []any{"store", "map pass one", "key", e.Key, "argv", e.Argv}
 	case domainevent.CoverageMapRan:
 		return "coverage map", mapFields(e)
+	case domainevent.CheckStarted:
+		return "check start", []any{"file", e.File, "root", e.Root}
+	case domainevent.CheckEnded:
+		return "check", []any{"file", e.File, "verdict", e.Verdict, "cause", e.Cause, "ms", e.Took.Milliseconds(), "mutants_off", e.MutantsOff, "bindings_loads", e.BindingsLoads, "bindings_ms", e.BindingsTook.Milliseconds()}
+	case domainevent.StoreLookupsCounted:
+		return "store lookups", []any{"lookups", e.Lookups, "ms", e.Took.Milliseconds()}
+	case domainevent.CheckpointEnded:
+		return "checkpoint", []any{"base", e.Base, "verdict", e.Verdict, "cause", e.Cause, "ms", e.Took.Milliseconds(), "mutants_off", e.MutantsOff, "bindings_loads", e.BindingsLoads, "bindings_ms", e.BindingsTook.Milliseconds()}
+	case domainevent.FirstPassRan:
+		return "first pass", []any{"packages", e.Packages, "reached", e.Reached, "fallback", e.Fallback}
+	case domainevent.LastGreenUpstreamMoved:
+		return "last green upstream moved", []any{"old", e.Old, "new", e.New, "files", e.Files}
+	case domainevent.SkipBaseRan:
+		return "skip base run", []any{"units", e.Units, "ms", e.Took.Milliseconds()}
+	case domainevent.BashBracketJudged:
+		return "bash bracket", []any{"route", e.Route, "production", e.Production, "test", e.Test, "green_before", e.GreenBefore, "refs_moved", e.RefsMoved, "put_back", e.PutBack, "ms", e.Took.Milliseconds()}
 	default:
 		panic(fmt.Sprintf("the domain event %T has no line: add it to EventLine", e))
 	}
