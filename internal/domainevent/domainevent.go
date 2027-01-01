@@ -12,8 +12,9 @@ type Event interface{ event() }
 // plain synchronous call.
 type Emitter interface{ Emit(Event) }
 
-// MutantNeededPassTwo: no test of its own package detected the mutant, so
-// pass two ran it.
+// MutantNeededPassTwo: a mutant ran against the units of the coverage map
+// that reach it. Pass two emits it, and so does the run of the same kind on
+// the tree of the last green, so one check can emit two for one mutant.
 type MutantNeededPassTwo struct {
 	File     string
 	Line     int
@@ -23,7 +24,7 @@ type MutantNeededPassTwo struct {
 	Survived bool          // no unit detected it
 	Package  string        // of the unit that detected it; "" if none can be told
 	Test     string        // that unit's test
-	Took     time.Duration // its run
+	Took     time.Duration // all runs of the mutant
 }
 
 func (MutantNeededPassTwo) event() {}

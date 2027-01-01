@@ -16,7 +16,7 @@ func (c Exec) Emit(e domainevent.Event) {
 	}
 }
 
-// eventLine is the line of e: its name and its key/value pairs. An event
+// eventLine is the line of e: the name and the key/value pairs. An event
 // type with no line is a programming error, so it panics.
 func eventLine(e domainevent.Event) (string, []any) {
 	switch e := e.(type) {

@@ -301,8 +301,8 @@ func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool)
 // metrics file and the log file, if there are any: an empty path opens no
 // file, and writes to none (#615).
 //
-// Deprecated: use Emit with a typed event of package domainevent; a new kind
-// of line gets its own event type there and its line in eventLine (#1805).
+// Deprecated: use Emit with a typed event of package domainevent. For a new
+// kind of line, add an event type there and a case to eventLine (#1805).
 func (c Exec) LogLine(msg string, args ...any) {
 	if c.CheckID != "" {
 		args = append(slices.Clip(args), "check_id", c.CheckID)
