@@ -1065,9 +1065,12 @@ func logPassOne(l, mutator lang.Language, c runner.Config, b []byte) {
 	killed, _ := l.ParseMutation(b) // unreadable: Parse names it
 	survived, _ := l.ParseSurvivors(b)
 	unconfirmed, _ := r.ParseUnconfirmed(b)
-	for outcome, ms := range map[string][]lang.Mutant{"killed": killed, "survived": survived, "unconfirmed": unconfirmed} {
-		for _, m := range ms {
-			c.Emit(domainevent.MutantMetPassOne{File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID, Outcome: outcome})
+	for _, met := range []struct {
+		outcome string
+		mutants []lang.Mutant
+	}{{"killed", killed}, {"survived", survived}, {"unconfirmed", unconfirmed}} {
+		for _, m := range met.mutants {
+			c.Emit(domainevent.MutantMetPassOne{File: m.File, Line: m.Line, Mutator: m.Mutator, ID: m.ID, Outcome: met.outcome})
 		}
 	}
 }
