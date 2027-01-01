@@ -107,11 +107,8 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.OverImplementedGate:
 			// The tests changed since the last green are judged first (#1187).
-			// That needs mutants, so nothing does with mutants off (#2261).
-			if c.Mutants != mode.Off {
-				if v := judge.OfLost(refactor.LostByChangedTests(broker, kept, vcs, l, c, root, file, content)); v.Verdict != "allow" {
-					return v
-				}
+			if v := judge.OfLost(m.LostDetections(ChangedSince, after)); v.Verdict != "allow" {
+				return v
 			}
 			return gate(broker, kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
 		case judge.TestRefactorCheck,
@@ -172,6 +169,12 @@ const TreeBefore Against = "tree before"
 // LastGreen: the last green, by the units that pass after the edit (#1026, #1104).
 const LastGreen Against = "last green"
 
+// ChangedSince: the last green, for each test changed since then (#1187).
+const ChangedSince Against = "changed since"
+
+// BeforeMove is ChangedSince right before the last green moves (#1579).
+const BeforeMove Against = "before the move"
+
 // LostDetections asks which mutants were detected before the edit and are not
 // after it. after is the state of the tests after the edit.
 func (m *Mutants) LostDetections(against Against, after judge.State) judge.LostAnswer {
@@ -183,6 +186,10 @@ func (m *Mutants) LostDetections(against Against, after judge.State) judge.LostA
 		return refactor.LostByGreenEdit(m.broker, m.vcs, m.lang, m.config, m.root, m.file, m.text)
 	case LastGreen:
 		return refactor.LostSinceLastGreen(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text, after)
+	case ChangedSince:
+		return refactor.LostByChangedTests(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text)
+	case BeforeMove:
+		return refactor.LostBeforeMove(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text)
 	}
 	touched, candidates, lost, problem := weakened.OfLost(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text, after)
 	if problem != "" {
@@ -196,8 +203,8 @@ func (m *Mutants) LostDetections(against Against, after judge.State) judge.LostA
 // last green (#1579). Their deny stands in its place, and the last green
 // stays.
 func testEdited(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
-	if c.Mutants != mode.Off && base.TestEditMoves(vcs, l, root, file, content, v) {
-		if w := judge.OfLost(refactor.LostBeforeMove(broker, kept, vcs, l, c, root, file, content)); w.Verdict != "allow" {
+	if base.TestEditMoves(vcs, l, root, file, content, v) {
+		if w := (judge.OfLost(mutantsFor(broker, kept, vcs, l, c, root, file, content).LostDetections(BeforeMove, judge.State{}))); w.Verdict != "allow" {
 			return w
 		}
 	}
