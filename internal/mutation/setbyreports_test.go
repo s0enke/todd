@@ -30,6 +30,28 @@ func (r namedRun) Mutation(_ string, funcs []string) ([]string, string) {
 	return []string{"sh", "-c", script, strings.Join(funcs, ",")}, "report"
 }
 
+// Each check parses each report once, a new one and a stored one (#1596): the
+// detection map adds what its parse reads to its answer at each call.
+func TestSetByParsesEachReportOnce(t *testing.T) {
+	root := fixture.Committed(t, toolRoot)
+	l, tool := resolving{}, namedRun{}
+	c := runner.Config{MutationTimeout: time.Minute, Cache: t.TempDir()}
+	for _, check := range []string{"new", "stored"} {
+		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+		var parsed []string
+		parse := func(b []byte) ([]lang.Mutant, error) {
+			parsed = append(parsed, string(b))
+			return parseStatus("e")(b)
+		}
+
+		_, problem := SetBy(runwire.Broker, git.Adapter{}, l, plainSelection(tool, c, root), c, parse, root, ".", nil, []string{"A"})
+
+		if want := []string{"e A\n"}; problem != "" || !slices.Equal(parsed, want) {
+			t.Errorf("a %s report: parsed %q, problem %q; want %q", check, parsed, problem, want)
+		}
+	}
+}
+
 // A stored report that no longer reads is the problem of the check, and no run
 // starts: also if an earlier run has no stored report (#1596).
 func TestSetByStoredReportThatDoesNotReadIsTheProblem(t *testing.T) {

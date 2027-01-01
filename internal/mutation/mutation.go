@@ -588,11 +588,31 @@ func setOf(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.La
 	return setByWrapper(vcs, l, mutatorFor, "", c, parse, root, pkg, files, funcs)
 }
 
+// once is parse that reads each report one time and then gives the same answer
+// (#1596): the rule of what is stored (readBy) reads a report before the caller
+// does, and the parse of the detection map records what it reads.
+func once(parse func([]byte) ([]lang.Mutant, error)) func([]byte) ([]lang.Mutant, error) {
+	type answer struct {
+		mutants []lang.Mutant
+		err     error
+	}
+	read := map[string]answer{}
+	return func(b []byte) ([]lang.Mutant, error) {
+		a, ok := read[string(b)]
+		if !ok {
+			a.mutants, a.err = parse(b)
+			read[string(b)] = a
+		}
+		return a.mutants, a.err
+	}
+}
+
 // setByWrapper is setByAsking by the mutation tool's own runs, with
 // mutatorFor's mutator for a run of some of the sorted funcs (#1362). why is
 // why the pass-one helper did not run, for the pass 1 run line (#1791);
 // empty: the run was not eligible.
 func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, why string, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
+	parse = once(parse)
 	procs := runtime.GOMAXPROCS(0)
 	if _, ok := l.(lang.Resolver); !ok {
 		procs = 1 // one run: a timeout under load would count as a kill (Q106)

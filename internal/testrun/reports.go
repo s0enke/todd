@@ -1,8 +1,6 @@
 package testrun
 
-// View is a part of the tree: the files that Without does not name. The
-// pointer is its identity: a caller makes one View for each set of files, so
-// that the tree is not read anew for each question.
+// View is a part of the tree: the files that Without does not name.
 type View struct{ Without func(path string) bool }
 
 // ReportQ asks for the report of each of Runs, mutation runs on one tree.

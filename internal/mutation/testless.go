@@ -78,12 +78,13 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 		b, problem := checked(vcs, l, po, ls, c, root, pkg, files, funcs)
 		return testrun.ReportA{{Bytes: b, Problem: problem}}
 	}
+	parse := once(s.l.ParseSurvivors)
 	a := runner.Reports(vcs, c, run).Report(testrun.ReportQ{
 		Root:  root,
 		Files: files,
 		View:  &testrun.View{Without: func(path string) bool { return raw.Classify(path) == lang.Test }},
 		Runs:  []testrun.MutationRun{testrun.CheckRun{Argv: argv, Fingerprint: po.PassOneFingerprint()}},
-		Keep:  readBy(s.l.ParseSurvivors),
+		Keep:  readBy(parse),
 	})[0]
 	if a.Stored {
 		logRun(1)
@@ -91,7 +92,7 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 	if a.Problem != "" {
 		return nil, false, a.Problem
 	}
-	if set, problem = Parse(s.l.ParseSurvivors, a.Bytes); problem != "" {
+	if set, problem = Parse(parse, a.Bytes); problem != "" {
 		return nil, false, problem
 	}
 	return set, po.PassOneStats(a.Bytes).TypeCheckProblem == "", ""
