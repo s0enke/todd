@@ -23,6 +23,13 @@ type CheckEnded struct {
 
 func (CheckEnded) event() {}
 
+// CheckStoppedAtRed: the red dirty run of a test edit was settled, so its
+// check skipped the refresh of the coverage map and the further test runs for
+// the state after the edit (#2361, Q181).
+type CheckStoppedAtRed struct{}
+
+func (CheckStoppedAtRed) event() {}
+
 // StoreLookupsCounted: a check counted the lookups in its outcome store (#1591).
 type StoreLookupsCounted struct {
 	Lookups int

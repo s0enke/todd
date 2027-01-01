@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -118,7 +119,9 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 	settled := refreshed(then, s, func() bool { return redSettles(kept, vcs, l, c, root, shadow) })
 	var counting string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(vcs, l, root, since, files) {
-		if !settled {
+		if settled {
+			c.Emit(domainevent.CheckStoppedAtRed{})
+		} else {
 			s, problem = helpersRun(kept, vcs, l, c, root, since, files, shadow, s)
 		}
 		if s.Result, s.Cause, counting = count(s.Result, s.Cause, s.Units); counting != "" { // the dirty run's units are dirty: they count
