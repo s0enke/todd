@@ -545,39 +545,40 @@ type unmutated struct {
 // test passed; else why says why
 // not, and the run is the wrapper's (#1791).
 func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, pl helperRun, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (set map[lang.Mutant]bool, why, problem string) {
-	oc := c.Outcomes.Start(vcs, c)
-	whole := func(func([]lang.Unit) time.Duration) []string { return helperArgv(mutator, po, pl.cov, pkg, funcs) }
-	command := func(func([]lang.Unit) time.Duration) []string { return append(whole(nil), pl.spared.key()...) }
+	parse = once(parse)
 	logRun := func(stored int, path string) {
 		c.Emit(domainevent.PassOneRunPlanned{Package: pkg, Shards: 1, Stored: stored, Whole: funcs == nil, Path: path})
 	}
-	set, stored, problem := storedReport(oc, c, parse, files, whole) // it has each mutant of a partial run too (#2135)
-	if !stored {
-		set, stored, problem = storedReport(oc, c, parse, files, command)
-	}
-	if problem != "" {
-		return nil, "", problem
-	}
-	if stored {
-		logRun(1, "wrapper")
-		return set, "", ""
-	}
-	if pl.unmutated, why, problem = pl.answer(); why != "" || problem != "" {
-		return nil, why, problem
-	}
-	var listingBytes []byte
-	if p, ok := l.(lang.Partitioner); ok {
-		if listingBytes, _, problem = partsOf(vcs, l, pl.listing, p, c, root, pkg, files, funcs, 1); problem != "" {
-			return nil, "", problem
+	run := func(testrun.ReportQ) testrun.ReportA {
+		var r testrun.Report
+		if pl.unmutated, why, r.Problem = pl.answer(); why != "" || r.Problem != "" {
+			return testrun.ReportA{r}
 		}
+		var listingBytes []byte
+		if p, ok := l.(lang.Partitioner); ok {
+			if listingBytes, _, r.Problem = partsOf(vcs, l, pl.listing, p, c, root, pkg, files, funcs, 1); r.Problem != "" {
+				return testrun.ReportA{r}
+			}
+		}
+		logRun(0, "helper")
+		_, r.Bytes, r.Problem = helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, listingBytes, pl)
+		return testrun.ReportA{r}
 	}
-	logRun(0, "helper")
-	set, b, problem := helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, listingBytes, pl)
-	if problem != "" {
+	argv, _ := keyed(mutator).Mutation(pkg, funcs)
+	r := runner.Reports(vcs, c, run).Report(testrun.ReportQ{
+		Root:  root,
+		Files: files,
+		Runs:  []testrun.MutationRun{testrun.HelperRun{Argv: argv, Fingerprint: po.PassOneFingerprint(), Planned: pl.cov.Units != nil, Kept: pl.spared.kept, Only: pl.spared.only}},
+		Keep:  readBy(parse),
+	})[0]
+	if why != "" || r.Problem != "" || r.Bytes == nil { // no bytes: no mutant was left to run (#2135)
+		return nil, why, r.Problem
+	}
+	if set, problem = Parse(parse, r.Bytes); problem != "" {
 		return nil, "", problem
 	}
-	if b != nil { // nil: no mutant was left to run (#2135)
-		oc.PutReport(files, command, b) // store only a report that read, keyed as the re-check reads it (Q74, #350, #1099)
+	if r.Stored {
+		logRun(1, "wrapper")
 	}
 	return set, "", ""
 }
