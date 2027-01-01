@@ -3,6 +3,7 @@ package runner
 import (
 	"slices"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
@@ -40,7 +41,7 @@ func PackagesPassed(vcs vcs.VCS, c Config, files map[string]string, units []lang
 		return true
 	})
 	if len(hits) > 0 {
-		c.LogLine("store hit", append([]any{"store", "package pass", "hits", len(hits), "runs", len(rest)}, savedby.Counted(hits...)...)...) // the hit rate (#698)
+		c.Emit(domainevent.StoreHits{Store: "package pass", Hits: hits, Runs: len(rest)}) // the hit rate (#698)
 	}
 	return passed, rest
 }

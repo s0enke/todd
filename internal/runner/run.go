@@ -11,9 +11,9 @@ import (
 
 	"golang.org/x/sync/semaphore"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
-	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
@@ -308,7 +308,7 @@ func StoredUnits(vcs vcs.VCS, l lang.Language, c Config, set map[string]string, 
 	}
 	o, whose, ok := c.Outcomes.Start(vcs, c).GetFrom(set, UnitsOutcomeCommand(l, c, units))
 	if ok {
-		c.LogLine("stored run", append([]any{"argv", UnitsCommand(l, c, c.unitsLimit(), units)}, savedby.Counted(whose)...)...)
+		c.Emit(domainevent.StoredRunTaken{Argv: UnitsCommand(l, c, c.unitsLimit(), units), Clone: whose})
 	}
 	return o, ok
 }
