@@ -61,3 +61,11 @@ type StoreHits struct {
 }
 
 func (StoreHits) event() {}
+
+// StoreMissOfTests: a question found nothing in the outcome store (#1595).
+type StoreMissOfTests struct {
+	Store string
+	Runs  int // those left to run
+}
+
+func (StoreMissOfTests) event() {}

@@ -30,6 +30,8 @@ func EventLine(e domainevent.Event) (string, []any) {
 		return "store hit", append([]any{"store", e.Store, "argv", e.Argv}, savedby.Counted(e.Clone)...)
 	case domainevent.StoreHitOfPackage:
 		return "store hit", append([]any{"store", e.Store, "package", e.Package}, savedby.Counted(e.Clone)...)
+	case domainevent.StoreMissOfTests:
+		return "store miss", []any{"store", e.Store, "runs", e.Runs}
 	case domainevent.StoreMissOfRun:
 		return "store miss", []any{"store", e.Store, "argv", e.Argv}
 	case domainevent.StoreMissOfPackage:
