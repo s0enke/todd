@@ -1,7 +1,7 @@
 // Command passone runs a todd pass-one plan (#1090): it builds each listed
 // mutant from the overlay todd's core wrote and runs the plan's tests
-// against it, then writes the mutago report it built to
-// .todd-passone/report.json. A problem (an unusable input)
+// against it, then sends the mutago report it built as its last stdout line
+// (#1812). A problem (an unusable input)
 // goes to stderr with a non-zero exit, so the report is the run's alone. todd
 // embeds it and runs it in a shadow copy from the module root. Stdlib only: it
 // compiles in the user's project.
@@ -729,6 +729,12 @@ func writeVerdict(out io.Writer, v string, e entry, test string, failed func(pro
 	}{v, e, test}, failed)
 }
 
+// writeReport writes the report rep to out as a stream event (#1812). A write
+// that fails goes to failed as a problem.
+func writeReport(out io.Writer, rep report, failed func(problem string)) {
+	writeEvent(out, "report", rep, failed)
+}
+
 // realRunner wires run's steps to the toolchain: a per-mutant build from its
 // overlay (under root) then a run of the built binary under the mutant's
 // limit.
@@ -906,9 +912,7 @@ func main() {
 	if problem != "" {
 		fail(problem)
 	}
-	f, _ := os.Create(".todd-passone/report.json")
-	_ = json.NewEncoder(f).Encode(rep)
-	_ = f.Close()
+	writeReport(os.Stdout, rep, fail)
 }
 
 func fail(problem string) {

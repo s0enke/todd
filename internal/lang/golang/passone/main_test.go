@@ -429,9 +429,9 @@ func TestRunBinUsesDir(t *testing.T) {
 }
 
 // main reads the plan, listing and config todd wrote under .todd-passone,
-// builds each mutant from its overlay and runs it, and writes mutago's report
-// to .todd-passone/report.json: a mutant its tests catch is killed, one they
-// miss escaped, one that does not compile left out.
+// builds each mutant from its overlay and runs it, and sends mutago's report
+// to stdout: a mutant its tests catch is killed, one they miss escaped, one
+// that does not compile left out.
 func TestPassOne(t *testing.T) {
 	t.Setenv("GOFLAGS", "-trimpath") // path-independent build cache: fast on reruns
 	dir := t.TempDir()
@@ -467,12 +467,8 @@ func TestPassOne(t *testing.T) {
 
 	t.Chdir(dir)
 
-	main()
+	b := mainReport(t)
 
-	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var got report
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatalf("report %q: %v", b, err)
@@ -533,12 +529,8 @@ func TestPassOneSwitched(t *testing.T) {
 	}
 
 	t.Chdir(dir)
-	main()
+	b := mainReport(t)
 
-	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var got report
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatalf("report %q: %v", b, err)
@@ -590,12 +582,8 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 	}
 
 	t.Chdir(dir)
-	main()
+	b := mainReport(t)
 
-	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var got report
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatalf("report %q: %v", b, err)
@@ -658,12 +646,8 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 	}
 
 	t.Chdir(dir)
-	main()
+	b := mainReport(t)
 
-	b, err := os.ReadFile(filepath.Join(dir, ".todd-passone", "report.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	var got report
 	if err := json.Unmarshal(b, &got); err != nil {
 		t.Fatalf("report %q: %v", b, err)
@@ -707,8 +691,8 @@ func TestMainExitsOnProblem(t *testing.T) {
 	if !strings.Contains(string(out), "todd:") {
 		t.Errorf("output %q; want the problem printed", out)
 	}
-	if _, err := os.Stat(filepath.Join(dir, ".todd-passone", "report.json")); !os.IsNotExist(err) {
-		t.Errorf("report.json exists (stat err %v); want none on a problem", err)
+	if strings.Contains(string(out), `{"report":`) {
+		t.Errorf("output %q; want no report on a problem", out)
 	}
 }
 

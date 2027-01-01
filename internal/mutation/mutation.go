@@ -920,28 +920,6 @@ type filesMutation interface {
 	MutationFiles(pkg string, funcs []string) map[string][]byte
 }
 
-// A mutator that writes progress lines as it runs, one JSON object each,
-// names their file in the shadow (#1344); Report logs them after the run,
-// whether it ended or was cut off.
-type progressMutation interface {
-	ProgressFile() string
-}
-
-// logProgress logs each JSON line of the file at path as a "pass 1 progress"
-// line of pkg, with the line's fields, up to the end of the file or a line
-// cut off midway; a missing file logs none.
-func logProgress(c runner.Config, pkg, path string) {
-	b, _ := os.ReadFile(path)
-	d := json.NewDecoder(strings.NewReader(string(b)))
-	for {
-		var rec map[string]any
-		if d.Decode(&rec) != nil {
-			return
-		}
-		logProgressLine(pkg, rec, c)
-	}
-}
-
 // logProgressLine logs rec as a "pass 1 progress" line of pkg, with the
 // fields of rec in the order of their names.
 func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
@@ -954,9 +932,10 @@ func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
 
 // Report is the report of SetBy's tool run: mutator's mutation run in a
 // shadow copy without l's vendor folder (a wrapper hides it). It is the
-// run's stdout where the run names no report file (#1809). A mutator that
-// carries files of its own (filesMutation) has them written into the shadow
-// too; a write that fails is a problem, and the tool does not run.
+// run's stdout where the run names no report file (#1809), and of a
+// streamMutation the report event on it (#1812). A mutator that carries files
+// of its own (filesMutation) has them written into the shadow too; a write
+// that fails is a problem, and the tool does not run.
 func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	b, problem := reportCut(vcs, l, mutator, c, root, pkg, files, funcs)
 	if problem != "" {
@@ -965,18 +944,17 @@ func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg st
 	return b, ""
 }
 
-// cutMutation is a mutator that gives each final verdict as it has it
-// (#1732): a streamMutation on its stdout (#1811), another one in its CutFile.
-// CutReport reads these lines as a report of those verdicts.
+// cutMutation is a streamMutation that sends each final verdict as it has it
+// (#1732, #1811). CutReport reads these verdicts, one on each line, as a
+// report.
 type cutMutation interface {
-	CutFile() string
-	CutReport(file []byte) []byte
+	streamMutation
+	CutReport(verdicts []byte) []byte
 }
 
 // reportCut is Report with, beside the problem of a run cut off at
-// TODD_MUTATION_TIMEOUT or the check's deadline, the report of the verdicts a cutMutation wrote
-// before the cut (#1732), read before the shadow copy is removed; nil for
-// another mutator.
+// TODD_MUTATION_TIMEOUT or the check's deadline, the report of the verdicts
+// that a cutMutation sent before the cut (#1732); nil for another mutator.
 func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -995,27 +973,14 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 			return nil, "todd could not clear the mutation report (" + err.Error() + ")"
 		}
 	}
-	if cm, ok := mutator.(cutMutation); ok {
-		// Only this run's verdicts count (roborev 3001).
-		if err := os.Remove(filepath.Join(shadow, cm.CutFile())); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, "todd could not clear the mutation verdicts (" + err.Error() + ")"
-		}
-	}
 	// The tool has no limit of its own for the whole run: stop it at the limit.
 	ran, err := runMutator(c, mutator, shadow, pkg, argv)
-	if pm, ok := mutator.(progressMutation); ok {
-		logProgress(c, pkg, filepath.Join(shadow, pm.ProgressFile()))
-	}
 	var failed runner.ErrTestCommand
 	switch {
 	case ran.TimedOut:
 		var cut []byte
 		if cm, ok := mutator.(cutMutation); ok {
-			verdicts := ran.Stdout // of a streamMutation: those that arrived (#1811)
-			if _, ok := mutator.(streamMutation); !ok {
-				verdicts, _ = os.ReadFile(filepath.Join(shadow, cm.CutFile()))
-			}
-			cut = cm.CutReport(verdicts)
+			cut = cm.CutReport(ran.Stdout) // the verdicts that arrived (#1811)
 		}
 		if ran.AtDeadline {
 			return cut, "the mutation run was stopped at the check's deadline, TODD_DEADLINE (" + c.Deadline.String() + ")"
@@ -1029,6 +994,9 @@ func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg
 		return nil, fmt.Sprintf("the mutation tool failed (exit %d): %s", ran.Exit, ran.Stderr)
 	}
 	if report == "" {
+		if _, ok := mutator.(streamMutation); ok && ran.Stdout == nil {
+			return nil, "todd could not read the mutation report (the run sent none)"
+		}
 		return ran.Stdout, ""
 	}
 	b, err := os.ReadFile(path)

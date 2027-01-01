@@ -16,3 +16,11 @@ func TestPassOneStreamsEvents(t *testing.T) {
 	}
 	h.StreamsEvents()
 }
+
+// The pass-one helper names no report file: its report is a stream event
+// (#1812).
+func TestPassOneNamesNoReportFile(t *testing.T) {
+	if _, report := (Go{}).PassOneFor(lang.PassOneRun{}).Mutation("calc", nil); report != "" {
+		t.Errorf("the helper names the report file %q, want none", report)
+	}
+}
