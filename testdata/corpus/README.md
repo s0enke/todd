@@ -175,6 +175,18 @@ refactor. Moves go through a refactoring tool (#96).
 Red tree (#219, Q67): no production edit may break a test that passed
 before it; a test that was red stays ordinary red.
 
+`red/`: `new-test-with-helper-breaks-another-test`,
+`new-test-after-helper-breaks-another-test`,
+`new-test-breaks-test-of-package-with-changed-helper`.
+
+A test edit that ends red is denied too if it breaks a test of another file
+(#2359). In each scenario a changed helper makes more than the changed tests
+run. The new test leaves an empty dir in the shadow copy, and the other test
+fails on it. Todd's scan of the tree lists files only, so the dir does not
+make a package run again. `TestRedTestEditBreaksAnotherTest` holds the last
+two on real Go, with a new import in place of the helper: toy runs every
+package when one runs whole.
+
 ## Weakening on a red tree
 
 `red/`: `weaken-passing-test`, `delete-passing-test`,
