@@ -6,15 +6,6 @@ import (
 	"github.com/s0enke/todd/internal/savedby"
 )
 
-// StoreMissOfTests: a run looked for stored results of tests, and the outcome
-// store had none (#698).
-type StoreMissOfTests struct {
-	Store string
-	Runs  int // those left to run
-}
-
-func (StoreMissOfTests) event() {}
-
 // OrderUnknown: packages have no order of initialization to compare, so their
 // tests run whole (#2233).
 type OrderUnknown struct {
