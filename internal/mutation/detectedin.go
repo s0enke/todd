@@ -1,16 +1,13 @@
 package mutation
 
 import (
-	"encoding/json"
 	"maps"
 	"path/filepath"
 	"slices"
-	"time"
 
-	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
+	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
@@ -25,29 +22,20 @@ import (
 func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
 	mutants = lang.OrderedMutants(mutants)
 	ider, ok := l.(testIDer)
-	test := func(path string) bool { return l.Classify(path) == lang.Test }
-	oc := c.Outcomes.Start(vcs, c).Production(test)
-	if !ok || oc == nil {
+	if !ok || c.Outcomes == nil { // no answer is kept: the test ids are not worth their parse
 		return detectedIn(vcs, l, c, root, files, mutants, func(int) lang.CoverageMap { return cov })
 	}
-	production := maps.Clone(files)
-	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
-	idOf := unitIDs(l, ider, root, cov, files)
-	command := func(m lang.Mutant) outcomes.Command {
-		return func(func([]lang.Unit) time.Duration) []string {
-			return []string{"detection map, pass two", m.File, m.ID}
-		}
+	kept := runner.Answers(vcs, c)
+	production := &testrun.View{Without: func(path string) bool { return l.Classify(path) == lang.Test }}
+	question := func(m lang.Mutant) testrun.PassTwoQ {
+		return testrun.PassTwoQ{Root: root, Files: files, View: production, File: m.File, Mutant: m.ID}
 	}
+	idOf := unitIDs(l, ider, root, cov, files)
 	undetected := make([]map[string]bool, len(mutants))
 	covs := make([]lang.CoverageMap, len(mutants))
 	for i, m := range mutants {
 		undetected[i] = map[string]bool{}
-		var ids []string
-		if b, whose, ok := oc.ReportFrom(production, command(m)); ok && !c.Confirm {
-			c.Emit(domainevent.StoreHitOfMutant{Store: "map pass two", File: m.File, Mutant: m.ID, Clone: whose})
-			_ = json.Unmarshal(b, &ids) // a report todd wrote: a list of strings
-		}
-		for _, id := range ids {
+		for _, id := range kept.PassTwo(question(m)) {
 			undetected[i][id] = true
 		}
 		covs[i] = cov
@@ -63,8 +51,7 @@ func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, file
 				undetected[i][id] = true
 			}
 		}
-		b, _ := json.Marshal(slices.Sorted(maps.Keys(undetected[i]))) // strings: no error
-		oc.PutReport(production, command(m), b)
+		kept.KeepPassTwo(question(m), slices.Sorted(maps.Keys(undetected[i])))
 	}
 	return left, by, problem
 }
