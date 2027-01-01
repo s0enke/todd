@@ -269,7 +269,7 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 // MutationFiles are the files that the Go tools read, written into the shadow
 // before the run (#1090): the embedded helper, and the overlay of each mutant —
 // the mutated file core sent for it (#1137), numbered in listing order, with the
-// overlay JSON that go build reads to use it. A mutant core sent none for gets no
+// overlay JSON that the go command reads to use it. A mutant core sent none for gets no
 // overlay: the helper errors it and todd reruns it alone. The helper gets its
 // inputs on stdin (MutationStdin).
 func (p passOne) MutationFiles(string, []string) map[string][]byte {
