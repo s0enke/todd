@@ -7,10 +7,8 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -56,9 +54,6 @@ func TestPassOneMappedRunsTwoPackagesAtOnce(t *testing.T) {
 	targets := map[string]cycle.Target{"a": {Whole: true}, "b": {Whole: true}, "c": {Whole: true}}
 	r := mappedRuns{
 		none: func(string, []string) bool { return false },
-		mapped: func(*outcomes.Check, string, []string, map[string]string, map[string]string) ([]lang.Mutant, string) {
-			return nil, ""
-		},
 		plain: func(pkg string, _ cycle.Target) ([]lang.Mutant, string) {
 			f.run()
 			return []lang.Mutant{{File: pkg}}, ""
@@ -66,7 +61,7 @@ func TestPassOneMappedRunsTwoPackagesAtOnce(t *testing.T) {
 	}
 
 	_, slots := slotsOf(parallelResolver{}, runner.Config{})
-	left, problem := passOneMappedIn(git.Adapter{}, targets, parallelResolver{}, slots, runner.Config{}, t.TempDir(), nil, r)
+	left, problem := passOneMappedIn(targets, parallelResolver{}, slots, t.TempDir(), nil, r)
 
 	if problem != "" {
 		t.Fatal(problem)

@@ -35,7 +35,7 @@ func (r recordingPassOne) Planned(argv []string, run lang.MutationRun) []string 
 // The helper's run and each rerun alone, the helper's of t1 and the
 // mutator's of u1, take the time limit from the
 // core's values (#1788): no prepare run left a file here.
-func TestHelperSetTakesTheUnmutatedValues(t *testing.T) {
+func TestHelperReportTakesTheUnmutatedValues(t *testing.T) {
 	root := fixture.Committed(t, toolRoot)
 	dir := t.TempDir()
 	var runs []lang.PassOneRun
@@ -45,7 +45,7 @@ func TestHelperSetTakesTheUnmutatedValues(t *testing.T) {
 	c := runner.Config{MutationTimeout: time.Minute, PassOne: true}
 	pl := helperRun{unmutated: unmutated{limit: 24 * time.Second}}
 
-	_, _, problem := helperSet(git.Adapter{}, l, l, resolveRun{}, c, parseStatus("e"), root, ".", nil, nil, nil, pl)
+	_, problem := helperReport(git.Adapter{}, l, l, resolveRun{}, c, root, ".", nil, nil, nil, pl)
 
 	if problem != "" {
 		t.Fatal(problem)

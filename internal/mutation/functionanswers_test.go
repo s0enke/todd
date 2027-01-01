@@ -80,10 +80,9 @@ func functionRuns(t *testing.T, passes ...functionPass) []functionRun {
 				return run(sp, parse, funcs)
 			},
 			functions: &answers{
-				key:        "functions",
-				oc:         oc.Production(func(path string) bool { return path == "calc.toy" }),
-				production: map[string]string{},
-				fresh:      func(*lang.Reads) string { return p.reads },
+				key:   "functions",
+				view:  productionBut(l, func(path string) bool { return path == "calc.toy" }),
+				fresh: func(*lang.Reads) string { return p.reads },
 				of: func(_ string, ids map[string]string) (under, string) {
 					tests := map[string]string{}
 					for name, id := range ids {

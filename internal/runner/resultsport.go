@@ -23,6 +23,12 @@ func Reports(vcs vcs.VCS, c Config, run func(testrun.ReportQ) testrun.ReportA) t
 	return cached.Reports{Run: run, Check: CacheOf(vcs, c)}
 }
 
+// Answers is the port for the answers that the detection map keeps, as todd
+// wires it (#1596): the caching adapter, with the check's store.
+func Answers(vcs vcs.VCS, c Config) testrun.KeptAnswers {
+	return cached.NewAnswers(CacheOf(vcs, c))
+}
+
 // CacheOf is the cache of c's check; outside a check it keeps nothing.
 func CacheOf(vcs vcs.VCS, c Config) cached.Check {
 	if c.Outcomes == nil {

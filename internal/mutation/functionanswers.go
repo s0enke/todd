@@ -7,7 +7,7 @@ import (
 
 	"github.com/s0enke/todd/internal/functionkey"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/outcomes"
+	"github.com/s0enke/todd/internal/testrun"
 )
 
 // Calls are the facts of the function key (#2069), all from one listing of the
@@ -20,11 +20,16 @@ type Calls struct {
 	Built map[string]bool
 }
 
+// productionBut is the view of a tree without l's test files and without the
+// files that out names.
+func productionBut(l lang.Language, out func(path string) bool) *testrun.View {
+	return &testrun.View{Without: func(path string) bool { return l.Classify(path) == lang.Test || out(path) }}
+}
+
 // functionAnswers are the answers of package dir pkg under the function key
-// (#2069): mutated are the files over the run's tree, production those of
-// production, and oc the outcomes without the test files. why says what makes
-// the key unknown for the whole package, "" for nothing.
-func (s Selection) functionAnswers(oc *outcomes.Check, pkg string, mutated, production map[string]string) (a *answers, why string) {
+// (#2069): mutated are the files over the run's tree. why says what makes the
+// key unknown for the whole package, "" for nothing.
+func (s Selection) functionAnswers(pkg string, mutated map[string]string) (a *answers, why string) {
 	calls, known := s.f.Calls.Of[pkg]
 	dirs, built := s.f.Calls.Reach[pkg], s.f.Calls.Built
 	_, names := s.l.(lang.CatchNamer)
@@ -65,10 +70,8 @@ func (s Selection) functionAnswers(oc *outcomes.Check, pkg string, mutated, prod
 	}
 	runs := runsIn(s.cov, pkg, s.l)
 	units := slices.DeleteFunc(slices.Clone(s.cov.Units), func(u lang.Unit) bool { return !runs(u.Package) })
-	inKey := maps.Clone(production)
-	maps.DeleteFunc(inKey, func(path, _ string) bool { return out(path) })
 	return &answers{
-		key: "functions", oc: oc.Production(out), production: inKey, fresh: s.freshReads(pkg),
+		key: "functions", view: productionBut(s.l, out), fresh: s.freshReads(pkg),
 		of: func(f string, ids map[string]string) (under, string) {
 			code, why := p.Key(f)
 			if why != "" {

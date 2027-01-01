@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
@@ -532,7 +531,7 @@ func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.La
 			}
 		}
 		logRun(0, "helper")
-		_, r.Bytes, r.Problem = helperSet(vcs, l, po, mutator, c, parse, root, pkg, files, funcs, listingBytes, pl)
+		r.Bytes, r.Problem = helperReport(vcs, l, po, mutator, c, root, pkg, files, funcs, listingBytes, pl)
 		return testrun.ReportA{r}
 	}
 	argv, _ := keyed(mutator).Mutation(pkg, funcs)
@@ -639,7 +638,7 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 		})
 		read := make(testrun.ReportA, len(a))
 		for j, i := range left {
-			_, read[j].Bytes, read[j].Problem = shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, a[j].Bytes, a[j].Problem)
+			read[j].Bytes, read[j].Problem = shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, a[j].Bytes, a[j].Problem)
 			if read[j].Problem != "" {
 				return read // the package has its problem: no rerun for the others
 			}
@@ -666,18 +665,18 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 	return set, ""
 }
 
-// shardRead reads report b of m's run of funcs, or its problem, into a set
-// once resolved, with the resolved report (#974).
-func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, un unmutated, b []byte, problem string) (map[lang.Mutant]bool, []byte, string) {
+// shardRead is report b of m's run of funcs once resolved, or its problem
+// (#974): that of the run, or that parse does not read the report.
+func shardRead(vcs vcs.VCS, l, m lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, un unmutated, b []byte, problem string) ([]byte, string) {
 	if problem == "" {
 		logPassOne(l, m, c, b)
 		b, problem = resolvedWith(vcs, l, m, c, root, pkg, files, funcs, b, un, nil)
 	}
 	if problem != "" {
-		return nil, nil, problem
+		return nil, problem
 	}
-	set, problem := Parse(parse, b)
-	return set, b, problem
+	_, problem = Parse(parse, b)
+	return b, problem
 }
 
 // partsOf is listingMut's listing of funcs, split by p into n parts. The
@@ -697,16 +696,16 @@ func partsOf(vcs vcs.VCS, l, listingMut lang.Language, p lang.Partitioner, c run
 	return listingBytes, parts, ""
 }
 
-// helperSet runs the pass-one helper's run of pl over funcs, mutator's
-// mutants, and reads its report b into set (#1090). If pl.spared leaves no
-// mutant, the helper does not start and b is nil (#2135).
-func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string, listingBytes []byte, pl helperRun) (set map[lang.Mutant]bool, b []byte, problem string) {
+// helperReport is the resolved report of the pass-one helper's run of pl over
+// funcs, mutator's mutants (#1090). If pl.spared leaves no mutant, the helper
+// does not start and b is nil (#2135).
+func helperReport(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string, listingBytes []byte, pl helperRun) (b []byte, problem string) {
 	por, problem := helperRunOf(vcs, l, c, root, pkg, files, listingBytes, pl)
 	if problem != "" {
-		return nil, nil, problem
+		return nil, problem
 	}
 	if pl.spared.any() && len(por.Mutants) == 0 {
-		return nil, nil, ""
+		return nil, ""
 	}
 	if r, ok := mutator.(running); ok { // its reruns alone stop where the helper's run does (#1903)
 		r.limit = por.Limit
@@ -728,13 +727,12 @@ func helperSet(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.Lang
 		b, problem = resolvedWith(vcs, l, mutator, c, root, pkg, files, funcs, b, pl.unmutated, done)
 	}
 	if problem != "" {
-		return nil, nil, problem
+		return nil, problem
 	}
-	set, problem = Parse(parse, b)
-	return set, b, problem
+	return b, ""
 }
 
-// rerunsFollow says whether helperSet reruns a mutant of the helper's report
+// rerunsFollow says whether helperReport reruns a mutant of the helper's report
 // b alone: one of timedOut (timedOutAlone) or an unconfirmed one
 // (resolvedWith).
 func rerunsFollow(l lang.Language, b []byte, timedOut []lang.Mutant) bool {
@@ -1238,77 +1236,6 @@ func DetectedBy(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner
 		return nil, nil, problem
 	}
 	return DetectedIn(vcs, l, c, root, files, mutants, cov)
-}
-
-// DetectedIn is DetectedBy with the coverage map cov: each mutant meets
-// only the units of cov that ran its statement, less those the detection
-// map (#658, Q94) records as not detecting it under the same production
-// code and test id. A mutant that survives a run records every unit that
-// ran it; a run that detects it or times out records nothing. A
-// confirmation run (Q89) reads nothing. The "pass 2 mutant" lines and
-// the survivors of one call are in (file, line, id) order, whichever run
-// ends first and whatever order pass one's set gave (#1889).
-func DetectedIn(vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, mutants []lang.Mutant, cov lang.CoverageMap) ([]lang.Mutant, map[lang.Mutant]lang.UnitID, string) {
-	mutants = lang.OrderedMutants(mutants)
-	ider, ok := l.(testIDer)
-	test := func(path string) bool { return l.Classify(path) == lang.Test }
-	oc := c.Outcomes.Start(vcs, c).Production(test)
-	if !ok || oc == nil {
-		return detectedIn(vcs, l, c, root, files, mutants, func(int) lang.CoverageMap { return cov })
-	}
-	production := maps.Clone(files)
-	maps.DeleteFunc(production, func(path, _ string) bool { return test(path) })
-	idOf := unitIDs(l, ider, root, cov, files)
-	command := func(m lang.Mutant) outcomes.Command {
-		return func(func([]lang.Unit) time.Duration) []string {
-			return []string{"detection map, pass two", m.File, m.ID}
-		}
-	}
-	undetected := make([]map[string]bool, len(mutants))
-	covs := make([]lang.CoverageMap, len(mutants))
-	for i, m := range mutants {
-		undetected[i] = map[string]bool{}
-		var ids []string
-		if b, whose, ok := oc.ReportFrom(production, command(m)); ok && !c.Confirm {
-			c.Emit(domainevent.StoreHitOfMutant{Store: "map pass two", File: m.File, Mutant: m.ID, Clone: whose})
-			_ = json.Unmarshal(b, &ids) // a report todd wrote: a list of strings
-		}
-		for _, id := range ids {
-			undetected[i][id] = true
-		}
-		covs[i] = cov
-		covs[i].Units = slices.DeleteFunc(slices.Clone(cov.Units), func(u lang.Unit) bool { return undetected[i][idOf(u)] })
-	}
-	left, by, fulls, problem := detectedPlanned(vcs, l, c, root, files, mutants, func(i int) lang.CoverageMap { return covs[i] })
-	for i, m := range mutants {
-		if !slices.Contains(left, m) { // detected, timed out or a problem (no survivors): nothing to record
-			continue
-		}
-		for _, u := range fulls[i].Among { // the units that met it
-			if id := idOf(u); id != "" {
-				undetected[i][id] = true
-			}
-		}
-		b, _ := json.Marshal(slices.Sorted(maps.Keys(undetected[i]))) // strings: no error
-		oc.PutReport(production, command(m), b)
-	}
-	return left, by, problem
-}
-
-// unitIDs gives each unit of cov its test id (#656), by its top-level test
-// in its package dir with files in place; "" if the package's test files
-// do not parse.
-func unitIDs(l lang.Language, ider testIDer, root string, cov lang.CoverageMap, files map[string]string) func(lang.Unit) string {
-	byDir := map[string]map[string]string{}
-	return func(u lang.Unit) string {
-		dir := filepath.FromSlash(cov.Packages[u.Package])
-		ids, ok := byDir[dir]
-		if !ok {
-			ids, _ = packageTestIDs(l, ider, root, dir, files)
-			byDir[dir] = ids
-		}
-		return ids[lang.TopTest(u.Test)]
-	}
 }
 
 // detectedIn is DetectedIn with each mutant's own coverage map, covOf(i)
