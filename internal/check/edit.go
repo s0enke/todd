@@ -96,27 +96,25 @@ func judgeCode(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		}
 		return v
 	}
-	before, problem := result.BeforeOf(kept, vcs, l, c, root, map[string]string{file: content})
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
-	}
-	if o := judge.Transition(lang.Production, before, judge.State{}); o.Next == judge.Final {
-		return o.Verdict
-	}
+	return prodEditSteps(broker, kept, vcs, l, c, root, file, content, judge.State{}, judge.State{})
+}
+
+// runAfter runs the tests with file set to content, a production edit on a
+// tree in the state before. It returns before with the results of a rerun on
+// that tree, and the state after the edit with its facts.
+func runAfter(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) (was, after judge.State, problem string) {
 	if before.Result == lang.Green { // one run for the verdict and the map (Q91, #548)
 		after, problem := result.AfterGreen(kept, vcs, l, c, root, map[string]string{file: content})
-		if problem != "" {
-			return judge.Denied("todd-error", problem)
-		}
 		// A removal (#1000): the last green's map says which tests ran
 		// the lines the edit deletes. A new file has none to delete.
 		m, _ := base.Map(kept, l, c, root)
 		old, _ := os.ReadFile(filepath.Join(root, file))
-		v := judgeAfter(broker, kept, vcs, before, removal(l, m, file, old, []byte(content), after), l, c, root, file, content, true)
+		after = removal(l, m, file, old, []byte(content), after)
+		after.EndedAtDirty = after.Cause == "compile-error"
 		base.Checked(root) // a green tree ends the skip base (#606)
-		return sinceSkipBase(kept, vcs, l, c, root, map[string]string{file: content}, after, after.Cause == "compile-error", v)
+		return before, sinceLastGreen(vcs, l, c, root, after), problem
 	}
-	return checkRed(broker, kept, vcs, l, c, root, file, content, before)
+	return runAfterNotGreen(kept, vcs, l, c, root, file, content, before)
 }
 
 // toddignored guards an edit to .toddignore. Since #1082 the base honors it,

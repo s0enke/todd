@@ -71,6 +71,12 @@ type State struct {
 	// Added: the verdict of the added-tests check (Q58, #1339); the zero
 	// Verdict is not run.
 	Added Verdict
+	// EndedAtDirty: the tests do not build after a production edit on a green
+	// or an amber tree, so the check of its affected tests waits for the next
+	// step that builds (#606). On an amber tree the check ended at its dirty
+	// run; on a green one a plain rerun may have found it (#1023). It stays
+	// false on a red tree and at a checkpoint.
+	EndedAtDirty bool
 }
 
 // Next is what Transition asks for after it.
@@ -117,6 +123,8 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Denied("amber/"+before.Cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code"))
 	case after.Result == 0:
 		return Outcome{Next: RunAfter}
+	case before.Result == lang.Amber && after.EndedAtDirty: // the rerun of the tree before waits for the skip base (Q119)
+		return final(Allowed("amber", after))
 	}
 	if before.Result != lang.Green {
 		if o, ok := breaksPassing(before, after); ok {

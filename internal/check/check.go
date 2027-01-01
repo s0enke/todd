@@ -359,16 +359,9 @@ func baseGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	return s.Result == lang.Green, problem
 }
 
-// checkRed judges a production edit on a red or amber tree
-// (#7, #222): allowed, unless it breaks a test that passed (Q67) or it
-// turns the tests green while a line it changed has a mutant no test
-// detects (or no test runs): then it does more than the tests demand.
-func checkRed(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) judge.Verdict {
-	green := before.Result == lang.Green
+// runAfterNotGreen is runAfter on a red or amber tree (#7, #222).
+func runAfterNotGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, before judge.State) (was, after judge.State, problem string) {
 	files := map[string]string{file: content}
-	var after judge.State
-	var problem string
-	var broke judge.Verdict
 	skipped := false // the step ended at its dirty run (#606)
 	if before.Result == lang.Red {
 		// A build the edit fails that stops a test building which passed
@@ -377,8 +370,7 @@ func checkRed(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l la
 		after, problem = result.StateUnless(kept, vcs, l, c, root, files, func(s judge.State) bool {
 			var o judge.Outcome
 			o, before = transitionReran(kept, vcs, l, c, root, lang.Production, before, removalSoFar(kept, vcs, l, c, root, file, content, s))
-			broke = o.Verdict
-			return broke.Cause == "breaks-build"
+			return o.Verdict.Cause == "breaks-build"
 		})
 	} else if before.Result == lang.Amber {
 		// On an amber tree, whatever made it amber, a dirty run that does
@@ -388,20 +380,10 @@ func checkRed(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l la
 			skipped = true
 			return true
 		})
-	} else {
-		after, problem = result.State(kept, vcs, l, c, root, files, !green)
 	}
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
-	}
-	if broke.Cause == "breaks-build" {
-		return broke
-	}
-	if skipped { // the rerun of the tree before waits for the skip base (Q119)
-		return sinceSkipBase(kept, vcs, l, c, root, files, after, true, judge.Allowed("amber", after))
-	}
+	after.EndedAtDirty = skipped
 	after = removalSoFar(kept, vcs, l, c, root, file, content, after) // a removal goes on (#1003)
-	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, judgeAfter(broker, kept, vcs, before, after, l, c, root, file, content, green))
+	return before, sinceLastGreen(vcs, l, c, root, after), problem
 }
 
 // testResult runs the tests in dir (only units unless nil). problem says

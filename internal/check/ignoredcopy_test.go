@@ -9,6 +9,7 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
+	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/result"
@@ -60,7 +61,8 @@ func TestCopyIgnoredSkipsTheVendorFolder(t *testing.T) {
 
 // A production edit on a green tree that breaks a passing test is denied
 // from the state the edit leaves.
-func TestCheckRedOnGreenTreeJudgesTheEditsState(t *testing.T) {
+func TestProdEditStepsOnGreenTreeJudgesTheEditsState(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
@@ -74,7 +76,7 @@ func TestCheckRedOnGreenTreeJudgesTheEditsState(t *testing.T) {
 		t.Fatalf("before: %+v %q, want green", before, problem)
 	}
 
-	got := checkRed(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before)
+	got := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 - $2))\n}\n", before, judge.State{})
 
 	if got.Verdict != "deny" || got.Cause != "refactor-breaks-tests" {
 		t.Errorf("got %s %q (%s), want deny refactor-breaks-tests", got.Verdict, got.Cause, got.Reason)

@@ -18,7 +18,7 @@ import (
 // after it (#222, Q67). Without a map of HEAD (it does not build) every
 // test is affected, here test_other, which leaves a marker file when it
 // runs.
-func TestCheckRedRunsEveryTestWithoutAMapWhenNotGreenBefore(t *testing.T) {
+func TestProdEditStepsRunsEveryTestWithoutAMapWhenNotGreenBefore(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy":       "add() {\n\techo $(($1 + $2))\n",
@@ -28,7 +28,7 @@ func TestCheckRedRunsEveryTestWithoutAMapWhenNotGreenBefore(t *testing.T) {
 	mark := filepath.Join(t.TempDir(), "other-ran")
 	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MARK=" + mark})
 
-	checkRed(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n", judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{}})
+	prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n", judge.State{Result: lang.Amber, Cause: "compile-error", Units: map[lang.UnitID]bool{}}, judge.State{})
 
 	if _, err := os.Stat(mark); err != nil {
 		t.Errorf("test_other did not run (%v), want every test without a map of HEAD", err)

@@ -69,12 +69,12 @@ func CheckTree(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	r, _, problem := result.Of(kept, vcs, l, c, root, nil)
+	after, problem := result.State(kept, vcs, l, c, root, nil, false)
 	if problem != "" {
 		return judge.Denied("todd-error", problem)
 	}
-	if r != lang.Green {
-		return judge.Denied(r.String(), "a checkpoint needs a green tree: make the tests pass, then check again")
+	if after.Result != lang.Green {
+		return judge.Denied(after.Result.String(), "a checkpoint needs a green tree: make the tests pass, then check again")
 	}
 	files := cycle.ChangedFiles(vcs, l, root, c.Base, lang.Production)
 	if len(files) == 0 {
@@ -89,7 +89,7 @@ func CheckTree(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		return judge.Denied("todd-error", problem)
 	}
 	file := slices.Min(slices.Collect(maps.Keys(files)))
-	return checkRed(broker, kept, vcs, l, c, root, file, files[file], before)
+	return prodEditSteps(broker, kept, vcs, l, c, root, file, files[file], before, after)
 }
 
 // baseState is the state before the whole change since the base. A problem

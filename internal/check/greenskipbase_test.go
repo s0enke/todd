@@ -73,3 +73,20 @@ func TestGreenTreeEndsAnOlderSkipBase(t *testing.T) {
 		t.Errorf("the skip base's calc.toy %q; want the green tree's", got)
 	}
 }
+
+// A green tree ends an older skip base also when the run after the edit
+// fails (Q119, #1341).
+func TestGreenTreeEndsAnOlderSkipBaseWhenTheRunAfterFails(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // the cache on macOS (#1822)
+	root := greenProject(t)
+	if err := base.Skipped(git.Adapter{}, toy.Toy{}, root); err != nil {
+		t.Fatal(err)
+	}
+	var maps int
+
+	v := checkEdit(git.Adapter{}, brokenAfter{maps: &maps}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+
+	if _, ok := base.SkipBase(root); v.Cause != "todd-error" || maps != 2 || ok {
+		t.Errorf("got %+v after %d map runs, a skip base %v; want todd-error after 2 and none", v, maps, ok)
+	}
+}

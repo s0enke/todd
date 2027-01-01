@@ -18,7 +18,8 @@ import (
 // A production edit from amber to green with a test file git changed since
 // the last green (a merge, #1247) is denied amber-passes, and the deny names
 // the file from the record (Q86).
-func TestJudgeAfterAmberPassesNamesChangedSinceLastGreen(t *testing.T) {
+func TestProdEditStepsAmberPassesNamesChangedSinceLastGreen(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	committed := map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n", "calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 2)\" = 3 ]\n}\n"}
 	root := fixture.Committed(t, committed)
@@ -28,7 +29,7 @@ func TestJudgeAfterAmberPassesNamesChangedSinceLastGreen(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), committed["calc_test.toy"]+"test_more() {\n\t[ \"$(add 2 2)\" = 4 ]\n}\n")
 
-	v := judgeAfter(runwire.Broker, runwire.Kept, git.Adapter{}, judge.State{Result: lang.Amber, Cause: "compile-error"}, judge.State{Result: lang.Green}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", committed["calc.toy"], false)
+	v := prodEditSteps(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom(nil), root, "calc.toy", committed["calc.toy"], judge.State{Result: lang.Amber, Cause: "compile-error"}, judge.State{})
 
 	want := judge.Denied("amber-passes", "this edit takes the tests from amber straight to green, so red was skipped: first fix the build so a test fails on an assertion, then make it pass. Changed since the last green (also by git: merge, checkout): calc_test.toy")
 	if !reflect.DeepEqual(v, want) {
