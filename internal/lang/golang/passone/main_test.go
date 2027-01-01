@@ -448,10 +448,10 @@ func TestPassOne(t *testing.T) {
 		".todd-passone/overlays/1.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("1")),
 		".todd-passone/overlays/2.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("2")),
 		".todd-passone/overlays/3.json": fmt.Sprintf(`{"Replace":{%q:%q}}`, orig, ov("3")),
-		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
-		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000},{"n":3,"mutant":"m3","limit_ms":120000}]`,
-		".todd-passone/listing.json":    `[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"},{"ID":"m3","Diff":"d3"}]`,
 	}
+	stdin(t, `{"config":{"Pkg":"calc","Workers":1},`+
+		`"plan":[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000},{"n":3,"mutant":"m3","limit_ms":120000}],`+
+		`"listing":[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"},{"ID":"m3","Diff":"d3"}]}`)
 	for name, content := range files {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -511,10 +511,10 @@ func TestPassOneSwitched(t *testing.T) {
 		".todd-passone/overlays/2.go":   "package calc\n\nfunc Positive(n int) bool { return n > 0 }\n\nconst Max = 101\n",
 		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
 		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
-		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
-		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000}]`,
-		".todd-passone/listing.json":    `[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"}]`,
 	}
+	stdin(t, `{"config":{"Pkg":"calc","Workers":1},`+
+		`"plan":[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000}],`+
+		`"listing":[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"}]}`)
 	for name, content := range files {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -567,10 +567,10 @@ func TestPassOneRelativeOverlays(t *testing.T) {
 		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
 		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
 		".todd-passone/overlays/3.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/3.go"}}`,
-		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
-		".todd-passone/plan.json":       `[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000},{"n":3,"mutant":"m3","limit_ms":120000}]`,
-		".todd-passone/listing.json":    `[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"},{"ID":"m3","Diff":"d3"}]`,
 	}
+	stdin(t, `{"config":{"Pkg":"calc","Workers":1},`+
+		`"plan":[{"n":1,"mutant":"m1","limit_ms":120000},{"n":2,"mutant":"m2","limit_ms":120000},{"n":3,"mutant":"m3","limit_ms":120000}],`+
+		`"listing":[{"ID":"m1","Diff":"d1"},{"ID":"m2","Diff":"d2"},{"ID":"m3","Diff":"d3"}]}`)
 	for name, content := range files {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -628,10 +628,10 @@ func TestPassOneTimeoutRerun(t *testing.T) {
 		".todd-passone/overlays/2.go":   "package calc\n\nimport (\n\t\"os\"\n\t\"time\"\n)\n\nfunc Loop(n int) int {\n\ts := 0\n\tfor i := 0; i < n; i++ {\n\t\ts += i\n\t}\n\treturn s\n}\n\nfunc Slow() int {\n\tif _, err := os.Stat(\"slow.marker\"); err != nil {\n\t\t_ = os.WriteFile(\"slow.marker\", nil, 0o644)\n\t\ttime.Sleep(4 * time.Second)\n\t}\n\treturn 1\n}\n",
 		".todd-passone/overlays/1.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
 		".todd-passone/overlays/2.json": `{"Replace":{"calc/calc.go":".todd-passone/overlays/2.go"}}`,
-		".todd-passone/config.json":     `{"Pkg":"calc","Workers":1}`,
-		".todd-passone/plan.json":       `[{"n":1,"mutant":"loop","limit_ms":1000},{"n":2,"mutant":"slow","limit_ms":1000}]`,
-		".todd-passone/listing.json":    `[{"ID":"loop","Diff":"d1"},{"ID":"slow","Diff":"d2"}]`,
 	}
+	stdin(t, `{"config":{"Pkg":"calc","Workers":1},`+
+		`"plan":[{"n":1,"mutant":"loop","limit_ms":1000},{"n":2,"mutant":"slow","limit_ms":1000}],`+
+		`"listing":[{"ID":"loop","Diff":"d1"},{"ID":"slow","Diff":"d2"}]}`)
 	for name, content := range files {
 		p := filepath.Join(dir, name)
 		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
@@ -705,28 +705,23 @@ func TestMutantMissingOverlay(t *testing.T) {
 	}
 }
 
-// inputs reads the config, plan and listing todd wrote under .todd-passone. An
-// unreadable or corrupt input, or a worker count below one (which would wedge
+// inputs reads the config, plan and listing todd gives it on stdin. A missing
+// or corrupt input, or a worker count below one (which would wedge
 // the pool), is a problem the helper reports rather than running a vacuous or
 // deadlocked plan.
 func TestInputs(t *testing.T) {
-	write := func(t *testing.T, files map[string]string) {
-		dir := t.TempDir()
-		for name, content := range files {
-			p := filepath.Join(dir, name)
-			if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-				t.Fatal(err)
-			}
-			if err := os.WriteFile(p, []byte(content), 0o644); err != nil {
-				t.Fatal(err)
-			}
+	write := func(t *testing.T, in map[string]string) {
+		var fields []string
+		for name, content := range in {
+			fields = append(fields, fmt.Sprintf("%q:%s", name, content))
 		}
-		t.Chdir(dir)
+		t.Chdir(t.TempDir())
+		stdin(t, "{"+strings.Join(fields, ",")+"}")
 	}
 	ok := map[string]string{
-		".todd-passone/config.json":  `{"Pkg":"calc","Workers":1}`,
-		".todd-passone/plan.json":    `[{"n":1,"mutant":"a"}]`,
-		".todd-passone/listing.json": `[{"ID":"a"}]`,
+		"config":  `{"Pkg":"calc","Workers":1}`,
+		"plan":    `[{"n":1,"mutant":"a"}]`,
+		"listing": `[{"ID":"a"}]`,
 	}
 	with := func(over map[string]string) map[string]string {
 		m := map[string]string{}
@@ -751,20 +746,20 @@ func TestInputs(t *testing.T) {
 	})
 	t.Run("missing plan", func(t *testing.T) {
 		m := with(nil)
-		delete(m, ".todd-passone/plan.json")
+		delete(m, "plan")
 		write(t, m)
 		if _, _, _, problem := inputs(); problem == "" {
-			t.Error("missing plan.json: want a problem")
+			t.Error("missing plan: want a problem")
 		}
 	})
 	t.Run("corrupt listing", func(t *testing.T) {
-		write(t, with(map[string]string{".todd-passone/listing.json": `{not json`}))
+		write(t, with(map[string]string{"listing": `{not json`}))
 		if _, _, _, problem := inputs(); problem == "" {
-			t.Error("corrupt listing.json: want a problem")
+			t.Error("corrupt listing: want a problem")
 		}
 	})
 	t.Run("too few workers", func(t *testing.T) {
-		write(t, with(map[string]string{".todd-passone/config.json": `{"Pkg":"calc","Workers":0}`}))
+		write(t, with(map[string]string{"config": `{"Pkg":"calc","Workers":0}`}))
 		if _, _, _, problem := inputs(); problem == "" {
 			t.Error("zero workers: want a problem")
 		}

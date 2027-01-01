@@ -16,13 +16,11 @@ func TestPassOneRunsNoTestsBeforeTheFirstMutant(t *testing.T) {
 	const mutantRun = "the mutant's run"
 	root, bin := t.TempDir(), t.TempDir()
 	log, binary := filepath.Join(bin, "log"), filepath.Join(bin, "binary")
+	stdin(t, `{"config":{"Pkg":"calc","Workers":1},"plan":[{"n":1,"mutant":"minus","limit_ms":60000,"cpu_limit_ms":30000}],"listing":[{"ID":"minus","Diff":"d1"}]}`)
 	for path, content := range map[string]string{
 		filepath.Join(root, "calc/calc.go"):                  "package calc\n\nfunc Add(a, b int) int { return a + b }\n",
 		filepath.Join(root, ".todd-passone/overlays/1.go"):   "package calc\n\nfunc Add(a, b int) int { return a - b }\n",
 		filepath.Join(root, ".todd-passone/overlays/1.json"): `{"Replace":{"calc/calc.go":".todd-passone/overlays/1.go"}}`,
-		filepath.Join(root, ".todd-passone/config.json"):     `{"Pkg":"calc","Workers":1}`,
-		filepath.Join(root, ".todd-passone/plan.json"):       `[{"n":1,"mutant":"minus","limit_ms":60000,"cpu_limit_ms":30000}]`,
-		filepath.Join(root, ".todd-passone/listing.json"):    `[{"ID":"minus","Diff":"d1"}]`,
 		filepath.Join(root, ".todd-passone/bin/x"):           "",
 		binary: "#!/bin/sh\necho \"${0##*/}:$TODD_MUTANT\" >> '" + log + "'\nexit 1\n",
 		filepath.Join(bin, "go"): "#!/bin/sh\ncase \"$1 $2\" in\n\"test -c\") for a; do [ \"$prev\" = -o ] && cp '" + binary + "' \"$a\"; prev=$a; done; exit 0 ;;\n" +
