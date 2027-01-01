@@ -50,10 +50,10 @@ func TestCheckpointWithoutTheListOfTheChangedTestsMovesNoLastGreen(t *testing.T)
 	}, false)
 	failed := false
 
-	got := step(failsWithin{git.Adapter{}, root, "github.com/s0enke/todd/internal/refactor.ChangedTestsSince", &failed})
+	got := step(failsWithin{git.Adapter{}, root, "github.com/s0enke/todd/internal/refactor.LostBeforeMove", &failed})
 
 	if !failed {
-		t.Fatal("no list was asked for within refactor.ChangedTestsSince")
+		t.Fatal("no list was asked for within refactor.LostBeforeMove")
 	}
 	right := step(git.Adapter{})
 	if right.Verdict != "deny" || right.Cause != "test-weakened" {
