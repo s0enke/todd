@@ -729,6 +729,12 @@ func writeVerdict(out io.Writer, v string, e entry, test string, failed func(pro
 	}{v, e, test}, failed)
 }
 
+// writeReport writes the report rep to out as a stream event (#1812). A write
+// that fails goes to failed as a problem.
+func writeReport(out io.Writer, rep report, failed func(problem string)) {
+	writeEvent(out, "report", rep, failed)
+}
+
 // realRunner wires run's steps to the toolchain: a per-mutant build from its
 // overlay (under root) then a run of the built binary under the mutant's
 // limit.
@@ -906,6 +912,11 @@ func main() {
 	if problem != "" {
 		fail(problem)
 	}
+	writeReport(os.Stdout, rep, fail)
+	writeReportFile(rep)
+}
+
+func writeReportFile(rep report) {
 	f, _ := os.Create(".todd-passone/report.json")
 	_ = json.NewEncoder(f).Encode(rep)
 	_ = f.Close()
