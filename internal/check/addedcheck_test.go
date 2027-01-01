@@ -27,10 +27,10 @@ func TestCheckTestAddedAgainstTheLastGreen(t *testing.T) {
 		t.Fatalf("before the edit: got %v %q, want red: else the last-green check does not run", before, problem)
 	}
 
-	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "sub_test.toy", ". ./calc.toy\n"+offTestSub)
+	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "sub_test.toy", ". ./calc.toy\ntest_sub() {\n\tsub 5 3 >/dev/null\n}\n")
 
-	// Redundant: test_add fails before the edit, so it seems to detect each
-	// mutant there. Without the added-tests check the cause is refactor.
+	// Redundant: the added test runs sub and asserts nothing, so it detects no
+	// mutant. Without the added-tests check the cause is refactor.
 	if got.Verdict != "allow" || got.Cause != "test-redundant" {
 		t.Errorf("got %s %q (reason %q), want allow test-redundant", got.Verdict, got.Cause, got.Reason)
 	}
