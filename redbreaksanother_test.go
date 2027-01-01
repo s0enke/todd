@@ -15,9 +15,9 @@ import (
 
 // An edit on a red tree that adds only a failing test is denied if that test
 // breaks another one, in a package where an edit before it added an import to
-// a test file (#2359). That package is the one of the new test or another one:
-// toy runs every package when one runs whole, so only real Go shows which
-// package todd leaves out.
+// a test file (#2359). The broken test is in the package of the new test, or
+// in another package. Toy runs every package when one runs whole, so only real
+// Go shows which package todd leaves out.
 func TestRedTestEditBreaksAnotherTest(t *testing.T) {
 	t.Parallel()
 	const (

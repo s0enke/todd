@@ -180,12 +180,14 @@ before it; a test that was red stays ordinary red.
 `new-test-breaks-test-of-package-with-changed-helper`.
 
 A test edit that ends red is denied too if it breaks a test of another file
-(#2359). In each scenario a changed helper makes more than the changed tests
-run. The new test leaves an empty dir in the shadow copy, and the other test
-fails on it. Todd's scan of the tree lists files only, so the dir does not
-make a package run again. `TestRedTestEditBreaksAnotherTest` holds the last
-two on real Go, with a new import in place of the helper: toy runs every
-package when one runs whole.
+(#2359). In each scenario an edit adds or changes a helper, so todd runs more
+than the dirty tests. The new test leaves an empty dir in the shadow copy, and
+the other test fails on it. The scan of the tree lists files only, so the dir
+does not make a package run again. `TestRedTestEditBreaksAnotherTest` holds
+`new-test-after-helper-breaks-another-test` and
+`new-test-breaks-test-of-package-with-changed-helper` on real Go, with a new
+import in place of the helper: toy runs every package when one runs whole, so
+it cannot show which package is left over.
 
 ## Weakening on a red tree
 
