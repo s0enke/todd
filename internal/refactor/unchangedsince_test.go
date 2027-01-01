@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -56,7 +55,7 @@ func TestUnchangedSinceJudgesUnchangedSinceLastGreen(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the last green
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
 
-	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened))
+	got := LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened).Verdict()
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

@@ -8,7 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -44,7 +43,7 @@ func TestChangedTestsSinceAsksTheDiffForTheTests(t *testing.T) {
 			conf := headConfig()
 			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, conf, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1)))
+			got := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, conf, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1)).Verdict()
 
 			b, err := os.ReadFile(conf.Metrics)
 			if err != nil {

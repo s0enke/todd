@@ -46,7 +46,7 @@ func TestRemovalStepPassTwoBrokenTest(t *testing.T) {
 	content := strings.Replace(toyTests, "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", "", 1)
 	after := judge.State{Result: lang.Red, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_sub"}: true, {"e2e", "test_e2e"}: false}}
 
-	got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after))
+	got := LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after).Verdict()
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:3") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:3", got)

@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -53,7 +52,7 @@ func TestLostSinceLogsHeld(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\tkeep >/dev/null && gone >/dev/null\n}\n", every))
+	lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\tkeep >/dev/null && gone >/dev/null\n}\n", every).Verdict()
 
 	b, _ := os.ReadFile(c.Metrics)
 	var got []map[string]any

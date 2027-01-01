@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -47,7 +46,7 @@ func TestStaleLastGreenMapWayOutFitsTheEdit(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, tc.changed), "# changed\n")
 
-			got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tc.file, tc.content))
+			got := LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tc.file, tc.content).Verdict()
 
 			if got.Cause != "todd-error" || got.Reason != tc.want {
 				t.Errorf("got %s %q, want a todd-error %q", got.Cause, got.Reason, tc.want)

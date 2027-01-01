@@ -18,7 +18,7 @@ func TestRemovalStepWithoutLastGreenMap(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
 
-	got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toyScripted{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true}))
+	got := LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toyScripted{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true}).Verdict()
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "map of the last green") {
 		t.Errorf("got %+v, want a todd-error about the last green's map", got)

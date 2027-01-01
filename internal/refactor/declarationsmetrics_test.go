@@ -10,7 +10,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -36,7 +35,7 @@ func TestDeclarationsMetricsLine(t *testing.T) {
 	var named []string
 	l := declaredPassOne{declared: declared{answered: &answered, named: &named}, report: `killed calc.toy 1 LIMIT=10\n`}
 
-	judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`)))
+	LostByGreenEdit(runwire.Broker, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`)).Verdict()
 
 	b, _ := os.ReadFile(c.Metrics)
 	var got []map[string]any

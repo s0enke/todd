@@ -67,10 +67,10 @@ func helperBehind(t *testing.T) string {
 func TestAHelperTheMapIsBehindInIsJudgedAtTheLastGreen(t *testing.T) {
 	for name, judged := range map[string]func(root string) judge.Verdict{
 		"a production edit's green verdict": func(root string) judge.Verdict {
-			return judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc))
+			return LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc).Verdict()
 		},
 		"a cycle's end": func(root string) judge.Verdict {
-			return judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "helper_test.toy", weakHelper))
+			return LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "helper_test.toy", weakHelper).Verdict()
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -93,13 +93,13 @@ func (mapRunFails) Units(time.Duration, []lang.Unit) *lang.Analysis {
 func TestAFailedRunForAMapBehindNamesTheWayOut(t *testing.T) {
 	for name, judged := range map[string]func(root string) judge.Verdict{
 		"a production edit's green verdict": func(root string) judge.Verdict {
-			return judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "calc.toy", sinceCalc))
+			return LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "calc.toy", sinceCalc).Verdict()
 		},
 		"a cycle's end": func(root string) judge.Verdict {
-			return judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "helper_test.toy", weakHelper))
+			return LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "helper_test.toy", weakHelper).Verdict()
 		},
 		"the way back to green": func(root string) judge.Verdict {
-			return judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "helper_test.toy", weakHelper, nil))
+			return lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, mapRunFails{}, headConfig(), root, "helper_test.toy", weakHelper, nil).Verdict()
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -6,7 +6,6 @@ import (
 	"github.com/s0enke/todd/internal/cycle"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -59,7 +58,7 @@ func TestSharedRunJudgesLinesOutsideFunctions(t *testing.T) {
 	c, edited := headConfig(), map[string]string{}
 
 	run := sharedRun(fake, toy.Toy{}, c, root, edited, cov, []editedTests{a, b})
-	got := judge.OfLost(lostSinceIn(runwire.Broker, git.Adapter{}, toy.Toy{}, run, c, root, edited, a.pkg, a.tests, cov, was, confirm))
+	got := lostSinceIn(runwire.Broker, git.Adapter{}, toy.Toy{}, run, c, root, edited, a.pkg, a.tests, cov, was, confirm).Verdict()
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %s %s: %s, want test-weakened", got.Verdict, got.Cause, got.Reason)

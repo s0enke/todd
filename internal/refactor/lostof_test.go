@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -23,7 +22,7 @@ func TestLostOfAsksWasBeforePassTwo(t *testing.T) {
 		return missed, ""
 	}
 
-	v := judge.OfLost(lostAnswer([]lang.Mutant{held, other}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }))
+	v := lostAnswer([]lang.Mutant{held, other}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }).Verdict()
 
 	if !slices.Equal(ran, []lang.Mutant{held}) || v.Cause != "test-weakened" {
 		t.Errorf("pass two ran %v, verdict %+v; want only the held mutant, test-weakened", ran, v)
@@ -39,7 +38,7 @@ func TestLostOfNoneHeldSkipsPassTwo(t *testing.T) {
 		return missed, ""
 	}
 
-	if v := judge.OfLost(lostAnswer([]lang.Mutant{{File: "calc.toy", Line: 1, Mutator: "m"}}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" })); v.Verdict != "allow" {
+	if v := lostAnswer([]lang.Mutant{{File: "calc.toy", Line: 1, Mutator: "m"}}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }).Verdict(); v.Verdict != "allow" {
 		t.Errorf("verdict %+v; want allow", v)
 	}
 }

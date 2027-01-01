@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -44,7 +43,7 @@ func TestUnchangedSinceLeavesOutChangedProductionTests(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "util.toy"), strings.Replace(util, "echo a", "echo b", 1)) // production changed since the last green
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), "test_noop() {\n\tfalse\n}\n")              // a red tree before the edit
 
-	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a))
+	got := LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a).Verdict()
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", got)

@@ -5,7 +5,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -60,7 +59,7 @@ func TestOfRemovedCallOfALineWhoseMutantDoesNotBuild(t *testing.T) {
 	c := headConfig()
 	c.PassOne = true
 
-	got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tsign 5\n}\n"))
+	got := LostByGreenEdit(runwire.Broker, git.Adapter{}, unbuiltListed{}, c, root, "e2e/e2e_test.toy", ". ./calc.toy\ntest_e2e() {\n\tsign 5\n}\n").Verdict()
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)

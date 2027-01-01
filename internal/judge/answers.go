@@ -90,7 +90,7 @@ func (a LostAnswer) Stands() bool { return a.problem != "" || len(a.lost) > 0 }
 
 // OfUndetected is the cycle-end gate's verdict (Q57). green: the tests passed
 // before the edit, a refactor.
-func OfUndetected(a UndetectedAnswer, green bool) Verdict {
+func (a UndetectedAnswer) Verdict(green bool) Verdict {
 	switch {
 	case a.problem != "":
 		return Denied("todd-error", a.problem)
@@ -102,7 +102,7 @@ func OfUndetected(a UndetectedAnswer, green bool) Verdict {
 
 // OfLost is the verdict on a test edit after which the tests pass, or on a
 // step of a removal (Q56, Q111).
-func OfLost(a LostAnswer) Verdict {
+func (a LostAnswer) Verdict() Verdict {
 	switch {
 	case a.problem != "":
 		return Denied("todd-error", a.problem)
@@ -133,7 +133,7 @@ func SinceTests(v Verdict, files []string) Verdict {
 }
 
 // OfWeakened is the verdict on a test edit that ends red (Q71).
-func OfWeakened(a LostAnswer) Verdict {
+func (a LostAnswer) RedVerdict() Verdict {
 	switch {
 	case a.problem != "":
 		return Denied("todd-error", a.problem)
@@ -146,7 +146,7 @@ func OfWeakened(a LostAnswer) Verdict {
 // OfNew is the verdict on an edit that only adds tests, which pass (Q58).
 // refactor is the verdict of the test refactor check before it: not asked,
 // no one can say whether the tests are redundant, and it stands.
-func OfNew(a NewAnswer, refactor Verdict) Verdict {
+func (a NewAnswer) Verdict(refactor Verdict) Verdict {
 	switch {
 	case a.notAsked:
 		return refactor

@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -81,7 +80,7 @@ func TestUnchangedSinceMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T)
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "= kept ]", "= \"kept\" ]", 1))
 	var funcs []string
 
-	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a))
+	got := LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a).Verdict()
 
 	if got.Cause != "refactor" || !slices.Contains(funcs, "keep") || slices.Contains(funcs, "round") || slices.Contains(funcs, "half") {
 		t.Errorf("got %+v, mutated %v; want allow refactor, keep mutated and no function of round.toy", got, funcs)

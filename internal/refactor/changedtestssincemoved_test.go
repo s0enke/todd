@@ -12,7 +12,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -53,7 +52,7 @@ func TestChangedTestsSinceAllowsADeletedTestWhoseCheckAnotherHas(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1)))
+	got := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1)).Verdict()
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {

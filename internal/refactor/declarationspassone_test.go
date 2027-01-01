@@ -6,7 +6,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -80,7 +79,7 @@ func TestDeclarationsTakePassOne(t *testing.T) {
 			var named []string
 			l := declaredPassOne{declared: declared{answered: &answered, named: &named}, report: row.report, removed: row.removed}
 
-			got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`)))
+			got := LostByGreenEdit(runwire.Broker, git.Adapter{}, l, c, root, "calc_test.toy", test(`[ -n "$(add 2 3)" ]`)).Verdict()
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %s %q (%s), want allow \"refactor\": pass one caught the declaration's mutant", got.Verdict, got.Cause, got.Reason)

@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -64,7 +63,7 @@ func TestRemovalEndWithAMapOfAnotherEnvironmentNamesTheWayOut(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), fingerprinted{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all))
+	got := lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, fingerprinted{}, c, root, "calc_test.toy", sinceAdd, all).Verdict()
 
 	const want = "todd has no map of the last green that it can move through this removal: put calc.toy back to the last green's content (git checkout HEAD -- <file>, if that content is committed; delete a file that is new since then), then make a green edit that changes production code, more than its comments (it maps the tree again), then make the change again (#1689)"
 	if got.Cause != "todd-error" || got.Reason != want {

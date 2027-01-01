@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -59,7 +58,7 @@ func TestUnchangedSinceJudgesUnchangedLinesOfChangedFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= kept ]", "= lost ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(round 14)\" = 10 ]", "round 14 >/dev/null", 1))
 
-	got := judge.OfLost(LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a))
+	got := LostByChangedTests(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a).Verdict()
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "round.toy:5") {
 		t.Errorf("got %+v, want test-weakened naming round.toy:5", got)

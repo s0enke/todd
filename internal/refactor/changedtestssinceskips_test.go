@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -32,7 +31,7 @@ func TestChangedTestsSinceSkipsProductionAndNewTestFiles(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "more_test.toy"), sinceAdd)
 
-	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc))
+	got := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc.toy", sinceCalc).Verdict()
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)

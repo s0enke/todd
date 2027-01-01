@@ -12,7 +12,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -27,7 +26,7 @@ func TestADeletedTestIsInNoMutationRun(t *testing.T) {
 		root := fixture.Committed(t, map[string]string{"calc.toy": sinceCalc, "calc_test.toy": sinceTests + again})
 		var runs [][]string
 
-		v := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceTests))
+		v := LostByGreenEdit(runwire.Broker, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceTests).Verdict()
 
 		if v.Verdict != "allow" || v.Cause != "refactor" {
 			t.Errorf("got %+v, want allow refactor", v)
@@ -42,7 +41,7 @@ func TestADeletedTestIsInNoMutationRun(t *testing.T) {
 		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened+again)
 		var runs [][]string
 
-		v := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceStrengthened))
+		v := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceStrengthened).Verdict()
 
 		if v.Verdict != "allow" {
 			t.Errorf("got %+v, want allow", v)
@@ -72,7 +71,7 @@ func TestOfTestOnlyPackageChoosesByTheMapOfTheTreeAfterTheEdit(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, c, root, "e2e/e2e_test.toy", toyE2EWorded))
+	v := LostByGreenEdit(runwire.Broker, git.Adapter{}, k, c, root, "e2e/e2e_test.toy", toyE2EWorded).Verdict()
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

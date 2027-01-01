@@ -12,7 +12,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -39,7 +38,7 @@ func TestChangedTestsSinceChoosesCoveringTests(t *testing.T) {
 			var runs [][]string
 			l := selectionRunSeen{runs: &runs}
 
-			judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, l, headConfig(), root, edit.file, edit.content))
+			LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, l, headConfig(), root, edit.file, edit.content).Verdict()
 
 			if len(runs) == 0 || slices.ContainsFunc(runs, func(tests []string) bool { return !slices.Equal(tests, []string{"test_sub"}) }) {
 				t.Errorf("mutation runs of %q, want each of test_sub alone", runs)
@@ -65,7 +64,7 @@ func TestChangedTestsSinceWithoutMapRunsWholePackage(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, sinceUnmapped{}, c, root, "calc.toy", sinceCalc))
+	LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, sinceUnmapped{}, c, root, "calc.toy", sinceCalc).Verdict()
 
 	b, _ := os.ReadFile(c.Metrics)
 	var whole []string

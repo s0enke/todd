@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -25,7 +24,7 @@ func TestLostOfConfirmsWhatPassTwoLeaves(t *testing.T) {
 		return lost[:1], ""
 	}
 
-	v := judge.OfLost(lostAnswer([]lang.Mutant{first, second}, was, passTwo, confirm))
+	v := lostAnswer([]lang.Mutant{first, second}, was, passTwo, confirm).Verdict()
 
 	if !slices.Equal(asked, []lang.Mutant{second}) || v.Cause != "test-weakened" {
 		t.Errorf("confirmed %v, verdict %+v; want only the second confirmed, test-weakened", asked, v)
@@ -42,7 +41,7 @@ func TestLostOfPassTwoClearsAllConfirmsNone(t *testing.T) {
 		return lost, ""
 	}
 
-	if v := judge.OfLost(lostAnswer([]lang.Mutant{m}, was, passTwo, confirm)); v.Verdict != "allow" {
+	if v := lostAnswer([]lang.Mutant{m}, was, passTwo, confirm).Verdict(); v.Verdict != "allow" {
 		t.Errorf("verdict %+v; want allow", v)
 	}
 }
@@ -54,7 +53,7 @@ func TestLostOfUnconfirmedAllows(t *testing.T) {
 	passTwo := func(missed []lang.Mutant) ([]lang.Mutant, string) { return missed, "" }
 	confirm := func([]lang.Mutant) ([]lang.Mutant, string) { return nil, "" }
 
-	if v := judge.OfLost(lostAnswer([]lang.Mutant{m}, was, passTwo, confirm)); v.Verdict != "allow" {
+	if v := lostAnswer([]lang.Mutant{m}, was, passTwo, confirm).Verdict(); v.Verdict != "allow" {
 		t.Errorf("verdict %+v; want allow: no run alone confirms the kill", v)
 	}
 }
@@ -66,7 +65,7 @@ func TestLostOfConfirmProblem(t *testing.T) {
 	passTwo := func(missed []lang.Mutant) ([]lang.Mutant, string) { return missed, "" }
 	confirm := func([]lang.Mutant) ([]lang.Mutant, string) { return nil, "no run" }
 
-	if v := judge.OfLost(lostAnswer([]lang.Mutant{m}, was, passTwo, confirm)); v.Cause != "todd-error" || v.Reason != "no run" {
+	if v := lostAnswer([]lang.Mutant{m}, was, passTwo, confirm).Verdict(); v.Cause != "todd-error" || v.Reason != "no run" {
 		t.Errorf("verdict %+v; want todd-error \"no run\"", v)
 	}
 }
@@ -92,7 +91,7 @@ func TestLostOfFallbackConfirms(t *testing.T) {
 		return nil, ""
 	}
 
-	v := judge.OfLost(lostAnswer([]lang.Mutant{unmovable, held}, was, passTwo, confirm))
+	v := lostAnswer([]lang.Mutant{unmovable, held}, was, passTwo, confirm).Verdict()
 
 	if !slices.Equal(asked, []lang.Mutant{held}) || v.Verdict != "allow" {
 		t.Errorf("confirmed %v, verdict %+v; want the held mutant confirmed, allow", asked, v)

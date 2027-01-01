@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -58,7 +57,7 @@ func TestLastGreenNewGoFileImportOnly(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), golang.Go{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none))
+	got := lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "new_test.go", after, none).Verdict()
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor", got)

@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
@@ -60,7 +59,7 @@ func TestChangedHelperReachesItsTests(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "check_test.go"), tt.after)
 
-			got := judge.OfLost(refactor.LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1)))
+			got := refactor.LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "calc.go", strings.Replace(calc, "\treturn a + b\n", "\tsum := b + a\n\treturn sum\n", 1)).Verdict()
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.go:") {
 				t.Errorf("got %+v, want test-weakened naming calc.go", got)

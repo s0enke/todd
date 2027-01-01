@@ -6,7 +6,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -35,9 +34,9 @@ func TestLostSinceOfOtherPackagesPassingIsNoNoneDeny(t *testing.T) {
 		return map[lang.Mutant]bool{}, ""
 	}
 
-	got := judge.OfLost(lostSinceIn(runwire.Broker, git.Adapter{}, toy.Toy{}, selectionRun{s: s, vcs: git.Adapter{}, broker: runwire.Broker}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
+	got := lostSinceIn(runwire.Broker, git.Adapter{}, toy.Toy{}, selectionRun{s: s, vcs: git.Adapter{}, broker: runwire.Broker}, c, root, map[string]string{}, "a", nil, cov, was, func(_ map[string]string, l []lang.Mutant, _ func(lang.Unit) bool) ([]lang.Mutant, string) {
 		return l, ""
-	}))
+	}).Verdict()
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow: b's test_b passes, and the last green detects no mutant", got)

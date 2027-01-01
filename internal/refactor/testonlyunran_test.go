@@ -7,7 +7,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runwire"
@@ -43,7 +42,7 @@ func TestOfTestOnlyPackageDropsMissedMutantsItsTestsNeverRan(t *testing.T) {
 		return slices.Contains(lines, lang.Line{File: "calc.toy", Line: 3}) && slices.Contains(lines, lang.Line{File: "calc.toy", Line: 6})
 	}
 
-	v := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded))
+	v := LostByGreenEdit(runwire.Broker, git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", toyE2EWorded).Verdict()
 
 	if got := runs(t, k.log); v.Cause != "refactor" || !slices.Contains(got, "units+test_e2e") || slices.ContainsFunc(asked, both) {
 		t.Errorf("verdict %+v, runs %v, questions %v; want refactor, a run of test_e2e for sub, no question for lines 3 and 6", v, got, asked)

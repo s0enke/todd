@@ -56,7 +56,7 @@ func TestRemovalStepLeavesOutFailingUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after))
+			got := LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after).Verdict()
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s: only the deleted test_sub detected add's mutant", got, tc.cause)

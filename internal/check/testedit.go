@@ -80,10 +80,10 @@ func testEditSteps(m *mutants.Mutants, broker runner.MapsBroker, kept testrun.Ke
 		case judge.Final:
 			return o.Verdict
 		case judge.WeakenedCheck:
-			after.Weakened = judge.OfWeakened(m.LostDetections(mutants.TouchedTests, after))
+			after.Weakened = m.LostDetections(mutants.TouchedTests, after).RedVerdict()
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.AddedCheck:
-			after.Added = judge.OfNew(m.NewDetections(), after.Refactor)
+			after.Added = m.NewDetections().Verdict(after.Refactor)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.RunBefore:
 			before, cause, problem := before.BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
@@ -94,14 +94,14 @@ func testEditSteps(m *mutants.Mutants, broker runner.MapsBroker, kept testrun.Ke
 		case judge.OwnTestsAtLastGreen: // a verdict, or the cycle-end gate is next (#1403)
 			o = before.OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests)
 		case judge.RemovalStep:
-			after.Refactor = judge.OfLost(m.LostDetections(mutants.LastGreen, after))
+			after.Refactor = m.LostDetections(mutants.LastGreen, after).Verdict()
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.TestLastGreen:
-			after.Refactor = judge.OfLost(m.LostDetections(mutants.LastGreen, after))
+			after.Refactor = m.LostDetections(mutants.LastGreen, after).Verdict()
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.OverImplementedGate:
 			// The tests changed since the last green are judged first (#1187).
-			if v := judge.OfLost(m.LostDetections(mutants.ChangedSince, after)); v.Verdict != "allow" {
+			if v := m.LostDetections(mutants.ChangedSince, after).Verdict(); v.Verdict != "allow" {
 				return v
 			}
 			return gate(broker, kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
@@ -109,7 +109,7 @@ func testEditSteps(m *mutants.Mutants, broker runner.MapsBroker, kept testrun.Ke
 			// These never come here: the caller ran the tests after the edit,
 			// transition does the rerun, and the last is of a production edit.
 			judge.RunAfter, judge.RunBeforeFailed, judge.RefactorCheck:
-			after.Refactor = judge.OfLost(m.LostDetections(mutants.TreeBefore, after))
+			after.Refactor = m.LostDetections(mutants.TreeBefore, after).Verdict()
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		}
 	}
@@ -121,7 +121,7 @@ func testEditSteps(m *mutants.Mutants, broker runner.MapsBroker, kept testrun.Ke
 // stays.
 func testEdited(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, v judge.Verdict) judge.Verdict {
 	if base.TestEditMoves(vcs, l, root, file, content, v) {
-		if w := (judge.OfLost(mutants.For(broker, kept, vcs, l, c, root, file, content).LostDetections(mutants.BeforeMove, judge.State{}))); w.Verdict != "allow" {
+		if w := (mutants.For(broker, kept, vcs, l, c, root, file, content).LostDetections(mutants.BeforeMove, judge.State{}).Verdict()); w.Verdict != "allow" {
 			return w
 		}
 	}

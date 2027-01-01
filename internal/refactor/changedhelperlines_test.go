@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -65,7 +64,7 @@ func TestChangedTestsSinceFindsTheTestsOfAHelperByItsOldLines(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "helper_test.toy"), tt.after)
 
-			got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content))
+			got := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content).Verdict()
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, tt.want) {
 				t.Errorf("got %+v, want test-weakened naming %s", got, tt.want)

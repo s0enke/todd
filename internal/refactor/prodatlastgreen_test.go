@@ -58,7 +58,7 @@ func TestLastGreenCheck(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken) // a red tree before the edit
 
-			got := judge.OfLost(LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after))
+			got := LostSinceLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after).Verdict()
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want cause %s", got, tc.cause)

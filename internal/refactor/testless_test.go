@@ -6,7 +6,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -62,7 +61,7 @@ func TestOfDeletedTestOfAPackageWithoutTestsOfItsOwn(t *testing.T) {
 			cfg := headConfig()
 			cfg.PassOne = true
 
-			got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, compiling{}, cfg, root, "e2e/e2e_test.toy", ". ./calc.toy\n"))
+			got := LostByGreenEdit(runwire.Broker, git.Adapter{}, compiling{}, cfg, root, "e2e/e2e_test.toy", ". ./calc.toy\n").Verdict()
 
 			if got.Verdict != c.verdict || got.Cause != c.cause {
 				t.Errorf("got %s %q (%s), want %s %q", got.Verdict, got.Cause, got.Reason, c.verdict, c.cause)

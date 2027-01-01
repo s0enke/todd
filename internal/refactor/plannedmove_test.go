@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -100,7 +99,7 @@ func TestOfPlansAMovedCheckOnTheTreeAfterTheEdit(t *testing.T) {
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 			plans := &linePlans{of: map[int][][]string{}}
 
-			got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, toyPlanned{plans: plans}, c, root, "calc_test.toy", tc.edit))
+			got := LostByGreenEdit(runwire.Broker, git.Adapter{}, toyPlanned{plans: plans}, c, root, "calc_test.toy", tc.edit).Verdict()
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", got)

@@ -4,7 +4,6 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -25,7 +24,7 @@ func TestLostOfFallbackConfirmedLost(t *testing.T) {
 	}
 	confirm := func(lost []lang.Mutant) ([]lang.Mutant, string) { return lost, "" }
 
-	if v := judge.OfLost(lostAnswer([]lang.Mutant{unmovable, held}, was, passTwo, confirm)); v.Cause != "test-weakened" {
+	if v := lostAnswer([]lang.Mutant{unmovable, held}, was, passTwo, confirm).Verdict(); v.Cause != "test-weakened" {
 		t.Errorf("verdict %+v; want test-weakened: the held mutant's kill is confirmed", v)
 	}
 }

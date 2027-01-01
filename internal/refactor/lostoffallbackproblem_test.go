@@ -3,7 +3,6 @@ package refactor
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -17,7 +16,7 @@ func TestLostOfFallbackPassTwoProblem(t *testing.T) {
 		return nil, "pass two did not build"
 	}
 
-	v := judge.OfLost(lostAnswer([]lang.Mutant{{File: "calc.toy", Line: 1, Mutator: "m"}}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }))
+	v := lostAnswer([]lang.Mutant{{File: "calc.toy", Line: 1, Mutator: "m"}}, was, passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }).Verdict()
 	if v.Cause != "todd-error" || v.Reason != "pass two did not build" {
 		t.Errorf("verdict %+v; want todd-error with pass two's problem", v)
 	}

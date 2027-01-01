@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/mutation"
@@ -70,7 +69,7 @@ func TestChangedTestsSinceSearchesTheLastGreensTestFiles(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := slackRoot(t, tt.slack)
 
-			got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content))
+			got := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, tt.file, tt.content).Verdict()
 
 			if got.Cause != "test-weakened" || !strings.Contains(got.Reason, tt.want) {
 				t.Errorf("got %+v, want test-weakened naming %s", got, tt.want)
@@ -94,7 +93,7 @@ func TestLastGreenSearchesTheLastGreensTestFiles(t *testing.T) {
 				return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, cfg, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, broker: runwire.Broker}
 			}
 
-			got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, cfg, root, tt.file, tt.content, none))
+			got := lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, cfg, root, tt.file, tt.content, none).Verdict()
 
 			if got.Cause != "todd-error" || !strings.Contains(got.Reason, "calc.toy") {
 				t.Errorf("got %+v, want todd-error naming calc.toy", got)

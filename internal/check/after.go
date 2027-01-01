@@ -43,7 +43,7 @@ func prodGate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l la
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	if v.Verdict == "allow" {
-		if w := judge.OfLost(m.LostDetections(mutants.BeforeMove, judge.State{})); w.Verdict != "allow" {
+		if w := m.LostDetections(mutants.BeforeMove, judge.State{}).Verdict(); w.Verdict != "allow" {
 			return w
 		}
 	}
@@ -86,7 +86,7 @@ func gateOf(m *mutants.Mutants, broker runner.MapsBroker, vcs vcs.VCS, l lang.La
 	}
 	// The gate judged every production change since the last green: its
 	// allow may move the record there.
-	return judge.OfUndetected(m.Undetected(mutants.Change{Since: since, Files: files, Tree: tree, Scope: scope}), green)
+	return m.Undetected(mutants.Change{Since: since, Files: files, Tree: tree, Scope: scope}).Verdict(green)
 }
 
 // transition is judge.Transition for an edit of this kind, with the units

@@ -52,7 +52,7 @@ func TestOfTestEditBesideProductionTakesPassOneFromTheMap(t *testing.T) {
 			check := func(comment string) (judge.Verdict, bool) {
 				before := len(runs(t, k.log))
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-				v := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1)))
+				v := LostByGreenEdit(runwire.Broker, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1)).Verdict()
 				return v, slices.Contains(runs(t, k.log)[before:], "tests-mutation-after+add")
 			}
 

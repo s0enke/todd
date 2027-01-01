@@ -247,7 +247,7 @@ func LostBeforeMove(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS
 	}
 	v := LostByChangedTests(broker, kept, vcs, l, c, root, file, content)
 	v = v.Since(tests)
-	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", judge.OfLost(v).Cause) // the route's cost (#1579)
+	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", v.Verdict().Cause) // the route's cost (#1579)
 	return v
 }
 

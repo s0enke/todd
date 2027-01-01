@@ -8,7 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runwire"
@@ -27,7 +26,7 @@ func TestChangedTestsSinceEditedFileWithAComment(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented+"# end\n"))
+	got := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented+"# end\n").Verdict()
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil {
@@ -48,7 +47,7 @@ func TestLastGreenRunByEditedFileWithAComment(t *testing.T) {
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), commentedTests{}, c, root, nil, mutation.SelectionFacts{Passing: []lang.UnitID{}}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
-	got := judge.OfLost(lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented, none))
+	got := lostAtLastGreen(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented, none).Verdict()
 
 	if got.Verdict != "allow" {
 		t.Errorf("got %+v, want allow", got)

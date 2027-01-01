@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -20,7 +19,7 @@ func TestChangedTestsSinceRunsNothingForAnAddToTheLastGreensTests(t *testing.T) 
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	got := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", sinceTests+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n"))
+	got := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", sinceTests+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n").Verdict()
 
 	b, err := os.ReadFile(c.Metrics)
 	if err != nil && !os.IsNotExist(err) {

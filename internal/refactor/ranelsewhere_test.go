@@ -5,7 +5,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
@@ -32,7 +31,7 @@ func TestTestRefactorCheckJudgesATestOnTheOtherPackageItRan(t *testing.T) {
 
 	kept := &testruntest.KeptMaps{}
 
-	got := judge.OfLost(LostByGreenEdit(runwire.WiredBroker{Kept: kept}, git.Adapter{}, toyRanElsewhere{}, headConfig(), root, "e2e/e2e_test.toy", e2e("add 2 3")))
+	got := LostByGreenEdit(runwire.WiredBroker{Kept: kept}, git.Adapter{}, toyRanElsewhere{}, headConfig(), root, "e2e/e2e_test.toy", e2e("add 2 3")).Verdict()
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened: no test detects the mutant of add any more", got.Verdict, got.Cause, got.Reason)

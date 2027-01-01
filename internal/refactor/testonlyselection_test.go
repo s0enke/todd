@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
@@ -29,7 +28,7 @@ func TestOfTestOnlyPackageRunsTheSelectionsTests(t *testing.T) {
 	var runs [][]string
 	k := toyPicked{toyScripted{named: toyGreen, cov: cov, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}, &sync.Mutex{}, &runs}
 
-	v := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1)))
+	v := LostByGreenEdit(runwire.Broker, git.Adapter{}, k, headConfig(), root, "e2e/add_test.toy", strings.Replace(e2e("test_add_from_outside"), "= 5 ]", "= 5 ] # should be 5", 1)).Verdict()
 
 	if !slices.ContainsFunc(runs, func(ts []string) bool { return slices.Equal(ts, []string{"test_add", "test_sub"}) }) {
 		t.Errorf("verdict %v, runs %v; want a mutation run of only test_add and test_sub", v, runs)

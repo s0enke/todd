@@ -19,14 +19,14 @@ func TestNotAskedPreparesNothing(t *testing.T) {
 		want judge.Verdict
 		q    mode.Question
 	}{
-		"undetected, red to green": {func(m *Mutants) judge.Verdict { return judge.OfUndetected(m.Undetected(Change{}), false) }, judge.Allowed("red", judge.State{Result: lang.Green}), mode.Undetected},
-		"undetected, a refactor":   {func(m *Mutants) judge.Verdict { return judge.OfUndetected(m.Undetected(Change{}), true) }, green, mode.Undetected},
-		"new":                      {func(m *Mutants) judge.Verdict { return judge.OfNew(m.NewDetections(), green) }, green, mode.New},
-		"touched tests":            {func(m *Mutants) judge.Verdict { return judge.OfWeakened(m.LostDetections(TouchedTests, judge.State{})) }, judge.Allow("red"), mode.Lost},
-		"tree before":              {func(m *Mutants) judge.Verdict { return judge.OfLost(m.LostDetections(TreeBefore, judge.State{})) }, green, mode.Lost},
-		"last green":               {func(m *Mutants) judge.Verdict { return judge.OfLost(m.LostDetections(LastGreen, judge.State{})) }, green, mode.Lost},
-		"changed since":            {func(m *Mutants) judge.Verdict { return judge.OfLost(m.LostDetections(ChangedSince, judge.State{})) }, green, mode.Lost},
-		"before the move":          {func(m *Mutants) judge.Verdict { return judge.OfLost(m.LostDetections(BeforeMove, judge.State{})) }, green, mode.Lost},
+		"undetected, red to green": {func(m *Mutants) judge.Verdict { return m.Undetected(Change{}).Verdict(false) }, judge.Allowed("red", judge.State{Result: lang.Green}), mode.Undetected},
+		"undetected, a refactor":   {func(m *Mutants) judge.Verdict { return m.Undetected(Change{}).Verdict(true) }, green, mode.Undetected},
+		"new":                      {func(m *Mutants) judge.Verdict { return m.NewDetections().Verdict(green) }, green, mode.New},
+		"touched tests":            {func(m *Mutants) judge.Verdict { return m.LostDetections(TouchedTests, judge.State{}).RedVerdict() }, judge.Allow("red"), mode.Lost},
+		"tree before":              {func(m *Mutants) judge.Verdict { return m.LostDetections(TreeBefore, judge.State{}).Verdict() }, green, mode.Lost},
+		"last green":               {func(m *Mutants) judge.Verdict { return m.LostDetections(LastGreen, judge.State{}).Verdict() }, green, mode.Lost},
+		"changed since":            {func(m *Mutants) judge.Verdict { return m.LostDetections(ChangedSince, judge.State{}).Verdict() }, green, mode.Lost},
+		"before the move":          {func(m *Mutants) judge.Verdict { return m.LostDetections(BeforeMove, judge.State{}).Verdict() }, green, mode.Lost},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := For(nil, nil, nil, nil, runner.Config{Mutants: mode.Off}, "", "calc.toy", "")

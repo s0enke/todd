@@ -3,7 +3,6 @@ package refactor
 import (
 	"testing"
 
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -23,7 +22,7 @@ func TestLostOfProblem(t *testing.T) {
 		{"pass two", held, func([]lang.Mutant) ([]lang.Mutant, string) { return nil, "no run" }, "no run"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if v := judge.OfLost(lostAnswer([]lang.Mutant{m}, c.was, c.passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" })); v.Cause != "todd-error" || v.Reason != c.want {
+			if v := lostAnswer([]lang.Mutant{m}, c.was, c.passTwo, func(l []lang.Mutant) ([]lang.Mutant, string) { return l, "" }).Verdict(); v.Cause != "todd-error" || v.Reason != c.want {
 				t.Errorf("verdict %+v; want todd-error %q", v, c.want)
 			}
 		})

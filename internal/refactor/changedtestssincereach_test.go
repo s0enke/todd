@@ -10,7 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -85,7 +84,7 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 
 			for _, e := range tc.edits {
 				c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
-				if v := judge.OfLost(LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, readsKnown{}, c, root, e.file, e.content)); v.Verdict != "allow" {
+				if v := LostBeforeMove(runwire.Broker, runwire.Kept, git.Adapter{}, readsKnown{}, c, root, e.file, e.content).Verdict(); v.Verdict != "allow" {
 					t.Fatalf("got %s %q (%s), want allow", v.Verdict, v.Cause, v.Reason)
 				}
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)

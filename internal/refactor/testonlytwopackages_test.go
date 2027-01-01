@@ -8,7 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -59,7 +58,7 @@ func TestOfTestOnlyPackageTakesTwoPackagesThroughPassOne(t *testing.T) {
 			c := headConfig()
 			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
 
-			got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, toyHelpedAtOnce{}, c, root, "e2e/both_test.toy", both("4", "7")))
+			got := LostByGreenEdit(runwire.Broker, git.Adapter{}, toyHelpedAtOnce{}, c, root, "e2e/both_test.toy", both("4", "7")).Verdict()
 
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", got)

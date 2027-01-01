@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -311,7 +310,7 @@ func TestTestRefactorCheck(t *testing.T) {
 					file = "calc_test.toy"
 				}
 
-				got := judge.OfLost(LostByGreenEdit(runwire.Broker, git.Adapter{}, k, cfg, root, file, c.content))
+				got := LostByGreenEdit(runwire.Broker, git.Adapter{}, k, cfg, root, file, c.content).Verdict()
 
 				ran := runs(t, k.log)
 				if got.Verdict != c.verdict || got.Cause != c.cause || c.runs != nil && !slices.Equal(ran, c.runs) {
