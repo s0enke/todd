@@ -18,7 +18,6 @@ import (
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
-	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -261,9 +260,6 @@ func LostSinceLastGreen(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs
 // LostByGreenEdit judges a test edit before and after which the tests
 // pass (Q56): they must still detect every mutant they detected before it.
 func LostByGreenEdit(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.LostAnswer {
-	if c.Mutants == mode.Off { // only mutants tell what the edit no longer detects (#2261)
-		return judge.NoneLost()
-	}
 	pkg := filepath.Dir(file)
 	oldKept, problem := testedit.OldTestsKeptIn(l, c, root, file, content)
 	switch {
