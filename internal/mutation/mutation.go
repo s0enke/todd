@@ -604,11 +604,8 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 		argv, report := mutatorFor(funcs).Mutation(pkg, funcs)
 		runs[i], reports[i] = testrun.ToolRun{Argv: argv, Part: i, Parts: parts}, report
 	}
-	logRun := func(left int, preamble []any) {
-		if why != "" {
-			preamble = append(preamble, "preamble why", why)
-		}
-		c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - left, "whole", funcs == nil, "path", path}, preamble...)...)
+	logRun := func(left int, times *domainevent.PreambleTimes) {
+		c.Emit(domainevent.PassOneRunPlanned{Package: pkg, Shards: len(shards), Stored: len(shards) - left, Whole: funcs == nil, Path: path, Preamble: times, PreambleWhy: why})
 	}
 	ran := false
 	run := func(q testrun.ReportQ) testrun.ReportA {
@@ -623,12 +620,12 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 				return a
 			}
 		}
-		un, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, left)
+		un, times, problem := runPreamble(vcs, l, mutatorFor, c, root, pkg, files, shards, left)
 		if problem != "" {
 			a[0].Problem = problem
 			return a
 		}
-		logRun(len(left), preamble)
+		logRun(len(left), times)
 		runner.Parallel(len(left), len(left), func(j int) {
 			i := left[j]
 			argv := slices.Clone(q.Runs[j].(testrun.ToolRun).Argv)
