@@ -122,7 +122,8 @@ func TestMapsRunsAReorderedPackageWhole(t *testing.T) {
 						},
 					}, ""
 				},
-				Log: log.log,
+				Log:    log.log,
+				Events: lined(log.log),
 			}
 
 			a := m.Map(testrun.MapQ{Root: "/root"})
@@ -182,7 +183,8 @@ func TestMapsLogsTheTimeOfAllOrders(t *testing.T) {
 				},
 			}, ""
 		},
-		Log: log.log,
+		Log:    log.log,
+		Events: lined(log.log),
 	}
 
 	m.Map(testrun.MapQ{Root: "/root"})

@@ -29,6 +29,7 @@ func TestCoverageMapLineCountsReaders(t *testing.T) {
 			line = args
 		}
 	}
+	m.Events = lined(m.Log)
 
 	m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
 

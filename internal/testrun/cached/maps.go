@@ -12,6 +12,7 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/staleness"
@@ -59,6 +60,8 @@ type Maps struct {
 	Take  func(q testrun.MapQ, units []lang.Unit) (known map[lang.UnitID]bool, whose map[lang.UnitID]savedby.Clone)
 	Scan  func(q testrun.MapQ) (Scanned, string)
 	Log   func(msg string, args ...any)
+	// Events hears the domain events. Nil: nobody listens.
+	Events domainevent.Emitter
 	// Flight holds the check's questions being answered now: a second asker
 	// of one waits and takes its answer, which is read only (#2067). Each
 	// adapter of the check gets the same one. Nil: each asker is on its own.
@@ -114,7 +117,7 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 			if a.Problem == "" {
 				a.Problem = problem
 			}
-			m.Log("coverage map", "ms", time.Since(start).Milliseconds(), "cached", "unread", "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem)
+			m.emit(start, domainevent.CoverageMapRan{Kind: domainevent.MapUnread, TimedOut: a.TimedOut, Problem: a.Problem})
 			if a.Cause != "" {
 				return a
 			}
@@ -140,14 +143,23 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	return a.(testrun.MapA)
 }
 
+// emit emits ran, of a question asked at start, to the listener, if there is
+// one.
+func (m Maps) emit(start time.Time, ran domainevent.CoverageMapRan) {
+	if m.Events == nil {
+		return
+	}
+	ran.Took = time.Since(start)
+	m.Events.Emit(ran)
+}
+
 // fromKept answers q, of the tree s, from the nearest kept map: it picks the
 // stale units, runs and merges them, and keeps the map. start is when q was
 // asked.
 func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA {
 	only := append([]lang.Unit(nil), q.Also...) // never the caller's array
 	all := q.All
-	// The stale entries by cause, for the coverage map line (#1015).
-	var causes []any
+	var event domainevent.CoverageMapRan
 	var kept covermap.Taken // not read if all
 	var taken map[lang.UnitID]bool
 	var whose []savedby.Clone     // of the taken passes
@@ -186,25 +198,19 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 			m.Log("store hit", append([]any{"store", "tests", "hits", len(taken), "runs", len(only)}, savedby.Counted(whose...)...)...) // the hit rate, as the plain run's (#698)
 		}
 		only = append(only, stale.units...)
-		failed := 0
 		if q.Unseen && !all {
 			for _, u := range covermap.Forget(kept.Map, staleness.Gone(kept, s.Now)).Units {
 				if u.Failed { // in another tree: this one's result is not known (#2095)
 					u.Test = lang.TopTest(u.Test) // it may now fail before it comes to the data set
 					only = append(only, u)
-					failed++
+					event.ByFailed++
 				}
 			}
 		}
-		for _, k := range []string{"by_func", "by_dir", "by_test", "by_read", "by_unseen", "by_decl", "by_conv", "by_link", "whole_pkgs"} {
-			if stale.by[k] > 0 {
-				causes = append(causes, k, stale.by[k])
-			}
-		}
-		if failed > 0 {
-			causes = append(causes, "by_failed", failed)
-		}
-		causes = append(causes, asked.cost()...)
+		event.ByFunc, event.ByDir, event.ByTest, event.ByRead = stale.by["by_func"], stale.by["by_dir"], stale.by["by_test"], stale.by["by_read"]
+		event.ByUnseen, event.ByDecl, event.ByConv, event.ByLink = stale.by["by_unseen"], stale.by["by_decl"], stale.by["by_conv"], stale.by["by_link"]
+		event.WholePkgs = stale.by["whole_pkgs"]
+		event.OrderBuilds, event.OrderTook = asked.builds, asked.took
 	}
 	if len(only) == 0 {
 		only = []lang.Unit{} // none: nil is every unit
@@ -213,24 +219,26 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		now.Map = staleness.Moved(kept.Map, kept.Tree, s.Now)
 		_ = m.Kept.Save(q.Root, now) // the map of now: of HEAD if clean (#194)
 		if asked.builds > 0 {
-			m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", "kept", "units", 0, "total", len(now.Map.Units), "timed_out", false}, causes...)...)
+			event.Kind, event.Total = domainevent.MapKept, len(now.Map.Units)
+			m.emit(start, event)
 		}
 		return testrun.MapA{Map: now.Map, Ran: withTaken(nil, now.Map, taken)}
 	}
-	// Each map run logs one "coverage map" line (#532): in full or only the
+	// Each map run emits one CoverageMapRan (#532): in full or only the
 	// stale units, how many ran and how many the map holds, from todd's own
 	// values, and the stale entries by cause; a hit above runs nothing and
-	// logs none, unless it built a test binary for its order (#2233).
-	kind := "stale"
+	// emits none, unless it built a test binary for its order (#2233).
+	event.Kind = domainevent.MapStale
 	if all {
-		only, kind = nil, "full"
+		only, event.Kind = nil, domainevent.MapFull
 	}
 	a := m.Inner.Units(q.Root, q.Files, only)
 	if a.Problem != "" {
-		m.Log("coverage map", append([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", 0, "total", 0, "timed_out", a.TimedOut, "problem", a.Problem}, causes...)...)
+		event.TimedOut, event.Problem = a.TimedOut, a.Problem
+		m.emit(start, event)
 		return testrun.MapA{TimedOut: a.TimedOut, Problem: a.Problem, Cause: a.Cause}
 	}
-	times := split(a.Map.Times) // the run's: the merged map has none
+	event.Times = timesOf(a.Map.Times) // the run's: the merged map has none
 	if only != nil {
 		var whole []string // packages re-run whole
 		for _, u := range only {
@@ -242,26 +250,21 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	}
 	now.Map = a.Map
 	_ = m.Kept.Save(q.Root, now) // no cache: the next map is built in full
-	m.Log("coverage map", slices.Concat([]any{"ms", time.Since(start).Milliseconds(), "cached", kind, "units", len(a.Ran), "total", len(a.Map.Units), "timed_out", false}, causes, times)...)
+	event.Units, event.Total = len(a.Ran), len(a.Map.Units)
+	m.emit(start, event)
 	a.Ran = withTaken(a.Ran, a.Map, taken)
 	return a
 }
 
-// split is where a map run's time went (#1511), for the coverage map line:
-// the ms of each phase, and of each package's build and list. Nothing if the
+// timesOf is where a map run's time went (#1511), for its event. Nil if the
 // adapter does not measure it.
-func split(t *lang.MapTimes) []any {
+func timesOf(t *lang.MapTimes) *domainevent.MapTimes {
 	if t == nil {
 		return nil
 	}
-	type pkg struct {
-		Package string `json:"package"`
-		BuildMs int64  `json:"build_ms"`
-		ListMs  int64  `json:"list_ms"`
-	}
-	var pkgs []pkg
+	times := &domainevent.MapTimes{Build: t.Build, Tests: t.Tests, Sets: t.Sets}
 	for _, p := range t.Packages {
-		pkgs = append(pkgs, pkg{p.Package, p.Build.Milliseconds(), p.List.Milliseconds()})
+		times.Packages = append(times.Packages, domainevent.PackageTime{Package: p.Package, Build: p.Build, List: p.List})
 	}
-	return []any{"build_ms", t.Build.Milliseconds(), "tests_ms", t.Tests.Milliseconds(), "sets_ms", t.Sets.Milliseconds(), "package_times", pkgs}
+	return times
 }

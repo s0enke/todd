@@ -46,6 +46,7 @@ func TestMapsLineSaysHowLongTheQuestionTook(t *testing.T) {
 						lines = append(lines, fmt.Sprint(msg, " ", args))
 					}
 				}
+				m.Events = lined(m.Log)
 
 				m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
 

@@ -5,15 +5,17 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// refactorOf is a checker that allows every edit, naming its content.
-func refactorOf(_ vcs.VCS, _ lang.Language, _ runner.Config, _, _, content string) judge.Verdict {
-	return judge.Verdict{Verdict: "allow", Cause: "refactor", Reason: content}
+// refactorOf is a checker that allows every edit, naming its content, with
+// one event.
+func refactorOf(_ vcs.VCS, _ lang.Language, _ runner.Config, _, _, content string) (judge.Verdict, []domainevent.Event) {
+	return judge.Verdict{Verdict: "allow", Cause: "refactor", Reason: content}, []domainevent.Event{mapRun}
 }
 
 // profiles are the profile files below dir that hold something.
@@ -46,8 +48,8 @@ func TestProfiledWritesAPairForEachCheck(t *testing.T) {
 	edit := profiled(refactorOf)
 
 	for _, content := range []string{"one", "two"} {
-		if v := edit(nil, nil, runner.Config{}, "", "", content); v.Reason != content || v.Verdict != "allow" {
-			t.Errorf("verdict %v; want the check's own, for %q", v, content)
+		if v, events := edit(nil, nil, runner.Config{}, "", "", content); v.Reason != content || v.Verdict != "allow" || len(events) != 1 {
+			t.Errorf("verdict %v, events %v; want the check's own, for %q", v, events, content)
 		}
 	}
 
@@ -63,7 +65,7 @@ func TestProfiledIsOffByDefault(t *testing.T) {
 	t.Setenv("TMPDIR", tmp)
 	t.Setenv("TODD_PROFILE", "")
 
-	v := profiled(refactorOf)(nil, nil, runner.Config{}, "", "", "one")
+	v, _ := profiled(refactorOf)(nil, nil, runner.Config{}, "", "", "one")
 
 	left, err := os.ReadDir(tmp)
 	if v.Reason != "one" || err != nil || len(left) != 0 {
@@ -80,7 +82,7 @@ func TestProfiledKeepsTheVerdictWithoutItsDirectory(t *testing.T) {
 	os.Stderr = stderr
 	defer func() { os.Stderr = was }()
 
-	v := profiled(refactorOf)(nil, nil, runner.Config{}, "", "", "one")
+	v, _ := profiled(refactorOf)(nil, nil, runner.Config{}, "", "", "one")
 
 	said, _ := os.ReadFile(stderr.Name())
 	if v.Reason != "one" || len(said) == 0 {

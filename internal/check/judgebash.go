@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/bracket"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -17,11 +18,12 @@ import (
 
 // Bash is the bracket's judgment of a Bash call (#1468, #1545).
 type Bash struct {
-	Route   string        // "write": judged as a Write of its one code file; "tree": the tree check's rule
-	Kind    lang.Kind     // the write route's file: production or test code
-	Verdict judge.Verdict // the write route's check verdict, or the tree check's
-	Reason  string        // why the call's code changes went back, or a todd-error that it can't be compared or put back, its changes (partly) left; "" when they stay
-	Log     []byte        // the write route's check log
+	Route   string              // "write": judged as a Write of its one code file; "tree": the tree check's rule
+	Kind    lang.Kind           // the write route's file: production or test code
+	Verdict judge.Verdict       // the write route's check verdict, or the tree check's
+	Reason  string              // why the call's code changes went back, or a todd-error that it can't be compared or put back, its changes (partly) left; "" when they stay
+	Log     []byte              // the write route's check log
+	Events  []domainevent.Event // the domain events of the write route's check, in the order they happened
 }
 
 // JudgeBash judges Bash call id of the project at root in language l,
@@ -58,7 +60,9 @@ func JudgeBash(broker runner.MapsBroker, kept testrun.KeptMaps, v vcs.VCS, l lan
 		}
 		_ = logFile.Close()
 		defer func() { _ = os.Remove(logFile.Name()) }()
-		b.Verdict = BashWrite(broker, kept, v, l, cfg.LogTo(logFile.Name()), root, s, c)
+		b.Verdict, b.Events = recorded(cfg.LogTo(logFile.Name()), func(cfg runner.Config) judge.Verdict {
+			return BashWrite(broker, kept, v, l, cfg, root, s, c)
+		})
 		if b.Verdict.Verdict != "allow" {
 			return b.Verdict.Cause + ": " + ch.Path + " put back: " + b.Verdict.Reason
 		}

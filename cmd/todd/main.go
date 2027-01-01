@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -31,7 +32,7 @@ func main() {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v = profiled(wiredCheck)(vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			v, _ = profiled(wiredCheck)(vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
@@ -70,15 +71,16 @@ func main() {
 	hookPre(profiled(wiredCheck), vcsPort())
 }
 
-// checker answers the question of an edit: may file get content?
-type checker func(vcs.VCS, lang.Language, runner.Config, string, string, string) judge.Verdict
+// checker answers the question of an edit: may file get content? Beside the
+// verdict it gives the domain events of its check (#1874).
+type checker func(vcs.VCS, lang.Language, runner.Config, string, string, string) (judge.Verdict, []domainevent.Event)
 
-// wiredCheck is check.Check as a checker, on the maps broker and the kept maps
-// of the Configurator.
-func wiredCheck(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
+// wiredCheck is check.CheckEvents as a checker, on the maps broker and the
+// kept maps of the Configurator.
+func wiredCheck(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) (judge.Verdict, []domainevent.Event) {
 	c = runner.WithProject(vcs, c, root)
 	kept := keptMapsOf(l, c)
-	return check.Check(mapsBroker(kept), kept, vcs, l, c, root, file, content)
+	return check.CheckEvents(mapsBroker(kept), kept, vcs, l, c, root, file, content)
 }
 
 func hookPre(checkEdit checker, vcs vcs.VCS) bool {
@@ -129,7 +131,7 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 	defer func() { _ = os.Remove(logFile.Name()) }()
 	c := runner.LoadConfig().LogTo(logFile.Name())
 	c.Done = hookGone() // the client gone, the check stops (#934)
-	v := checkEdit(vcs, language, c, root, rel, after)
+	v, events := checkEdit(vcs, language, c, root, rel, after)
 	log, _ := os.ReadFile(logFile.Name())
 	if v.Verdict == "deny" {
 		deny(v.Cause, v.Reason, string(log))
@@ -141,7 +143,7 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{
 		"hookSpecificOutput": map[string]string{
 			"hookEventName":     "PreToolUse",
-			"additionalContext": allowHint(language.Classify(in.ToolInput.FilePath), v, log),
+			"additionalContext": allowHint(language.Classify(in.ToolInput.FilePath), v, events),
 		},
 		"systemMessage": string(log),
 	})

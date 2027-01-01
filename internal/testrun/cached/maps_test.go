@@ -95,6 +95,12 @@ var (
 // that scans as now, and the lines it logged, each without its time.
 func asking(now covermap.Tree, run Runs, store Store) (m Maps, lines *[]string) {
 	lines = &[]string{}
+	log := func(msg string, args ...any) {
+		if ms, ok := args[1].(int64); args[0] == "ms" && ok && ms >= 0 && ms < 60_000 {
+			args = args[2:]
+		}
+		*lines = append(*lines, fmt.Sprint(msg, " ", args))
+	}
 	return Maps{
 		Inner: run,
 		Kept:  store,
@@ -104,12 +110,8 @@ func asking(now covermap.Tree, run Runs, store Store) (m Maps, lines *[]string) 
 			}
 			return Scanned{Now: now}, ""
 		},
-		Log: func(msg string, args ...any) {
-			if ms, ok := args[1].(int64); args[0] == "ms" && ok && ms >= 0 && ms < 60_000 {
-				args = args[2:]
-			}
-			*lines = append(*lines, fmt.Sprint(msg, " ", args))
-		},
+		Log:    log,
+		Events: lined(log),
 	}, lines
 }
 

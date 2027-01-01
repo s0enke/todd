@@ -302,7 +302,7 @@ func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool)
 // file, and writes to none (#615).
 //
 // Deprecated: use Emit with a typed event of package domainevent. For a new
-// kind of line, add an event type there and a case to eventLine (#1805).
+// kind of line, add an event type there and a case to logfile.EventLine (#1805).
 func (c Exec) LogLine(msg string, args ...any) {
 	if c.CheckID != "" {
 		args = append(slices.Clip(args), "check_id", c.CheckID)

@@ -43,6 +43,7 @@ func TestMapsOfATreeItCannotRead(t *testing.T) {
 				}
 				lines = append(lines, fmt.Sprint(msg, " ", args[2:]))
 			}}
+			m.Events = lined(m.Log)
 
 			a := m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}, Unseen: c.unseen})
 
