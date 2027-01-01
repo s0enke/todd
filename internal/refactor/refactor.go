@@ -16,6 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lost"
@@ -312,7 +313,7 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 	if v.Cause == "test-weakened" {
 		v.Reason += " (the tests changed since the last green, in " + strings.Join(tests, ", ") + "): put the tests back there, or go back to the last commit for the production code too"
 	}
-	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", v.Cause) // the route's cost (#1579)
+	c.Emit(domainevent.ChangedTestsSinceJudged{Tests: len(tests), LastGreenMapped: behind, MapMs: mapMs, Took: time.Since(start), Cause: v.Cause}) // the route's cost (#1579)
 	return v
 }
 

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
 	"github.com/s0enke/todd/internal/runner"
@@ -52,7 +53,7 @@ func declarationsIn(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c ru
 	hit, settled, stored, caughtAfter := mutation.CaughtCounted(vcs, l, c, after.Packages, root, files, decls, func(m lang.Mutant) []lang.Unit {
 		return covering[lines[slices.Index(decls, m)]] // none: no run, missed
 	})
-	c.LogLine("declarations", "mutants", len(decls), "settled", settled, "stored", stored, "runs", len(decls)-settled-stored, "ms", time.Since(start).Milliseconds())
+	c.Emit(domainevent.DeclarationsJudged{Mutants: len(decls), Settled: settled, Stored: stored, Runs: len(decls) - settled - stored, Took: time.Since(start)})
 	for i, m := range decls[:len(hit)] { // none on a problem
 		if !hit[i] {
 			missed[m] = true

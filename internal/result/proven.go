@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
@@ -43,7 +44,7 @@ func chosenRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 		ch.missing = missing
 		why = saveProven(kept, l, list, root, now, ch, ran, m)
 	}
-	c.LogLine("proven map", "gate", gate, "asked", covermap.Weight(ch.units, ch.from.Map), "last_green_units", ch.lastGreen, "ran", len(ran), "saved", why == "", "why", why, "missing", len(ch.missing))
+	c.Emit(domainevent.ProvenMapDecided{Gate: gate, Asked: covermap.Weight(ch.units, ch.from.Map), LastGreenUnits: ch.lastGreen, Ran: len(ran), Saved: why == "", Why: why, Missing: len(ch.missing)})
 	return ran, timedOut, problem
 }
 

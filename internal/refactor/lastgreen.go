@@ -12,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutation"
@@ -186,7 +187,7 @@ func lostSinceOf(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, mutator
 				held++
 			}
 		}
-		c.LogLine("lost since held", "missed", len(missed), "held", held) // the ones pass two runs on (#1277)
+		c.Emit(domainevent.LostSinceHeld{Missed: len(missed), Held: held}) // the ones pass two runs on (#1277)
 		return at, problem
 	}, func(missed []lang.Mutant) ([]lang.Mutant, string) {
 		return passTwo(broker, vcs, l, c, root, after, missed)
