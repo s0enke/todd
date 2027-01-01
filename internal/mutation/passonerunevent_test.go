@@ -160,10 +160,10 @@ func TestPassOneEmitsThePlanOfACheck(t *testing.T) {
 	want := []domainevent.PassOneRunPlanned{
 		{Package: "calc", Shards: 1, Path: "listing"},
 		{Package: "calc", Shards: 1, Stored: 1, Path: "listing"},
+		{Package: "calc", Shards: 1, Stored: 1, Whole: true, Path: "listing"}, // the listing of the fake is the same for all functions
 	}
-	got := plannedRuns(t, &heard)
-	if len(got) != 3 || !reflect.DeepEqual(got[:2], want) || !got[2].Whole {
-		t.Errorf("events %+v, want %+v and one of the whole package", got, want)
+	if got := plannedRuns(t, &heard); !reflect.DeepEqual(got, want) {
+		t.Errorf("events %+v, want %+v", got, want)
 	}
 }
 
