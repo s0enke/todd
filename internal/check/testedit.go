@@ -1,7 +1,6 @@
 package check
 
 import (
-	"cmp"
 	"os"
 	"path/filepath"
 
@@ -79,6 +78,7 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 // of file to content and runs it, until there is a verdict (#1337). after is
 // the state after the edit, its facts included.
 func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	m := mutantsFor(broker, kept, vcs, l, c, root, file, content)
 	o := transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 	for {
 		//exhaustive:enforce
@@ -89,7 +89,7 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 			after.Weakened = weakenedCheck(broker, kept, vcs, l, c, root, file, content, after)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.AddedCheck:
-			after.Added = addedCheck(broker, vcs, l, c, root, file, content, after)
+			after.Added = judge.OfNew(m.NewDetections(), after.Refactor)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.RunBefore:
 			before, cause, problem := before.BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
@@ -124,16 +124,40 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 	}
 }
 
-// addedCheck judges the tests that the edit of file to content adds, after
-// an allowed test refactor: do they detect a mutant that no test detected
-// before (Q58)? With mutants off it runs none, and the verdict of the
-// refactor, in after, stands (#2261).
-func addedCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	if c.Mutants == mode.Off {
-		return after.Refactor
+// Mutants answers the mutant questions about one edit of a project
+// (GLOSSARY.md). It decides by the mode whether a question is asked, before
+// it prepares anything. It answers with facts; judge makes the verdict.
+type Mutants struct {
+	mode       mode.Mode
+	notAsked   []mode.Question
+	broker     runner.MapsBroker
+	kept       testrun.KeptMaps
+	vcs        vcs.VCS
+	lang       lang.Language
+	config     runner.Config
+	root       string
+	file, text string // the edit: file gets the content text
+}
+
+// mutantsFor answers the questions about the edit of file to text.
+func mutantsFor(broker runner.MapsBroker, kept testrun.KeptMaps, v vcs.VCS, l lang.Language, c runner.Config, root, file, text string) *Mutants {
+	return &Mutants{mode: c.Mutants, broker: broker, kept: kept, vcs: v, lang: l, config: c, root: root, file: file, text: text}
+}
+
+func (m *Mutants) asks(q mode.Question) bool {
+	if m.mode.Asks(q) {
+		return true
 	}
-	kills, problem := added.Of(broker, vcs, l, c, root, file, content)
-	return cmp.Or(judge.Problem(problem), judge.AddedTests(kills))
+	m.notAsked = append(m.notAsked, q)
+	return false
+}
+
+// NewDetections asks which mutants only the tests that the edit adds detect.
+func (m *Mutants) NewDetections() judge.NewAnswer {
+	if !m.asks(mode.New) {
+		return judge.NewNotAsked
+	}
+	return judge.NewOf(added.Of(m.broker, m.vcs, m.lang, m.config, m.root, m.file, m.text))
 }
 
 // weakenedCheck judges the test edit of file to content that ends red, in
