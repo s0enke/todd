@@ -100,10 +100,10 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		case judge.OwnTestsAtLastGreen: // a verdict, or the cycle-end gate is next (#1403)
 			o = before.OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests)
 		case judge.RemovalStep:
-			after.Refactor = judge.OfLost(refactor.LostSinceLastGreen(broker, kept, vcs, l, c, root, file, content, after))
+			after.Refactor = judge.OfLost(m.LostDetections(LastGreen, after))
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.TestLastGreen:
-			after.Refactor = judge.OfLost(refactor.LostSinceLastGreen(broker, kept, vcs, l, c, root, file, content, after))
+			after.Refactor = judge.OfLost(m.LostDetections(LastGreen, after))
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.OverImplementedGate:
 			// The tests changed since the last green are judged first (#1187).
@@ -169,14 +169,20 @@ const TouchedTests Against = "touched tests"
 // TreeBefore: the tree before a green edit (Q56).
 const TreeBefore Against = "tree before"
 
+// LastGreen: the last green, by the units that pass after the edit (#1026, #1104).
+const LastGreen Against = "last green"
+
 // LostDetections asks which mutants were detected before the edit and are not
 // after it. after is the state of the tests after the edit.
 func (m *Mutants) LostDetections(against Against, after judge.State) judge.LostAnswer {
 	if !m.asks(mode.Lost) {
 		return judge.LostNotAsked
 	}
-	if against == TreeBefore {
+	switch against {
+	case TreeBefore:
 		return refactor.LostByGreenEdit(m.broker, m.vcs, m.lang, m.config, m.root, m.file, m.text)
+	case LastGreen:
+		return refactor.LostSinceLastGreen(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text, after)
 	}
 	touched, candidates, lost, problem := weakened.OfLost(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text, after)
 	if problem != "" {
