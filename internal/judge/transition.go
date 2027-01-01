@@ -102,6 +102,7 @@ const (
 	// AddedCheck: whether the tests that an allowed test refactor adds
 	// detect a mutant that no test detected before (Q58, #1339).
 	AddedCheck
+	ScratchStep // scratch for #1343: shows that make lint fails
 )
 
 // Outcome of Transition: a Verdict when Next is Final.
