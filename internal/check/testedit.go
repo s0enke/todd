@@ -86,7 +86,7 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		case judge.Final:
 			return o.Verdict
 		case judge.WeakenedCheck:
-			after.Weakened = weakenedCheck(broker, kept, vcs, l, c, root, file, content, after)
+			after.Weakened = judge.OfWeakened(m.LostDetections(TouchedTests, after))
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.AddedCheck:
 			after.Added = judge.OfNew(m.NewDetections(), after.Refactor)
@@ -160,21 +160,23 @@ func (m *Mutants) NewDetections() judge.NewAnswer {
 	return judge.NewOf(added.Of(m.broker, m.vcs, m.lang, m.config, m.root, m.file, m.text))
 }
 
-// weakenedCheck judges the test edit of file to content that ends red, in
-// after: a mutant that the tests it touched caught before it must not be
-// lost (Q71). With mutants off it runs none and allows (#2261).
-func weakenedCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
-	if c.Mutants == mode.Off {
-		return judge.Allow("red")
+// Against names what a test edit is compared with.
+type Against string
+
+// TouchedTests: what the tests that a red edit touches detected before it (Q71).
+const TouchedTests Against = "touched tests"
+
+// LostDetections asks which mutants were detected before the edit and are not
+// after it. after is the state of the tests after the edit.
+func (m *Mutants) LostDetections(against Against, after judge.State) judge.LostAnswer {
+	if !m.asks(mode.Lost) {
+		return judge.LostNotAsked
 	}
-	touched, candidates, lost, problem := weakened.OfLost(broker, kept, vcs, l, c, root, file, content, after)
+	touched, candidates, lost, problem := weakened.OfLost(m.broker, m.kept, m.vcs, m.lang, m.config, m.root, m.file, m.text, after)
 	if problem != "" {
-		return judge.Denied("todd-error", problem)
+		return judge.LostUnknown(problem)
 	}
-	if len(lost) > 0 {
-		return judge.WeakenedLost(touched, candidates, lost)
-	}
-	return judge.Allow("red")
+	return judge.LostAlone(candidates, lost).ByTests(touched)
 }
 
 // testEdited is base.TestEdited for v, a test edit's verdict, after the
