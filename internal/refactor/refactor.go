@@ -9,7 +9,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -255,9 +254,7 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 		}
 	}
 	v := UnchangedSince(broker, kept, vcs, l, c, root, file, content)
-	if v.Cause == "test-weakened" {
-		v.Reason += " (the tests changed since the last green, in " + strings.Join(tests, ", ") + "): put the tests back there, or go back to the last commit for the production code too"
-	}
+	v = judge.SinceTests(v, tests)
 	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", v.Cause) // the route's cost (#1579)
 	return v
 }
