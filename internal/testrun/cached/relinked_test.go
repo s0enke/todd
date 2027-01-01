@@ -83,7 +83,6 @@ func TestMapsRunsARelinkedPackageWhole(t *testing.T) {
 						return c.listed, c.ok
 					}}, ""
 				},
-				Log: func(string, ...any) {},
 			}
 
 			a := m.Map(testrun.MapQ{Root: "/root"})
@@ -116,13 +115,12 @@ func TestMapsLogsTheUnitsOfARelinkedPackage(t *testing.T) {
 				return map[string][]string{"m/app": {"m/side"}, "m/core": nil}, true
 			}}, ""
 		},
-		Log: func(msg string, args ...any) {
+		Events: lined(func(msg string, args ...any) {
 			if msg == "coverage map" {
 				line = args
 			}
-		},
+		}),
 	}
-	m.Events = lined(m.Log)
 
 	m.Map(testrun.MapQ{Root: "/root"})
 

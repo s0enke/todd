@@ -24,12 +24,11 @@ func TestCoverageMapLineCountsReaders(t *testing.T) {
 	run := &cannedRun{a: testrun.MapA{Map: before.Map}}
 	m, _ := asking(tree("new"), run, &mapList{kept: []covermap.Taken{before}})
 	var line []any
-	m.Log = func(msg string, args ...any) {
+	m.Events = lined(func(msg string, args ...any) {
 		if msg == "coverage map" {
 			line = args
 		}
-	}
-	m.Events = lined(m.Log)
+	})
 
 	m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
 

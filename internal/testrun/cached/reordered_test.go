@@ -122,7 +122,6 @@ func TestMapsRunsAReorderedPackageWhole(t *testing.T) {
 						},
 					}, ""
 				},
-				Log:    log.log,
 				Events: lined(log.log),
 			}
 
@@ -183,7 +182,6 @@ func TestMapsLogsTheTimeOfAllOrders(t *testing.T) {
 				},
 			}, ""
 		},
-		Log:    log.log,
 		Events: lined(log.log),
 	}
 
@@ -214,7 +212,6 @@ func TestMapsRunsEveryUnitWithoutTheEdges(t *testing.T) {
 					Edges: func() (map[string]string, bool) { read++; return nil, false },
 				}, ""
 			},
-			Log: func(string, ...any) {},
 		}
 
 		m.Map(testrun.MapQ{Root: "/root"})

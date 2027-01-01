@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/staleness"
 )
@@ -39,10 +40,10 @@ type Store interface {
 // what it leaves stale: the nearest kept map of root or, its gate open, the
 // proven map with the fewest stale units, if it has fewer (#1769, Q140). A
 // proven map that notes a missing data set is not taken (#2060). The gate is open if the kept map's are more than 1 in 100 of its units. The
-// log says how many each map leaves and the ms from the start of the first
-// stale read to the line (#1964); nothing if the kept map leaves none.
+// event says how many each map leaves and the time from the start of the first
+// stale read to the event (#1964); none if the kept map leaves none.
 // Without a kept map every unit is stale and no proven map is read.
-func refreshBase(maps Store, log func(msg string, args ...any), root string, now covermap.Tree, staleOf func(covermap.Taken) leftStale) (from covermap.Taken, stale leftStale) {
+func refreshBase(maps Store, events domainevent.Emitter, root string, now covermap.Tree, staleOf func(covermap.Taken) leftStale) (from covermap.Taken, stale leftStale) {
 	from, _ = maps.Nearest(root, now) // none yet: every unit is stale
 	start := time.Now()
 	stale = staleOf(from)
@@ -70,6 +71,6 @@ func refreshBase(maps Store, log func(msg string, args ...any), root string, now
 			}
 		}
 	}
-	log("map refresh", append([]any{"ms", time.Since(start).Milliseconds(), "gate", gate, "picked", picked, "kept", kept, "proven", proven}, from.SavedBy.Field()...)...)
+	events.Emit(domainevent.MapRefreshed{Took: time.Since(start), Gate: gate, Picked: picked, Kept: kept, Proven: proven, Clone: from.SavedBy})
 	return from, stale
 }

@@ -25,7 +25,7 @@ func TestRefreshBaseReadsTheNearestProvenMaps(t *testing.T) {
 		return store.staleOf(from)
 	}
 
-	from, _ := refreshBase(store, func(string, ...any) {}, "/root", covermap.Tree{Environment: "now"}, staleOf)
+	from, _ := refreshBase(store, lined(func(string, ...any) {}), "/root", covermap.Tree{Environment: "now"}, staleOf)
 
 	if got := from.Map.Units[0].Test; got != "/rootnow0" {
 		t.Errorf("started from the map of %s, want the nearest proven map of /root to now", got)

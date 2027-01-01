@@ -17,14 +17,13 @@ import (
 // units and of tests by name, by the rules below. Store gives the outcome
 // store of the check, opened at the first need; nil, or a nil store: nothing
 // is kept. Root is the root whose trees the store's keys are of, Confirm says
-// that the check's runs are confirmation runs (Q89), and Log takes the
-// metrics lines.
+// that the check's runs are confirmation runs (Q89), and Events hears the hits
+// and misses. It is set if Store gives a store.
 type Check struct {
 	Store   func() *outcomes.Check
 	Root    string
 	Confirm bool
-	Log     func(msg string, args ...any)
-	Events  domainevent.Emitter // hears the hits and misses of Reports
+	Events  domainevent.Emitter
 }
 
 // store is the store as far as it may answer q or keep its answer: none for
@@ -67,10 +66,9 @@ func (c Check) TakeFrom(q testrun.UnitsQ) (known map[lang.UnitID]bool, whose map
 		return ok
 	})
 	if len(known) > 0 {
-		clones := savedby.Counted(slices.Collect(maps.Values(whose))...)
-		c.Log("store hit", append([]any{"store", "tests", "hits", len(known), "runs", len(rest)}, clones...)...)
+		c.Events.Emit(domainevent.StoreHits{Store: "tests", Hits: slices.Collect(maps.Values(whose)), Runs: len(rest)})
 	} else if looked {
-		c.Log("store miss", "store", "tests", "runs", len(rest))
+		c.Events.Emit(domainevent.StoreMissOfTests{Store: "tests", Runs: len(rest)})
 	}
 	return known, whose, rest
 }

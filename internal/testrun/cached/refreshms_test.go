@@ -38,7 +38,7 @@ func TestRefreshLineSaysHowLongTheStaleListsTook(t *testing.T) {
 					return store.staleOf(from)
 				}
 
-				refreshBase(store, log, "/root", covermap.Tree{}, staleOf)
+				refreshBase(store, lined(log), "/root", covermap.Tree{}, staleOf)
 
 				if row != c.want {
 					t.Errorf("log %q, want %q", row, c.want)

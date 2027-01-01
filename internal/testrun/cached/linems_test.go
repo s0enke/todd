@@ -41,12 +41,11 @@ func TestMapsLineSaysHowLongTheQuestionTook(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				var lines []string
 				m, _ := asking(calc(1, "sub", "add2", "old"), slowRun{c.a}, &mapList{kept: c.kept})
-				m.Log = func(msg string, args ...any) {
+				m.Events = lined(func(msg string, args ...any) {
 					if msg == "coverage map" {
 						lines = append(lines, fmt.Sprint(msg, " ", args))
 					}
-				}
-				m.Events = lined(m.Log)
+				})
 
 				m.Map(testrun.MapQ{Root: "/root", Files: map[string]string{"f": "set"}})
 

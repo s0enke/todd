@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/savedby"
@@ -70,17 +71,17 @@ func (c Check) storedByName(q testrun.NamedQ, names []string) (known map[lang.Un
 	return known, whose, rest
 }
 
-// logNamed logs a hit or a miss of a question about names, of which runs are
-// left to run (#698), and whose the hits are (#2084), nothing without a store
-// or a name.
-func (c Check) logNamed(names, runs int, whose ...savedby.Clone) {
+// emitNamed emits the hits or the miss of a question about names, of which runs
+// are left to run (#698): whose has one clone for each hit (#2084). It emits
+// nothing without a store or a name.
+func (c Check) emitNamed(names, runs int, whose ...savedby.Clone) {
 	if names == 0 || c.open() == nil {
 		return
 	}
-	if hits := names - runs; hits > 0 {
-		c.Log("store hit", append([]any{"store", "named tests", "hits", hits, "runs", runs}, savedby.Counted(whose...)...)...)
+	if len(whose) > 0 {
+		c.Events.Emit(domainevent.StoreHits{Store: "named tests", Hits: whose, Runs: runs})
 	} else {
-		c.Log("store miss", "store", "named tests", "runs", runs)
+		c.Events.Emit(domainevent.StoreMissOfTests{Store: "named tests", Runs: runs})
 	}
 }
 

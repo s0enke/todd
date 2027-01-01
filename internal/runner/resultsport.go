@@ -57,7 +57,6 @@ func CacheOf(vcs vcs.VCS, c Config) cached.Check {
 		Store:   func() *outcomes.Check { return c.Outcomes.Start(vcs, c) },
 		Root:    c.Outcomes.Root,
 		Confirm: c.Confirm,
-		Log:     c.LogLine,
 		Events:  c,
 	}
 }

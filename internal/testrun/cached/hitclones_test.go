@@ -40,11 +40,12 @@ func newClonesStore(t *testing.T) clonesStore {
 	own, run := start(root)
 	two, _ := start(t.TempDir())
 	var lines []string
+	log := func(msg string, args ...any) { lines = append(lines, fmt.Sprint(msg, " ", args)) }
 	return clonesStore{
 		asking: Check{
-			Store: func() *outcomes.Check { return own },
-			Root:  root,
-			Log:   func(msg string, args ...any) { lines = append(lines, fmt.Sprint(msg, " ", args)) },
+			Store:  func() *outcomes.Check { return own },
+			Root:   root,
+			Events: lined(log),
 		},
 		lines: &lines, own: own, two: two,
 		old: func(command outcomes.Command, o outcomes.Outcome) {

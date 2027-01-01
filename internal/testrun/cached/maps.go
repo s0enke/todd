@@ -51,15 +51,14 @@ type Scanned struct {
 // Maps answers for the coverage map of a tree from the map in Kept it is
 // nearest to (#145): Inner runs only the units that map leaves stale, for a
 // tree that todd has not run also those that failed in it (#2095). Scan
-// reads the tree asked for, or says why it cannot, and Log takes the metrics
-// lines. Take gives those of units that have a stored result for the tree
-// asked for, with whether each passed and whose it is; nil: none has.
+// reads the tree asked for, or says why it cannot. Take gives those of units
+// that have a stored result for the tree asked for, with whether each passed
+// and whose it is; nil: none has.
 type Maps struct {
 	Inner Runs
 	Kept  Store
 	Take  func(q testrun.MapQ, units []lang.Unit) (known map[lang.UnitID]bool, whose map[lang.UnitID]savedby.Clone)
 	Scan  func(q testrun.MapQ) (Scanned, string)
-	Log   func(msg string, args ...any)
 	// Events hears the domain events. Nil: nobody listens.
 	Events domainevent.Emitter
 	// Flight holds the check's questions being answered now: a second asker
@@ -143,14 +142,18 @@ func (m Maps) Map(q testrun.MapQ) testrun.MapA {
 	return a.(testrun.MapA)
 }
 
-// emit emits ran, of a question asked at start, to the listener, if there is
-// one.
-func (m Maps) emit(start time.Time, ran domainevent.CoverageMapRan) {
+// listener is Events, or an Emitter that drops each event if nobody listens.
+func (m Maps) listener() domainevent.Emitter {
 	if m.Events == nil {
-		return
+		return domainevent.Discard{}
 	}
+	return m.Events
+}
+
+// emit emits ran, of a question asked at start.
+func (m Maps) emit(start time.Time, ran domainevent.CoverageMapRan) {
 	ran.Took = time.Since(start)
-	m.Events.Emit(ran)
+	m.listener().Emit(ran)
 }
 
 // fromKept answers q, of the tree s, from the nearest kept map: it picks the
@@ -175,7 +178,7 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 	asked := &orders{ask: s.Order}
 	if !all {
 		var stale leftStale
-		kept, stale = refreshBase(m.Kept, m.Log, q.Root, s.Now, func(from covermap.Taken) (left leftStale) {
+		kept, stale = refreshBase(m.Kept, m.listener(), q.Root, s.Now, func(from covermap.Taken) (left leftStale) {
 			if !listed {
 				return leftStale{every: true}
 			}
@@ -190,12 +193,14 @@ func (m Maps) fromKept(q testrun.MapQ, s Scanned, start time.Time) testrun.MapA 
 		all = stale.every
 		now.Orders = stale.order.Orders
 		if !all {
-			logUnknown(m.Log, stale.order.Unknown)
+			for _, unknown := range unknownOrders(stale.order.Unknown) {
+				m.listener().Emit(unknown)
+			}
 			taken, whose = m.taken(q, kept.Map, stale.units)
 		}
 		if len(taken) > 0 {
 			only = slices.DeleteFunc(only, func(u lang.Unit) bool { return taken[lang.UnitID{u.Package, u.Test}] })
-			m.Log("store hit", append([]any{"store", "tests", "hits", len(taken), "runs", len(only)}, savedby.Counted(whose...)...)...) // the hit rate, as the plain run's (#698)
+			m.listener().Emit(domainevent.StoreHits{Store: "tests", Hits: whose, Runs: len(only)}) // the hit rate, as the plain run's (#698)
 		}
 		only = append(only, stale.units...)
 		if q.Unseen && !all {

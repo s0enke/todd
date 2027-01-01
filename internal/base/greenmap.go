@@ -8,6 +8,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -60,7 +61,7 @@ func MapInStep(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	}
 	start := time.Now()
 	problem := LastGreenMapped(kept, vcs, l, c, root)
-	c.LogLine("last green map behind", "file", behind, "ms", time.Since(start).Milliseconds()) // the condition's cost (#1197)
+	c.Emit(domainevent.LastGreenMapBehind{File: behind, Took: time.Since(start)}) // the condition's cost (#1197)
 	return MapAgainst(kept, l, c, root, since), problem
 }
 

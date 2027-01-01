@@ -110,7 +110,6 @@ func asking(now covermap.Tree, run Runs, store Store) (m Maps, lines *[]string) 
 			}
 			return Scanned{Now: now}, ""
 		},
-		Log:    log,
 		Events: lined(log),
 	}, lines
 }

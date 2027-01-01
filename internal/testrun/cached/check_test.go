@@ -32,7 +32,6 @@ func checkOf(t *testing.T) (Check, *[]string) {
 	return Check{
 		Store:  func() *outcomes.Check { return store },
 		Root:   root,
-		Log:    log,
 		Events: lined(log),
 	}, &lines
 }

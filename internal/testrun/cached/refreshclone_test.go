@@ -53,7 +53,7 @@ func TestTheRefreshLineSaysWhoseThePickedMapIs(t *testing.T) {
 			line := ""
 			log := func(msg string, args ...any) { line += fmt.Sprint(msg, " ", args) }
 
-			refreshBase(store, log, "/root", covermap.Tree{}, staleOf)
+			refreshBase(store, lined(log), "/root", covermap.Tree{}, staleOf)
 
 			if !strings.HasSuffix(line, tc.want) {
 				t.Errorf("logged %q, want it to end with %q", line, tc.want)

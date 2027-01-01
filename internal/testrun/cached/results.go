@@ -38,7 +38,7 @@ func (r Results) Units(q testrun.UnitsQ) testrun.UnitsA {
 func (r Results) Named(q testrun.NamedQ) testrun.NamedA {
 	byUnit, whose, taken, rest := r.Check.storedByUnits(q)
 	byName, whoseNamed, left := r.Check.storedByName(q, rest)
-	r.Check.logNamed(len(q.Names), len(left), append(whose, whoseNamed...)...)
+	r.Check.emitNamed(len(q.Names), len(left), append(whose, whoseNamed...)...)
 	a := r.runNamed(q, left, byName)
 	if len(byUnit) == 0 {
 		return a
