@@ -117,7 +117,7 @@ Each check adds one more line with the file, the verdict, the cause and its dura
 
     jq -s 'map(select(.msg == "tool run")) | group_by(.argv[0]) | map({tool: .[0].argv[0], ms: (map(.ms) | add)})' metrics.jsonl
 
-A check of a test edit can stop early: the tests of the changed test files are red, and no further test run can change that. Such a check adds one `stopped at red` line. Its `check_id` is the same as in the `check` line with the verdict.
+A check of a test edit can stop early: the run of the tests in the changed test files is red, and no package has to run as a whole. The check then skips the refresh of the coverage map and the runs of further tests, and it adds one `stopped at red` line. todd still judges whether the failures existed before the edit, and it can run a failed test again for that. So the verdict can be another one than red. It is in the `check` line with the same `check_id`.
 
 A test edit can be judged by the mutants of every package its tests ran. The `tool run` and `pass 1 run` lines of such a judging have a `route` field:
 - `test-only`: the edited package has no production code, or its tests ran none there;
