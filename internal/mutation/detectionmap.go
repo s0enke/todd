@@ -402,7 +402,7 @@ func answerIn(c runner.Config, places []place, argv []string) (best answer, by u
 			continue
 		}
 		if p.holds(found) {
-			logHit(c, "map pass one", whose, "key", p.key, "argv", argv)
+			c.Emit(domainevent.DetectionMapHit{Key: p.key, Argv: argv, Clone: whose})
 			return found, p.under, true
 		}
 		kept := slices.DeleteFunc(slices.Clone(found.Mutants), func(d detection) bool { return !p.keeps(found, d) })
@@ -564,7 +564,7 @@ func mappedPackageOf(l lang.Language, c runner.Config, oc *outcomes.Check, root,
 				unnamed++
 			}
 		}
-		c.LogLine("detection map", "package", pkg, "kept", len(kept), "again", again, "newOnly", newOnly, "unnamed", unnamed)
+		c.Emit(domainevent.DetectionMapAsked{Package: pkg, Kept: len(kept), Again: again, NewOnly: newOnly, Unnamed: unnamed})
 	}
 	var left []lang.Mutant
 	for _, m := range all {

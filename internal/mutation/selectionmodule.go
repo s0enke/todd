@@ -13,6 +13,7 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testedit"
@@ -462,7 +463,7 @@ func (s Selection) whole(pkg string, runs func(string) bool, why string) Choice 
 	if s.noMap != "" { // an empty map, not one where no unit ran funcs
 		c.Whole = "no map: " + s.noMap
 	}
-	s.c.LogLine("selection", "package", pkg, "whole", c.Whole)
+	s.c.Emit(domainevent.TestsSelected{Package: pkg, Whole: c.Whole})
 	return c
 }
 

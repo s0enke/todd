@@ -3,6 +3,7 @@ package mutation
 import (
 	"encoding/json"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 )
@@ -50,7 +51,7 @@ func runMutator(c runner.Config, mutator lang.Language, dir, pkg string, argv []
 		ran.Stdout = verdicts
 	}
 	if skipped != 0 {
-		c.LogLine("pass 1 skipped lines", "package", pkg, "lines", skipped)
+		c.Emit(domainevent.StreamLinesSkipped{Package: pkg, Lines: skipped})
 	}
 	return ran, err
 }
