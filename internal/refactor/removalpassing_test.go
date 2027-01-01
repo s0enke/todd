@@ -20,7 +20,7 @@ import (
 // a passing test detects add's mutant, so deleting test_sub, which ran add
 // at the last green, loses nothing; the same test broken after it would
 // fail on every mutant, so it counts for nothing and the mutant is missed.
-func TestOfWithRemovalPassingTests(t *testing.T) {
+func TestRemovalStepPassingTests(t *testing.T) {
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
 	for _, tc := range []struct {
@@ -53,7 +53,7 @@ func TestOfWithRemovalPassingTests(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
+			got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after)
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

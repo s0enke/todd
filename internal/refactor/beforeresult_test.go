@@ -16,11 +16,14 @@ import (
 )
 
 // The result before a test edit is that of the package's tests and the
-// dirty ones, by name; with dirty production code it is that of every test.
-// A test file that todd cannot read, or a run that fails, is a problem.
+// dirty ones, by name, and green without a run if there are none. With dirty
+// production code it is that of result.Of: here, without a coverage map, that
+// of every test. A test file that todd cannot read, or a run that fails, is a
+// problem.
 func TestBeforeResult(t *testing.T) {
 	for _, c := range []struct {
 		name    string
+		pkg     string            // "" for "."
 		files   map[string]string // the project, besides calc.toy and calc_test.toy
 		dirty   map[string]string // uncommitted
 		link    string            // a test file that links nowhere
@@ -36,6 +39,7 @@ func TestBeforeResult(t *testing.T) {
 		{name: "the tests fail to run", k: toyScripted{namedFails: true}, problem: true, runs: []string{"named+test_add+test_sub"}},
 		{name: "a dirty test elsewhere runs too", dirty: map[string]string{"lib/lib_test.toy": "test_lib() {\n\t:\n}\n"},
 			k: toyScripted{named: toyGreen}, result: lang.Green, runs: []string{"named+test_add+test_lib+test_sub"}},
+		{name: "a package without tests runs nothing", pkg: "lib", files: map[string]string{"lib/lib.toy": ": lib\n"}, result: lang.Green, runs: []string{}},
 		{name: "a test file that cannot be read", link: "broken_test.toy", problem: true, runs: []string{}},
 		{name: "a test file that does not parse", files: map[string]string{"bad_test.toy": "test_bad() {\n"}, problem: true, runs: []string{}},
 		{name: "the tests time out", k: toyScripted{namedHangs: true}, hang: true, result: lang.Amber, cause: "timeout"},
@@ -44,6 +48,7 @@ func TestBeforeResult(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
+			t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 			files := map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests}
 			for f, src := range c.files {
 				files[f] = src
@@ -67,7 +72,7 @@ func TestBeforeResult(t *testing.T) {
 				cfg.Until = time.Now().Add(time.Second)
 			}
 
-			got, cause, problem := BeforeResult(runwire.Kept, git.Adapter{}, k, cfg, root, ".")
+			got, cause, problem := BeforeResult(runwire.Kept, git.Adapter{}, k, cfg, root, filepath.Join(".", c.pkg))
 
 			ran := runs(t, k.log)
 			if (problem != "") != c.problem || !c.problem && (got != c.result || cause != c.cause) || c.runs != nil && !slices.Equal(ran, c.runs) {

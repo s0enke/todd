@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -20,7 +19,7 @@ import (
 // A map of another version of a file than the last green's, e.g. HEAD's
 // when the last green has none (#194), cannot judge a test against the
 // last green (#1187, Q101): its lines are others. The edit is a todd-error.
-func TestOfGatedWithStaleLastGreenMap(t *testing.T) {
+func TestUnchangedSinceWithStaleLastGreenMap(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\ntest_other() {\n\t[ \"$(round 25)\" = 30 ]\n}\n"
@@ -46,9 +45,8 @@ func TestOfGatedWithStaleLastGreenMap(t *testing.T) {
 		t.Fatal(err)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken) // a red tree before the edit
-	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", weakened)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "round.toy") {
 		t.Errorf("got %+v, want a todd-error naming round.toy", got)

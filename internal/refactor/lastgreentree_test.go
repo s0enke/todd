@@ -21,7 +21,7 @@ import (
 // file under calc.toy, a file on disk, so that copy can't be built: a todd-error
 // when test_sub's mutant of sub needs it, none when test_sub ran only add,
 // which test_add still detects.
-func TestOfWithRemovalLastGreensTree(t *testing.T) {
+func TestRemovalStepLastGreensTree(t *testing.T) {
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
 	for _, tc := range []struct {
@@ -54,7 +54,7 @@ func TestOfWithRemovalLastGreensTree(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}, nil)
+			got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}})
 
 			if got.Cause != tc.cause || !strings.Contains(got.Reason, tc.reason) {
 				t.Errorf("got %+v, want %s naming %q", got, tc.cause, tc.reason)

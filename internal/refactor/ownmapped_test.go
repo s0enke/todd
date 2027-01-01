@@ -52,7 +52,7 @@ func TestOfTestEditBesideProductionTakesPassOneFromTheMap(t *testing.T) {
 			check := func(comment string) (judge.Verdict, bool) {
 				before := len(runs(t, k.log))
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
-				v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1), judge.State{Result: lang.Green}, nil)
+				v := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", "= 5 ] "+comment, 1))
 				return v, slices.Contains(runs(t, k.log)[before:], "tests-mutation-after+add")
 			}
 

@@ -8,8 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
@@ -21,7 +19,7 @@ func TestOfUnreadEditRunsNoMore(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "e2e/e2e_test.toy": toyE2E})
 	k := toyScripted{named: toyGreen, cov: toyCovE2E, log: filepath.Join(t.TempDir(), "runs")}
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", "test_e2e() {\n", judge.State{Result: lang.Green}, nil)
+	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, headConfig(), root, "e2e/e2e_test.toy", "test_e2e() {\n")
 
 	ran := runs(t, k.log)
 	if got.Verdict != "deny" || got.Cause != "todd-error" || !strings.Contains(got.Reason, "todd could not read e2e/e2e_test.toy") || slices.Contains(ran, "map") {

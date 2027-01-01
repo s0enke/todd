@@ -19,7 +19,7 @@ import (
 // A removal step's mutant that its package's tests miss after it meets
 // the other packages' tests that pass after it, as pass two (#1028):
 // test_e2e still detects add's mutant, so deleting test_add loses nothing.
-func TestOfWithRemovalPassTwo(t *testing.T) {
+func TestRemovalStepPassTwo(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	// Toy runs each test from the root (toyE2E is for canned runs).
@@ -46,7 +46,7 @@ func TestOfWithRemovalPassTwo(t *testing.T) {
 	content := strings.Replace(toyTests, "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", "", 1)
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_sub"}: true, {"e2e", "test_e2e"}: true}}
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
+	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor: test_e2e detects add's mutant", got)

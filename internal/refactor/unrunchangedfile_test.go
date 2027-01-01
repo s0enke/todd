@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -42,7 +41,7 @@ func (f funcsMutated) MutantList(dir string, funcs []string) ([]string, string) 
 
 // A changed production file whose unchanged lines no test changed since the
 // last green ran there adds no mutants before the gate (#1194).
-func TestOfGatedMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T) {
+func TestUnchangedSinceMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
@@ -79,12 +78,11 @@ func TestOfGatedMutatesNoChangedFileItsChangedTestsNeverRan(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), "half() {\n\techo $(($1 / 2))\n}\n"+round)
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 10 ]", "= 11 ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "= kept ]", "= \"kept\" ]", 1))
-	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 	var funcs []string
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, funcsMutated{funcs: &funcs}, headConfig(), root, "a_test.toy", a)
 
 	if got.Cause != "refactor" || !slices.Contains(funcs, "keep") || slices.Contains(funcs, "round") || slices.Contains(funcs, "half") {
-		t.Errorf("got %+v, mutated %v; want the gate's allow, keep mutated and no function of round.toy", got, funcs)
+		t.Errorf("got %+v, mutated %v; want allow refactor, keep mutated and no function of round.toy", got, funcs)
 	}
 }

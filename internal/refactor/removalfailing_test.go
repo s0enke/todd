@@ -21,7 +21,7 @@ import (
 // the tree is green (#1270, roborev 704): test_bad fails on every mutant,
 // so it would seem to detect add's mutant that only the deleted test_sub
 // detected.
-func TestOfWithRemovalLeavesOutFailingUnits(t *testing.T) {
+func TestRemovalStepLeavesOutFailingUnits(t *testing.T) {
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	tests := ". ./calc.toy\ntest_bad() {\n\tfalse\n}\ntest_sub() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	content := strings.Replace(tests, "test_sub() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", "", 1)
@@ -56,7 +56,7 @@ func TestOfWithRemovalLeavesOutFailingUnits(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after, nil)
+			got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, tc.after)
 
 			if got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s: only the deleted test_sub detected add's mutant", got, tc.cause)

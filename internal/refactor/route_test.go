@@ -58,12 +58,12 @@ func TestJudgingsOfChangedTestsLogTheirRoute(t *testing.T) {
 			e2e := ". ../calc.toy\ntest_e2e() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 			root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "e2e/add_test.toy": e2e})
 			k := toyScripted{named: toyGreen, cov: toyCovE2E, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}
-			OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "e2e/add_test.toy", strings.Replace(e2e, "= 5 ]", "= 5 ] # should be 5", 1), judge.State{Result: lang.Green}, nil)
+			TestRefactorCheck(runwire.Broker, git.Adapter{}, k, c, root, "e2e/add_test.toy", strings.Replace(e2e, "= 5 ]", "= 5 ] # should be 5", 1))
 		},
 		"against-last-green": func(t *testing.T, c runner.Config) {
 			root := sinceRoot(t)
 			after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true, {".", "test_other"}: true}}
-			OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", removed, after, nil)
+			RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", removed, after)
 		},
 		"changed-tests-since": func(t *testing.T, c runner.Config) {
 			root := sinceRoot(t)

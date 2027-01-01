@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -54,7 +53,7 @@ func TestStaleLastGreenMapNamesTheWayOut(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, f), s)
 			}
 
-			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", test, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, func() judge.Verdict { return judge.Allow("refactor") })
+			got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", test)
 
 			if got.Cause != "todd-error" || got.Reason != tc.want {
 				t.Errorf("got %s %q, want a todd-error %q", got.Cause, got.Reason, tc.want)

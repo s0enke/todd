@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -20,7 +19,7 @@ import (
 // A mutant whose diff touches a line the cycle changed sits on a statement
 // it changed, here an if whose else line was reindented: it is left to the
 // gate's changed-line mutants, no todd-error for a move it can't make (#1194).
-func TestOfGatedLeavesMutantSpanningChangedLineToTheGate(t *testing.T) {
+func TestUnchangedSinceLeavesOutMutantSpanningChangedLine(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const sign = "sign() {\n\tif [ $1 -lt 0 ]; then\n\t\techo neg\n\telse\n\t\techo pos\n\tfi\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
@@ -57,11 +56,10 @@ func TestOfGatedLeavesMutantSpanningChangedLineToTheGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sign.toy"), strings.Replace(sign, "\telse\n", "\t else\n", 1))
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= kept ]", "= lost ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(sign 1)\" = pos ]", "sign 1 >/dev/null", 1))
-	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Errorf("got %+v, want the gate's allow", got)
+		t.Errorf("got %+v, want allow refactor", got)
 	}
 }

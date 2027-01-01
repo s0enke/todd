@@ -37,8 +37,8 @@ func (u unreadAt) File(root, rev, name string) ([]byte, error) {
 // todd-error, never an allow or a crash, and the same step again gives the
 // right verdict (#1570, #2162). A weakened test beside a changed production
 // file passed this sweep too, but it is left out for its time, as in the sweep
-// of all lists. TestOfGatedWithoutTheFileOfAMovedMutant (refactor) pins the
-// crash that it found.
+// of all lists. TestUnchangedSinceWithoutTheFileOfAMovedMutant (refactor) pins
+// the crash that it found.
 func TestCheckpointWithoutAFileOfTheBaseNeverAllows(t *testing.T) {
 	const (
 		calc     = "add() {\n\techo $(($1 + $2))\n}\n"

@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -21,7 +20,7 @@ import (
 // and weakened there is judged when another file's edit brings the tests
 // back to the last green's, before the cycle-end gates: through the file it
 // left (#1192).
-func TestOfGatedJudgesOtherChangedTestFile(t *testing.T) {
+func TestUnchangedSinceJudgesOtherChangedTestFile(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
@@ -60,9 +59,8 @@ func TestOfGatedJudgesOtherChangedTestFile(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= 30 ]", "= 99 ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), ". ./round.toy\n. ./keep.toy\ntest_noop() {\n\t:\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "moved_test.toy"), ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\n")
-	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "keep.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming keep.toy:2", got)

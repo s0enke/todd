@@ -20,7 +20,7 @@ import (
 // dir's units that pass after it (#1207): test_add passes in . but fails in
 // sub, so in sub's run it would fail on every mutant and seem to detect the
 // mutant of sub that the deleted test_sub detected at the last green.
-func TestOfWithRemovalRunsEachDirsPassingUnits(t *testing.T) {
+func TestRemovalStepRunsEachDirsPassingUnits(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	subTests := ". ./sub/calc.toy\ntest_add() {\n\tfalse\n}\ntest_other() {\n\ttrue\n}\ntest_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n"
@@ -47,7 +47,7 @@ func TestOfWithRemovalRunsEachDirsPassingUnits(t *testing.T) {
 		{".", "test_add"}: true, {"sub", "test_add"}: false, {"sub", "test_other"}: true,
 	}}
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after, nil)
+	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "sub/calc_test.toy", content, after)
 
 	if got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want test-weakened", got)

@@ -8,8 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
@@ -46,7 +44,7 @@ func TestOfTestEditRunsTheSelectionsTests(t *testing.T) {
 	var runs [][]string
 	l := toySelection{mu: &sync.Mutex{}, tests: &runs}
 
-	v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", calcTest("-eq"), judge.State{Result: lang.Green}, nil)
+	v := TestRefactorCheck(runwire.Broker, git.Adapter{}, l, runner.LoadConfig(), root, "calc_test.toy", calcTest("-eq"))
 
 	if !slices.ContainsFunc(runs, func(ts []string) bool { return slices.Equal(ts, []string{"test_add"}) }) {
 		t.Errorf("verdict %v, runs %v; want a mutation run of only test_add", v, runs)

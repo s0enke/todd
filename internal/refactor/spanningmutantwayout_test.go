@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -19,9 +18,9 @@ import (
 
 // The way out the #1194 todd-error names (Q135, #1643): with a passing test
 // that detects the mutant of the kept line, the same edit as in
-// TestOfGatedDeniesMutantFromKeptLineSpanningChangedLine gets no todd-error
-// and its verdict is the gate's.
-func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
+// TestUnchangedSinceDeniesMutantFromKeptLineSpanningChangedLine gets no
+// todd-error.
+func TestUnchangedSinceAllowsTestDetectingSpanningMutant(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // macOS: ~/Library/Caches
 	const sign = "sign() {\n\tif [ $1 -lt 0 ]; then\n\t\techo neg\n\telse\n\t\techo pos\n\tfi\n}\n"
@@ -60,9 +59,8 @@ func TestOfGatedWithTestDetectingSpanningMutantGoesToGate(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sign.toy"), strings.Replace(sign, "\t\techo pos\n", "\t\t echo pos\n", 1))
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= kept ]", "= lost ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(sign 1)\" = pos ]", "sign 1 >/dev/null", 1))
-	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", got)

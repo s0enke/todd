@@ -46,7 +46,7 @@ func (s lastGreenSelected) Mutation(pkg string, funcs []string) ([]string, strin
 // (#1104), mutates with only the units that pass after it (#1328), as a
 // removal step does: a run of all tests runs every test of the package on
 // each mutant.
-func TestOfWithProdAtLastGreenSelectsTests(t *testing.T) {
+func TestLastGreenCheckSelectsTests(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)

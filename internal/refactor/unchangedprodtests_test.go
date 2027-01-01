@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -21,7 +20,7 @@ import (
 // could hold, even where the language names a function of it a test (Go:
 // func TestServer in a helper package): it is the gate's, not a todd-error
 // (#1192, roborev 318).
-func TestOfGatedLeavesChangedProductionTestsToTheGate(t *testing.T) {
+func TestUnchangedSinceLeavesOutChangedProductionTests(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const util = "test_like() {\n\techo a\n}\n"
 	const a = "test_noop() {\n\t:\n}\n"
@@ -43,9 +42,8 @@ func TestOfGatedLeavesChangedProductionTestsToTheGate(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "util.toy"), strings.Replace(util, "echo a", "echo b", 1)) // production changed since the last green
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), "test_noop() {\n\tfalse\n}\n")              // a red tree before the edit
-	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "a_test.toy", a)
 
 	if got.Verdict != "allow" || got.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", got)

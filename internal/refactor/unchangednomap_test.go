@@ -10,8 +10,6 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -20,7 +18,7 @@ import (
 // judged against it, so the edit is a todd-error, not left to the gate
 // (#1187, Q101). An edit that changes no test of the last green, only adds
 // one, has nothing to judge there and goes to the gate.
-func TestOfGatedWithoutLastGreenMap(t *testing.T) {
+func TestUnchangedSinceWithoutLastGreenMap(t *testing.T) {
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\ntest_other() {\n\t[ \"$(round 25)\" = 30 ]\n}\n"
 	weakened := strings.Replace(test, "[ \"$(round 14)\" = 10 ]", "round 14", 1) // in amber, and left alone by the edit
@@ -45,9 +43,8 @@ func TestOfGatedWithoutLastGreenMap(t *testing.T) {
 			}
 			fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the last green
 			fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), row.disk)                             // a red tree before the edit
-			gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", row.content, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+			got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", row.content)
 
 			if got.Cause != row.want {
 				t.Errorf("got %+v, want %s", got, row.want)

@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -34,7 +33,7 @@ func (s spanningElse) ParseSurvivors(report []byte) ([]lang.Mutant, error) {
 // A mutant starting on a line the cycle left alone but spanning one it
 // changed is no mutant of the gate's, which goes by a mutant's line: it
 // can't move back, a todd-error (Q101, #1194).
-func TestOfGatedDeniesMutantFromKeptLineSpanningChangedLine(t *testing.T) {
+func TestUnchangedSinceDeniesMutantFromKeptLineSpanningChangedLine(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const sign = "sign() {\n\tif [ $1 -lt 0 ]; then\n\t\techo neg\n\telse\n\t\techo pos\n\tfi\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
@@ -72,9 +71,8 @@ func TestOfGatedDeniesMutantFromKeptLineSpanningChangedLine(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sign.toy"), strings.Replace(sign, "\t\techo pos\n", "\t\t echo pos\n", 1))
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= kept ]", "= lost ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(sign 1)\" = pos ]", "sign 1 >/dev/null", 1))
-	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, spanningElse{}, headConfig(), root, "a_test.toy", a)
 
 	if got.Cause != "todd-error" || !strings.Contains(got.Reason, "sign.toy:4") || !strings.Contains(got.Reason, "a line changed since the last green") {
 		t.Errorf("got %+v, want a todd-error naming sign.toy:4 and the changed line it spans", got)

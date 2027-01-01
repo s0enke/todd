@@ -20,7 +20,7 @@ import (
 // (#1028): test_e2e, broken, fails on add's mutant as without it, so it
 // detects nothing, and deleting test_add, which detected it at the last
 // green, loses it.
-func TestOfWithRemovalPassTwoBrokenTest(t *testing.T) {
+func TestRemovalStepPassTwoBrokenTest(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	broken := ". ./calc.toy\ntest_e2e() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n"
@@ -46,7 +46,7 @@ func TestOfWithRemovalPassTwoBrokenTest(t *testing.T) {
 	content := strings.Replace(toyTests, "test_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n", "", 1)
 	after := judge.State{Result: lang.Red, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_sub"}: true, {"e2e", "test_e2e"}: false}}
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
+	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:3") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:3", got)

@@ -5,8 +5,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
@@ -30,7 +28,7 @@ func TestLoosenedConstCheckIsWeakened(t *testing.T) {
 	c := runner.ConfigFrom([]string{"GOFLAGS="})
 	c.Base = "HEAD"
 
-	got := refactor.OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", test("n > 10"), judge.State{Result: lang.Green}, nil)
+	got := refactor.TestRefactorCheck(runwire.Broker, git.Adapter{}, golang.Go{}, c, root, "calc/calc_test.go", test("n > 10"))
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened", got.Verdict, got.Cause, got.Reason)
