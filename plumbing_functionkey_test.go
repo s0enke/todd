@@ -1,6 +1,7 @@
 package todd_test
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,10 +12,33 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// A test add after a change to a linked function that the tests could not call
-// runs no stored mutant again (#2069): the detection map keys the answers on
-// the functions that they could call. After a change to one that they could
-// call, the mutants run again. The exec prefix logs each mutation run.
+// passOneMisses counts the functions that pass one did not find in the
+// detection map, in the metrics file at path.
+func passOneMisses(t *testing.T, path string) int {
+	t.Helper()
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	n := 0
+	for d := json.NewDecoder(f); d.More(); {
+		var rec struct{ Msg, Store string }
+		if err := d.Decode(&rec); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Msg == "store miss" && rec.Store == "map pass one" {
+			n++
+		}
+	}
+	return n
+}
+
+// Pass one of a test add after a change to a linked function that the tests
+// could not call finds each answer in the detection map, so it runs no stored
+// mutant again (#2069): the answers are keyed on the functions that the tests
+// could call. After a change to one that they could call, it finds none. What
+// survives pass one still runs against the added test.
 func TestTestAddAfterAChangeThatNoTestCouldCallRunsNoMutant(t *testing.T) {
 	t.Parallel()
 	const (
@@ -37,29 +61,20 @@ func TestTestAddAfterAChangeThatNoTestCouldCallRunsNoMutant(t *testing.T) {
 				"lib/lib.toy":        minus + spare,
 			})
 			t.Cleanup(func() { cachedir.Drop(dir) }) // the maps are in the user's cache: a parallel test cannot set HOME
-			log := filepath.Join(t.TempDir(), "mutated.log")
-			prefix := filepath.Join(t.TempDir(), "prefix.sh")
-			write(t, prefix, "#!/bin/sh\n[ \"$7\" = .todd-toy-mutation ] && echo \"tests=$6\" >> "+log+"\nexec \"$@\"\n")
-			if err := os.Chmod(prefix, 0o755); err != nil {
-				t.Fatal(err)
-			}
-			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + prefix})
+			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC")})
 			c.Cache = t.TempDir()
 			add := func() (ran bool) {
 				t.Helper()
+				c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 				v := check.Check(runwire.Broker, runwire.Kept, gitAdapter, storedToy{}, c, dir, "calc/calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n")
 				if v.Verdict != "allow" {
 					t.Fatalf("got %s %s (%s), want allow", v.Verdict, v.Cause, v.Reason)
 				}
-				_, err := os.Stat(log)
-				return err == nil
+				return passOneMisses(t, c.Metrics) > 0
 			}
 
 			if !add() {
-				t.Fatal("the first check ran no mutant, so the test shows nothing")
-			}
-			if err := os.Remove(log); err != nil {
-				t.Fatal(err)
+				t.Fatal("the first check found each answer, so the test shows nothing")
 			}
 			write(t, filepath.Join(dir, "lib/lib.toy"), tc.lib)
 			if ran := add(); ran != tc.runs {
