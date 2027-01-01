@@ -682,28 +682,38 @@ func load(path string, v any) error {
 	return json.Unmarshal(b, v)
 }
 
-// inputs reads the config, plan and listing todd wrote under .todd-passone, or
-// a problem: an unreadable or corrupt input, or a worker count below one (which
-// would wedge the pool), so the helper reports it rather than running a vacuous
-// or deadlocked plan.
+// inputs reads the config, the plan and the listing from the document that todd
+// gives on stdin (#1813, Q148), or a problem: a document or an input in it that
+// is missing or does not decode, or a worker count below one (which would wedge
+// the pool), so the helper reports it rather than running a vacuous or
+// deadlocked plan.
 func inputs() (config, []mutant, []entry, string) {
 	var cfg config
 	var plan []mutant
 	var listing []entry
-	for _, in := range []struct {
-		path string
+	in := map[string]json.RawMessage{}
+	b, _ := io.ReadAll(os.Stdin) // a document that is cut short does not decode
+	if len(b) == 0 {             // the files, until each caller gives the document
+		for _, name := range []string{"config", "plan", "listing"} {
+			in[name], _ = os.ReadFile(".todd-passone/" + name + ".json")
+		}
+	} else if err := json.Unmarshal(b, &in); err != nil {
+		return cfg, plan, listing, "todd: the inputs on stdin: " + err.Error()
+	}
+	for _, part := range []struct {
+		name string
 		v    any
 	}{
-		{".todd-passone/config.json", &cfg},
-		{".todd-passone/plan.json", &plan},
-		{".todd-passone/listing.json", &listing},
+		{"config", &cfg},
+		{"plan", &plan},
+		{"listing", &listing},
 	} {
-		if err := load(in.path, in.v); err != nil {
-			return cfg, plan, listing, "todd: " + err.Error()
+		if err := json.Unmarshal(in[part.name], part.v); err != nil { // a missing one is empty, which does not decode
+			return cfg, plan, listing, "todd: the " + part.name + " on stdin: " + err.Error()
 		}
 	}
 	if cfg.Workers < 1 {
-		return cfg, plan, listing, "todd: config.json has " + strconv.Itoa(cfg.Workers) + " workers, want at least one"
+		return cfg, plan, listing, "todd: the config has " + strconv.Itoa(cfg.Workers) + " workers, want at least one"
 	}
 	return cfg, plan, listing, ""
 }
