@@ -69,6 +69,24 @@ func TestReportKeys(t *testing.T) {
 	}
 }
 
+// The line of a stored report of chosen mutants names the package: its key
+// would be long.
+func TestReportsNamesThePackageOfAStoredReportOfChosenMutants(t *testing.T) {
+	t.Parallel()
+	c, lines := checkOf(t)
+	c.Store().PutReport(nil, argv("pass-one caught", "fp", "p", "m", "TestA"), []byte("old"))
+	run := testrun.CaughtRun{Fingerprint: "fp", Package: "p", Tests: map[string][]string{"m": {"TestA"}}}
+
+	got := Reports{Check: c}.Report(testrun.ReportQ{Root: c.Root, Runs: []testrun.MutationRun{run}, Keep: reads})
+
+	if want := (testrun.ReportA{stored("old")}); !reflect.DeepEqual(got, want) {
+		t.Errorf("answer %+v; want %+v", got, want)
+	}
+	if want := []string{"store hit [store pass one caught package p own_clone 1]"}; !reflect.DeepEqual(*lines, want) {
+		t.Errorf("lines %q; want %q", *lines, want)
+	}
+}
+
 // A key leaves the order of the caller's tests as it is.
 func TestReportKeyKeepsTheTestsOfTheCaller(t *testing.T) {
 	t.Parallel()

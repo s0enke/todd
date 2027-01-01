@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/savedby"
@@ -81,20 +82,29 @@ func (r reports) take(run testrun.MutationRun) testrun.Report {
 	}
 	for _, key := range keys {
 		if b, whose, ok := r.store.ReportFrom(r.files, storeKey(key)); ok {
-			r.check.Log("store hit", append(reportFields(run, key), savedby.Counted(whose)...)...)
+			r.check.Events.Emit(hitOf(run, key, whose))
 			return testrun.Report{Bytes: b, Stored: true}
 		}
 	}
-	r.check.Log("store miss", reportFields(run, reportKey(run))...)
+	r.check.Events.Emit(missOf(run))
 	return testrun.Report{}
 }
 
-// reportFields name run in a metrics line, by its key or its package.
-func reportFields(run testrun.MutationRun, key []string) []any {
+// hitOf is the event of a stored report of run under key: it names the run by
+// the key or by its package.
+func hitOf(run testrun.MutationRun, key []string, whose savedby.Clone) domainevent.Event {
 	if c, ok := run.(testrun.CaughtRun); ok {
-		return []any{"store", "pass one caught", "package", c.Package}
+		return domainevent.StoreHitOfPackage{Store: "pass one caught", Package: c.Package, Clone: whose}
 	}
-	return []any{"store", "report", "argv", key}
+	return domainevent.StoreHitOfRun{Store: "report", Argv: key, Clone: whose}
+}
+
+// missOf is the event of a run without a stored report.
+func missOf(run testrun.MutationRun) domainevent.Event {
+	if c, ok := run.(testrun.CaughtRun); ok {
+		return domainevent.StoreMissOfPackage{Store: "pass one caught", Package: c.Package}
+	}
+	return domainevent.StoreMissOfRun{Store: "report", Argv: reportKey(run)}
 }
 
 // storeKey is key as a command of the store.

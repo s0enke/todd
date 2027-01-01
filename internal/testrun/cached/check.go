@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/outcomes"
 	"github.com/s0enke/todd/internal/savedby"
@@ -23,6 +24,7 @@ type Check struct {
 	Root    string
 	Confirm bool
 	Log     func(msg string, args ...any)
+	Events  domainevent.Emitter // hears the hits and misses of Reports
 }
 
 // store is the store as far as it may answer q or keep its answer: none for
