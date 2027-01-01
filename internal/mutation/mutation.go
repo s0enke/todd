@@ -932,9 +932,10 @@ func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
 
 // Report is the report of SetBy's tool run: mutator's mutation run in a
 // shadow copy without l's vendor folder (a wrapper hides it). It is the
-// run's stdout where the run names no report file (#1809). A mutator that
-// carries files of its own (filesMutation) has them written into the shadow
-// too; a write that fails is a problem, and the tool does not run.
+// run's stdout where the run names no report file (#1809), and of a
+// streamMutation the report event on it (#1812). A mutator that carries files
+// of its own (filesMutation) has them written into the shadow too; a write
+// that fails is a problem, and the tool does not run.
 func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	b, problem := reportCut(vcs, l, mutator, c, root, pkg, files, funcs)
 	if problem != "" {
@@ -947,13 +948,13 @@ func Report(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg st
 // (#1732, #1811). CutReport reads these verdicts, one on each line, as a
 // report.
 type cutMutation interface {
+	streamMutation
 	CutReport(verdicts []byte) []byte
 }
 
 // reportCut is Report with, beside the problem of a run cut off at
-// TODD_MUTATION_TIMEOUT or the check's deadline, the report of the verdicts a cutMutation wrote
-// before the cut (#1732), read before the shadow copy is removed; nil for
-// another mutator.
+// TODD_MUTATION_TIMEOUT or the check's deadline, the report of the verdicts
+// that a cutMutation sent before the cut (#1732); nil for another mutator.
 func reportCut(vcs vcs.VCS, l, mutator lang.Language, c runner.Config, root, pkg string, files map[string]string, funcs []string) ([]byte, string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
