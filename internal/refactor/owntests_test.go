@@ -68,7 +68,7 @@ func TestOwnTestsFailed(t *testing.T) {
 				c.Done = done
 			}
 
-			got := ownTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
+			got := OwnTestsFailed(git.Adapter{}, ownToy{}, c, root, "calc_test.toy", right, []string{"test_sub"})
 
 			if tc.problem {
 				tc.want = "todd-error"

@@ -13,13 +13,13 @@ import (
 	"github.com/s0enke/todd/internal/vcs"
 )
 
-// ownTestsFailed runs the named tests, the cycle's own that the edit of
+// OwnTestsFailed runs the named tests, the cycle's own that the edit of
 // file to content touches, on the tree before the edit and with the edit
 // at the last green's production, for judge.OwnTestsFailed (#1403). A run
 // that can't start is a todd-error. Another test changed since the last
 // green goes with both runs: in another test file, or in the edited file
 // as the run reads it (before the edit, one the edit deletes too).
-func ownTestsFailed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, names []string) judge.Outcome {
+func OwnTestsFailed(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, names []string) judge.Outcome {
 	since := base.For(vcs, l, root, c)
 	files := map[string]string{file: content}
 	last, _ := since.File(vcs, root, file) // nil if none
