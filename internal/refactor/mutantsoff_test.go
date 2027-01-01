@@ -11,8 +11,8 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// With mutants off (#2261) no check judges what a test edit no longer
-// detects: a weakening from green is allowed.
+// With mutants off (#2261) the check of a test refactor does not judge what
+// the edit no longer detects: a weakening from green is allowed.
 func TestTestRefactorCheckMutantsOff(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // macOS: os.UserCacheDir does not read XDG_CACHE_HOME

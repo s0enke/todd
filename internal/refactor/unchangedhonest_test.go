@@ -17,8 +17,7 @@ import (
 )
 
 // A test rewritten in amber with an equivalent assertion still detects
-// what it detected at the last green, so the edit goes on to the gate
-// (#1187, AC2).
+// what it detected at the last green, so the edit is allowed (#1187, AC2).
 func TestUnchangedSinceAllowsHonestRewrite(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"

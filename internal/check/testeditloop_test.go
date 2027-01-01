@@ -55,3 +55,20 @@ func TestCheckTestBackToLastGreenJudgesTheChangedTests(t *testing.T) {
 		t.Errorf("got %s %q (reason %q), want deny test-weakened", got.Verdict, got.Cause, got.Reason)
 	}
 }
+
+// With mutants off nothing judges the tests changed since the last green
+// (#2261): test_sub in another file is weaker, and the cycle-end gate is next.
+func TestCheckTestBackToLastGreenMutantsOff(t *testing.T) {
+	root := greenAt(t, map[string]string{"calc.toy": offAdd + offSub, "calc_test.toy": offTestAdd, "sub_test.toy": ". ./calc.toy\n" + offTestSub})
+	fixture.WriteFile(t, filepath.Join(root, "sub_test.toy"), ". ./calc.toy\ntest_sub() {\n\tsub 5 3 >/dev/null\n}\n")
+	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(offTestAdd, "= 5 ]", "= 9 ]", 1))
+	c := runner.LoadConfig()
+	c.T0 = true // an edit's check: it maps the last green
+	c.MutantsOff = true
+
+	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", offTestAdd)
+
+	if got.Verdict != "allow" || got.Cause == "test-weakened" {
+		t.Errorf("got %s %q (reason %q), want an allow of the gate", got.Verdict, got.Cause, got.Reason)
+	}
+}

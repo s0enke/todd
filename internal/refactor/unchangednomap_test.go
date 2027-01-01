@@ -15,9 +15,9 @@ import (
 )
 
 // Without a map of the last green, a test changed since then cannot be
-// judged against it, so the edit is a todd-error, not left to the gate
-// (#1187, Q101). An edit that changes no test of the last green, only adds
-// one, has nothing to judge there and goes to the gate.
+// judged against it, so the edit is a todd-error (#1187, Q101). An edit that
+// changes no test of the last green, only adds one, has nothing to judge
+// there and is allowed.
 func TestUnchangedSinceWithoutLastGreenMap(t *testing.T) {
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const test = ". ./round.toy\ntest_round() {\n\t[ \"$(round 14)\" = 10 ]\n}\ntest_other() {\n\t[ \"$(round 25)\" = 30 ]\n}\n"

@@ -34,7 +34,7 @@ func TestBeforeResultTestOnlySinceTheRecord(t *testing.T) {
 
 	got, cause, problem := BeforeResult(runwire.Kept, git.Adapter{}, k, cfg, root, ".")
 
-	if ran := runs(t, k.log); got != lang.Green || problem != "" || !slices.Equal(ran, []string{"named+test_add+test_sub"}) {
+	if ran := runs(t, k.log); got != lang.Green || cause != "" || problem != "" || !slices.Equal(ran, []string{"named+test_add+test_sub"}) {
 		t.Errorf("got %v %q (problem %q), runs %v; want green, runs [named+test_add+test_sub]", got, cause, problem, ran)
 	}
 }

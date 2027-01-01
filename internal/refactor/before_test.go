@@ -35,7 +35,7 @@ func TestTestOnlyRefactorBeforeRunsOnlyChangedTests(t *testing.T) {
 	got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, cfg, root, "e2e/e2e_test.toy", toyE2EWorded)
 
 	ran := runs(t, k.log)
-	if got.Verdict != "allow" || got.Cause != "refactor" || !slices.Equal(ran[len(ran)-1:], []string{"units+test_e2e"}) {
+	if got.Verdict != "allow" || got.Cause != "refactor" || !slices.Equal(ran[max(len(ran)-1, 0):], []string{"units+test_e2e"}) {
 		t.Errorf("got %s %q (%s), runs %v; want allow refactor, the last run test_e2e alone", got.Verdict, got.Cause, got.Reason, ran)
 	}
 }
