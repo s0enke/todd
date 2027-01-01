@@ -56,6 +56,27 @@ func TestAnswersOfPassTwo(t *testing.T) {
 	}
 }
 
+// The tree of another root (#1295) has no answer in a view that the check's own
+// root has one in, and it does not replace that one.
+func TestAnswersOfAViewAreOfTheChecksRoot(t *testing.T) {
+	t.Parallel()
+	c, _ := checkOf(t)
+	a := NewAnswers(c)
+	own := testrun.PassTwoQ{Root: c.Root, View: &testrun.View{Without: isTest}, File: "calc.toy", Mutant: "m"}
+	other := own
+	other.Root = "/other"
+	a.KeepPassTwo(own, []string{"a"})
+
+	a.KeepPassTwo(other, []string{"b"})
+
+	if got := a.PassTwo(other); got != nil {
+		t.Errorf("another root has the answer %q; want none", got)
+	}
+	if got, want := a.PassTwo(own), []string{"a"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("answer %q; want %q", got, want)
+	}
+}
+
 // Without a store there is no answer, and no line says that one was missed.
 func TestAnswersWithoutAStore(t *testing.T) {
 	t.Parallel()
