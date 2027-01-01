@@ -29,7 +29,7 @@ import (
 //     file new since the map: such a base does not list its files.
 //   - Before the first last green, the base is T0 (#560) and the map T0's
 //     own (EnsureMap, #1422). If the record is lost and its map is not, that
-//     map stays and is checked against T0; refactor's unchangedSince asks
+//     map stays and is checked against T0; refactor's UnchangedSince asks
 //     Stale only with a record.
 type GreenMap struct {
 	covermap.Taken

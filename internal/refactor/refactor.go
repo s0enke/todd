@@ -307,10 +307,10 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 	if len(tests) == 0 {
 		return judge.Allow("refactor")
 	}
-	c.Route = "changed-tests-since" // the map's runs too, not only unchangedSince's
+	c.Route = "changed-tests-since" // the map's runs too, not only UnchangedSince's
 	start := time.Now()
 	// A map behind its record is mapped again at the last green (#1197), here
-	// for the line's map_ms: unchangedSince then runs no map again. With no map
+	// for the line's map_ms: UnchangedSince then runs no map again. With no map
 	// of the check's environment, the last green is mapped there (#1833).
 	m := base.MapAgainst(kept, l, c, root, since)
 	behind := !m.Held() || m.Behind() != ""
