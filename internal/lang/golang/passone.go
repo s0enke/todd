@@ -276,6 +276,37 @@ func (Go) PassOneStats(report []byte) lang.PassOneStats {
 // overlay JSON go's build reads to use it. A mutant core sent none for gets no
 // overlay: the helper errors it and todd reruns it alone.
 func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
+	cfg, plan, listing := p.inputs(pkg)
+	out := map[string][]byte{
+		".todd-passone/main.go":       passOneHelper,
+		".todd-passone/plan.go":       passOnePlan,
+		".todd-passone/onebuild.go":   passOneOneBuild,
+		".todd-passone/typecheck.go":  passOneTypeCheck,
+		".todd-passone/astdiff.go":    passOneAstDiff,
+		".todd-passone/types.go":      passOneTypes,
+		".todd-passone/vetarm.go":     passOneVetArm,
+		".todd-passone/emptyif.go":    passOneEmptyIf,
+		".todd-passone/readlog.go":    passOneReadLog,
+		".todd-passone/units/main.go": unitsSrc,
+		".todd-passone/config.json":   cfg,
+		".todd-passone/plan.json":     plan,
+		".todd-passone/listing.json":  listing,
+	}
+	for i, m := range p.mutants {
+		mutated, ok := p.mutated[m.ID]
+		if !ok {
+			continue
+		}
+		n := strconv.Itoa(i + 1)
+		over := ".todd-passone/overlays/" + n + ".go"
+		out[over] = []byte(mutated)
+		ov, _ := json.Marshal(struct{ Replace map[string]string }{map[string]string{m.File: over}})
+		out[".todd-passone/overlays/"+n+".json"] = ov
+	}
+	return out
+}
+
+func (p passOne) inputs(pkg string) ([]byte, []byte, []byte) {
 	procs := runtime.GOMAXPROCS(0)
 	if p.reruns == "alone" {
 		procs = 1 // a rerun alone: nothing beside it (Q77, #1427)
@@ -314,31 +345,5 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	}
 	plan, _ := json.Marshal(planned)
 	listing, _ := json.Marshal(p.entries)
-	out := map[string][]byte{
-		".todd-passone/main.go":       passOneHelper,
-		".todd-passone/plan.go":       passOnePlan,
-		".todd-passone/onebuild.go":   passOneOneBuild,
-		".todd-passone/typecheck.go":  passOneTypeCheck,
-		".todd-passone/astdiff.go":    passOneAstDiff,
-		".todd-passone/types.go":      passOneTypes,
-		".todd-passone/vetarm.go":     passOneVetArm,
-		".todd-passone/emptyif.go":    passOneEmptyIf,
-		".todd-passone/readlog.go":    passOneReadLog,
-		".todd-passone/units/main.go": unitsSrc,
-		".todd-passone/config.json":   cfg,
-		".todd-passone/plan.json":     plan,
-		".todd-passone/listing.json":  listing,
-	}
-	for i, m := range p.mutants {
-		mutated, ok := p.mutated[m.ID]
-		if !ok {
-			continue
-		}
-		n := strconv.Itoa(i + 1)
-		over := ".todd-passone/overlays/" + n + ".go"
-		out[over] = []byte(mutated)
-		ov, _ := json.Marshal(struct{ Replace map[string]string }{map[string]string{m.File: over}})
-		out[".todd-passone/overlays/"+n+".json"] = ov
-	}
-	return out
+	return cfg, plan, listing
 }
