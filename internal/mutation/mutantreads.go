@@ -23,16 +23,6 @@ type answers struct {
 	of         func(f string, ids map[string]string) (u under, why string)
 }
 
-// under is how the answer of one function is kept under a key (#2069): code is
-// what the key holds beside the tree and the command, tests are the values of
-// answer.Tests by chosen test, and could says whether a test could call the
-// function, nil for a key that holds the code of each function.
-type under struct {
-	code  []string
-	tests map[string]string
-	could func(test string) bool
-}
-
 // unfit is the first mutant of ds that an answer under a's key can't have, and
 // why; "" if there is none. A mutant that does not compile ran no test, so it
 // read nothing.
