@@ -101,7 +101,8 @@ const (
 	WeakenedCheck
 	// AddedCheck: whether the tests that an allowed test refactor adds
 	// detect a mutant that no test detected before (Q58, #1339).
-	AddedCheck)
+	AddedCheck
+)
 
 // Outcome of Transition: a Verdict when Next is Final.
 type Outcome struct {
