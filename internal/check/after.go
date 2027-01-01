@@ -9,7 +9,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/mutants/mode"
 	"github.com/s0enke/todd/internal/mutation"
-	"github.com/s0enke/todd/internal/refactor"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 	"github.com/s0enke/todd/internal/vcs"
@@ -40,12 +39,12 @@ func sinceLastGreen(vcs vcs.VCS, l lang.Language, c runner.Config, root string, 
 func prodGate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, green bool) judge.Verdict {
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
+	m := mutantsFor(broker, kept, vcs, l, c, root, file, content)
 	v := gateOf(broker, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
-	// Mutants judge them, so nothing does with mutants off (#2260).
-	if v.Verdict == "allow" && c.Mutants != mode.Off {
-		if w := judge.OfLost(refactor.LostBeforeMove(broker, kept, vcs, l, c, root, file, content)); w.Verdict != "allow" {
+	if v.Verdict == "allow" {
+		if w := judge.OfLost(m.LostDetections(BeforeMove, judge.State{})); w.Verdict != "allow" {
 			return w
 		}
 	}
