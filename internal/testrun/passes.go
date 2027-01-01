@@ -2,8 +2,8 @@ package testrun
 
 import "github.com/s0enke/todd/internal/lang"
 
-// PassesQ asks which packages are known to pass on a tree from the stored
-// passes of their tests (#415).
+// PassesQ asks which packages have a stored pass of one of their mapped tests
+// on a tree (#415).
 type PassesQ struct {
 	Root  string            // the project's root
 	Files map[string]string // files set over the root's
