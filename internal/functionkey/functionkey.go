@@ -50,8 +50,10 @@ func Of(l shaper, dir string, srcs map[string]string, calls map[string]map[lang.
 }
 
 // Key is what an answer of function name of the package depends on beside its
-// tests: of each linked file all but the bodies of its functions, and the
-// lines that the diff of a mutant can show. why is as for Of.
+// tests: of each linked file the code outside its functions, the imports and
+// the names of its functions, and the lines that the diff of a mutant can show.
+// The signature of a function is in the digests only: one that no test could
+// call is in neither (#2070 decides that for Go). why is as for Of.
 func (p Package) Key(name string) (key, why string) {
 	var b strings.Builder
 	found := false
@@ -72,7 +74,8 @@ func (p Package) Key(name string) (key, why string) {
 }
 
 // Digests are, for each of tests, a digest of the functions that it could
-// call. units is what the tests of the package ran, and held says of a file
+// call. units is what the tests of the package ran, none of which failed while
+// mapped: the record of such a one is not whole. held says of a file
 // that is not linked that the rest of the key, or the id of a test, holds it.
 // why is as for Of: the tree has each of tests, so one that calls lack makes
 // them unknown.

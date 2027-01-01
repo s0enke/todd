@@ -155,6 +155,12 @@ func PassOneMappedBy(broker runner.MapsBroker, vcs vcs.VCS, targets map[string]c
 					r.partial = partial
 				}
 			}
+			if _, ok := l.(lang.TestCaller); ok {
+				var why string
+				if r.functions, why = s.functionAnswers(oc, pkg, mutated, production); why != "" {
+					c.LogLine("functions key not used", "package", pkg, "why", why)
+				}
+			}
 			return mappedPackageOf(l, c, oc, root, pkg, names, inKey, mutated, production, keep, r)
 		},
 		plain: func(pkg string, t cycle.Target) ([]lang.Mutant, string) {

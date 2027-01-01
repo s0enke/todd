@@ -41,6 +41,8 @@ type SelectionFacts struct {
 	// the same listing (ListReachBuiltBy). nil: unknown, so no file leaves
 	// a key (leaves).
 	Built map[string]bool
+	// Calls say what the tests could call on the run's tree (#2069).
+	Calls Calls
 }
 
 // Selection chooses the tests of a mutation run from its facts (#1330).
@@ -230,33 +232,43 @@ func (s Selection) gone() map[string]bool {
 // record may be out of date (dataOnly), or the map has none. What a copy of
 // an embedded file runs is in the reach (lang.TestDepDirser).
 func (s Selection) reachDirs(pkg string) map[string]bool {
-	dirs, ok := s.f.Reach[pkg]
-	if !ok || pkg == "." {
+	dirs := s.f.Reach[pkg]
+	if s.beyond(pkg, dirs) != "" || !s.testsMapped(dirs) {
 		return nil
 	}
-	if !s.testsMapped(dirs) {
-		return nil
+	return dirs
+}
+
+// beyond says why the tests of package dir pkg may depend on more than the
+// packages in dirs, which they link, by the rules of reachDirs but the one on
+// the edit; "" if they do not.
+func (s Selection) beyond(pkg string, dirs map[string]bool) string {
+	if dirs == nil || pkg == "." {
+		return "it is not known what the tests link"
 	}
 	runs := runsIn(s.cov, pkg, s.l)
-	var known map[string]bool // dirs once a unit of pkg is seen
+	seen := false
 	for _, u := range s.cov.Units {
 		if !runs(u.Package) {
 			continue
 		}
+		seen = true
 		if u.Failed || u.Read == nil || u.Read.All || len(u.Read.Dirs) > 0 { // it may have run (#1913) or read (#1528) any file
-			return nil
+			return "test " + u.Test + " may have run or read any file"
 		}
 		for _, b := range u.Ran {
 			if !dirs[filepath.Dir(b.File)] {
-				return nil
+				return "test " + u.Test + " ran file " + b.File + ", which is not linked"
 			}
 		}
-		known = dirs
 	}
-	if !s.dataOnly(s.reads(pkg)) {
-		return nil
+	switch {
+	case !seen:
+		return "the coverage map has no test of it"
+	case !s.dataOnly(s.reads(pkg)):
+		return "a test read code or a folder"
 	}
-	return known
+	return ""
 }
 
 // reads are the names the units of package dir pkg opened or asked for
