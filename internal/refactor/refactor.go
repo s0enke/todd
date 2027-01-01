@@ -81,17 +81,6 @@ func unitsOnDisk(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.C
 	return units
 }
 
-// OfGated judges a test edit after which the tests pass (#12), or a
-// removal step that stays red (Q111): a refactor step if they passed
-// before too and still detect every mutant they detected before
-// (production files of the test file's package; the code its tests ran in
-// a package without any, #180, or when they ran none of its own, #484). after is the tests'
-// state after the edit, its facts included (#1001); gate is the cycle-end
-// gate the caller runs when the test edit leaves the verdict to it (#1147).
-func OfGated(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
-	return ofWith(broker, kept, vcs, l, c, root, file, content, after, gate)
-}
-
 // RemovalStep judges a removal's test deletions, at each step, against the
 // last green (#1026, #1028): before the edit a broken test fails or doesn't
 // build.
@@ -325,48 +314,6 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 	}
 	c.LogLine("changed tests since", "tests", len(tests), "last_green_mapped", behind, "map_ms", mapMs, "ms", time.Since(start).Milliseconds(), "cause", v.Cause) // the route's cost (#1579)
 	return v
-}
-
-func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
-	// The caller ran the weakened-test check (Q71).
-	after.Weakened = judge.Allow("red")
-	if judge.Transition(lang.Test, judge.State{}, after).Next == judge.RemovalStep { // before the result before the edit is asked for: a removal step needs none
-		after.Refactor = RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
-		return judge.Transition(lang.Test, judge.State{}, after).Verdict
-	}
-	before, cause, problem := BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
-	if problem != "" {
-		return judge.Denied("todd-error", problem)
-	}
-	switch o := judge.Transition(lang.Test, judge.State{Result: before, Cause: cause}, after); o.Next {
-	case judge.Final:
-		return o.Verdict
-	case judge.TestLastGreen:
-		// The tree before the edit was broken but production is the last
-		// green's: judge against that last green, not the broken tree, which
-		// detects nothing (#1104). The tests pass after it, so each may mutate,
-		// with only the units that pass after it, as a removal step (#1328).
-		return LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
-	case judge.OwnTestsAtLastGreen:
-		// The cycle's own tests face the gates below once each fails
-		// before the edit and at the last green (#1403).
-		if own := OwnTestsFailed(vcs, l, c, root, file, content, after.OwnTests); own.Next == judge.Final {
-			return own.Verdict
-		}
-		fallthrough
-	case judge.OverImplementedGate:
-		// The tests the edit touches are the last green's again: the cycle's
-		// production faces the cycle-end gates (#1147), after the tests
-		// changed since the last green face it (#1187). That step needs
-		// mutants, so off skips it (#2261).
-		if !c.MutantsOff {
-			if v := UnchangedSince(broker, kept, vcs, l, c, root, file, content); v.Verdict != "allow" {
-				return v
-			}
-		}
-		return gate()
-	}
-	return TestRefactorCheck(broker, vcs, l, c, root, file, content)
 }
 
 // LastGreenCheck judges a test edit against the last green (#1104), with
