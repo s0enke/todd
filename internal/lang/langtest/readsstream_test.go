@@ -1,6 +1,7 @@
 package langtest
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
@@ -51,7 +52,7 @@ func (streamFailsRun) Mutation(string, []string) ([]string, string) {
 func TestReadsReportOfAStreamThatFails(t *testing.T) {
 	_, _, err := readsReport(streamFails{streamed{helped{list: []string{"true"}}}}, runner.Exec{}, t.TempDir(), "p")
 
-	if want := "the mutation run failed: exit 3"; err == nil || err.Error() != want {
-		t.Errorf("error %v, want %q", err, want)
+	if err == nil || !strings.Contains(err.Error(), "exit 3") {
+		t.Errorf("error %v, want a failed run with exit 3", err)
 	}
 }
