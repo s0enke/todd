@@ -315,6 +315,27 @@ linters:
           deny:
             - pkg: github.com/s0enke/todd/internal/testrun/testruntest$
               desc: the adapters in memory are for tests only
+        # The mutant module (GLOSSARY.md: Mutant question): a check asks it, and it
+        # alone imports the packages that run mutants. Test files are exempt.
+        mutants:
+          files:
+            - $all
+            - "!**/internal/mutants/*.go"
+            - "!**/internal/mutation/**"
+            - "!**/internal/refactor/**"
+            - "!**/internal/weakened/**"
+            - "!**/internal/added/**"
+            - "!**/internal/lang/langtest/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/mutation$
+              desc: only the mutant module runs mutants; ask it a mutant question (internal/mutants)
+            - pkg: github.com/s0enke/todd/internal/refactor$
+              desc: only the mutant module runs mutants; ask it a mutant question (internal/mutants)
+            - pkg: github.com/s0enke/todd/internal/weakened$
+              desc: only the mutant module runs mutants; ask it a mutant question (internal/mutants)
+            - pkg: github.com/s0enke/todd/internal/added$
+              desc: only the mutant module runs mutants; ask it a mutant question (internal/mutants)
         # Only the adapters, the runner and test support (fixture) start a process.
         process:
           files:
