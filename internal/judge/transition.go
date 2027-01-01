@@ -71,6 +71,9 @@ type State struct {
 	// Added: the verdict of the added-tests check (Q58, #1339); the zero
 	// Verdict is not run.
 	Added Verdict
+	// EndedAtDirty: the check of a production edit ended at its dirty run,
+	// which did not build, so no affected test ran (#606).
+	EndedAtDirty bool
 }
 
 // Next is what Transition asks for after it.
@@ -117,6 +120,8 @@ func Transition(kind lang.Kind, before, after State) Outcome {
 		return final(Denied("amber/"+before.Cause, "tests broke without an assertion failure, not red: make a test fail on an assertion before changing production code"))
 	case after.Result == 0:
 		return Outcome{Next: RunAfter}
+	case after.EndedAtDirty: // the rerun of the tree before waits for the skip base (Q119)
+		return final(Allowed("amber", after))
 	}
 	if before.Result != lang.Green {
 		if o, ok := breaksPassing(before, after); ok {
