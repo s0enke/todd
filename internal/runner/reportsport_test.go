@@ -49,7 +49,14 @@ func TestReportsTakesAStoredReportInTheCheckOfAnEdit(t *testing.T) {
 				}
 			}
 
-			if got := heard.Events(); !reflect.DeepEqual(got, tc.heard) {
+			var got []domainevent.Event // of the store: a run of a tool is an event too
+			for _, e := range heard.Events() {
+				switch e.(type) {
+				case domainevent.StoreMissOfRun, domainevent.StoreHitOfRun:
+					got = append(got, e)
+				}
+			}
+			if !reflect.DeepEqual(got, tc.heard) {
 				t.Errorf("heard %+v; want %+v", got, tc.heard)
 			}
 		})
