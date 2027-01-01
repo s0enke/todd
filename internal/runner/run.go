@@ -161,9 +161,11 @@ func ConfigFrom(kvs []string) Config {
 			c.PassOne = v != "wrapper"
 		case "TODD_MUTANTS":
 			c.MutantsOff = v == "off"
-			if v != "" && v != "on" && v != "off" {
-				c.Bad = errors.Join(c.Bad, fmt.Errorf("%s: %q is not on or off", k, v))
+			m, err := mode.Parse(v)
+			if err != nil {
+				c.Bad = errors.Join(c.Bad, fmt.Errorf("%s: %w", k, err))
 			}
+			c.Mutants = m
 		default:
 			c.Env = append(c.Env, kv)
 		}
