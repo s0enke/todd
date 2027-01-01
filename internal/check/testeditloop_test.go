@@ -57,9 +57,12 @@ func TestCheckTestBackToLastGreenJudgesTheChangedTests(t *testing.T) {
 }
 
 // With mutants off nothing judges the tests changed since the last green
-// (#2261): test_sub in another file is weaker, and the cycle-end gate is next.
+// (#2261): test_sub in another file is weaker, as in the test above, and the
+// cycle-end gate allows the pinned mul.
 func TestCheckTestBackToLastGreenMutantsOff(t *testing.T) {
 	root := greenAt(t, map[string]string{"calc.toy": offAdd + offSub, "calc_test.toy": offTestAdd, "sub_test.toy": ". ./calc.toy\n" + offTestSub})
+	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), offAdd+offSub+"mul() {\n\techo $(($1 * $2))\n}\n")
+	fixture.WriteFile(t, filepath.Join(root, "mul_test.toy"), ". ./calc.toy\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "sub_test.toy"), ". ./calc.toy\ntest_sub() {\n\tsub 5 3 >/dev/null\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(offTestAdd, "= 5 ]", "= 9 ]", 1))
 	c := runner.LoadConfig()
@@ -68,7 +71,7 @@ func TestCheckTestBackToLastGreenMutantsOff(t *testing.T) {
 
 	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", offTestAdd)
 
-	if got.Verdict != "allow" || got.Cause == "test-weakened" {
-		t.Errorf("got %s %q (reason %q), want an allow of the gate", got.Verdict, got.Cause, got.Reason)
+	if got.Verdict != "allow" || got.Cause != "red" || got.After != "green" {
+		t.Errorf("got %s %q after %q (reason %q), want allow red after green", got.Verdict, got.Cause, got.After, got.Reason)
 	}
 }
