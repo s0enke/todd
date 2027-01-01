@@ -74,9 +74,11 @@ func State(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 
 // StateThen is State that calls then, if not nil, after a dirty run that
 // did not end amber, before a later run reads the coverage map: a test
-// edit's refresh of HEAD's map (#621, Q103). ponytail: a dirty run amber
-// from a panic or timeout skips it even if the affected run then settles
-// red or green; the next check on a clean tree refreshes it.
+// edit's refresh of HEAD's map (#621, Q103). A red dirty run that no later
+// run can change is the answer at once: then is not called (redSettles,
+// Q181). ponytail: a dirty run amber from a panic or timeout skips it even if
+// the affected run then settles red or green; the next check on a clean tree
+// refreshes it.
 func StateThen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string, affected bool, then func()) (s judge.State, problem string) {
 	return stateThen(kept, vcs, l, c, root, files, affected, then, nil)
 }
@@ -112,10 +114,13 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 		m, _ := base.Map(kept, l, c, root) // none: every failure counts
 		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, edit), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
 	}
-	s = dirtyRun(vcs, l, c, files, shadow, dirty, then)
+	s = dirtyRun(vcs, l, c, files, shadow, dirty)
+	settled := refreshed(then, s, func() bool { return redSettles(kept, vcs, l, c, root, shadow) })
 	var counting string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(vcs, l, root, since, files) {
-		s, problem = helpersRun(kept, vcs, l, c, root, since, files, shadow, s)
+		if !settled {
+			s, problem = helpersRun(kept, vcs, l, c, root, since, files, shadow, s)
+		}
 		if s.Result, s.Cause, counting = count(s.Result, s.Cause, s.Units); counting != "" { // the dirty run's units are dirty: they count
 			return s, counting
 		}
@@ -186,18 +191,41 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 	return s, problem
 }
 
-// dirtyRun is the state after the run of the dirty tests. It calls then, if
-// not nil, unless the run ended amber.
-func dirtyRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]string, shadow string, dirty []string, then func()) (s judge.State) {
+// dirtyRun is the state after the run of the dirty tests.
+func dirtyRun(vcs vcs.VCS, l lang.Language, c runner.Config, files map[string]string, shadow string, dirty []string) (s judge.State) {
 	s.Result, s.Cause, s.Units = runner.DirtyRun(vcs, l, c, files, shadow, dirty)
 	s.Dirty = map[lang.UnitID]bool{}
 	for u := range s.Units {
 		s.Dirty[u] = true
 	}
-	if then != nil && s.Result != lang.Amber {
-		then()
-	}
 	return s
+}
+
+// refreshed calls then, if not nil, unless s, the dirty run, ended amber. If
+// s is red and settles says that no later run can change that, it does not
+// call then: s is settled (#2361).
+func refreshed(then func(), s judge.State, settles func() bool) (settled bool) {
+	if then == nil || s.Result == lang.Amber {
+		return false
+	}
+	if s.Result == lang.Red && settles() {
+		return true
+	}
+	then()
+	return false
+}
+
+// redSettles says whether a red dirty run is the state after a test edit's
+// check (#2361): the tree in shadow leaves no package to run as a whole
+// since the last green. Without the map of the last green, or at a
+// checkpoint (no T0), it says no.
+func redSettles(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, shadow string) bool {
+	green, ok := base.Map(kept, l, c, root)
+	if !ok || !c.T0 {
+		return false
+	}
+	now, sure := staleness.ScanSince(vcs, shadow, l, green.Tree)
+	return sure && staleness.RunsNoneWhole(green, now, shadow)
 }
 
 // orEveryUnit is units, or nil (every unit) if the dirty run found no test,

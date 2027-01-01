@@ -189,6 +189,16 @@ does not make a package run again. `TestRedTestEditBreaksAnotherTest` holds
 import in place of the helper: toy runs every package when one runs whole, so
 it cannot show which package is left over.
 
+`red/`: `second-failing-test`, `new-failing-row`, `new-failing-test-file`.
+
+A test edit that ends red and leaves no package to run as a whole gets its
+answer after the first test run (#2361, Q181). Each scenario has a first step
+with a failing test and then the step that gives it its name. A production
+edit ends the cycle, so what the check skipped is not missing later. Toy does
+not name the declarations of a test file, so in toy the new test file makes
+its package run whole: `TestNewFailingTestFileIsRedAtOnce` shows the short path
+on real Go.
+
 ## Weakening on a red tree
 
 `red/`: `weaken-passing-test`, `delete-passing-test`,
