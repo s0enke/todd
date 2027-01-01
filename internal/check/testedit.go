@@ -79,7 +79,8 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
 	o := transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 	for {
-		switch o.Next {
+		//exhaustive:enforce
+		switch o.Next { // no default: make lint fails on a step that is not named here (#1343)
 		case judge.Final:
 			return o.Verdict
 		case judge.WeakenedCheck:
@@ -111,7 +112,10 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 				}
 			}
 			return gate(broker, kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
-		default: // judge.TestRefactorCheck
+		case judge.TestRefactorCheck,
+			// These never come here: the caller ran the tests after the edit,
+			// transition does the rerun, and the last is of a production edit.
+			judge.RunAfter, judge.RunBeforeFailed, judge.RefactorCheck:
 			after.Refactor = refactor.TestRefactorCheck(broker, vcs, l, c, root, file, content)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		}

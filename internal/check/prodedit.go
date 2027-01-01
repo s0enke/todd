@@ -30,9 +30,13 @@ func prodEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		}
 		o = transition(kept, vcs, l, c, root, lang.Production, before, after)
 	}
-	if o.Next == judge.Final {
+	//exhaustive:enforce
+	switch o.Next { // make lint fails on a step that is not named here (#1343)
+	case judge.Final:
 		return sinceSkipBase(kept, vcs, l, c, root, files, after, after.EndedAtDirty, o.Verdict)
+	case judge.RefactorCheck, judge.OverImplementedGate: // the gate below; a refactor check from broken code too (#643)
+	case judge.RunBefore, judge.RunAfter, judge.RunBeforeFailed: // never come here: run above, the last one by transition
+	case judge.TestRefactorCheck, judge.RemovalStep, judge.TestLastGreen, judge.OwnTestsAtLastGreen, judge.WeakenedCheck, judge.AddedCheck: // never come here: steps of a test edit
 	}
-	// judge.RefactorCheck, from broken code too (#643), or judge.OverImplementedGate
 	return sinceSkipBase(kept, vcs, l, c, root, files, after, false, prodGate(broker, kept, vcs, l, c, root, file, content, o.Next == judge.RefactorCheck))
 }
