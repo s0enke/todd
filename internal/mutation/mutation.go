@@ -593,69 +593,86 @@ func setOf(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.La
 // why the pass-one helper did not run, for the pass 1 run line (#1791);
 // empty: the run was not eligible.
 func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, why string, c runner.Config, parse func([]byte) ([]lang.Mutant, error), root, pkg string, files map[string]string, funcs []string) (map[lang.Mutant]bool, string) {
-	oc := c.Outcomes.Start(vcs, c)
 	procs := runtime.GOMAXPROCS(0)
 	if _, ok := l.(lang.Resolver); !ok {
 		procs = 1 // one run: a timeout under load would count as a kill (Q106)
 	}
 	shards := shardsOf(funcs, procs)
 	p, parted := l.(lang.Partitioner)
-	_, listed := mutatorFor(funcs).(listing)
-	if listed {
-		parted, shards = false, [][]string{funcs} // one run: it runs no test
-	}
-	if parted {
-		shards = slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
-	}
-	command := func(i int) outcomes.Command {
-		return func(func([]lang.Unit) time.Duration) []string {
-			argv, _ := mutatorFor(shards[i]).Mutation(pkg, shards[i])
-			if parted {
-				argv = append(argv, fmt.Sprintf("part %d/%d deal 2", i, len(shards))) // the key only; deal 2: no phantom checksum (#980)
-			}
-			return argv
-		}
-	}
-	set, run, problem := storedSet(oc, c, parse, files, command, len(shards))
-	if problem != "" {
-		return nil, problem
-	}
-	var parts []map[string]string
-	if parted && run != nil { // a part to run: the listing splits them
-		var problem string
-		if _, parts, problem = partsOf(vcs, l, listing{l}, p, c, root, pkg, files, funcs, len(shards)); problem != "" {
-			return nil, problem
-		}
-	}
-	un, times, problem := runPreamble(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
-	if problem != "" {
-		return nil, problem
-	}
 	path := "wrapper"
-	if listed {
-		path = "listing"
+	if _, listed := mutatorFor(funcs).(listing); listed {
+		path, parted, shards = "listing", false, [][]string{funcs} // one run: it runs no test
 	}
-	c.Emit(domainevent.PassOneRunPlanned{Package: pkg, Shards: len(shards), Stored: len(shards) - len(run), Whole: funcs == nil, Path: path, Preamble: times, PreambleWhy: why})
-	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
-	runner.Parallel(len(run), len(run), func(j int) {
-		i := run[j]
-		m := mutatorFor(shards[i])
-		argv, report := m.Mutation(pkg, shards[i])
-		in := map[string]string{}
-		maps.Copy(in, files)
-		if parts != nil {
-			argv = p.Part(argv)
-			maps.Copy(in, parts[i])
+	parts := 0
+	if parted {
+		parts, shards = procs, slices.Repeat([][]string{funcs}, procs) // the package or its functions, in parts (#980, #1042)
+	}
+	runs, reports := make([]testrun.MutationRun, len(shards)), make([]string, len(shards))
+	for i, funcs := range shards {
+		argv, report := mutatorFor(funcs).Mutation(pkg, funcs)
+		runs[i], reports[i] = testrun.ToolRun{Argv: argv, Part: i, Parts: parts}, report
+	}
+	logRun := func(left int, preamble []any) {
+		if why != "" {
+			preamble = append(preamble, "preamble why", why)
 		}
-		reports[i], problems[i] = Report(vcs, l, rerunning{m, planned(l, argv, lang.MutationRun{Limit: un.limit}), report}, c, root, pkg, in, shards[i])
-	})
-	for _, i := range run {
-		more, b, problem := shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, reports[i], problems[i])
+		c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - left, "whole", funcs == nil, "path", path}, preamble...)...)
+	}
+	ran := false
+	run := func(q testrun.ReportQ) testrun.ReportA {
+		ran = true
+		a, left := make(testrun.ReportA, len(q.Runs)), make([]int, len(q.Runs))
+		for j, r := range q.Runs {
+			left[j] = r.(testrun.ToolRun).Part
+		}
+		var skips []map[string]string
+		if parted { // the listing splits them
+			if _, skips, a[0].Problem = partsOf(vcs, l, listing{l}, p, c, root, pkg, files, funcs, parts); a[0].Problem != "" {
+				return a
+			}
+		}
+		un, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, left)
+		if problem != "" {
+			a[0].Problem = problem
+			return a
+		}
+		logRun(len(left), preamble)
+		runner.Parallel(len(left), len(left), func(j int) {
+			i := left[j]
+			argv := slices.Clone(q.Runs[j].(testrun.ToolRun).Argv)
+			in := map[string]string{}
+			maps.Copy(in, files)
+			if parted {
+				argv = p.Part(argv)
+				maps.Copy(in, skips[i])
+			}
+			a[j].Bytes, a[j].Problem = Report(vcs, l, rerunning{mutatorFor(shards[i]), planned(l, argv, lang.MutationRun{Limit: un.limit}), reports[i]}, c, root, pkg, in, shards[i])
+		})
+		for j, i := range left {
+			_, a[j].Bytes, a[j].Problem = shardRead(vcs, l, mutatorFor(shards[i]), c, parse, root, pkg, files, shards[i], un, a[j].Bytes, a[j].Problem)
+			if a[j].Problem != "" {
+				clear(a[j+1:]) // the package has its problem: no rerun for the others
+				break
+			}
+		}
+		return a
+	}
+	set := map[lang.Mutant]bool{}
+	for _, r := range runner.Reports(vcs, c, run).Report(testrun.ReportQ{Root: root, Files: files, Runs: runs, Keep: readBy(parse)}) {
+		if r.Problem != "" {
+			return nil, r.Problem
+		}
+		if r.Bytes == nil {
+			continue // it did not start: another one has the problem
+		}
+		more, problem := Parse(parse, r.Bytes)
 		if problem != "" {
 			return nil, problem
 		}
-		oc.PutReport(files, command(i), b)
 		maps.Copy(set, more)
+	}
+	if !ran {
+		logRun(0, nil)
 	}
 	return set, ""
 }

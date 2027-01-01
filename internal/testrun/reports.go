@@ -23,7 +23,7 @@ type MutationRun interface{ mutationRun() }
 // ToolRun is a run of the mutation tool itself.
 type ToolRun struct {
 	Argv        []string
-	Part, Parts int // the run has part Part of Parts of the mutants (#980); Parts is 0 for each mutant
+	Part, Parts int // the run has part Part of Parts of the mutants (#980); if Parts is 0, it has each one and Part only numbers it
 }
 
 func (ToolRun) mutationRun() {}
