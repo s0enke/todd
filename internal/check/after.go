@@ -121,7 +121,8 @@ func transitionReran(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runn
 	o := judge.Transition(kind, before, after)
 	if o.Next == judge.RunBeforeFailed {
 		m, _ := base.Map(kept, l, c, root) // no map: no test of a package known, it runs
-		results, rest := runner.PackagesPassed(vcs, c, nil, judge.RerunBefore(before, after), m.Map)
+		stored := runner.Passes(vcs, c).Passes(testrun.PassesQ{Root: root, Units: judge.RerunBefore(before, after), Tests: m.Map.Units})
+		results, rest := stored.Passed, stored.Rest
 		if plain, first := runner.FirstPassOrder(rest, m.Map); first != nil {
 			var reached judge.State
 			var problem string
