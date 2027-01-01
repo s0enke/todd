@@ -34,16 +34,8 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		}
 	}
 	after, problem := result.StateThen(kept, vcs, l, c, root, map[string]string{file: content}, false, refresh)
-	var touched []string
-	var candidates, lost []lang.Mutant
-	if problem == "" && after.Result == lang.Red && !c.MutantsOff { // a red dirty run can come with a problem (#2201)
-		touched, candidates, lost, problem = weakened.OfLost(broker, kept, vcs, l, c, root, file, content, after)
-	}
-	if problem != "" {
+	if problem != "" { // a red dirty run can come with a problem (#2201)
 		return judge.Denied("todd-error", problem)
-	}
-	if len(lost) > 0 {
-		return judge.WeakenedLost(touched, candidates, lost)
 	}
 	after.RemovalTests = endsRemoval(kept, vcs, l, c, root, file, content) // a step of a removal, red or its end (#1001, #1028)
 	if r, ok := base.Load(root); ok {                                      // production is the tree's: a test edit does not touch it (#1104)
@@ -94,6 +86,9 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		switch o.Next {
 		case judge.Final:
 			return o.Verdict
+		case judge.WeakenedCheck:
+			after.Weakened = weakenedCheck(broker, kept, vcs, l, c, root, file, content, after)
+			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.RunBefore:
 			before, cause, problem := refactor.BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
 			if problem != "" {
@@ -119,6 +114,23 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 			return refactor.TestRefactorCheck(broker, vcs, l, c, root, file, content)
 		}
 	}
+}
+
+// weakenedCheck judges the test edit of file to content that ends red, in
+// after: a mutant that the tests it touched caught before it must not be
+// lost (Q71). With mutants off it runs none and allows (#2261).
+func weakenedCheck(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	if c.MutantsOff {
+		return judge.Allow("red")
+	}
+	touched, candidates, lost, problem := weakened.OfLost(broker, kept, vcs, l, c, root, file, content, after)
+	if problem != "" {
+		return judge.Denied("todd-error", problem)
+	}
+	if len(lost) > 0 {
+		return judge.WeakenedLost(touched, candidates, lost)
+	}
+	return judge.Allow("red")
 }
 
 // testEdited is base.TestEdited for v, a test edit's verdict, after the

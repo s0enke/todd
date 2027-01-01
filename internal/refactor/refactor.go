@@ -332,6 +332,8 @@ func ChangedTestsSince(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.
 }
 
 func ofWith(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State, gate func() judge.Verdict) judge.Verdict {
+	// The caller ran the weakened-test check (Q71).
+	after.Weakened = judge.Allow("red")
 	if judge.Transition(lang.Test, judge.State{}, after).Next == judge.RemovalStep { // before the result before the edit is asked for: a removal step needs none
 		return RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
 	}
