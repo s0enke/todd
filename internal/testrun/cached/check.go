@@ -60,8 +60,7 @@ func (c Check) TakeFrom(q testrun.UnitsQ) (known map[lang.UnitID]bool, whose map
 		}
 		looked = true
 		id := lang.UnitID{u.Package, u.Test}
-		o, by, _ := store.GetFrom(q.Files, unitKey(id))
-		passed, ok := o.Units[id]
+		by, passed, ok := storedResult(store, q, id)
 		if ok {
 			known[id], whose[id] = passed, by
 		}
@@ -74,6 +73,14 @@ func (c Check) TakeFrom(q testrun.UnitsQ) (known map[lang.UnitID]bool, whose map
 		c.Log("store miss", "store", "tests", "runs", len(rest))
 	}
 	return known, whose, rest
+}
+
+// storedResult is the stored result of the unit id for q's tree: whose it is,
+// whether the unit passed, and whether there is one. It logs nothing.
+func storedResult(store *outcomes.Check, q testrun.UnitsQ, id lang.UnitID) (whose savedby.Clone, passed, ok bool) {
+	o, whose, _ := store.GetFrom(q.Files, unitKey(id))
+	passed, ok = o.Units[id]
+	return whose, passed, ok
 }
 
 // Put stores each result of a, a run's answer to q, for q's tree (Q88), none
