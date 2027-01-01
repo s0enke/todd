@@ -37,7 +37,7 @@ func runMutator(c runner.Config, mutator lang.Language, dir, pkg string, argv []
 		case len(event) != 1:
 			skipped++
 		case progress != nil:
-			logProgressLine(pkg, progress, c)
+			c.Emit(domainevent.PassOneProgressed{Package: pkg, Fields: progress})
 		case verdict != nil:
 			verdicts = append(append(verdicts, event["verdict"]...), '\n')
 		case reported != nil:

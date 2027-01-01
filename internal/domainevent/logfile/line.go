@@ -28,6 +28,10 @@ func EventLine(e domainevent.Event) (string, []any) {
 		return "lost confirm", []any{"candidates", e.Candidates, "tried", e.Tried, "confirmed", e.Confirmed, "ms", e.Took.Milliseconds()}
 	case domainevent.TestsSelected:
 		return "selection", []any{"package", e.Package, "whole", e.Whole}
+	case domainevent.PassOneRunPlanned:
+		return "pass 1 run", passOneRunFields(e)
+	case domainevent.PassOneProgressed:
+		return "pass 1 progress", progressFields(e)
 	case domainevent.PassOneCaught:
 		return "pass 1 caught", []any{"package", e.Package, "mutants", e.Mutants, "killed", e.Killed, "survived", e.Survived, "removed", e.Removed, "fallback", e.Fallback, "problem", e.Problem}
 	case domainevent.PassOneStatsRead:

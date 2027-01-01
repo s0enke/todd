@@ -79,7 +79,7 @@ func setByCheck(vcs vcs.VCS, l lang.Language, po lang.PassOner, s Selection, c r
 		return append(argv, "pass-one check "+po.PassOneFingerprint())
 	}
 	logRun := func(stored int) {
-		c.LogLine("pass 1 run", "package", pkg, "shards", 1, "stored", stored, "whole", funcs == nil, "path", "listing")
+		c.Emit(domainevent.PassOneRunPlanned{Package: pkg, Shards: 1, Stored: stored, Whole: funcs == nil, Path: "listing"})
 	}
 	b, whose, stored := oc.ReportFrom(production, command)
 	if stored {

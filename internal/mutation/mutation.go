@@ -549,7 +549,7 @@ func setByHelper(vcs vcs.VCS, l lang.Language, po lang.PassOner, mutator lang.La
 	whole := func(func([]lang.Unit) time.Duration) []string { return helperArgv(mutator, po, pl.cov, pkg, funcs) }
 	command := func(func([]lang.Unit) time.Duration) []string { return append(whole(nil), pl.spared.key()...) }
 	logRun := func(stored int, path string) {
-		c.LogLine("pass 1 run", "package", pkg, "shards", 1, "stored", stored, "whole", funcs == nil, "path", path)
+		c.Emit(domainevent.PassOneRunPlanned{Package: pkg, Shards: 1, Stored: stored, Whole: funcs == nil, Path: path})
 	}
 	set, stored, problem := storedReport(oc, c, parse, files, whole) // it has each mutant of a partial run too (#2135)
 	if !stored {
@@ -627,18 +627,15 @@ func setByWrapper(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) 
 			return nil, problem
 		}
 	}
-	un, preamble, problem := preambled(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
+	un, times, problem := runPreamble(vcs, l, mutatorFor, c, root, pkg, files, shards, run)
 	if problem != "" {
 		return nil, problem
-	}
-	if why != "" {
-		preamble = append(preamble, "preamble why", why)
 	}
 	path := "wrapper"
 	if listed {
 		path = "listing"
 	}
-	c.LogLine("pass 1 run", append([]any{"package", pkg, "shards", len(shards), "stored", len(shards) - len(run), "whole", funcs == nil, "path", path}, preamble...)...)
+	c.Emit(domainevent.PassOneRunPlanned{Package: pkg, Shards: len(shards), Stored: len(shards) - len(run), Whole: funcs == nil, Path: path, Preamble: times, PreambleWhy: why})
 	reports, problems := make([][]byte, len(shards)), make([]string, len(shards))
 	runner.Parallel(len(run), len(run), func(j int) {
 		i := run[j]
@@ -872,13 +869,12 @@ func logPassOneStats(po lang.PassOner, b []byte, c runner.Config, pkg string, ms
 	return s
 }
 
-// preambled runs the preamble of mutatorFor's run of the first shard to run,
-// once before the runs (#974), when l is a lang.Preparer and some shard
-// runs (a listing runs no test): un holds the
-// limit by Q84's rule of their timed run (#1136);
-// preamble is its wall time, its tests' timed run and its own time for the
-// pass 1 run line (#1075). Otherwise un is zero.
-func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (un unmutated, preamble []any, problem string) {
+// runPreamble runs the preamble of mutatorFor's run of the first shard to
+// run, once before the runs (#974), when l is a lang.Preparer and some shard
+// runs (a listing runs no test): un holds the limit by Q84's rule of their
+// timed run (#1136), and times is what it took (#1075). Otherwise un is zero
+// and times is nil.
+func runPreamble(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lang.Language, c runner.Config, root, pkg string, files map[string]string, shards [][]string, run []int) (un unmutated, times *domainevent.PreambleTimes, problem string) {
 	p, ok := l.(lang.Preparer)
 	if !ok || len(run) == 0 {
 		return unmutated{}, nil, ""
@@ -895,12 +891,12 @@ func preambled(vcs vcs.VCS, l lang.Language, mutatorFor func(funcs []string) lan
 	if problem != "" {
 		return unmutated{}, nil, problem
 	}
-	ms := time.Since(start).Milliseconds()
+	took := time.Since(start)
 	timed, own, err := p.Times(b)
 	if err != nil {
 		return unmutated{}, nil, "todd could not read the mutation preamble (" + err.Error() + ")"
 	}
-	return unmutated{limit: runner.Limit(timed)}, []any{"preamble ms", ms, "preamble timed ms", timed.Milliseconds(), "preamble own ms", own.Milliseconds()}, ""
+	return unmutated{limit: runner.Limit(timed)}, &domainevent.PreambleTimes{Took: took, Timed: timed, Own: own}, ""
 }
 
 // planned is l's plan of a mutation run's argv when l is a lang.Planner
@@ -926,16 +922,6 @@ type filesMutation interface {
 // empty stdin.
 type stdinMutation interface {
 	MutationStdin(pkg string, funcs []string) []byte
-}
-
-// logProgressLine logs rec as a "pass 1 progress" line of pkg, with the
-// fields of rec in the order of their names.
-func logProgressLine(pkg string, rec map[string]any, c runner.Config) {
-	args := []any{"package", pkg}
-	for _, k := range slices.Sorted(maps.Keys(rec)) {
-		args = append(args, k, rec[k])
-	}
-	c.LogLine("pass 1 progress", args...)
 }
 
 // Report is the report of SetBy's tool run: mutator's mutation run in a
