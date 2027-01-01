@@ -40,7 +40,7 @@ func prodGate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l la
 	// Every production file changed since the last green (Q86), not only
 	// this one: the others may have changed while the tests stayed red (#134).
 	m := mutantsFor(broker, kept, vcs, l, c, root, file, content)
-	v := gateOf(broker, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
+	v := gateOf(m, broker, vcs, l, c, root, file, content, cycle.ChangedProduction(vcs, l, root, base.For(vcs, l, root, c), file, content), green)
 	// Its allow moves the record once the test files changed since the last
 	// green are judged too (#1579); a test edit judged them before its gate.
 	if v.Verdict == "allow" {
@@ -53,14 +53,14 @@ func prodGate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l la
 
 // gate is gateOf, whose allow moves the record.
 func gate(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, file string, content string, files map[string]string, green bool) judge.Verdict {
-	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(broker, vcs, l, c, root, file, content, files, green))
+	return base.Recorded(kept, vcs, l, c, root, file, content, gateOf(mutantsFor(broker, kept, vcs, l, c, root, file, content), broker, vcs, l, c, root, file, content, files, green))
 }
 
 // gateOf is the cycle-end gate (Q57) on files, the production changed since
 // the last green, after the edit of file to content: every changed line
-// runs, and no mutant of it survives (with mutants off, #2260, none runs).
+// runs, and no mutant of it survives.
 // green: the tests passed before, a refactor.
-func gateOf(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, files map[string]string, green bool) judge.Verdict {
+func gateOf(m *Mutants, broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, files map[string]string, green bool) judge.Verdict {
 	// The tests run with file set to content: a test edit's file is no
 	// production file (#1147).
 	tree := maps.Clone(files)
@@ -85,24 +85,30 @@ func gateOf(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Con
 	if len(unrun) > 0 {
 		return judge.Unrun(green, unrun)
 	}
-	var left []lang.Mutant
-	if c.Mutants != mode.Off {
-		// Where the adapter has a diff mode, it mutates only the changed lines,
-		// not the functions holding them (#361, ADR 0010).
-		dl, mutated := cycle.Diffing(vcs, l, root, since, files)
-		mutated[file] = content
-		sel := mutation.BoundSelection(broker.For(vcs, l, c), dl, c, root, tree, mutation.SelectionFacts{File: file, Content: content})
-		left, problem = mutation.SurvivorsBy(broker, vcs, l, sel, c, root, tree, mutated, scope.Packages, scope.Changed)
-		if problem != "" {
-			return judge.Denied("todd-error", problem)
-		}
-	}
 	// The gate judged every production change since the last green: its
 	// allow may move the record there.
-	if green {
-		return judge.Refactor(left)
+	return judge.OfUndetected(m.Undetected(Change{Since: since, Files: files, Tree: tree, Scope: scope}), green)
+}
+
+// Change is the production change that faces the cycle-end gate (Q57).
+type Change struct {
+	Since cycle.Base        // it is the change since this base
+	Files map[string]string // its files, with their content
+	Tree  map[string]string // Files and the edited file
+	Scope cycle.Scope
+}
+
+// Undetected asks which mutants of the changed lines no test detects.
+func (m *Mutants) Undetected(c Change) judge.UndetectedAnswer {
+	if !m.asks(mode.Undetected) {
+		return judge.UndetectedNotAsked
 	}
-	return judge.OverImplemented(left)
+	// Where the adapter has a diff mode, it mutates only the changed lines,
+	// not the functions holding them (#361, ADR 0010).
+	dl, mutated := cycle.Diffing(m.vcs, m.lang, m.root, c.Since, c.Files)
+	mutated[m.file] = m.text
+	sel := mutation.BoundSelection(m.broker.For(m.vcs, m.lang, m.config), dl, m.config, m.root, c.Tree, mutation.SelectionFacts{File: m.file, Content: m.text})
+	return judge.UndetectedOf(mutation.SurvivorsBy(m.broker, m.vcs, m.lang, sel, m.config, m.root, c.Tree, mutated, c.Scope.Packages, c.Scope.Changed))
 }
 
 // transition is judge.Transition for an edit of this kind, with the units
