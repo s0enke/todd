@@ -3,6 +3,8 @@ package runner
 import (
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/mutants/mode"
 )
 
 // TODD_MUTANTS switches the mutant runs of a check off (#2260). They are on
@@ -37,5 +39,14 @@ func TestLoadConfigMutants(t *testing.T) {
 
 	if !LoadConfig().MutantsOff {
 		t.Error("got mutants on, want off")
+	}
+}
+
+// The mode is the one that TODD_MUTANTS names, and on where that is no mode.
+func TestConfigFromMode(t *testing.T) {
+	for value, want := range map[string]mode.Mode{"on": mode.On, "off": mode.Off, "of": mode.On} {
+		if got := ConfigFrom([]string{"TODD_MUTANTS=" + value}).Mutants; got != want {
+			t.Errorf("%q: got mode %q, want %q", value, got, want)
+		}
 	}
 }
