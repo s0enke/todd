@@ -58,10 +58,10 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		}
 		after.OwnTests, _ = cycle.OwnTouched(l, last, old, []byte(content)) // the cycle's own tests changed (#1403)
 	}
+	after.AddsTests = testedit.AddsTests(l, root, file, content)
 	v := testEditSteps(broker, kept, vcs, l, c, root, file, content, after)
-	adds := testedit.AddsTests(l, root, file, content)
 	if c.MutantsOff {
-		v = v.Unmutated(adds) // the hint says what no mutant checked (#2261)
+		v = v.Unmutated(after.AddsTests) // the hint says what no mutant checked (#2261)
 	}
 	if after.RemovalTests { // its green end is a judged step, the last green's map moved through it and its read units run again (#1384)
 		since := base.For(vcs, l, root, c)
@@ -70,11 +70,7 @@ func checkTest(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 			return base.RemovalEndedRun(kept, vcs, l, c, root, file, content, v, cov, cycle.ChangedSince(vcs, l, root, since, lang.Production))
 		}
 	}
-	if c.MutantsOff || v.Cause != "refactor" || !adds {
-		return testEdited(broker, kept, vcs, l, c, root, file, content, v)
-	}
-	kills, problem := added.Of(broker, vcs, l, c, root, file, content)
-	return testEdited(broker, kept, vcs, l, c, root, file, content, cmp.Or(judge.Problem(problem), judge.AddedTests(kills)))
+	return testEdited(broker, kept, vcs, l, c, root, file, content, v)
 }
 
 // testEditSteps asks the state machine for the next step of the test edit
@@ -89,6 +85,9 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		case judge.WeakenedCheck:
 			after.Weakened = weakenedCheck(broker, kept, vcs, l, c, root, file, content, after)
 			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
+		case judge.AddedCheck:
+			after.Added = addedCheck(broker, vcs, l, c, root, file, content, after)
+			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.RunBefore:
 			before, cause, problem := refactor.BeforeResult(kept, vcs, l, c, root, filepath.Dir(file))
 			if problem != "" {
@@ -100,7 +99,8 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 		case judge.RemovalStep:
 			return refactor.RemovalStep(broker, kept, vcs, l, c, root, file, content, after)
 		case judge.TestLastGreen:
-			return refactor.LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
+			after.Refactor = refactor.LastGreenCheck(broker, kept, vcs, l, c, root, file, content, after)
+			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		case judge.OverImplementedGate:
 			// The tests changed since the last green are judged first (#1187).
 			// That needs mutants, so nothing does with mutants off (#2261).
@@ -111,9 +111,22 @@ func testEditSteps(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS,
 			}
 			return gate(broker, kept, vcs, l, c, root, file, content, cycle.ChangedSince(vcs, l, root, base.For(vcs, l, root, c), lang.Production), false)
 		default: // judge.TestRefactorCheck
-			return refactor.TestRefactorCheck(broker, vcs, l, c, root, file, content)
+			after.Refactor = refactor.TestRefactorCheck(broker, vcs, l, c, root, file, content)
+			o = transition(kept, vcs, l, c, root, lang.Test, judge.State{}, after)
 		}
 	}
+}
+
+// addedCheck judges the tests that the edit of file to content adds, after
+// an allowed test refactor: do they detect a mutant that no test detected
+// before (Q58)? With mutants off it runs none, and the verdict of the
+// refactor, in after, stands (#2261).
+func addedCheck(broker runner.MapsBroker, vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string, after judge.State) judge.Verdict {
+	if c.MutantsOff {
+		return after.Refactor
+	}
+	kills, problem := added.Of(broker, vcs, l, c, root, file, content)
+	return cmp.Or(judge.Problem(problem), judge.AddedTests(kills))
 }
 
 // weakenedCheck judges the test edit of file to content that ends red, in

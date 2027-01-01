@@ -61,6 +61,15 @@ type State struct {
 	// Weakened: the verdict of the weakened-test check on a test edit that
 	// ends red (Q71, #1338); the zero Verdict is not run.
 	Weakened Verdict
+	// AddsTests: the test edit keeps every old test and adds at least one
+	// (Q58).
+	AddsTests bool
+	// Refactor: the verdict of the test refactor check (Q56) or of the
+	// last-green check (#1104) on a test edit; the zero Verdict is not run.
+	Refactor Verdict
+	// Added: the verdict of the added-tests check (Q58, #1339); the zero
+	// Verdict is not run.
+	Added Verdict
 }
 
 // Next is what Transition asks for after it.
@@ -83,6 +92,9 @@ const (
 	// WeakenedCheck: whether a test edit that ends red lost a mutant that
 	// the tests it touched caught before it (Q71, #1338).
 	WeakenedCheck
+	// AddedCheck: whether the tests that an allowed test refactor adds
+	// detect a mutant that no test detected before (Q58, #1339).
+	AddedCheck
 )
 
 // Outcome of Transition: a Verdict when Next is Final.
@@ -322,7 +334,16 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 }
 
 // testEdit: the result after the edit first, the one before only for green.
+// A check that ran on that green result comes ahead of both.
 func testEdit(before, after State) Outcome {
+	switch {
+	case after.Added.Verdict != "":
+		return final(after.Added)
+	case after.Refactor.Cause == "refactor" && after.AddsTests: // allowed: what do the added tests detect? (Q58)
+		return Outcome{Next: AddedCheck}
+	case after.Refactor.Verdict != "":
+		return final(after.Refactor)
+	}
 	switch after.Result {
 	case 0:
 		return Outcome{Next: RunAfter}
