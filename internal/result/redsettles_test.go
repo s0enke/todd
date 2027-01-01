@@ -37,7 +37,9 @@ func (k runKinds) UnitsCommand(limit func([]lang.Unit) time.Duration, units []la
 // tree has the bindings b.
 func helpersGreen(t *testing.T, b lang.Bindings) (root string, c runner.Config) {
 	t.Helper()
-	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", home)
+	t.Setenv("HOME", home) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	files := map[string]string{"helpers_test.toy": helpersFile, "other_test.toy": otherFile}
 	root = fixture.Committed(t, files)
 	tree := t.TempDir() // the files as a shadow copy has them: no .git
@@ -48,15 +50,15 @@ func helpersGreen(t *testing.T, b lang.Bindings) (root string, c runner.Config) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	green.Bindings = b
+	c = config()
+	c.T0 = true
+	green.Bindings, green.Environment = b, runner.MapEnvironment(toy.Toy{}, c, root)
 	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{Tree: green, Map: lang.CoverageMap{
 		Units:    []lang.Unit{{Package: ".", Test: "test_two"}, {Package: ".", Test: "test_four"}},
 		Packages: map[string]string{".": "."},
 	}}); err != nil {
 		t.Fatal(err)
 	}
-	c = config()
-	c.T0 = true
 	return root, c
 }
 

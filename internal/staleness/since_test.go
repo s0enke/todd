@@ -63,7 +63,8 @@ func TestScanSince(t *testing.T) {
 		{"a new test file that does not parse", func(t *testing.T, at func(string) string) { fixture.WriteFile(t, at("new_test.toy"), broken) }, false, nil},
 		{"a test file that did not parse", func(t *testing.T, at func(string) string) { fixture.WriteFile(t, at("broken_test.toy"), one) }, false, []string{one}},
 		{"a test file that todd cannot read", func(t *testing.T, at func(string) string) {
-			l, err := net.Listen("unix", at("s_test.toy")) // root, as in Docker, cannot read it either
+			t.Chdir(at(""))                            // the path of a socket has a short limit
+			l, err := net.Listen("unix", "s_test.toy") // root, as in Docker, cannot read it either
 			if err != nil {
 				t.Fatal(err)
 			}

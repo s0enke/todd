@@ -18,16 +18,21 @@ var errUnsure = errors.New("more than tests changed")
 // and takes the rest from was. ok is false if it is unsure: another file
 // differs, a file of was is gone, the code outside the tests of a file of was
 // changed, or todd cannot read or parse a file. The tree has no bindings: a
-// changed binding of old code needs one of these differences.
+// changed binding of old code needs one of these differences. It is unsure too
+// if l has bindings and was has none: a map from before them is built again as
+// a whole (Q165).
 func ScanSince(vcs vcs.VCS, root string, l Shaper, was covermap.Tree) (now covermap.Tree, ok bool) {
+	if _, binds := l.(lang.Binder); binds && was.Bindings == nil {
+		return now, false
+	}
 	now = was
 	now.Files, now.Tests, now.Bindings, now.Children = map[string]string{}, map[string]covermap.TestFile{}, nil, true
 	maps.Copy(now.Tests, was.Tests)
 	err := walk(vcs, root, l, func(rel, hash string, kind lang.Kind, b []byte, err error) error {
 		now.Files[rel] = hash
-		before, had := was.Files[rel]
+		before, had := was.Files[rel] // no hash is empty: a new file differs
 		switch {
-		case err != nil || had && hash == before:
+		case err != nil || hash == before:
 			return err
 		case kind != lang.Test:
 			return errUnsure

@@ -7,10 +7,12 @@ files:
   sub_test.toy: |
     . ./sub.toy
     test_sub() {
+    	bad=0
     	for c in "3 3 0"; do
     		set -- $c
-    		[ "$(sub $1 $2)" = $3 ] || { echo "sub $1 $2: want $3"; return 1; }
+    		[ "$(sub $1 $2)" = $3 ] || { echo "sub $1 $2: want $3"; bad=1; }
     	done
+    	return $bad
     }
 steps:
   - file: sub_test.toy
