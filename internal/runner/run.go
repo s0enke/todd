@@ -299,38 +299,6 @@ func (c Config) RunAlone(run func() (lang.Result, string, map[lang.UnitID]bool, 
 	return run()
 }
 
-// StoredUnits is the stored run of units with files set, if a check stored
-// one (#349); a hit is logged as a stored run. A confirmation run takes
-// none (Q89).
-func StoredUnits(vcs vcs.VCS, l lang.Language, c Config, set map[string]string, units []lang.Unit) (outcomes.Outcome, bool) {
-	if c.Confirm {
-		return outcomes.Outcome{}, false
-	}
-	o, whose, ok := c.Outcomes.Start(vcs, c).GetFrom(set, UnitsOutcomeCommand(l, c, units))
-	if ok {
-		c.Emit(domainevent.StoredRunTaken{Argv: UnitsCommand(l, c, c.unitsLimit(), units), Clone: whose})
-	}
-	return o, ok
-}
-
-// UnitsOutcomeCommand is a units run's command in the outcome store.
-func UnitsOutcomeCommand(l lang.Language, c Config, units []lang.Unit) outcomes.Command {
-	return func(limit func([]lang.Unit) time.Duration) []string { return UnitsCommand(l, c, limit, units) }
-}
-
-// UnitsOutcome is a pass-2 run through the check's outcome cache (#349): a
-// run stored before does not run again, a new one is stored the moment it
-// ends (Q74). The outcome says why a result is amber (#707).
-func UnitsOutcome(vcs vcs.VCS, l lang.Language, c Config, root string, set map[string]string, units []lang.Unit) (outcomes.Outcome, string) {
-	if o, ok := StoredUnits(vcs, l, c, set, units); ok {
-		return o, ""
-	}
-	a := outcomeRun(vcs, l, c, testrun.OutcomeQ{Root: root, Files: set, Units: units})
-	o := outcomes.Outcome{Result: a.Result, Cause: a.Cause, Units: a.Units}
-	c.Outcomes.Start(vcs, c).Put(set, UnitsOutcomeCommand(l, c, units), o)
-	return o, a.Problem
-}
-
 // outcomeRun runs the units of q, once more after a timeout (Q77). A run of
 // all tests is alone from its start (#865).
 func outcomeRun(vcs vcs.VCS, l lang.Language, c Config, q testrun.OutcomeQ) (a testrun.OutcomeA) {
