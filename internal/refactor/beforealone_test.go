@@ -8,8 +8,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -35,7 +33,7 @@ func TestOfJudgesMissedMutantsBeforeTheEditAlone(t *testing.T) {
 			k := toyScripted{named: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd),
 				before: toyReport("killed", toyAdd), catch: tc.catch, log: filepath.Join(t.TempDir(), "runs")}
 
-			v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded, judge.State{Result: lang.Green}, nil)
+			v := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, runner.LoadConfig(), root, "calc_test.toy", toyReworded)
 
 			got := runs(t, k.log)
 			before := slices.ContainsFunc(got, func(r string) bool { return strings.Contains(r, "mutation-before") })

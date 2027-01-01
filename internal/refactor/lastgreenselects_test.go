@@ -46,7 +46,7 @@ func (s lastGreenSelected) Mutation(pkg string, funcs []string) ([]string, strin
 // (#1104), mutates with only the units that pass after it (#1328), as a
 // removal step does: a run of all tests runs every test of the package on
 // each mutant.
-func TestOfWithProdAtLastGreenSelectsTests(t *testing.T) {
+func TestLastGreenCheckSelectsTests(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
@@ -74,7 +74,7 @@ func TestOfWithProdAtLastGreenSelectsTests(t *testing.T) {
 	l := lastGreenSelected{mu: &sync.Mutex{}, tests: &runs, plain: new(int)}
 	after := judge.State{Result: lang.Green, ProdAtLastGreen: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, l, headConfig(), root, "calc_test.toy", content, after, nil)
+	got := LastGreenCheck(runwire.Broker, runwire.Kept, git.Adapter{}, l, headConfig(), root, "calc_test.toy", content, after)
 
 	if len(runs) == 0 || *l.plain != 0 {
 		t.Errorf("got %+v, selected runs %v, runs of all tests %d; want only selected runs", got, runs, *l.plain)

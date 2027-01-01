@@ -9,7 +9,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
@@ -53,7 +52,7 @@ func TestOfWeakenedTestBesideProductionMissesTheMap(t *testing.T) {
 		before := len(runs(t, k.log))
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
-		got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", step.compare+" # "+toyMark, 1), judge.State{Result: lang.Green}, nil)
+		got := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, c, root, "calc_test.toy", strings.Replace(toyTests, "= 5 ]", step.compare+" # "+toyMark, 1))
 
 		if got.Verdict != step.verdict || got.Cause != step.cause {
 			t.Errorf("%s: got %s %q (%s), want %s %q", step.name, got.Verdict, got.Cause, got.Reason, step.verdict, step.cause)

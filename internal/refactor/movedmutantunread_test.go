@@ -11,7 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -49,7 +48,7 @@ func (u unreadAfter) File(root, rev, name string) ([]byte, error) {
 // fails to read that file, the edit is a todd-error with git's message, and
 // no crash. A commit that git calls missing is such a failure here: the last
 // green had the file a moment ago (#2162).
-func TestOfGatedWithoutTheFileOfAMovedMutant(t *testing.T) {
+func TestUnchangedSinceWithoutTheFileOfAMovedMutant(t *testing.T) {
 	for _, err := range []error{errors.New("fatal: a lock"), vcs.ErrNoCommit} {
 		t.Run(err.Error(), func(t *testing.T) { movedMutantUnread(t, err) })
 	}
@@ -84,10 +83,9 @@ func movedMutantUnread(t *testing.T, failure error) {
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), "half() {\n\techo $(($1 / 2))\n}\n"+round)
 	fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), strings.Replace(a, "= kept ]", "= lost ]", 1))
 	fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strings.Replace(b, "[ \"$(round 14)\" = 10 ]", "round 14 >/dev/null", 1))
-	gate := func() judge.Verdict { return judge.Allowed("refactor", judge.State{Result: lang.Green}) }
 	ran := new(bool)
 
-	got := OfGated(runwire.Broker, runwire.Kept, unreadAfter{git.Adapter{}, ran, failure}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, unreadAfter{git.Adapter{}, ran, failure}, survivorsRead{read: ran}, headConfig(), root, "a_test.toy", a)
 
 	if want := "git could not read round.toy at the last green (" + failure.Error() + "): run the same step again"; got.Cause != "todd-error" || got.Reason != want {
 		t.Errorf("got %+v, want a todd-error: %s", got, want)

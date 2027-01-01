@@ -13,8 +13,9 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// OfGated calls UnchangedSince without ChangedTestsSince: the runs of that
-// judging name the route of changed tests too (#1463).
+// Before the cycle-end gate, check calls UnchangedSince without
+// ChangedTestsSince: the runs of that judging name the route of changed tests
+// too (#1463).
 func TestUnchangedSinceLogsItsRouteItself(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())

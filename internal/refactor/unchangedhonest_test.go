@@ -11,16 +11,14 @@ import (
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
 // A test rewritten in amber with an equivalent assertion still detects
-// what it detected at the last green, so the edit goes on to the gate
-// (#1187, AC2).
-func TestOfGatedPassesHonestRewriteToTheGate(t *testing.T) {
+// what it detected at the last green, so the edit is allowed (#1187, AC2).
+func TestUnchangedSinceAllowsHonestRewrite(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const round = "round() {\n\techo $((($1 + 5) / 10 * 10))\n}\n"
 	const keep = "keep() {\n\techo kept\n}\n"
@@ -55,11 +53,10 @@ func TestOfGatedPassesHonestRewriteToTheGate(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "round.toy"), round+"half() {\n\techo $(($1 / 2))\n}\n") // production changed since the last green
 	fixture.WriteFile(t, filepath.Join(root, "round_test.toy"), broken)                               // a red tree before the edit
-	gate := func() judge.Verdict { return judge.Denied("over-implemented", "the gate ran") }
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", rewritten, judge.State{Result: lang.Green, TestsBackToLastGreen: true}, gate)
+	got := UnchangedSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "round_test.toy", rewritten)
 
-	if got.Cause != "over-implemented" {
-		t.Errorf("got %+v, want the gate's over-implemented", got)
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %+v, want allow refactor", got)
 	}
 }

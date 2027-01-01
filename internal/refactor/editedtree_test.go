@@ -12,7 +12,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
 )
@@ -27,7 +26,7 @@ func TestADeletedTestIsInNoMutationRun(t *testing.T) {
 		root := fixture.Committed(t, map[string]string{"calc.toy": sinceCalc, "calc_test.toy": sinceTests + again})
 		var runs [][]string
 
-		v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceTests, judge.State{Result: lang.Green}, nil)
+		v := TestRefactorCheck(runwire.Broker, git.Adapter{}, selectionRunSeen{runs: &runs}, headConfig(), root, "calc_test.toy", sinceTests)
 
 		if v.Verdict != "allow" || v.Cause != "refactor" {
 			t.Errorf("got %+v, want allow refactor", v)
@@ -72,7 +71,7 @@ func TestOfTestOnlyPackageChoosesByTheMapOfTheTreeAfterTheEdit(t *testing.T) {
 	c := headConfig()
 	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
-	v := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, k, c, root, "e2e/e2e_test.toy", toyE2EWorded, judge.State{Result: lang.Green}, nil)
+	v := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, c, root, "e2e/e2e_test.toy", toyE2EWorded)
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)

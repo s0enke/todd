@@ -20,7 +20,7 @@ import (
 // dirty run left out (#1270): test_add did not run there, yet it ran add
 // at the last green and passes, so it detects add's mutant that the
 // deleted test_sub detected.
-func TestOfWithRemovalRunsUnitsOutsideTheDirtyRun(t *testing.T) {
+func TestRemovalStepRunsUnitsOutsideTheDirtyRun(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
@@ -44,7 +44,7 @@ func TestOfWithRemovalRunsUnitsOutsideTheDirtyRun(t *testing.T) {
 	}
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{}}
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after, nil)
+	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, after)
 
 	if got.Cause != "refactor" {
 		t.Errorf("got %+v, want refactor: test_add detects add's mutant", got)

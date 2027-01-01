@@ -19,7 +19,7 @@ import (
 // A removal's end deletes the only test of the package, which detected a
 // mutant of the code that is left. The run's tree has no unit (#2128), but
 // the test is deleted, not broken: the mutant is lost.
-func TestOfWithRemovalOfTheOnlyTestLosesItsMutant(t *testing.T) {
+func TestRemovalStepOfTheOnlyTestLosesItsMutant(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
@@ -42,7 +42,7 @@ func TestOfWithRemovalOfTheOnlyTestLosesItsMutant(t *testing.T) {
 	}
 	after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{}}
 
-	got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", ". ./calc.toy\n", after, nil)
+	got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", ". ./calc.toy\n", after)
 
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "calc.toy:2") {
 		t.Errorf("got %+v, want test-weakened naming calc.toy:2", got)

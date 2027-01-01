@@ -5,8 +5,6 @@ import (
 
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/judge"
-	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
@@ -20,7 +18,7 @@ func (toyRanElsewhere) Covered(string, string, []byte) ([]string, error) { retur
 
 // A changed test that ran only the code of another package is judged on that
 // code, also when its own package has production code (#484).
-func TestOfGatedJudgesATestOnTheOtherPackageItRan(t *testing.T) {
+func TestTestRefactorCheckJudgesATestOnTheOtherPackageItRan(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	e2e := func(check string) string {
 		return ". ./calc/calc.toy\ntest_e2e() {\n\t" + check + "\n}\n"
@@ -33,7 +31,7 @@ func TestOfGatedJudgesATestOnTheOtherPackageItRan(t *testing.T) {
 
 	kept := &testruntest.KeptMaps{}
 
-	got := OfGated(runwire.WiredBroker{Kept: kept}, kept, git.Adapter{}, toyRanElsewhere{}, headConfig(), root, "e2e/e2e_test.toy", e2e("add 2 3"), judge.State{Result: lang.Green}, nil)
+	got := TestRefactorCheck(runwire.WiredBroker{Kept: kept}, git.Adapter{}, toyRanElsewhere{}, headConfig(), root, "e2e/e2e_test.toy", e2e("add 2 3"))
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %s %q (%s), want deny test-weakened: no test detects the mutant of add any more", got.Verdict, got.Cause, got.Reason)

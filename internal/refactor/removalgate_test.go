@@ -19,8 +19,9 @@ import (
 // Every step of a removal's test deletions is judged against the last
 // green (#1028), not the tree before the edit, where a broken test fails
 // and so tells nothing: the end on red as on amber, and a step that
-// leaves the tests red, which then stays red when nothing is lost.
-func TestOfWithRemovalAgainstLastGreen(t *testing.T) {
+// leaves the tests red. The check's allow is a refactor in both cases: judge
+// makes it red for a step that leaves the tests red (#1340).
+func TestRemovalStepAgainstLastGreen(t *testing.T) {
 	hash := func(s string) string { sum := sha256.Sum256([]byte(s)); return hex.EncodeToString(sum[:]) }
 	content := strings.Replace(toyTests, "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n", "", 1)
 	for _, tc := range []struct {
@@ -32,7 +33,7 @@ func TestOfWithRemovalAgainstLastGreen(t *testing.T) {
 	}{
 		{"the end on red, no map of the last green", lang.Green, false, "deny", "todd-error"},
 		{"a step that stays red, no map of the last green", lang.Red, false, "deny", "todd-error"},
-		{"a step that stays red, nothing lost", lang.Red, true, "allow", "red"},
+		{"a step that stays red, nothing lost", lang.Red, true, "allow", "refactor"},
 		{"the end on red, nothing lost", lang.Green, true, "allow", "refactor"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -58,7 +59,7 @@ func TestOfWithRemovalAgainstLastGreen(t *testing.T) {
 				}
 			}
 
-			got := OfGated(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: tc.after, RemovalTests: true}, nil)
+			got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, headConfig(), root, "calc_test.toy", content, judge.State{Result: tc.after, RemovalTests: true})
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause || tc.cause == "todd-error" && !strings.Contains(got.Reason, "map of the last green") {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
