@@ -14,7 +14,7 @@ func TestRemovalRedStep(t *testing.T) {
 		after State
 		want  Outcome
 	}{
-		"inside the broken tests": {State{Result: lang.Red, RemovalTests: true}, Outcome{Next: TestRefactorCheck}},
+		"inside the broken tests": {State{Result: lang.Red, RemovalTests: true}, Outcome{Next: RemovalStep}},
 		"another test edit":       {State{Result: lang.Red}, final(Allowed("red", State{Result: lang.Red}))},
 	} {
 		t.Run(name, func(t *testing.T) {
