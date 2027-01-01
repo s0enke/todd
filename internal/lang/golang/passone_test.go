@@ -63,27 +63,29 @@ func TestPassOneMutation(t *testing.T) {
 	}
 }
 
-// MutationFiles writes the helper and its inputs into the shadow (#1090): the
-// embedded helper, config with the package, the run plan at t0's
-// limit, and the listing's entries carried verbatim.
+// MutationFiles writes the helper into the shadow (#1090), and MutationStdin
+// gives it its inputs (#1813): the config with the package, the run plan at
+// t0's limit, and the listing's entries carried verbatim.
 func TestPassOneFiles(t *testing.T) {
 	listing := []byte(`{"killed":[` +
 		`{"ID":"m1","Diff":"d1","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":3,"MutatorName":"arithmetic/base"}},` +
 		`{"ID":"m2","Diff":"d2","Mutator":{"OriginalFilePath":"calc/calc.go","OriginalStartLine":5,"MutatorName":"numbers/incrementer"}}` +
 		`]}`)
 	t0 := 2 * time.Second
+	run := lang.PassOneRun{Listing: listing, Limit: runner.Limit(t0)}
 
-	fm := Go{}.PassOneFor(lang.PassOneRun{Listing: listing, Limit: runner.Limit(t0)}).(filesMutator).MutationFiles("calc", nil)
+	fm := Go{}.PassOneFor(run).(filesMutator).MutationFiles("calc", nil)
+	in := passOneStdin(t, run, "calc")
 
 	var cfg struct {
 		Pkg     string
 		Workers int
 	}
-	if err := json.Unmarshal(fm[".todd-passone/config.json"], &cfg); err != nil {
-		t.Fatalf("config.json %q: %v", fm[".todd-passone/config.json"], err)
+	if err := json.Unmarshal(in["config"], &cfg); err != nil {
+		t.Fatalf("config %q: %v", in["config"], err)
 	}
 	if cfg.Pkg != "calc" || cfg.Workers != runtime.GOMAXPROCS(0) {
-		t.Errorf("config.json = %+v; want calc, %d workers", cfg, runtime.GOMAXPROCS(0))
+		t.Errorf("config = %+v; want calc, %d workers", cfg, runtime.GOMAXPROCS(0))
 	}
 
 	mutants := []lang.Mutant{
@@ -91,16 +93,16 @@ func TestPassOneFiles(t *testing.T) {
 		{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"},
 	}
 	wantPlan, _ := json.Marshal(passoneplan.Plan(mutants, nil, runner.Limit(t0)))
-	if !bytes.Equal(fm[".todd-passone/plan.json"], wantPlan) {
-		t.Errorf("plan.json = %s; want %s", fm[".todd-passone/plan.json"], wantPlan)
+	if !bytes.Equal(in["plan"], wantPlan) {
+		t.Errorf("plan = %s; want %s", in["plan"], wantPlan)
 	}
 
 	var entries []struct{ ID string }
-	if err := json.Unmarshal(fm[".todd-passone/listing.json"], &entries); err != nil {
-		t.Fatalf("listing.json %q: %v", fm[".todd-passone/listing.json"], err)
+	if err := json.Unmarshal(in["listing"], &entries); err != nil {
+		t.Fatalf("listing %q: %v", in["listing"], err)
 	}
 	if len(entries) != 2 || entries[0].ID != "m1" || entries[1].ID != "m2" {
-		t.Errorf("listing.json entries = %+v; want m1, m2 verbatim", entries)
+		t.Errorf("listing entries = %+v; want m1, m2 verbatim", entries)
 	}
 
 	if !bytes.Equal(fm[".todd-passone/main.go"], passOneHelper) {

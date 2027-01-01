@@ -16,10 +16,10 @@ func TestPassOneForMutantsLimit(t *testing.T) {
 	m2 := lang.Mutant{File: "calc/calc.go", Line: 5, Mutator: "numbers/incrementer", Diff: "d2", ID: "m2"}
 	run := lang.PassOneRun{Mutants: []lang.PassOneMutant{{Mutant: m1, Tests: []string{"TestA"}, Limit: 12 * time.Second}, {Mutant: m2, Tests: []string{"TestB"}}}, Limit: 5 * time.Second}
 
-	fm := Go{}.PassOneFor(run).(filesMutator).MutationFiles("calc", nil)
+	in := passOneStdin(t, run, "calc")
 
 	var plan []passoneplan.PlanEntry
-	if err := json.Unmarshal(fm[".todd-passone/plan.json"], &plan); err != nil {
+	if err := json.Unmarshal(in["plan"], &plan); err != nil {
 		t.Fatal(err)
 	}
 	if len(plan) != 2 || plan[0].LimitMs != 12000 || plan[1].LimitMs != 5000 {
