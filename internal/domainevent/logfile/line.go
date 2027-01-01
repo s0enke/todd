@@ -14,6 +14,18 @@ import (
 // type with no line is a programming error, so it panics.
 func EventLine(e domainevent.Event) (string, []any) {
 	switch e := e.(type) {
+	case domainevent.ToolRan:
+		return "tool run", []any{"argv", e.Argv, "ms", e.Took.Milliseconds(), "exit", e.Exit, "timed_out", e.TimedOut}
+	case domainevent.ToolStderrKept:
+		return "tool stderr", []any{"argv", e.Argv, "stderr", e.Stderr}
+	case domainevent.TestFailed:
+		return "failing test", []any{"package", e.Package, "test", e.Test, "output", e.Output, "truncated", e.Truncated}
+	case domainevent.PackageTimed:
+		return "package time", []any{"package", e.Package, "expected_ms", e.ExpectedMs, "actual_ms", e.Actual.Milliseconds(), "result", e.Result, "limit", e.Limit.String()}
+	case domainevent.StoredRunTaken:
+		return "stored run", append([]any{"argv", e.Argv}, savedby.Counted(e.Clone)...)
+	case domainevent.StoreHits:
+		return "store hit", append([]any{"store", e.Store, "hits", len(e.Hits), "runs", e.Runs}, savedby.Counted(e.Hits...)...)
 	case domainevent.StoreHitOfRun:
 		return "store hit", append([]any{"store", e.Store, "argv", e.Argv}, savedby.Counted(e.Clone)...)
 	case domainevent.StoreHitOfPackage:

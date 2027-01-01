@@ -3,6 +3,7 @@ package runner
 import (
 	"strings"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/lang"
 )
 
@@ -18,6 +19,6 @@ func LogFailures(l lang.Language, c Exec, stdout []byte) {
 	}
 	for _, u := range f.FailedOutput(stdout) {
 		cut := max(0, len(u.Lines)-keptLines)
-		c.LogLine("failing test", "package", u.Package, "test", u.Test, "output", strings.Join(u.Lines[cut:], "\n"), "truncated", cut)
+		c.Emit(domainevent.TestFailed{Package: u.Package, Test: u.Test, Output: strings.Join(u.Lines[cut:], "\n"), Truncated: cut})
 	}
 }
