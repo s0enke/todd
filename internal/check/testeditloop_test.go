@@ -24,14 +24,14 @@ func (u unreadOld) Tests(src []byte) (map[string]string, error) {
 }
 
 // A green test edit asks for the result before it (#1337). When todd cannot
-// run the tests there, the check is a todd-error that says why.
+// run the tests there, the check is a todd-error that says why. The file it
+// cannot read is not the edited one: only the before-run reads it.
 func TestCheckTestWithoutAResultBefore(t *testing.T) {
-	root := greenAt(t, map[string]string{"calc.toy": sumCode, "calc_test.toy": sumTest})
-	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sumTest+"# unread\n")
+	root := greenAt(t, map[string]string{"calc.toy": sumCode, "calc_test.toy": sumTest, "other_test.toy": "# unread\ntest_other() {\n\t:\n}\n"})
 
 	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, unreadOld{}, runner.LoadConfig(), root, "calc_test.toy", sumTest+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
-	if want := "todd could not read the tests in calc_test.toy (no parse)"; got.Verdict != "deny" || got.Cause != "todd-error" || got.Reason != want {
+	if want := "todd could not read the tests in other_test.toy (no parse)"; got.Verdict != "deny" || got.Cause != "todd-error" || got.Reason != want {
 		t.Errorf("got %s %q (reason %q), want deny todd-error %q", got.Verdict, got.Cause, got.Reason, want)
 	}
 }
@@ -46,7 +46,8 @@ func TestCheckTestBackToLastGreenJudgesTheChangedTests(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "sub_test.toy"), ". ./calc.toy\ntest_sub() {\n\tsub 5 3 >/dev/null\n}\n")
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(offTestAdd, "= 5 ]", "= 9 ]", 1))
 	c := runner.LoadConfig()
-	c.T0 = true // an edit's check: it maps the last green
+	c.T0 = true          // an edit's check: it maps the last green
+	c.MutantsOff = false // whatever TODD_MUTANTS says here: the step needs mutants
 
 	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", offTestAdd)
 
