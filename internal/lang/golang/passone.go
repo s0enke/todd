@@ -306,6 +306,21 @@ func (p passOne) MutationFiles(pkg string, _ []string) map[string][]byte {
 	return out
 }
 
+// MutationStdin is the one document that the helper reads on stdin (#1813,
+// Q148): its config, its plan and the entries of the listing.
+func (p passOne) MutationStdin(pkg string, _ []string) []byte {
+	cfg, plan, listing := p.inputs(pkg)
+	b, _ := json.Marshal(map[string]json.RawMessage{"config": cfg, "plan": plan, "listing": listing})
+	return b
+}
+
+// inputs are the config for the package, the run plan and the listing's
+// entries, in this order, each as JSON. The plan runs each mutant at the
+// per-mutant limit against the selected tests (#1102), or against its own tests
+// at its own limit when it carries one (#1094), both carried as the -run
+// patterns UnitsCommand runs them by (#1148); a run with no selection carries
+// no patterns and runs all the package's tests. The entries go verbatim into
+// the report.
 func (p passOne) inputs(pkg string) ([]byte, []byte, []byte) {
 	procs := runtime.GOMAXPROCS(0)
 	if p.reruns == "alone" {
