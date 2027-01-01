@@ -45,19 +45,49 @@ func ListReachBuiltBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 	if !ok {
 		return nil, nil // no listing: the reach is unknown
 	}
-	shadow, problem := runner.ShadowWith(vcs, root, map[string]string{file: content}, runner.VendorOf(l)...)
+	_, reach, built = listed(vcs, l, t, c, root, map[string]string{file: content}, l.DepsCommand(), dirs)
+	return reach, built
+}
+
+// ListCalls are the facts of the function key for the package dirs of targets
+// (#2069), from one listing of the run's tree: root's with edited over it. The
+// zero value, unknown, if l does not give them or the listing fails or does
+// not parse, and, without a listing, if no target can have the key: the root
+// package never has it (beyond).
+func ListCalls(vcs vcs.VCS, l lang.Language, c runner.Config, root string, edited map[string]string, targets map[string]cycle.Target) Calls {
+	t, ok := l.(interface {
+		lang.TestCaller
+		lang.TestDepDirser
+	})
+	dirs := slices.Collect(maps.Keys(targets))
+	if !ok || !slices.ContainsFunc(dirs, func(d string) bool { return d != "." }) {
+		return Calls{}
+	}
+	stdout, reach, built := listed(vcs, l, t, c, root, edited, t.TestCallsCommand(dirs), dirs)
+	of, err := t.ParseTestCalls(dirs, stdout)
+	if reach == nil || err != nil {
+		return Calls{}
+	}
+	return Calls{Of: of, Reach: reach, Built: built}
+}
+
+// listed runs the listing argv, whose output has the records of DepsCommand,
+// on root's tree with edited over it: its output, and the reach of dirs and
+// the built files that t and l read there. All are nil if it fails.
+func listed(vcs vcs.VCS, l lang.Language, t lang.TestDepDirser, c runner.Config, root string, edited map[string]string, argv, dirs []string) (stdout []byte, reach map[string]map[string]bool, built map[string]bool) {
+	shadow, problem := runner.ShadowWith(vcs, root, edited, runner.VendorOf(l)...)
 	if problem != "" {
-		return nil, nil // no tree with the edit to list: unknown
+		return nil, nil, nil // no tree with the edit to list: unknown
 	}
 	defer func() { _ = os.RemoveAll(shadow) }()
-	stdout, exit, timedOut, err := c.List(shadow, l.DepsCommand())
+	stdout, exit, timedOut, err := c.List(shadow, argv)
 	if err != nil || exit != 0 || timedOut {
-		return nil, nil // a run that errs has no stdout: unknown
+		return nil, nil, nil // a run that errs has no stdout: unknown
 	}
 	reach = map[string]map[string]bool{}
 	for _, d := range dirs {
 		if reach[d], err = t.TestDepDirs(stdout, d); err != nil {
-			return nil, nil // a listing that does not parse: unknown
+			return nil, nil, nil // a listing that does not parse: unknown
 		}
 	}
 	if b, ok := l.(lang.BuiltFileser); ok {
@@ -65,5 +95,5 @@ func ListReachBuiltBy(vcs vcs.VCS, l lang.Language, c runner.Config, root, file,
 			built = nil
 		}
 	}
-	return reach, built
+	return stdout, reach, built
 }

@@ -36,8 +36,9 @@ func (Toy) TestDepDirs(stdout []byte, dir string) (map[string]bool, error) {
 	var todo []string
 	sources := map[string][]string{}
 	for line := range strings.Lines(string(stdout)) {
-		switch fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t"); len(fields) {
-		case 3: // sources file path
+		switch fields := strings.Split(strings.TrimSuffix(line, "\n"), "\t"); fields[0] {
+		case "content": // of TestCallsCommand
+		case "sources":
 			sources[fields[1]] = append(sources[fields[1]], fields[2])
 		default: // a test file, or built file
 			if f := fields[len(fields)-1]; filepath.Dir(f) == dir {

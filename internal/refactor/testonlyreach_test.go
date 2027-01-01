@@ -42,6 +42,11 @@ func (r readsKnown) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
 	return m, err
 }
 
+// ParseTestCalls gives no answer, so the answers have the reach's key (#2069).
+func (readsKnown) ParseTestCalls([]string, []byte) (map[string]map[string]map[lang.Function]bool, error) {
+	return nil, nil
+}
+
 // MutantReads says that the runs of each mutant read no file (#2068).
 func (r readsKnown) MutantReads(report []byte) map[string]*lang.Reads {
 	killed, _ := r.ParseMutation(report)
