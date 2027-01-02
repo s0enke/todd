@@ -2,9 +2,10 @@ package passone
 
 import (
 	"maps"
-	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -27,18 +28,18 @@ func TestPassOneBySetByMatchesTheWrapper(t *testing.T) {
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"add\")\n\t}\n}\n\nfunc TestMax(t *testing.T) {\n\tif Max != 100 {\n\t\tt.Fatal(\"max\")\n\t}\n}\n",
 	})
 	l := golang.Go{}
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	set := func(env []string, parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
+	set := func(c runner.Config, parse func([]byte) ([]lang.Mutant, error)) map[lang.Mutant]bool {
 		t.Helper()
-		c := runner.ConfigFrom(env)
 		out, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, parse, root, "calc", nil, nil)
 		if problem != "" {
 			t.Fatal(problem)
 		}
 		return out
 	}
-	off := []string{"TODD_PASS_ONE=wrapper", "GOFLAGS="}
-	on := []string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="}
+	off := runner.ConfigFrom([]string{"TODD_PASS_ONE=wrapper", "GOFLAGS="})
+	on := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "GOFLAGS="})
+	heard := &domaineventtest.Memory{}
+	on.Events = heard
 
 	killedOff, killedOn := set(off, l.ParseMutation), set(on, l.ParseMutation)
 	survOff, survOn := set(off, l.ParseSurvivors), set(on, l.ParseSurvivors)
@@ -53,21 +54,21 @@ func TestPassOneBySetByMatchesTheWrapper(t *testing.T) {
 		t.Fatalf("want both a killed and a surviving mutant; killed %d, survived %d", len(killedOn), len(survOn))
 	}
 
-	stats := metricsNamed(t, metrics, "pass 1 stats")
+	stats := eventsOf[domainevent.PassOneStatsRead](heard)
 	if len(stats) == 0 {
-		t.Fatal("no pass 1 stats line logged; the checks below would pass vacuously")
+		t.Fatal("no pass 1 stats told; the checks below would pass vacuously")
 	}
-	own := 0.0
+	own := 0
 	for _, s := range stats {
-		own += s["ownBuilds"].(float64)
-		if s["wholeFallback"] == true {
-			t.Errorf("pass 1 stats logged wholeFallback true; want false, the one build stands")
+		own += s.OwnBuilds
+		if s.WholeFallback {
+			t.Errorf("pass 1 stats told WholeFallback true; want false, the one build stands")
 		}
-		if s["typeCheckProblem"] != "" {
-			t.Errorf("pass 1 stats logged typeCheckProblem %q; want none, the check ran", s["typeCheckProblem"])
+		if s.TypeCheckProblem != "" {
+			t.Errorf("pass 1 stats told TypeCheckProblem %q; want none, the check ran", s.TypeCheckProblem)
 		}
 	}
 	if own == 0 {
-		t.Errorf("pass 1 stats logged no own build; want Max's mutants each in their own build")
+		t.Errorf("pass 1 stats told no own build; want Max's mutants each in their own build")
 	}
 }

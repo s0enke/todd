@@ -1,7 +1,6 @@
 package added
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -32,8 +32,8 @@ func (k oneMap) Units(d time.Duration, units []lang.Unit) *lang.Analysis {
 }
 
 // A before-map that fails to load sends Of's mutation runs to the whole
-// package for that reason, logged (#1326, #1330). The cache dir is a file:
-// each map load builds.
+// package for that reason, which the event tells (#1326, #1330). The cache
+// dir is a file: each map load builds.
 func TestOfLogsTheBeforeMapsProblem(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	cache := filepath.Join(t.TempDir(), "cache")
@@ -47,19 +47,12 @@ func TestOfLogsTheBeforeMapsProblem(t *testing.T) {
 		"calc_test.toy": old,
 	})
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	Of(runwire.Broker, git.Adapter{}, oneMap{maps: &atomic.Int32{}}, conf, root, "calc_test.toy", old+"test_add_again() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
 
-	b, _ := os.ReadFile(conf.Metrics)
-	var wholes []string
-	for line := range strings.Lines(string(b)) {
-		var rec struct{ Msg, Whole string }
-		if json.Unmarshal([]byte(line), &rec) == nil && rec.Msg == "selection" {
-			wholes = append(wholes, rec.Whole)
-		}
-	}
-	if len(wholes) == 0 || !strings.HasPrefix(wholes[0], "no map: ") {
-		t.Errorf("selection lines' whole %q, want the map's problem", wholes)
+	selected := eventsOf[domainevent.TestsSelected](heard)
+	if len(selected) == 0 || !strings.HasPrefix(selected[0].Whole, "no map: ") {
+		t.Errorf("selections %+v, want the first whole for the map's problem", selected)
 	}
 }

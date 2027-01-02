@@ -4,12 +4,10 @@
 package weakenedpassone
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -32,9 +30,9 @@ func TestWeakenedTakesPassOne(t *testing.T) {
 		"calc/calc.go":      "package calc\n\nfunc Add(a, b int) int {\n\treturn a + b\n}\n",
 		"calc/calc_test.go": test,
 	})
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
-	c.Base = "HEAD"
+	heard := &domaineventtest.Memory{}
+	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_PASS_ONE=helper", "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
+	c.Base, c.Events = "HEAD", heard
 	weak := "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\t_ = Add(2, 3)\n}\n"
 	after := judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{"example.com/calc/calc", "TestAdd"}: true}}
 
@@ -43,27 +41,19 @@ func TestWeakenedTakesPassOne(t *testing.T) {
 	if problem != "" || len(lost) == 0 {
 		t.Fatalf("lost %v, problem %q; want Add's mutants lost", lost, problem)
 	}
-	b, err := os.ReadFile(metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var killed float64
-	n := 0
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var m map[string]any
-		if err := d.Decode(&m); err != nil {
-			t.Fatal(err)
-		}
-		if m["msg"] != "pass 1 caught" {
+	n, killed := 0, 0
+	for _, e := range heard.Events() {
+		caught, ok := e.(domainevent.PassOneCaught)
+		if !ok {
 			continue
 		}
 		n++
-		if m["package"] != "calc" || m["fallback"] != 0.0 || m["problem"] != "" {
-			t.Errorf("pass 1 caught %v; want package calc, no fallback, no problem", m)
+		if caught.Package != "calc" || caught.Fallback != 0 || caught.Problem != "" {
+			t.Errorf("pass 1 caught %+v; want package calc, no fallback, no problem", caught)
 		}
-		killed += m["killed"].(float64)
+		killed += caught.Killed
 	}
 	if n == 0 || killed == 0 {
-		t.Errorf("%d pass 1 caught lines, %v killed; want a run of calc that kills", n, killed)
+		t.Errorf("%d times pass 1 caught, %v killed; want a run of calc that kills", n, killed)
 	}
 }

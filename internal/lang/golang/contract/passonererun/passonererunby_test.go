@@ -1,13 +1,11 @@
 package passonererun
 
 import (
-	"bytes"
-	"encoding/json"
 	"maps"
-	"os"
-	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -31,10 +29,8 @@ func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestCount(t *testing.T) {\n\tif Count(3) != 3 {\n\t\tt.Fatal(\"Count\")\n\t}\n}\n",
 	})
 	l := golang.Go{}
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	run := func(env []string) (killed, survived map[lang.Mutant]bool) {
+	run := func(c runner.Config) (killed, survived map[lang.Mutant]bool) {
 		t.Helper()
-		c := runner.ConfigFrom(env)
 		c.Cache = t.TempDir()
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		s := mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{})
@@ -47,8 +43,12 @@ func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
 		}
 		return set(l.ParseMutation), set(l.ParseSurvivors)
 	}
-	killedOff, survOff := run([]string{"TODD_PASS_ONE=wrapper", "GOFLAGS="})
-	killedOn, survOn := run([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
+	heard := &domaineventtest.Memory{}
+	helper := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "GOFLAGS="})
+	helper.Events = heard
+
+	killedOff, survOff := run(runner.ConfigFrom([]string{"TODD_PASS_ONE=wrapper", "GOFLAGS="}))
+	killedOn, survOn := run(helper)
 
 	if !maps.Equal(killedOff, killedOn) {
 		t.Errorf("killed differ: wrapper %v, helper %v", ids(killedOff), ids(killedOn))
@@ -59,21 +59,13 @@ func TestRerunBySetByMatchesTheWrapper(t *testing.T) {
 	if len(killedOn) == 0 || len(survOn) == 0 {
 		t.Fatalf("want both a killed and a surviving mutant; killed %d, survived %d", len(killedOn), len(survOn))
 	}
-	b, err := os.ReadFile(metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cpuLimited := -1
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var m map[string]any
-		if err := d.Decode(&m); err != nil {
-			t.Fatal(err)
-		}
-		if n, ok := m["cpuLimited"].(float64); ok && m["msg"] == "pass 1 stats" && int(n) > cpuLimited {
-			cpuLimited = int(n)
+	cpuLimited, reran := -1, -1
+	for _, e := range heard.Events() {
+		if stats, ok := e.(domainevent.PassOneStatsRead); ok {
+			cpuLimited, reran = max(cpuLimited, stats.CPULimited), max(reran, stats.Reruns)
 		}
 	}
-	if n := reruns(t, metrics); cpuLimited < 1 || n != 0 {
-		t.Errorf("helper logged cpuLimited %d, reruns %d; want at least one CPU-limited mutant and no rerun", cpuLimited, n)
+	if cpuLimited < 1 || reran != 0 {
+		t.Errorf("helper told cpuLimited %d, reruns %d; want at least one CPU-limited mutant and no rerun", cpuLimited, reran)
 	}
 }

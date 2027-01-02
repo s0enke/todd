@@ -1,15 +1,13 @@
 package added
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -77,7 +75,8 @@ func TestOfRunsTheHelperOnceForTwoAddedTests(t *testing.T) {
 	var tests [][]string
 	l := helped{mu: &sync.Mutex{}, tests: &tests}
 	c := runner.LoadConfig()
-	c.PassOne, c.Cache, c.Metrics = true, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.PassOne, c.Cache = true, t.TempDir()
+	heard := hear(&c)
 
 	ofDouble := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", ID: "calc.toy:2", Diff: "@@ -2 +2 @@\n-\techo $(($1 * 2))\n+:\n"}
 
@@ -97,36 +96,18 @@ func TestOfRunsTheHelperOnceForTwoAddedTests(t *testing.T) {
 	if want := [][]string{{"test_double"}}; !slices.EqualFunc(tests, want, slices.Equal) {
 		t.Errorf("helper runs of the tests %v, want %v", tests, want)
 	}
-	if paths := passOnePaths(t, c.Metrics); !slices.Equal(paths, []string{"helper"}) {
+	var paths []string
+	for _, run := range eventsOf[domainevent.PassOneRunPlanned](heard) {
+		paths = append(paths, run.Path)
+	}
+	if !slices.Equal(paths, []string{"helper"}) {
 		t.Errorf("pass 1 runs by %v, want one, by the helper", paths)
 	}
 	var stored []string
-	for _, line := range passOneLines(t, c.Metrics) {
-		stored = append(stored, strings.Fields(line)[1])
+	for _, answer := range mapAnswers(heard) {
+		stored = append(stored, strings.Fields(answer)[1])
 	}
 	if !slices.Equal(stored, []string{"miss", "hit"}) {
 		t.Errorf("answers %q, want a miss, then a hit", stored)
 	}
-}
-
-// passOnePaths are the paths of the pass 1 run lines in the metrics file at
-// path, in order.
-func passOnePaths(t *testing.T, path string) []string {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var paths []string
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg, Path string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "pass 1 run" {
-			paths = append(paths, rec.Path)
-		}
-	}
-	return paths
 }

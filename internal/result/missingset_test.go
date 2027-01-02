@@ -1,14 +1,14 @@
 package result
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -30,25 +30,17 @@ func (k tableToy) Units(_ time.Duration, units []lang.Unit) *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"printf", "%s", k.cov}}
 }
 
-// savedRow is what a "proven map" row of the guard's log says of the save.
-type savedRow struct {
-	Msg, Why string
-	Saved    bool
-	Missing  int
+// mapSave is what the event of a proven map says of the save.
+type mapSave struct {
+	Why     string
+	Saved   bool
+	Missing int
 }
 
-// lastSaved is the last "proven map" row in the metrics file path.
-func lastSaved(t *testing.T, path string) (last savedRow) {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for line := range strings.Lines(string(b)) {
-		var row savedRow
-		if json.Unmarshal([]byte(line), &row) == nil && row.Msg == "proven map" {
-			last = row
-		}
+// lastSave is the save of the last proven map that heard has.
+func lastSave(heard *domaineventtest.Memory) (last mapSave) {
+	for _, e := range eventsOf[domainevent.ProvenMapDecided](heard) {
+		last = mapSave{Why: e.Why, Saved: e.Saved, Missing: e.Missing}
 	}
 	return last
 }
@@ -68,15 +60,15 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 		files map[string]string
 		cov   string
 		asked []string // sorted
-		saved savedRow
+		saved mapSave
 	}
 	// test_add and both data sets are affected. No map is kept yet, so the run
 	// is of every test and names none.
 	first := func(cov string, missing int) step {
-		return step{calc, cov, nil, savedRow{Saved: true, Missing: missing}}
+		return step{calc, cov, nil, mapSave{Saved: true, Missing: missing}}
 	}
 	second := func(cov string, missing int) step {
-		return step{zero, cov, []string{"test_tab", "test_zero"}, savedRow{Saved: true, Missing: missing}}
+		return step{zero, cov, []string{"test_tab", "test_zero"}, mapSave{Saved: true, Missing: missing}}
 	}
 	for _, c := range []struct {
 		name  string
@@ -84,7 +76,7 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 	}{
 		{"none, then its table is not asked for", []step{
 			first("pass test_add\npass test_tab/a\npass test_tab/b\n", 0),
-			{zero, "pass test_zero\n", []string{"test_zero"}, savedRow{Saved: true}}}},
+			{zero, "pass test_zero\n", []string{"test_zero"}, mapSave{Saved: true}}}},
 		{"one renamed", []step{
 			first("pass test_add\npass test_tab/a\npass test_tab/renamed\n", 1),
 			second("pass test_zero\npass test_tab/a\npass test_tab/renamed\n", 1)}},
@@ -103,19 +95,19 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 		{"hidden over two checks, then back and broken", []step{
 			first("pass test_add\npass test_tab/a\n", 1),
 			second("pass test_zero\npass test_tab/a\n", 1),
-			{zero, "pass test_tab/a\nfail test_tab/b\n", []string{"test_tab"}, savedRow{Saved: true}},
-			{zero, "pass test_tab/a\npass test_tab/b\n", []string{"test_tab"}, savedRow{Saved: true}}}},
+			{zero, "pass test_tab/a\nfail test_tab/b\n", []string{"test_tab"}, mapSave{Saved: true}},
+			{zero, "pass test_tab/a\npass test_tab/b\n", []string{"test_tab"}, mapSave{Saved: true}}}},
 		{"its test is deleted", []step{
 			first("pass test_add\npass test_tab/a\n", 1),
-			{noTable, "pass test_zero\n", []string{"test_zero"}, savedRow{Saved: true}}}},
+			{noTable, "pass test_zero\n", []string{"test_zero"}, mapSave{Saved: true}}}},
 		{"a top-level test does not report", []step{
-			{calc, "pass test_tab/a\npass test_tab/b\n", nil, savedRow{Why: "unrun"}}}},
+			{calc, "pass test_tab/a\npass test_tab/b\n", nil, mapSave{Why: "unrun"}}}},
 		{"then the table asked for whole does not report", []step{
 			first("pass test_add\npass test_tab/a\n", 1),
-			{zero, "pass test_zero\n", []string{"test_tab", "test_zero"}, savedRow{Why: "unrun"}}}},
+			{zero, "pass test_zero\n", []string{"test_tab", "test_zero"}, mapSave{Why: "unrun"}}}},
 		{"then the table known by its notes alone does not report", []step{
 			first("pass test_add\n", 2),
-			{zero, "pass test_zero\n", []string{"test_tab", "test_zero"}, savedRow{Why: "unrun"}}}},
+			{zero, "pass test_zero\n", []string{"test_tab", "test_zero"}, mapSave{Why: "unrun"}}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
@@ -131,7 +123,7 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 				t.Fatal(err)
 			}
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 			conf.Listings = &runner.Listings{}
 
 			for i, s := range c.steps {
@@ -149,9 +141,11 @@ func TestLaterChecksRunTheTableOfAMissingDataSet(t *testing.T) {
 				if problem != "" || !slices.Equal(asked, s.asked) {
 					t.Errorf("check %d asked for %q (%q), want %q", i+1, asked, problem, s.asked)
 				}
-				s.saved.Msg = "proven map"
-				if got := lastSaved(t, conf.Metrics); got != s.saved {
-					t.Errorf("check %d logged %+v, want %+v", i+1, got, s.saved)
+				if got := len(eventsOf[domainevent.ProvenMapDecided](heard)); got != i+1 {
+					t.Errorf("check %d: heard of %d proven maps, want one of each check", i+1, got)
+				}
+				if got := lastSave(heard); got != s.saved {
+					t.Errorf("check %d: heard %+v, want %+v", i+1, got, s.saved)
 				}
 			}
 		})

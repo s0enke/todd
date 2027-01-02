@@ -5,11 +5,7 @@
 package passonererun
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
 	"slices"
-	"testing"
 
 	"github.com/s0enke/todd/internal/lang"
 )
@@ -22,25 +18,4 @@ func ids(set map[lang.Mutant]bool) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// reruns is the largest rerun count the helper logged to the metrics file, or
-// -1 if it logged no pass-one rerun line.
-func reruns(t *testing.T, path string) int {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := -1
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var m map[string]any
-		if err := d.Decode(&m); err != nil {
-			t.Fatal(err)
-		}
-		if r, ok := m["reruns"].(float64); ok && m["msg"] == "pass 1 stats" && int(r) > n {
-			n = int(r)
-		}
-	}
-	return n
 }
