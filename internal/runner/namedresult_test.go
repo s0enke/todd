@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -30,7 +32,7 @@ func (k askedNamed) NamedTestsCommand(_ time.Duration, names []string) []string 
 func (askedNamed) Fingerprint() []string { return []string{"echo", "asked"} }
 
 // failingNamed is askedNamed whose failed units read back the run's stdout, so
-// a red run logs a failing-test line (#802).
+// a red run emits a TestFailed (#802).
 type failingNamed struct{ askedNamed }
 
 func (failingNamed) FailedOutput(stdout []byte) []lang.Failure {
@@ -65,12 +67,13 @@ func TestNamedResultTakesStoredResults(t *testing.T) {
 			}
 			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events = &heard
 
 			r, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, tc.second)
 
 			asked := toytest.AskedLines(t, k.asked)[len(before):]
-			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" })
+			hit := len(eventsOf[domainevent.StoreHits](&heard)) > 0
 			if problem != "" || !slices.Equal(asked, tc.asked) || r != tc.result || !hit {
 				t.Errorf("asked %q result %v hit %v problem %q; want %q %v a hit", asked, r, hit, problem, tc.asked, tc.result)
 			}
@@ -121,14 +124,14 @@ func TestNamedResultLogsItsFailures(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\t:\n}\n"})
 	k := failingNamed{askedNamed{asked: filepath.Join(t.TempDir(), "asked")}}
 	c := LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	if _, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, []string{"stop_a"}); problem != "" {
 		t.Fatal(problem)
 	}
 
-	logged := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "failing test" })
-	if !logged {
-		t.Error("a red named run: want a failing-test line logged")
+	if len(eventsOf[domainevent.TestFailed](&heard)) == 0 {
+		t.Error("a red named run: want a TestFailed")
 	}
 }

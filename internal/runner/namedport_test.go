@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -68,7 +70,8 @@ func TestPlainRunByName(t *testing.T) {
 			t.Setenv("TODD_EXEC", "") // the tests run on the host
 			l := scriptedNames{log: filepath.Join(t.TempDir(), "log"), script: tc.script, cause: tc.cause}
 			c := LoadConfig()
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events = &heard
 			if tc.want.TimedOut {
 				c.After = afterFileHas(t, l.log, "printed") // the limit fires once the failure is out
 			}
@@ -81,14 +84,8 @@ func TestPlainRunByName(t *testing.T) {
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("answer %+v, want %+v", got, tc.want)
 			}
-			failures := 0
-			for _, rec := range toytest.Records(t, c.Metrics) {
-				if rec["msg"] == "failing test" {
-					failures++
-				}
-			}
-			if failures != tc.failures {
-				t.Errorf("%d failing-test lines, want %d", failures, tc.failures)
+			if failures := eventsOf[domainevent.TestFailed](&heard); len(failures) != tc.failures {
+				t.Errorf("failed tests %+v, want %d", failures, tc.failures)
 			}
 		})
 	}

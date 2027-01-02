@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -14,7 +16,7 @@ import (
 
 // The dirty run asks the test run port for its names on the tree with files
 // set (#1594): the names stored for that tree are taken, the others run in the
-// shadow copy it is given, and the question logs one line under its own store
+// shadow copy it is given, and the question emits one event under its own store
 // name. The same names on another tree run.
 func TestDirtyRunAsksThePort(t *testing.T) {
 	t.Setenv("TODD_EXEC", "") // the tests run on the host
@@ -26,7 +28,8 @@ func TestDirtyRunAsksThePort(t *testing.T) {
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	edit := map[string]string{"calc.toy": "of the edit\n"}
 	DirtyRun(git.Adapter{}, l, c, edit, shadow, []string{"a", "b"})
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	r, cause, units := DirtyRun(git.Adapter{}, l, c, edit, shadow, []string{"b"})
 
@@ -38,14 +41,17 @@ func TestDirtyRunAsksThePort(t *testing.T) {
 	if len(ran) != 6 || !slices.Equal(ran[1:3], []string{"of the copy", "a b"}) || !slices.Equal(ran[4:], []string{"of the copy", "b"}) {
 		t.Errorf("ran %q; want a and b on the edit's tree, then b on the root's, in the copy", ran)
 	}
-	var lines []string
-	for _, rec := range toytest.Records(t, c.Metrics) {
-		if rec["store"] != nil {
-			lines = append(lines, rec["msg"].(string)+" "+rec["store"].(string))
+	var answers []string
+	for _, e := range heard.Events() {
+		switch e := e.(type) {
+		case domainevent.StoreHits:
+			answers = append(answers, "store hit "+e.Store)
+		case domainevent.StoreMissOfTests:
+			answers = append(answers, "store miss "+e.Store)
 		}
 	}
-	if want := []string{"store hit named tests", "store miss named tests"}; !slices.Equal(lines, want) {
-		t.Errorf("store lines %q, want %q", lines, want)
+	if want := []string{"store hit named tests", "store miss named tests"}; !slices.Equal(answers, want) {
+		t.Errorf("store answers %q, want %q", answers, want)
 	}
 }
 

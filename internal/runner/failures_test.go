@@ -1,8 +1,6 @@
 package runner
 
 import (
-	"bytes"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -95,22 +95,14 @@ func TestStoredUnitsLogsHit(t *testing.T) {
 	c.Outcomes = &OutcomeCache{Lang: l, Root: root}
 	units := []lang.Unit{{Package: ".", Test: "test_p"}}
 	q := testrun.OutcomeQ{Root: root, Units: units}
-	Outcomes(git.Adapter{}, l, c).Outcome(q)                // stores its outcome
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl") // the hit's lines only
+	Outcomes(git.Adapter{}, l, c).Outcome(q) // stores its outcome
+	var heard domaineventtest.Memory
+	c.Events = &heard // the hit's events only
 
 	ok := Outcomes(git.Adapter{}, l, c).Stored(q).Stored
 
-	b, _ := os.ReadFile(c.Metrics) // no file: no line
-	var msgs []string
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var line struct{ Msg string }
-		if err := d.Decode(&line); err != nil {
-			t.Fatal(err)
-		}
-		msgs = append(msgs, line.Msg)
-	}
-	if !ok || !slices.Contains(msgs, "stored run") {
-		t.Errorf("hit %v, log %v; want a hit logged as a stored run", ok, msgs)
+	if !ok || len(eventsOf[domainevent.StoredRunTaken](&heard)) == 0 {
+		t.Errorf("hit %v, events %+v; want a hit logged as a stored run", ok, heard.Events())
 	}
 }
 

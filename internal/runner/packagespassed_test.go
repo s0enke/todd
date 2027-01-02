@@ -2,10 +2,11 @@ package runner
 
 import (
 	"maps"
-	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -17,8 +18,7 @@ import (
 // map has for it on the same tree (#415): the package built there and these
 // tests passed; its stored fails say nothing of the package and are left
 // out. Stored fails of all its tests are no answer, and a confirmation run
-// (Q89) takes nothing. A named unit is left to run. A hit writes a "store
-// hit" line.
+// (Q89) takes nothing. A named unit is left to run. A hit emits StoreHits.
 func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 	cov := lang.CoverageMap{Units: []lang.Unit{{Package: "q", Test: "b"}, {Package: "p", Test: "a"}, {Package: "p", Test: "a/sub"}}}
 	whole := lang.Unit{Package: "p"}
@@ -43,7 +43,8 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			putResults(git.Adapter{}, c, nil, tc.stored, "")
 			c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
 			c.Confirm = tc.confirm
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events = &heard
 
 			a := Passes(git.Adapter{}, c).Passes(testrun.PassesQ{Root: root, Units: []lang.Unit{whole, named}, Tests: cov.Units})
 			passed, rest := a.Passed, a.Rest
@@ -53,11 +54,19 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 				wantPassed, want = map[lang.UnitID]bool{{"p", "a/sub"}: true}, []lang.Unit{named}
 			}
 			hit := false
-			for _, rec := range toytest.Records(t, c.Metrics) {
-				if rec["store"] != nil && rec["store"] != "package pass" {
-					t.Errorf("logged %v, want no line of another store", rec)
+			for _, e := range heard.Events() {
+				store := "another store"
+				switch e := e.(type) {
+				case domainevent.ToolRan: // the fingerprint: of no store
+					continue
+				case domainevent.StoreHits:
+					store, hit = e.Store, true
+				case domainevent.StoreMissOfTests:
+					store = e.Store
 				}
-				hit = hit || rec["msg"] == "store hit" && rec["store"] == "package pass"
+				if store != "package pass" {
+					t.Errorf("heard %+v, want no event of another store", e)
+				}
 			}
 			if !maps.Equal(passed, wantPassed) || !slices.EqualFunc(rest, want, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) || hit != tc.passed {
 				t.Errorf("passed %v, rest %v, store hit %v; want p passed %v, rest %v", passed, rest, hit, tc.passed, want)

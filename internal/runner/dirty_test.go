@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -42,7 +44,7 @@ func (askedNames) Fingerprint() []string { return []string{"echo", "asked names"
 // #595) and runs only the other names, which builds every package; it
 // gives what one run of all the names gives. Only a green or red dirty run
 // stores a name's units, a name that matched nothing none; a units run's
-// per-test results are no dirty run's. A hit writes a "store hit" line.
+// per-test results are no dirty run's. A hit emits StoreHits.
 func TestDirtyRunTakesStoredNames(t *testing.T) {
 	for _, tc := range []struct {
 		name          string
@@ -76,12 +78,13 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 			}
 			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events = &heard
 
 			r, cause, units := DirtyRun(git.Adapter{}, k, c, nil, root, tc.second)
 
 			asked := toytest.AskedLines(t, k.asked)[len(before):]
-			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "named tests" })
+			hit := slices.ContainsFunc(eventsOf[domainevent.StoreHits](&heard), func(e domainevent.StoreHits) bool { return e.Store == "named tests" })
 			c.Outcomes = nil // one run of all the names
 			wantR, wantCause, wantUnits := DirtyRun(git.Adapter{}, k, c, nil, root, tc.second)
 			if !slices.Equal(asked, tc.asked) || hit != tc.hit || r != wantR || cause != wantCause || !maps.Equal(units, wantUnits) {

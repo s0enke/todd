@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -54,7 +56,7 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 		confirm bool
 		names   []string
 		asked   []string // by NamedByUnits
-		hits    float64  // names taken; 0: no line
+		hits    int      // names taken; 0: no event
 		result  lang.Result
 		cause   string
 	}{
@@ -98,7 +100,8 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 			UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.units)
 			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events = &heard
 			c.Confirm = tc.confirm
 
 			r, cause, problem := NamedByUnits(git.Adapter{}, k, c, root, nil, tc.names, func() map[string][]lang.UnitID { return of })
@@ -107,14 +110,14 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 			if problem != "" || r != tc.result || cause != tc.cause || !slices.Equal(asked, tc.asked) {
 				t.Errorf("asked %q, got %v %q (problem %q); want %q, %v %q", asked, r, cause, problem, tc.asked, tc.result, tc.cause)
 			}
-			var hits, left float64
-			for _, rec := range toytest.Records(t, c.Metrics) {
-				if rec["msg"] == "store hit" && rec["store"] == "named tests" {
-					hits, left = rec["hits"].(float64), rec["runs"].(float64)
+			var hits, left int
+			for _, e := range eventsOf[domainevent.StoreHits](&heard) {
+				if e.Store == "named tests" {
+					hits, left = len(e.Hits), e.Runs
 				}
 			}
-			if hits != tc.hits || hits > 0 && left != float64(len(tc.names))-hits {
-				t.Errorf("store hit line: %v hits, %v to run; want %v of %d", hits, left, tc.hits, len(tc.names))
+			if hits != tc.hits || hits > 0 && left != len(tc.names)-hits {
+				t.Errorf("store hits: %v hits, %v to run; want %v of %d", hits, left, tc.hits, len(tc.names))
 			}
 		})
 	}

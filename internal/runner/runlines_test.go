@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 )
 
 // RunLines hands each whole stdout line to its caller, in order and without
@@ -76,7 +79,7 @@ func TestRunLinesCutKeepsTheWholeLines(t *testing.T) {
 }
 
 // A command that fails gives its exit code and the tail of its stderr, and
-// logs a "tool stderr" line, as with RunLimited. With nothing but space on
+// emits ToolStderrKept, as with RunLimited. With nothing but space on
 // stdout it is an ErrTestCommand; a part without a line end is output (#1806).
 func TestRunLinesFailed(t *testing.T) {
 	for _, c := range []struct {
@@ -91,15 +94,15 @@ func TestRunLinesFailed(t *testing.T) {
 		{"after nothing", "true", 0, ErrTestCommand{3, "b | c | d"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
 
-			ran, err := Exec{Metrics: metrics}.RunLines(t.TempDir(), time.Minute, []string{"sh", "-c", c.print + `; printf 'a\nb\nc\nd\n' >&2; exit 3`}, func([]byte) {})
+			ran, err := Exec{Events: &heard}.RunLines(t.TempDir(), time.Minute, []string{"sh", "-c", c.print + `; printf 'a\nb\nc\nd\n' >&2; exit 3`}, func([]byte) {})
 
 			if ran.Exit != c.exit || ran.Stderr != "b | c | d" || ran.TimedOut || err != c.err {
 				t.Errorf("exit %d, stderr %q, timed out %v, error %v; want exit %d, b | c | d, %v", ran.Exit, ran.Stderr, ran.TimedOut, err, c.exit, c.err)
 			}
-			if rows := stderrRows(t, metrics); len(rows) != 1 {
-				t.Errorf("%d tool stderr rows, want one", len(rows))
+			if kept := eventsOf[domainevent.ToolStderrKept](&heard); len(kept) != 1 {
+				t.Errorf("kept stderr %+v, want one", kept)
 			}
 		})
 	}
