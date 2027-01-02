@@ -13,7 +13,6 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/result"
 	"github.com/s0enke/todd/internal/runner"
-	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/start"
 	"github.com/s0enke/todd/internal/testedit"
 	"github.com/s0enke/todd/internal/testrun"
@@ -25,12 +24,6 @@ import (
 type readTree struct {
 	files    map[string]string // the listed files with their content (path -> content)
 	accepted bool              // the check judged the edit on this tree: it can be saved as the seen tree (#1700)
-}
-
-// checkEdit is the verdict of judgeEdit.
-func checkEdit(vcs vcs.VCS, l lang.Language, c runner.Config, root, file, content string) judge.Verdict {
-	v, _ := judgeEdit(runwire.Broker, runwire.Kept, vcs, l, c, root, file, content)
-	return v
 }
 
 // judgeEdit is the verdict on an edit that sets file to content, and the tree

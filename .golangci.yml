@@ -182,7 +182,6 @@ linters:
       # still fetch the port from the wiring themselves (#1598). It may only shrink:
       # a file leaves it when it takes the port as a parameter; never add one.
       - {linters: [depguard], path: ^internal/base/mapfile\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
-      - {linters: [depguard], path: ^internal/check/edit\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/result/proven\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/result/result\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/start/start\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
