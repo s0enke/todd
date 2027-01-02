@@ -1,12 +1,10 @@
 package check
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -14,8 +12,8 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// Without an upstream, a check logs no upstream move (#1254).
-func TestCheckTestLogsNoUpstreamMove(t *testing.T) {
+// Without an upstream, a check emits no upstream move (#1254).
+func TestCheckTestEmitsNoUpstreamMove(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"
@@ -27,11 +25,11 @@ func TestCheckTestLogsNoUpstreamMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
-	if metrics, _ := os.ReadFile(conf.Metrics); strings.Contains(string(metrics), "last green upstream moved") {
-		t.Errorf("metrics %s\nwant no upstream move", metrics)
+	if moved := eventsOf[domainevent.LastGreenUpstreamMoved](heard); len(moved) != 0 || toolsRan(heard) == 0 {
+		t.Errorf("got the upstream moves %+v and %d tool runs, want no move, and the runs of the check", moved, toolsRan(heard))
 	}
 }

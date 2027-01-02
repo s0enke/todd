@@ -1,8 +1,6 @@
 package check
 
 import (
-	"bufio"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +10,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -54,7 +53,7 @@ func (firstPassing) Fingerprint() []string { return []string{"echo", "first-pass
 // The packages that fail whole after an edit with no result before it
 // rerun on the tree before one at a time, the fastest in the last green's
 // map first, until one passes (#418): it is broken, and the rest never
-// run. If none passes, those not reached rerun plainly; a metrics line
+// run. If none passes, those not reached rerun plainly; an event
 // says how many were reached and whether that fallback ran. A rerun that
 // cannot run is a final todd-error.
 func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
@@ -64,7 +63,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 		late     bool
 		ran      []string
 		cause    string
-		reached  float64
+		reached  int
 		fallback bool
 	}{
 		{"a package passes", true, false, []string{"first q p"}, "breaks-build", 1, false},
@@ -86,7 +85,7 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{Tree: covermap.Tree{Environment: runner.MapEnvironment(k, c, root)}, Map: m}); err != nil {
 				t.Fatal(err)
 			}
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			heard := hear(&c)
 			if tc.late {
 				c.Until = time.Now().Add(-time.Second)
 			}
@@ -96,9 +95,13 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			o := transition(runwire.Kept, git.Adapter{}, k, c, root, lang.Production, before, after)
 
 			ran := ranLines(t, k.ran)
-			reached, fallback := firstPassLogged(t, c.Metrics)
-			if o.Next != judge.Final || o.Verdict.Cause != tc.cause || !slices.Equal(ran, tc.ran) || reached != tc.reached || fallback != tc.fallback {
-				t.Errorf("got %v, ran %q, reached %v, fallback %v; want a final %s, %q, %v, %v", o, ran, reached, fallback, tc.cause, tc.ran, tc.reached, tc.fallback)
+			var want []domainevent.FirstPassRan // none for reached -1
+			if tc.reached >= 0 {
+				want = append(want, domainevent.FirstPassRan{Packages: 2, Reached: tc.reached, Fallback: tc.fallback})
+			}
+			got := eventsOf[domainevent.FirstPassRan](heard)
+			if o.Next != judge.Final || o.Verdict.Cause != tc.cause || !slices.Equal(ran, tc.ran) || !slices.Equal(got, want) {
+				t.Errorf("got %v, ran %q, the first passes %+v; want a final %s, %q, %+v", o, ran, got, tc.cause, tc.ran, want)
 			}
 		})
 	}
@@ -115,27 +118,4 @@ func ranLines(t *testing.T, path string) []string {
 		t.Fatal(err)
 	}
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
-}
-
-// firstPassLogged are the reached and fallback fields of the "first pass"
-// metrics line; reached is -1 without one.
-func firstPassLogged(t *testing.T, path string) (reached float64, fallback bool) {
-	t.Helper()
-	f, err := os.Open(path)
-	if os.IsNotExist(err) {
-		return -1, false
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	for s := bufio.NewScanner(f); s.Scan(); {
-		var rec map[string]any
-		if json.Unmarshal(s.Bytes(), &rec) == nil && rec["msg"] == "first pass" {
-			reached, _ = rec["reached"].(float64)
-			fallback, _ = rec["fallback"].(bool)
-			return reached, fallback
-		}
-	}
-	return -1, false
 }

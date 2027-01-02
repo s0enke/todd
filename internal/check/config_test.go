@@ -1,13 +1,13 @@
 package check
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -16,21 +16,17 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// A check appends one line with its verdict, its cause and how long it took
+// A check emits one domain event with its verdict, its cause and how long it took
 // (#75), also when it ends early.
-func TestCheckAppendsMetricsLine(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.ConfigFrom([]string{"TODD_METRICS=" + path})
+func TestCheckEmitsItsEnd(t *testing.T) {
+	c := runner.ConfigFrom(nil)
+	heard := hear(&c)
 
 	Check(runwire.Broker, runwire.Kept, git.Adapter{}, nil, c, t.TempDir(), "calc.go", "")
 
-	data, _ := os.ReadFile(path)
-	var rec struct {
-		Msg, File, Verdict, Cause string
-		Ms                        *int64
-	}
-	if err := json.Unmarshal(data, &rec); err != nil || rec.Msg != "check" || rec.File != "calc.go" || rec.Verdict != "deny" || rec.Cause != "todd-error" || rec.Ms == nil {
-		t.Errorf("got %q (%v), want one check line: calc.go, deny, todd-error, ms", data, err)
+	got := eventsOf[domainevent.CheckEnded](heard)
+	if len(heard.Events()) != 1 || len(got) != 1 || got[0].File != "calc.go" || got[0].Verdict != "deny" || got[0].Cause != "todd-error" || got[0].Took <= 0 {
+		t.Errorf("got %+v, want one end of a check: calc.go, deny, todd-error, the time it took", heard.Events())
 	}
 }
 
@@ -47,20 +43,16 @@ func TestCheckAppendsToLogFile(t *testing.T) {
 	}
 }
 
-// A checkpoint appends one line too, with its base instead of a file.
-func TestCheckTreeAppendsMetricsLine(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.ConfigFrom([]string{"TODD_METRICS=" + path})
+// A checkpoint emits one domain event too, with its base instead of a file.
+func TestCheckTreeEmitsItsEnd(t *testing.T) {
+	c := runner.ConfigFrom(nil)
+	heard := hear(&c)
 
 	CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, nil, c, t.TempDir(), "HEAD")
 
-	data, _ := os.ReadFile(path)
-	var rec struct {
-		Msg, Base, Verdict, Cause string
-		Ms                        *int64
-	}
-	if err := json.Unmarshal(data, &rec); err != nil || rec.Msg != "checkpoint" || rec.Base != "HEAD" || rec.Verdict != "deny" || rec.Cause != "todd-error" || rec.Ms == nil {
-		t.Errorf("got %q (%v), want one checkpoint line: HEAD, deny, todd-error, ms", data, err)
+	got := eventsOf[domainevent.CheckpointEnded](heard)
+	if len(heard.Events()) != 1 || len(got) != 1 || got[0].Base != "HEAD" || got[0].Verdict != "deny" || got[0].Cause != "todd-error" || got[0].Took <= 0 {
+		t.Errorf("got %+v, want one end of a checkpoint: HEAD, deny, todd-error, the time it took", heard.Events())
 	}
 }
 

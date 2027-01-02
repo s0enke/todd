@@ -1,10 +1,6 @@
 package check
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
@@ -17,32 +13,6 @@ import (
 
 const strongAdd = ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 
-// listings counts the mutation tool's listing runs (toy's MutantList) in
-// the metrics file.
-func listings(t *testing.T, metrics string) int {
-	t.Helper()
-	list, _ := toy.Toy{}.MutantList(".", nil)
-	f, err := os.Open(metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	n := 0
-	for d := json.NewDecoder(f); d.More(); {
-		var line struct {
-			Msg  string
-			Argv []string
-		}
-		if err := d.Decode(&line); err != nil {
-			t.Fatal(err)
-		}
-		if line.Msg == "tool run" && len(line.Argv) >= len(list) && slices.Equal(line.Argv[:len(list)], list) {
-			n++
-		}
-	}
-	return n
-}
-
 // A test edit after which the tests pass is judged as a refactor step only:
 // the search for weakened tests (Q71), which lists the mutants of what the
 // changed tests ran, is for an edit after which they are red.
@@ -54,11 +24,11 @@ func TestTestEditGreenListsNoMutants(t *testing.T) {
 		"calc_test.toy": strongAdd,
 	})
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", strings.Replace(strongAdd, "= 5 ]", "-eq 5 ]", 1))
 
-	if n := listings(t, c.Metrics); got.Verdict != "allow" || got.Cause != "refactor" || n != 0 {
+	if n := listingsRan(t, heard); got.Verdict != "allow" || got.Cause != "refactor" || n != 0 {
 		t.Errorf("got %+v and %d mutant listings, want allow refactor and none", got, n)
 	}
 }
@@ -92,10 +62,15 @@ func TestTestEditRedLosingOneMutantDenied(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": strongAdd,
 	})
+	c := runner.LoadConfig()
+	heard := hear(&c)
 
-	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)
+	}
+	if listingsRan(t, heard) == 0 { // so the tests that want no listing can fail (#1883)
+		t.Error("got no mutant listing, want the one that found the lost mutant")
 	}
 }

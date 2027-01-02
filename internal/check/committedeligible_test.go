@@ -37,7 +37,6 @@ func TestCommittedContentNeedsAnEligibleFile(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, ".toddignore"), tc.ignore)
 			}
 			conf := runner.LoadConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 			conf.Deadline = tc.deadline
 
 			got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, calc)

@@ -1,19 +1,35 @@
 package check
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
+
+// bracketsJudged are the events of the judged Bash calls in heard, without
+// the time that each took; one that took no time fails t.
+func bracketsJudged(t *testing.T, heard *domaineventtest.Memory) []domainevent.BashBracketJudged {
+	t.Helper()
+	judged := eventsOf[domainevent.BashBracketJudged](heard)
+	for i := range judged {
+		if judged[i].Took <= 0 {
+			t.Errorf("event %+v, want the time it took", judged[i])
+		}
+		judged[i].Took = 0
+	}
+	return judged
+}
 
 // judgeBashRun is a green toy project with a last green and its store, the
 // snapshot of call "call" taken, then change run as the call's command.
@@ -107,42 +123,20 @@ func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
 	}
 }
 
-// judgeBashMetrics is the one "bash bracket" line in the metrics file at
-// path, nil when there is none; a second fails t.
-func judgeBashMetrics(t *testing.T, path string) map[string]any {
-	t.Helper()
-	var found map[string]any
-	b, _ := os.ReadFile(path)
-	for line := range strings.Lines(string(b)) {
-		var m map[string]any
-		if err := json.Unmarshal([]byte(line), &m); err != nil {
-			t.Fatalf("metrics line %q: %v", line, err)
-		}
-		if m["msg"] != "bash bracket" {
-			continue
-		}
-		if found != nil {
-			t.Errorf("a second bash bracket line %v, want one", m)
-		}
-		found = m
-	}
-	return found
-}
-
-// A call that changed code writes one metrics line: its route, its files
-// by kind, and what became of it; a call that changed none writes none.
-func TestJudgeBashWritesTheBracketsMetricsLine(t *testing.T) {
+// A call that changed code emits one domain event: its route, its files by kind,
+// and what became of it; a call that changed none emits none.
+func TestJudgeBashEmitsTheBracket(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		change map[string]string
-		want   map[string]any
+		want   []domainevent.BashBracketJudged
 	}{
 		{name: "write", change: map[string]string{"calc_test.toy": bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"},
-			want: map[string]any{"route": "write", "production": 0.0, "test": 1.0, "green_before": false, "refs_moved": false, "put_back": false}},
+			want: []domainevent.BashBracketJudged{{Route: "write", Production: 0, Test: 1, GreenBefore: false, RefsMoved: false, PutBack: false}}},
 		{name: "tree", change: map[string]string{"calc.toy": bashWriteFiles["calc.toy"] + "# a note\n", "calc_test.toy": bashWriteFiles["calc_test.toy"] + "# a note\n"},
-			want: map[string]any{"route": "tree", "production": 1.0, "test": 1.0, "green_before": true, "refs_moved": false, "put_back": false}},
+			want: []domainevent.BashBracketJudged{{Route: "tree", Production: 1, Test: 1, GreenBefore: true, RefsMoved: false, PutBack: false}}},
 		{name: "put back", change: map[string]string{"calc.toy": bashWriteFiles["calc.toy"] + "sub() {\n\techo $(($1 - $2))\n}\n"},
-			want: map[string]any{"route": "write", "production": 1.0, "test": 0.0, "green_before": false, "refs_moved": false, "put_back": true}},
+			want: []domainevent.BashBracketJudged{{Route: "write", Production: 1, Test: 0, GreenBefore: false, RefsMoved: false, PutBack: true}}},
 		{name: "no code", change: map[string]string{"notes.txt": "a note\n"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -151,24 +145,16 @@ func TestJudgeBashWritesTheBracketsMetricsLine(t *testing.T) {
 					fixture.WriteFile(t, filepath.Join(root, name), content)
 				}
 			})
-			metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+			conf := runner.LoadConfig()
+			heard := hear(&conf)
 
-			JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig().LogTo(metrics), s.Root, s, "call")
+			b := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, s.Root, s, "call")
 
-			m := judgeBashMetrics(t, metrics)
-			if tc.want == nil {
-				if m != nil {
-					t.Errorf("metrics %v, want none", m)
-				}
-				return
+			if tc.want == nil && (b.Route != "" || b.Reason != "") { // a todd-error tells no domain event either
+				t.Errorf("got route %q, put back %q; want neither for a call that changed no code", b.Route, b.Reason)
 			}
-			if _, ok := m["ms"].(float64); !ok {
-				t.Errorf("metrics %v, want ms", m)
-			}
-			for k, v := range tc.want {
-				if m[k] != v {
-					t.Errorf("metrics %s = %v, want %v (line %v)", k, m[k], v, m)
-				}
+			if got := bracketsJudged(t, heard); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("got the events %+v, want %+v", got, tc.want)
 			}
 		})
 	}

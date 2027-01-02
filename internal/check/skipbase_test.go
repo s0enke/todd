@@ -1,7 +1,6 @@
 package check
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +8,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -93,20 +93,20 @@ func TestSkipBaseTreeThatCannotBeCopiedIsAToddError(t *testing.T) {
 
 // A unit that fails after the step and passed at the skip base is denied,
 // naming each file edited since once, in order, the step's too (#606, Q119);
-// its run at the skip base writes a metrics line.
+// its run at the skip base emits an event.
 func TestBrokenSinceSkipBaseNamesTheEdits(t *testing.T) {
 	root := withSkipBase(t)
 	editedSinceSkipBase(t, root)
 	c := skipBaseConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	v, ok := brokenSinceSkipBase(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, subtracts, addFails)
 
 	if !ok || v.Cause != "breaks-passing-test" || v.Reason != wantBroken {
 		t.Errorf("got %+v, %v; want breaks-passing-test: %s", v, ok, wantBroken)
 	}
-	if !loggedSkipBaseRun(t, c.Metrics, 1) {
-		t.Error("no skip base run metrics line for 1 unit")
+	if runs := eventsOf[domainevent.SkipBaseRan](heard); len(runs) != 1 || runs[0].Units != 1 {
+		t.Errorf("got the runs at the skip base %+v, want one of 1 unit", runs)
 	}
 }
 
@@ -149,26 +149,6 @@ func TestSkipBaseRunsTheUnitInItsPackage(t *testing.T) {
 	if b, _ := os.ReadFile(k.seen); string(b) != "." {
 		t.Errorf("ran units of packages %q; want .", b)
 	}
-}
-
-// loggedSkipBaseRun says whether metrics has a skip base run line for units
-// units.
-func loggedSkipBaseRun(t *testing.T, metrics string, units float64) bool {
-	f, err := os.Open(metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	for d := json.NewDecoder(f); d.More(); {
-		var r map[string]any
-		if err := d.Decode(&r); err != nil {
-			t.Fatal(err)
-		}
-		if r["msg"] == "skip base run" && r["units"] == units {
-			return true
-		}
-	}
-	return false
 }
 
 // A failing unit whose test changed since the skip base is no test broken

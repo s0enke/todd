@@ -1,7 +1,6 @@
 package check
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -35,7 +34,6 @@ func TestGateRunsTheSelectionsTests(t *testing.T) {
 		"calc_test.toy": "test_add() {\n\t. ./calc.toy\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 	var tests [][]string
 
 	Check(runwire.Broker, runwire.Kept, git.Adapter{}, gateSeen{tests: &tests}, conf, root, "calc.toy", "base=0\nadd() {\n\techo $(($2 + $1 + base))\n}\n")

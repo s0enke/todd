@@ -31,6 +31,8 @@ func TestRemovalWithMutantsOff(t *testing.T) {
 		{"fee_test.toy", kept + more, "allow red red", ""},
 		{"fee_test.toy", kept, "allow refactor green", offNotWeakened},
 	} {
+		heard := hear(&c)
+
 		v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
 
 		if got := v.Verdict + " " + v.Cause + " " + v.After; got != step.want {
@@ -39,10 +41,10 @@ func TestRemovalWithMutantsOff(t *testing.T) {
 		if v.Cause != "removal" && v.Reason != step.reason {
 			t.Errorf("%s: got the reason %q, want %q", step.want, v.Reason, step.reason)
 		}
+		if ran, n := mutantsRan(t, heard), listingsRan(t, heard); ran || n != 0 {
+			t.Errorf("%s: got mutant runs %v and %d mutant listings, want none", step.want, ran, n)
+		}
 		fixture.WriteFile(t, filepath.Join(root, step.file), step.edit)
-	}
-	if ran, n := mutantRuns(t, c), listings(t, c.Metrics); ran || n != 0 {
-		t.Errorf("got mutant runs %v and %d mutant listings, want none", ran, n)
 	}
 	if r, _ := base.Load(root); r.Contents[r.Files["fee.toy"]] != removed || r.Contents[r.Files["fee_test.toy"]] != kept {
 		t.Errorf("got the last green %+v, want the tree after the removal", r)
@@ -72,15 +74,17 @@ func TestRemovalAfterATestEditWithMutantsOff(t *testing.T) {
 		{"fee_test.toy", other + least, "allow refactor green"},
 		{"fee.toy", start + end, "allow removal red"},
 	} {
+		heard := hear(&c)
+
 		v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
 
 		if got := v.Verdict + " " + v.Cause + " " + v.After; got != step.want {
 			t.Fatalf("%s: got %s (%s), want %s", step.edit, got, v.Reason, step.want)
 		}
+		if ran, n := mutantsRan(t, heard), listingsRan(t, heard); ran || n != 0 {
+			t.Errorf("%s: got mutant runs %v and %d mutant listings, want none", step.edit, ran, n)
+		}
 		fixture.WriteFile(t, filepath.Join(root, step.file), step.edit)
-	}
-	if ran, n := mutantRuns(t, c), listings(t, c.Metrics); ran || n != 0 {
-		t.Errorf("got mutant runs %v and %d mutant listings, want none", ran, n)
 	}
 }
 
@@ -88,20 +92,25 @@ func TestRemovalAfterATestEditWithMutantsOff(t *testing.T) {
 // refactor after it judges only its own change, also with mutants on again.
 func TestRefactorAfterATestEditWithMutantsOff(t *testing.T) {
 	c := mutantsConfig(t, "off")
+	heard := hear(&c)
 	root := greenAt(t, map[string]string{"calc.toy": offAdd + offSub, "calc_test.toy": offTestAdd + offTestSub})
 	weak := offTestAdd + "test_sub() {\n\tsub 5 3 >/dev/null\n}\n"
 	if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak); v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Fatalf("the test edit: got %+v, want allow refactor", v)
 	}
+	if mutantsRan(t, heard) {
+		t.Error("the test edit ran a mutant, want none with mutants off")
+	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), weak)
 	c.MutantsOff = false
+	heard = hear(&c) // the events of the refactor alone
 
 	v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(offAdd, "$1 + $2", "$2 + $1", 1)+offSub)
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)
 	}
-	if !mutantRuns(t, c) {
+	if !mutantsRan(t, heard) {
 		t.Error("the refactor ran no mutant, want its own change judged")
 	}
 }
