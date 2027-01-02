@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/s0enke/todd/internal/fixture"
+	"github.com/s0enke/todd/internal/lang"
 )
 
 // A tree is code-unchanged since HEAD when it changes files and each is a
@@ -77,7 +78,7 @@ func TestSameCode(t *testing.T) {
 		{"does not parse", "add() {\n", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			if got := SameCode(toyShaped{}, []byte(calc), []byte(c.content)); got != c.same {
+			if got := lang.SameCode(toyShaped{}, []byte(calc), []byte(c.content)); got != c.same {
 				t.Errorf("got %v, want %v", got, c.same)
 			}
 		})

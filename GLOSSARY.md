@@ -65,7 +65,7 @@ The package a language's units name for the tests of a file, given by the langua
 _Avoid_: test package (Go's `_test` package is another thing), dir (only toy's packages are named by their dir)
 
 **Test file diff**:
-What differs between two versions of one test file, given by the language: each function, marked as a test or not, is the same, added, changed or deleted, by the rule that decides "the same code" (Q85). A comment or format change is no difference. Where the language gives none, each test of the package counts as changed. The judging since the last green takes the changed tests from it (#1582). In code: `lang.TestFileDiff`, read through `lang.DiffTestFile`.
+What differs between two versions of one test file, given by the language: each function, marked as a test or not, is the same, added, changed or deleted, by the rule that decides "the same code" (Q85). A comment or format change is no difference. Where the language gives none, each test of the package counts as changed. The judging since the last green takes the changed tests from it (#1582). It does not report every change outside the functions, for example a swapped import. Whether the code of a whole file is the same is therefore a question of its own, `lang.SameCode` (#1584). In code: `lang.TestFileDiff`, read through `lang.DiffTestFile`.
 _Avoid_: line diff (that one moves lines, Q121), test edit (the older fact `lang.TestFileEdit`, which other callers still read)
 
 **Refactor step**:
