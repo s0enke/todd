@@ -10,7 +10,7 @@ import (
 // Lines is the adapter of the Listener that keeps the log in memory: each
 // event is one line, the same as the line that Files writes.
 type Lines struct {
-	mu   sync.Mutex // work that a check leaves behind at its deadline still emits
+	mu   sync.Mutex // parallel runs emit, and so does work that a check leaves behind at its deadline
 	kept bytes.Buffer
 }
 

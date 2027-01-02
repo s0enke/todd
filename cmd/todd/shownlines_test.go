@@ -11,16 +11,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 )
 
-// shownOf are the lines that a new listener keeps of events, each with the
-// origin of.
-func shownOf(of domainevent.Origin, events ...domainevent.Event) []string {
-	s := newShownLines()
-	for _, e := range events {
-		s.Hear(of, e)
-	}
-	return untimed(s.String())
-}
-
 // untimed are the lines of a log, each from its level on, in one fixed order:
 // the time before the level is another one in each run.
 func untimed(log string) (lines []string) {
@@ -35,10 +25,12 @@ func untimed(log string) (lines []string) {
 // The shown lines are those of the check, each with its origin. The line of
 // the bracket comes after the check and is not one of them.
 func TestShownLinesLeaveOutTheBracket(t *testing.T) {
-	got := shownOf(domainevent.Origin{CheckID: "c1"}, domainevent.TestsSelected{Package: "calc", Whole: "new"}, domainevent.BashBracketJudged{Route: "write"})
+	s, of := newShownLines(), domainevent.Origin{CheckID: "c1"}
+	s.Hear(of, domainevent.TestsSelected{Package: "calc", Whole: "new"})
+	s.Hear(of, domainevent.BashBracketJudged{Route: "write"})
 
 	want := []string{`"INFO","msg":"selection","package":"calc","whole":"new","check_id":"c1"}` + "\n"}
-	if !slices.Equal(got, want) {
+	if got := untimed(s.String()); !slices.Equal(got, want) {
 		t.Errorf("lines %q, want %q", got, want)
 	}
 }

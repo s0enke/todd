@@ -196,7 +196,7 @@ _Avoid_: event (bare: a harness event, a test event and a stream event are other
 _Avoid_: domain event port, telemetry port, logger
 
 **Listener**:
-`domainevent.Listener`: the port that hears the domain events of a run config, each with its origin (#1886). An emitter does not know the origin, so the Emitter does not ask for it. The log adapter implements the Listener twice: `logfile.Files` writes the lines to the log, and `logfile.Lines` keeps them for the message of a hook (#1887). So do the recorder of the check and the in-memory adapter for unit tests (`domaineventtest.Memory`).
+`domainevent.Listener`: the port that hears the domain events of a run config, each with its origin (#1886). An emitter does not know the origin, so the Emitter does not ask for it. The log adapter implements the Listener twice: `logfile.Files` writes the lines to the log, and `logfile.Lines` keeps them for the message of a hook (#1887). The recorder of the check and the in-memory adapter for unit tests (`domaineventtest.Memory`) implement it too.
 _Avoid_: subscriber, handler, sink
 
 **Origin** (of a domain event):

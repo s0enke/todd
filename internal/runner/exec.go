@@ -20,7 +20,7 @@ type Exec struct {
 	ExecPrefix string   // put in front of every command todd runs; "" = host
 	Env        []string // KEY=VALUE added to every command todd runs
 	Metrics    string   // file each tool run appends a JSON line to (#75); "" = none
-	Log        string   // a second such file, for the hook to show; "" = none
+	Log        string   // a second such file; "" = none. Only tests set it: #1888 removes it
 	// Until is the deadline from the start of the check; zero outside one.
 	Until time.Time
 	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
