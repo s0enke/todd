@@ -125,6 +125,23 @@ func TestJudgeBashOfAWriteWithoutATempDirIsPutBack(t *testing.T) {
 	}
 }
 
+// A write that leaves the code as it is needs no run, so it stays without a
+// temp dir too (#1887).
+func TestJudgeBashOfACodeUnchangedWriteStaysWithoutATempDir(t *testing.T) {
+	noted := bashWriteFiles["calc.toy"] + "# a note\n"
+	s := judgeBashRun(t, func(root string) { fixture.WriteFile(t, filepath.Join(root, "calc.toy"), noted) })
+	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
+
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+
+	if got.Route != "write" || got.Verdict.Cause != "code-unchanged" || got.Reason != "" {
+		t.Errorf("got route %q, %s %q, put back %q; want write, allow code-unchanged, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
+	}
+	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc.toy")); string(b) != noted {
+		t.Errorf("calc.toy = %q, want the change kept", b)
+	}
+}
+
 // A call that changed code emits one domain event: its route, its files by kind,
 // and what became of it; a call that changed none emits none.
 func TestJudgeBashEmitsTheBracket(t *testing.T) {
