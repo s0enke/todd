@@ -8,8 +8,8 @@ import (
 )
 
 // Broker is the broker over the file store as a package variable. The core
-// gets its broker as a parameter from the Configurator. Only check.checkEdit
-// and tests still read the variable, until #1598.
+// gets its broker as a parameter from the Configurator. Only tests read the
+// variable (#2388).
 var Broker runner.MapsBroker = WiredBroker{Kept: Kept}
 
 // WiredBroker is the broker with the real chain, which keeps its maps in Kept.

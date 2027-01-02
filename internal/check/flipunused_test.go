@@ -58,7 +58,7 @@ func (methodedToy) TestFileEdit(old, new []byte) (lang.TestFileEdit, error) {
 	return lang.TestFileEdit{Decls: []string{"fake"}, Methoded: map[string][]string{"fake": {"more"}}}, nil
 }
 
-// checkEdit runs the flip analysis over a method-only test edit and folds the
+// judgeEdit runs the flip analysis over a method-only test edit and folds the
 // types it proves gain no interface into an unused addition (#1054). A method
 // the analysis proves not to flip, that no test names, is allowed at once; a
 // real flip stays judged; an edit that gives no old type a method does not run

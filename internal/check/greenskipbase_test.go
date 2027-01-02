@@ -39,7 +39,7 @@ func skipBaseCalc(t *testing.T, root string) (string, bool) {
 func TestGreenEditThatDoesNotBuildWritesSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
+	v := editVerdict(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
 	if got, ok := skipBaseCalc(t, root); v.Cause != "amber" || !ok || got != greenAdd {
 		t.Errorf("got %+v, the skip base's calc.toy %q, %v; want amber and the green calc.toy", v, got, ok)
@@ -50,7 +50,7 @@ func TestGreenEditThatDoesNotBuildWritesSkipBase(t *testing.T) {
 func TestGreenEditThatBuildsWritesNoSkipBase(t *testing.T) {
 	root := greenProject(t)
 
-	v := checkEdit(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	v := editVerdict(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if _, ok := base.SkipBase(root); v.Verdict != "allow" || ok {
 		t.Errorf("got %+v, a skip base %v; want allowed and none", v, ok)
@@ -67,7 +67,7 @@ func TestGreenTreeEndsAnOlderSkipBase(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), greenAdd)
 
-	checkEdit(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
+	editVerdict(git.Adapter{}, toy.Toy{}, skipBaseConfig(), root, "calc.toy", "add() {\n")
 
 	if got, _ := skipBaseCalc(t, root); got != greenAdd {
 		t.Errorf("the skip base's calc.toy %q; want the green tree's", got)
@@ -84,7 +84,7 @@ func TestGreenTreeEndsAnOlderSkipBaseWhenTheRunAfterFails(t *testing.T) {
 	}
 	var maps int
 
-	v := checkEdit(git.Adapter{}, brokenAfter{maps: &maps}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
+	v := editVerdict(git.Adapter{}, brokenAfter{maps: &maps}, skipBaseConfig(), root, "calc.toy", "add() {\n\techo $(($2 + $1))\n}\n")
 
 	if _, ok := base.SkipBase(root); v.Cause != "todd-error" || maps != 2 || ok {
 		t.Errorf("got %+v after %d map runs, a skip base %v; want todd-error after 2 and none", v, maps, ok)
