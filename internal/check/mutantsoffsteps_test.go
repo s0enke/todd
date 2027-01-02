@@ -17,7 +17,6 @@ import (
 // and its end included, and the end moves the last green.
 func TestRemovalWithMutantsOff(t *testing.T) {
 	c := mutantsConfig(t, "off")
-	heard := hear(&c)
 	const (
 		fee     = "fee() {\n\tlocal f=$(($1 / 10))\n\tif [ \"$1\" -gt 100 ]; then\n\t\tf=0\n\tfi\n\techo $f\n}\n"
 		removed = "fee() {\n\tlocal f=$(($1 / 10))\n\techo $f\n}\n"
@@ -32,6 +31,8 @@ func TestRemovalWithMutantsOff(t *testing.T) {
 		{"fee_test.toy", kept + more, "allow red red", ""},
 		{"fee_test.toy", kept, "allow refactor green", offNotWeakened},
 	} {
+		heard := hear(&c)
+
 		v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
 
 		if got := v.Verdict + " " + v.Cause + " " + v.After; got != step.want {
@@ -40,10 +41,10 @@ func TestRemovalWithMutantsOff(t *testing.T) {
 		if v.Cause != "removal" && v.Reason != step.reason {
 			t.Errorf("%s: got the reason %q, want %q", step.want, v.Reason, step.reason)
 		}
+		if ran, n := mutantsRan(t, heard), listingsRan(t, heard); ran || n != 0 {
+			t.Errorf("%s: got mutant runs %v and %d mutant listings, want none", step.want, ran, n)
+		}
 		fixture.WriteFile(t, filepath.Join(root, step.file), step.edit)
-	}
-	if ran, n := mutantsRan(t, heard), listingsRan(t, heard); ran || n != 0 {
-		t.Errorf("got mutant runs %v and %d mutant listings, want none", ran, n)
 	}
 	if r, _ := base.Load(root); r.Contents[r.Files["fee.toy"]] != removed || r.Contents[r.Files["fee_test.toy"]] != kept {
 		t.Errorf("got the last green %+v, want the tree after the removal", r)
@@ -55,7 +56,6 @@ func TestRemovalWithMutantsOff(t *testing.T) {
 // so a second removal in the same file starts.
 func TestRemovalAfterATestEditWithMutantsOff(t *testing.T) {
 	c := mutantsConfig(t, "off")
-	heard := hear(&c)
 	const (
 		start = "fee() {\n\tlocal f=$(($1 / 10))\n"
 		high  = "\tif [ \"$1\" -gt 100 ]; then\n\t\tf=0\n\tfi\n"
@@ -74,15 +74,17 @@ func TestRemovalAfterATestEditWithMutantsOff(t *testing.T) {
 		{"fee_test.toy", other + least, "allow refactor green"},
 		{"fee.toy", start + end, "allow removal red"},
 	} {
+		heard := hear(&c)
+
 		v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, step.file, step.edit)
 
 		if got := v.Verdict + " " + v.Cause + " " + v.After; got != step.want {
 			t.Fatalf("%s: got %s (%s), want %s", step.edit, got, v.Reason, step.want)
 		}
+		if ran, n := mutantsRan(t, heard), listingsRan(t, heard); ran || n != 0 {
+			t.Errorf("%s: got mutant runs %v and %d mutant listings, want none", step.edit, ran, n)
+		}
 		fixture.WriteFile(t, filepath.Join(root, step.file), step.edit)
-	}
-	if ran, n := mutantsRan(t, heard), listingsRan(t, heard); ran || n != 0 {
-		t.Errorf("got mutant runs %v and %d mutant listings, want none", ran, n)
 	}
 }
 
@@ -96,8 +98,12 @@ func TestRefactorAfterATestEditWithMutantsOff(t *testing.T) {
 	if v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", weak); v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Fatalf("the test edit: got %+v, want allow refactor", v)
 	}
+	if mutantsRan(t, heard) {
+		t.Error("the test edit ran a mutant, want none with mutants off")
+	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), weak)
 	c.MutantsOff = false
+	heard = hear(&c) // the events of the refactor alone
 
 	v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(offAdd, "$1 + $2", "$2 + $1", 1)+offSub)
 

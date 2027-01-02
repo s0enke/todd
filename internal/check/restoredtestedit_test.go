@@ -37,4 +37,11 @@ func TestTestEditRestoringTheLastGreenRunsNothing(t *testing.T) {
 	if runs := toolsRan(heard); runs != 0 {
 		t.Errorf("%d tool runs, want none", runs)
 	}
+
+	// An edit that restores nothing runs tools, and heard has them: so the
+	// silence above is of the restoring edit (#1883).
+	checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", tests+"test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n")
+	if toolsRan(heard) == 0 {
+		t.Error("no tool run heard of an edit that restores nothing, want some")
+	}
 }

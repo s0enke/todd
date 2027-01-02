@@ -11,7 +11,6 @@ import (
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/domainevent"
-	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -50,15 +49,6 @@ func (k firstPassing) FirstPassCommand(_ func([]lang.Unit) time.Duration, _, fir
 }
 
 func (firstPassing) Fingerprint() []string { return []string{"echo", "first-passing"} }
-
-// firstPassHeard are the reached units and the fallback of the first pass
-// that heard has; reached is -1 without one.
-func firstPassHeard(heard *domaineventtest.Memory) (reached int, fallback bool) {
-	if ran := eventsOf[domainevent.FirstPassRan](heard); len(ran) > 0 {
-		return ran[0].Reached, ran[0].Fallback
-	}
-	return -1, false
-}
 
 // The packages that fail whole after an edit with no result before it
 // rerun on the tree before one at a time, the fastest in the last green's
@@ -105,9 +95,13 @@ func TestTransitionStopsAtTheFirstPassingPackage(t *testing.T) {
 			o := transition(runwire.Kept, git.Adapter{}, k, c, root, lang.Production, before, after)
 
 			ran := ranLines(t, k.ran)
-			reached, fallback := firstPassHeard(heard)
-			if o.Next != judge.Final || o.Verdict.Cause != tc.cause || !slices.Equal(ran, tc.ran) || reached != tc.reached || fallback != tc.fallback {
-				t.Errorf("got %v, ran %q, reached %v, fallback %v; want a final %s, %q, %v, %v", o, ran, reached, fallback, tc.cause, tc.ran, tc.reached, tc.fallback)
+			var want []domainevent.FirstPassRan // none for reached -1
+			if tc.reached >= 0 {
+				want = append(want, domainevent.FirstPassRan{Packages: 2, Reached: tc.reached, Fallback: tc.fallback})
+			}
+			got := eventsOf[domainevent.FirstPassRan](heard)
+			if o.Next != judge.Final || o.Verdict.Cause != tc.cause || !slices.Equal(ran, tc.ran) || !slices.Equal(got, want) {
+				t.Errorf("got %v, ran %q, the first passes %+v; want a final %s, %q, %+v", o, ran, got, tc.cause, tc.ran, want)
 			}
 		})
 	}

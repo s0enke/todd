@@ -62,10 +62,15 @@ func TestTestEditRedLosingOneMutantDenied(t *testing.T) {
 		"calc.toy":      "add() {\n\techo $(($1 + $2))\n}\n",
 		"calc_test.toy": strongAdd,
 	})
+	c := runner.LoadConfig()
+	heard := hear(&c)
 
-	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
+	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", ". ./calc.toy\ntest_add() {\n\tadd 2 3 >/dev/null\n}\n"+red)
 
 	if got.Verdict != "deny" || got.Cause != "test-weakened" {
 		t.Errorf("got %+v, want deny test-weakened", got)
+	}
+	if listingsRan(t, heard) == 0 { // so the tests that want no listing can fail (#1883)
+		t.Error("got no mutant listing, want the one that found the lost mutant")
 	}
 }
