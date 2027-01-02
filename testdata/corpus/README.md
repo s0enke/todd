@@ -124,8 +124,8 @@ that the tests cannot run, so a wrong none is a false allow.
 Optional start (#1700): whether todd makes a start before it judges the step.
 yes: it makes one. no: it makes none. Without the field nothing is checked.
 TestCorpusStart checks it at the root, on toy, with the start that the verdict
-names. It replays a scenario that states a start on one of its steps, and such
-a scenario may have only edit steps: a step of another kind fails the test. The
+names. It replays a scenario that states a start on one of its steps. Such a
+scenario may have edit, outside and commit steps: a bash step fails the test. The
 contract suites do not read the field.
 
 Optional record, a field of the scenario beside its steps (#1699): todd's
@@ -138,9 +138,9 @@ TestCorpusStart) make it; the checkpoint replay and the contract suites read no 
 An outside step (#1425) is a change that lands with no check: a Bash
 write, a git restore, a branch switch. It takes kind and does only;
 its change is the fixture step at its index, as an edit's. The step can hold
-more than one file, each next one under more. The root corpus run
-(runScenario) and the checkpoint replay write each file, run no check, and go
-on. The contract suites build no row for it. No edit check judges the change.
+more than one file, each next one under more. The root corpus runs
+(runScenario and TestCorpusStart) and the checkpoint replay write each file, run
+no check, and go on. The contract suites build no row for it. No edit check judges the change.
 If the code is then neither as todd last saw it nor as in the record of the
 last green, the next edit makes a start, and the change is part of that start
 (Q159). The checkpoint judges the change with
