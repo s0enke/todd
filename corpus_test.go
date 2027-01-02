@@ -200,10 +200,11 @@ func TestCheckpointCorpus(t *testing.T) {
 }
 
 // allowedToGreen says whether the edit check and the checkpoint allow each
-// step of sc, and it ends green.
+// judged step of sc, and it ends green. No check judges an outside step, so
+// only the checkpoint at the end judges its change (#1922).
 func allowedToGreen(sc corpus.Scenario) bool {
 	return !slices.ContainsFunc(sc.Steps, func(step corpus.Step) bool {
-		return step.Expect != "allow" || step.Pending != "" || step.Checkpoint != ""
+		return !step.Lands() || step.Pending != "" || step.Checkpoint != ""
 	}) && sc.Steps[len(sc.Steps)-1].After == "green"
 }
 
@@ -217,8 +218,16 @@ func replay(t *testing.T, dir string, sc corpus.Scenario, fx corpus.Fixture, n i
 			continue
 		}
 		if sc.Steps[j].Lands() {
-			land(t, dir, fx.Steps[j])
+			landEach(t, dir, fx.Steps[j])
 		}
+	}
+}
+
+// landEach puts each file of a step into dir: ch and each More.
+func landEach(t *testing.T, dir string, ch corpus.Change) {
+	t.Helper()
+	for c := &ch; c != nil; c = c.More {
+		land(t, dir, *c)
 	}
 }
 
@@ -262,6 +271,10 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		}
 		if step.Kind == "commit" {
 			commit(t, dir)
+			continue
+		}
+		if step.Kind == "outside" {
+			landEach(t, dir, fx.Steps[i])
 			continue
 		}
 		if step.Kind != "edit" {

@@ -220,8 +220,9 @@ type Fixture struct {
 
 // Change is one file change; exactly one of Old/New, Append, Write, Remove
 // is set. Remove removes the file (#1684); Apply has no content for it, so
-// a caller removes the file itself. More is a bash step's next file
-// change, made by the same call (#1545); its own More the one after.
+// a caller removes the file itself. More is the next file change of a bash
+// step, made by the same call (#1545), or of an outside step (#1922); its own
+// More the one after.
 type Change struct {
 	File   string
 	Old    string
