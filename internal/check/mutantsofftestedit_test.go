@@ -8,7 +8,6 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
@@ -44,6 +43,7 @@ func TestTestEditWithMutantsOnAndOff(t *testing.T) {
 		for mutants, want := range map[string]string{"on": tc.on, "off": tc.off} {
 			t.Run(tc.name+"/"+mutants, func(t *testing.T) {
 				c := mutantsConfig(t, mutants)
+				heard := hear(&c)
 				root := greenAt(t, map[string]string{"calc.toy": offAdd + offSub, "calc_test.toy": tc.tests})
 				if tc.calcNow != "" {
 					fixture.WriteFile(t, filepath.Join(root, "calc.toy"), tc.calcNow)
@@ -61,23 +61,17 @@ func TestTestEditWithMutantsOnAndOff(t *testing.T) {
 				if mutants == "off" && v.Reason != tc.reason {
 					t.Errorf("got the reason %q, want %q", v.Reason, tc.reason)
 				}
-				mutantsRanOnlyWithOn(t, c, mutants)
+				if ran := mutantsRan(t, heard); ran != (mutants == "on") {
+					t.Errorf("got mutant runs %v, want %v", ran, !ran)
+				}
+				if n := listingsRan(t, heard); mutants == "off" && n != 0 {
+					t.Errorf("got %d mutant listings, want none", n)
+				}
 				r, _ := base.Load(root)
 				if moved := r.Contents[r.Files["calc_test.toy"]] == tc.edit; mutants == "off" && moved != (v.After == "green") {
 					t.Errorf("after %s: the last green has the edit: %v", v.After, moved)
 				}
 			})
 		}
-	}
-}
-
-// mutantsRanOnlyWithOn checks in the metrics that a check ran mutants with on,
-// and neither ran nor listed one with off.
-func mutantsRanOnlyWithOn(t *testing.T, c runner.Config, mutants string) {
-	if ran := mutantRuns(t, c); ran != (mutants == "on") {
-		t.Errorf("got mutant runs %v, want %v", ran, !ran)
-	}
-	if n := listings(t, c.Metrics); mutants == "off" && n != 0 {
-		t.Errorf("got %d mutant listings, want none", n)
 	}
 }

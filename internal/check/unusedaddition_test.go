@@ -3,7 +3,6 @@ package check
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
@@ -30,7 +29,7 @@ func TestUnusedAdditionRunsNothing(t *testing.T) {
 		t.Fatal(err)
 	}
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 	edit := tests + "near() {\n\t:\n}\n" // adds a helper no test names
 
 	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", edit)
@@ -38,7 +37,8 @@ func TestUnusedAdditionRunsNothing(t *testing.T) {
 	if got.Verdict != "allow" || got.Cause != "unused-addition" {
 		t.Errorf("got %s %q (reason %q), want allow unused-addition", got.Verdict, got.Cause, got.Reason)
 	}
-	if runs := toolRuns(t, conf.Metrics); runs != 0 {
+	wantEnded(t, heard)
+	if runs := toolsRan(heard); runs != 0 {
 		t.Errorf("%d tool runs, want none", runs)
 	}
 	rec, _ := base.Load(root)

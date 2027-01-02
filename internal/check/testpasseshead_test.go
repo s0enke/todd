@@ -32,7 +32,6 @@ func TestTestPassesNamesTheWayBackToHead(t *testing.T) {
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), strings.Replace(green, "= 5", "= 9", 1))
 	markSeen(t, git.Adapter{}, toy.Toy{}, root)
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
 	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 

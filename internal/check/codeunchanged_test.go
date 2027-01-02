@@ -1,8 +1,6 @@
 package check
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,14 +25,15 @@ func TestCodeUnchangedEditRunsNothing(t *testing.T) {
 	})
 	makeStart(t, git.Adapter{}, toy.Toy{}, root)
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc.toy", strings.Replace(calc, "add() {", "# add adds.\nadd() {", 1))
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
 	}
-	if runs := toolRuns(t, conf.Metrics); runs != 0 {
+	wantEnded(t, heard)
+	if runs := toolsRan(heard); runs != 0 {
 		t.Errorf("%d tool runs, want none", runs)
 	}
 }
@@ -50,14 +49,15 @@ func TestCodeUnchangedTestEditRunsNothing(t *testing.T) {
 	})
 	makeStart(t, git.Adapter{}, toy.Toy{}, root)
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", strings.Replace(test, "test_add() {", "# test_add adds two ints.\ntest_add() {", 1))
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
 	}
-	if runs := toolRuns(t, conf.Metrics); runs != 0 {
+	wantEnded(t, heard)
+	if runs := toolsRan(heard); runs != 0 {
 		t.Errorf("%d tool runs, want none", runs)
 	}
 }
@@ -93,14 +93,15 @@ func TestCheckpointCodeUnchanged(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, f), content)
 			}
 			conf := runner.LoadConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			heard := hear(&conf)
 
 			got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "HEAD")
 
 			if unchanged := got.Verdict == "allow" && got.Cause == "code-unchanged"; unchanged != c.unchanged {
 				t.Errorf("got %s %q (reason %q), want code-unchanged: %v", got.Verdict, got.Cause, got.Reason, c.unchanged)
 			}
-			if runs := toolRuns(t, conf.Metrics); c.unchanged && runs != 0 {
+			wantEnded(t, heard)
+			if runs := toolsRan(heard); c.unchanged && runs != 0 {
 				t.Errorf("%d tool runs, want none", runs)
 			}
 		})
@@ -147,27 +148,4 @@ func TestCodeUnchangedNeedsParsingFiles(t *testing.T) {
 	if got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc.toy", "add() {\n\techo $(($1 -\n"); got.Cause == "code-unchanged" {
 		t.Errorf("got %+v, want it judged", got)
 	}
-}
-
-// toolRuns counts the tool runs in metrics file path; no file, none.
-func toolRuns(t *testing.T, path string) int {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return 0
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := 0
-	for d := json.NewDecoder(strings.NewReader(string(b))); d.More(); {
-		var rec struct{ Msg string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "tool run" {
-			n++
-		}
-	}
-	return n
 }

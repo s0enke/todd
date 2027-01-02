@@ -1,13 +1,12 @@
 package check
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -22,35 +21,15 @@ const (
 	offTestSub = "test_sub() {\n\t[ \"$(sub 5 3)\" = 2 ]\n}\n"
 )
 
-// mutantsConfig is a config with TODD_MUTANTS=mutants and a metrics file.
+// mutantsConfig is a config with TODD_MUTANTS=mutants.
 func mutantsConfig(t *testing.T, mutants string) runner.Config {
 	t.Helper()
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	return runner.ConfigFrom([]string{
 		"TODD_TEST_TIMEOUT=60s",
-		"TODD_METRICS=" + filepath.Join(t.TempDir(), "metrics.jsonl"),
 		"TODD_MUTANTS=" + mutants,
 	})
-}
-
-// mutantRuns says whether the metrics of c have a run of pass one or a
-// mutant run of pass two.
-func mutantRuns(t *testing.T, c runner.Config) bool {
-	t.Helper()
-	b, err := os.ReadFile(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ran := false
-	for line := range strings.Lines(string(b)) {
-		var rec struct{ Msg string }
-		if err := json.Unmarshal([]byte(line), &rec); err != nil {
-			t.Fatal(err)
-		}
-		ran = ran || rec.Msg == "pass 1 run" || rec.Msg == "pass 2 mutant"
-	}
-	return ran
 }
 
 // With TODD_MUTANTS=off a production edit runs no mutant (#2260): the tests
@@ -70,6 +49,7 @@ func TestProductionEditWithMutantsOnAndOff(t *testing.T) {
 		for mutants, want := range map[string]string{"": tc.on, "on": tc.on, "off": tc.off} {
 			t.Run(tc.name+"/"+mutants, func(t *testing.T) {
 				c := mutantsConfig(t, mutants)
+				heard := hear(&c)
 				root := fixture.Committed(t, map[string]string{"calc.toy": tc.calc, "calc_test.toy": tc.tests})
 
 				v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", tc.edit)
@@ -77,7 +57,7 @@ func TestProductionEditWithMutantsOnAndOff(t *testing.T) {
 				if got := v.Verdict + " " + v.Cause; got != want {
 					t.Errorf("got %s (%s), want %s", got, v.Reason, want)
 				}
-				if ran := mutantRuns(t, c); ran != (tc.runsOn && mutants != "off") {
+				if ran := mutantsRan(t, heard); ran != (tc.runsOn && mutants != "off") {
 					t.Errorf("got mutant runs %v, want %v", ran, !ran)
 				}
 				r, _ := base.Load(root)
@@ -93,6 +73,7 @@ func TestProductionEditWithMutantsOnAndOff(t *testing.T) {
 // since the last green (#1579) by mutants, and it still moves the last green.
 func TestMutantsOffJudgesNoTestsChangedSinceTheLastGreen(t *testing.T) {
 	c := mutantsConfig(t, "off")
+	heard := hear(&c)
 	sub := "sub() {\n\techo $(($1 - $2))\n}\n"
 	green := map[string]string{"calc.toy": offAdd + sub, "calc_test.toy": offTestAdd + offTestSub}
 	root := fixture.Committed(t, green)
@@ -106,8 +87,8 @@ func TestMutantsOffJudgesNoTestsChangedSinceTheLastGreen(t *testing.T) {
 
 	v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", edit)
 
-	if v.Verdict != "allow" || v.Cause != "refactor" || mutantRuns(t, c) {
-		t.Errorf("got %+v, mutant runs %v, want allow refactor without one", v, mutantRuns(t, c))
+	if ran := mutantsRan(t, heard); v.Verdict != "allow" || v.Cause != "refactor" || ran {
+		t.Errorf("got %+v, mutant runs %v, want allow refactor without one", v, ran)
 	}
 	if now, _ := base.Load(root); now.Contents[now.Files["calc.toy"]] != edit || now.Contents[now.Files["calc_test.toy"]] != offTestAdd {
 		t.Errorf("got the last green %+v, want the tree after the edit", now)
@@ -117,18 +98,19 @@ func TestMutantsOffJudgesNoTestsChangedSinceTheLastGreen(t *testing.T) {
 // A checkpoint of a production change runs no mutant with mutants off.
 func TestCheckpointWithMutantsOff(t *testing.T) {
 	c := mutantsConfig(t, "off")
+	heard := hear(&c)
 	root := fixture.Committed(t, map[string]string{"calc.toy": offAdd, "calc_test.toy": offTestAdd})
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), offAddMore)
 
 	v := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "HEAD")
 
-	if v.Verdict != "allow" || v.Cause != "refactor" || mutantRuns(t, c) {
-		t.Errorf("got %+v, mutant runs %v, want allow refactor without one", v, mutantRuns(t, c))
+	if ran := mutantsRan(t, heard); v.Verdict != "allow" || v.Cause != "refactor" || ran {
+		t.Errorf("got %+v, mutant runs %v, want allow refactor without one", v, ran)
 	}
 }
 
-// The check line and the checkpoint line say whether mutants were off.
-func TestMetricsSayMutantsOff(t *testing.T) {
+// The end of a check and the end of a checkpoint say whether mutants were off.
+func TestEventsSayMutantsOff(t *testing.T) {
 	for mutants, want := range map[string]bool{"": false, "on": false, "off": true} {
 		for msg, run := range map[string]func(runner.Config){
 			"check": func(c runner.Config) {
@@ -139,15 +121,18 @@ func TestMetricsSayMutantsOff(t *testing.T) {
 			},
 		} {
 			c := mutantsConfig(t, mutants)
+			heard := hear(&c)
 			run(c)
 
-			data, _ := os.ReadFile(c.Metrics)
-			var rec struct {
-				Msg string
-				Off *bool `json:"mutants_off"`
+			said := map[string]bool{}
+			for _, e := range eventsOf[domainevent.CheckEnded](heard) {
+				said["check"] = e.MutantsOff
 			}
-			if err := json.Unmarshal(data, &rec); err != nil || rec.Msg != msg || rec.Off == nil || *rec.Off != want {
-				t.Errorf("%s, %q: got %q (%v), want one line with mutants_off %v", msg, mutants, data, err, want)
+			for _, e := range eventsOf[domainevent.CheckpointEnded](heard) {
+				said["checkpoint"] = e.MutantsOff
+			}
+			if off, ok := said[msg]; len(heard.Events()) != 1 || !ok || off != want {
+				t.Errorf("%s, %q: got %+v, want one event with MutantsOff %v", msg, mutants, heard.Events(), want)
 			}
 		}
 	}

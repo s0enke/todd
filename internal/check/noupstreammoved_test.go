@@ -1,12 +1,10 @@
 package check
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -27,11 +25,11 @@ func TestCheckTestLogsNoUpstreamMove(t *testing.T) {
 		t.Fatal(err)
 	}
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", green+"test_add_zero() {\n\t[ \"$(add 2 0)\" = 2 ]\n}\n")
 
-	if metrics, _ := os.ReadFile(conf.Metrics); strings.Contains(string(metrics), "last green upstream moved") {
-		t.Errorf("metrics %s\nwant no upstream move", metrics)
+	if moved := eventsOf[domainevent.LastGreenUpstreamMoved](heard); len(moved) != 0 || toolsRan(heard) == 0 {
+		t.Errorf("got the upstream moves %+v and %d tool runs, want no move, and the runs of the check", moved, toolsRan(heard))
 	}
 }

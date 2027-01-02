@@ -1,16 +1,14 @@
 package check
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -66,7 +64,8 @@ func TestBackstopRetryHitsTheStore(t *testing.T) {
 			}
 		}
 	})
-	first := runner.ConfigFrom([]string{"TODD_DEADLINE=1h", "TODD_METRICS=" + filepath.Join(t.TempDir(), "first")})
+	first := runner.ConfigFrom([]string{"TODD_DEADLINE=1h"})
+	firstHeard := hear(&first)
 	first.After = func(d time.Duration) <-chan time.Time {
 		if d <= time.Hour { // a run's limit or grace
 			return time.After(d)
@@ -88,19 +87,14 @@ func TestBackstopRetryHitsTheStore(t *testing.T) {
 		t.Fatal("the first check did not end within 30 s")
 	}
 
-	retry := filepath.Join(t.TempDir(), "retry")
-	Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, runner.ConfigFrom([]string{"TODD_DEADLINE=1h", "TODD_METRICS=" + retry}), root, "calc_test.toy", edit) // l blocks only once
+	retry := runner.ConfigFrom([]string{"TODD_DEADLINE=1h"})
+	retryHeard := hear(&retry)
+	Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, retry, root, "calc_test.toy", edit) // l blocks only once
 
-	b, _ := os.ReadFile(retry)
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var m map[string]any
-		if d.Decode(&m) != nil {
-			break
-		}
-		if m["msg"] == "store hit" && m["store"] == "named tests" {
+	for _, hit := range eventsOf[domainevent.StoreHits](retryHeard) {
+		if hit.Store == "named tests" {
 			return
 		}
 	}
-	f, _ := os.ReadFile(first.Metrics)
-	t.Errorf("the retry took no test result from the store: %s\nthe first check: %s", b, f)
+	t.Errorf("the retry took no test result from the store: %+v\nthe first check: %+v", retryHeard.Events(), firstHeard.Events())
 }

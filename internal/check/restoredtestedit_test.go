@@ -27,14 +27,14 @@ func TestTestEditRestoringTheLastGreenRunsNothing(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), ". ./calc.toy\ntest_add() {\n\t[ \"$(missing 2 3)\" = 5 ]\n}\n")
 	conf := runner.LoadConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	got := checkTest(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, "calc_test.toy", tests)
 
 	if got.Verdict != "allow" || got.Cause != "code-unchanged" {
 		t.Errorf("got %s %q (reason %q), want allow code-unchanged", got.Verdict, got.Cause, got.Reason)
 	}
-	if runs := toolRuns(t, conf.Metrics); runs != 0 {
+	if runs := toolsRan(heard); runs != 0 {
 		t.Errorf("%d tool runs, want none", runs)
 	}
 }

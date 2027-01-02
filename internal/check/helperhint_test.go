@@ -60,7 +60,6 @@ func TestTestPassesOfAHelperEditNamesTheWayOut(t *testing.T) {
 			}
 			markSeen(t, git.Adapter{}, toy.Toy{}, root)
 			conf := runner.LoadConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
 			got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, tc.file, tc.content)
 

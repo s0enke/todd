@@ -42,7 +42,6 @@ func TestCommittedContentIsAllowedWithoutACheck(t *testing.T) {
 			start.After(git.Adapter{}, toy.Toy{}, seen, root, "calc_test.toy", broken, true)
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), broken)
 			conf := runner.LoadConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 
 			got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, root, file, committed[file])
 

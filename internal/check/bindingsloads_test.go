@@ -1,13 +1,14 @@
 package check
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -26,8 +27,8 @@ func (l logsLoads) BindingsCommand() *lang.Analysis {
 	return &lang.Analysis{Argv: []string{"sh", "-c", `cat *.toy | cksum >> "$0"; head -n 1 calc_test.toy`, l.log}}
 }
 
-// A check loads the type checker at most once for each tree, and its line in
-// the metrics log says how many loads it made and how long they took (#2234).
+// A check loads the type checker at most once for each tree, and the event of
+// its end says how many loads it made and how long they took (#2234).
 func TestACheckLoadsEachTreeOnce(t *testing.T) {
 	const more = "test_more() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"
 	edited := strings.Replace(sumCode, "$1 + $2", "$2 + $1", 1)
@@ -51,7 +52,7 @@ func TestACheckLoadsEachTreeOnce(t *testing.T) {
 			root := greenAt(t, map[string]string{"calc.toy": sumCode, "calc_test.toy": sumTest})
 			l := logsLoads{log: filepath.Join(t.TempDir(), "loads")}
 			conf := runner.LoadConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			heard := hear(&conf)
 
 			tc.judge(t, l, conf, root)
 
@@ -61,27 +62,19 @@ func TestACheckLoadsEachTreeOnce(t *testing.T) {
 			if len(loads) == 0 || len(slices.Compact(slices.Clone(loads))) != len(loads) {
 				t.Errorf("loads of the trees %q, want one or more and none twice", loads)
 			}
-			type record struct {
-				Msg   string
-				Loads *int   `json:"bindings_loads"`
-				Ms    *int64 `json:"bindings_ms"`
+			type said struct {
+				loads int
+				took  time.Duration
 			}
-			data, err := os.ReadFile(conf.Metrics)
-			if err != nil {
-				t.Fatal(err)
+			ends := map[string][]said{}
+			for _, e := range eventsOf[domainevent.CheckEnded](heard) {
+				ends["check"] = append(ends["check"], said{e.BindingsLoads, e.BindingsTook})
 			}
-			var lines []record
-			for line := range strings.Lines(string(data)) {
-				var r record
-				if err := json.Unmarshal([]byte(line), &r); err != nil {
-					t.Fatal(err)
-				}
-				if r.Msg == tc.line {
-					lines = append(lines, r)
-				}
+			for _, e := range eventsOf[domainevent.CheckpointEnded](heard) {
+				ends["checkpoint"] = append(ends["checkpoint"], said{e.BindingsLoads, e.BindingsTook})
 			}
-			if len(lines) != 1 || lines[0].Loads == nil || *lines[0].Loads != len(loads) || lines[0].Ms == nil {
-				t.Errorf("%s lines %+v, want one with %d loads and their ms", tc.line, lines, len(loads))
+			if got := ends[tc.line]; len(got) != 1 || got[0].loads != len(loads) || got[0].took <= 0 {
+				t.Errorf("ends of the %s %+v, want one with %d loads and the time they took", tc.line, got, len(loads))
 			}
 		})
 	}
