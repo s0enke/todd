@@ -3,9 +3,9 @@ package check
 import (
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/fixture"
@@ -16,44 +16,33 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// skipUntold is toy whose runs print no record for a test that calls
-// toy_skip: the test has no result, as a skipped test in Go.
-type skipUntold struct{ toy.Toy }
+// skipUntold is toy that gives a skipped test no result, as Go does: the run
+// counts it, so it stays green, and no unit result names it. skips says
+// whether test_add skips in the tree now.
+type skipUntold struct {
+	toy.Toy
+	skips *bool
+}
 
 func (k skipUntold) WithTestPackages(dirs []string) lang.Language {
-	return skipUntold{k.Toy.WithTestPackages(dirs).(toy.Toy)}
+	return skipUntold{k.Toy.WithTestPackages(dirs).(toy.Toy), k.skips}
 }
 
-func (k skipUntold) TestCommand(limit time.Duration) []string {
-	return untold(k.Toy.TestCommand(limit))
-}
-
-func (k skipUntold) UnitsCommand(limit func([]lang.Unit) time.Duration, units []lang.Unit) []string {
-	return untold(k.Toy.UnitsCommand(limit, units))
-}
-
-func (k skipUntold) NamedTestsCommand(limit time.Duration, tests []string) []string {
-	return untold(k.Toy.NamedTestsCommand(limit, tests))
-}
-
-func (k skipUntold) Units(limit time.Duration, only []lang.Unit) *lang.Analysis {
-	a := k.Toy.Units(limit, only)
-	a.Argv = untold(a.Argv)
-	return a
-}
-
-// untold is argv with toy's runner changed: toy_skip notes the skip, and the
-// runner then goes on to the next test before it prints a record.
-func untold(argv []string) []string {
-	edit := strings.NewReplacer(
-		"toy_skip() {", `toy_skip() { : > "$toy_tmp/skipped";`,
-		"${toy_log:+traced}", `[ -e "$toy_tmp/skipped" ] && { rm -f "$toy_tmp/skipped"; continue; }`+"\n${toy_log:+traced}",
-	)
-	var out []string
-	for _, arg := range argv {
-		out = append(out, edit.Replace(arg))
+func (k skipUntold) UnitResults(stdout []byte) map[lang.UnitID]bool {
+	results := k.Toy.UnitResults(stdout)
+	if *k.skips {
+		delete(results, lang.UnitID{".", "test_add"})
 	}
-	return out
+	return results
+}
+
+// ParseUnits leaves out test_add if it ran no line of calc.toy: it skipped.
+func (k skipUntold) ParseUnits(stdout []byte) (lang.CoverageMap, error) {
+	m, err := k.Toy.ParseUnits(stdout)
+	m.Units = slices.DeleteFunc(m.Units, func(u lang.Unit) bool {
+		return u.Test == "test_add" && !slices.ContainsFunc(u.Ran, func(b lang.Block) bool { return b.File == "calc.toy" })
+	})
+	return m, err
 }
 
 // At a red start, an edit that makes a passing test skip gives that test no
@@ -72,11 +61,12 @@ func TestFixOfARedStartIsDeniedForATestThatNowSkips(t *testing.T) {
 		"calc_test.toy": passing,
 		"zero_test.toy": wrong,
 	})
-	l := skipUntold{}
+	l := skipUntold{skips: new(bool)}
 	makeStart(t, git.Adapter{}, l, root)
 	before, _ := base.Load(root)
 	c := runner.LoadConfig()
 	c.MutantsOff = false // whatever TODD_MUTANTS says here: the step needs mutants
+	*l.skips = true
 	skips := strings.Replace(passing, "test_add() {\n", "test_add() {\n\ttoy_skip\n", 1)
 	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, c, root, "calc_test.toy", skips)
 	if got.Verdict != "allow" || got.Cause != "red" {
