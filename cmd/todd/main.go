@@ -126,15 +126,14 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 		return true
 	}
 	// The check's metrics lines go to the user too (systemMessage: ctrl+o).
-	logFile, _ := os.CreateTemp("", "todd-log-") // none: Name panics, which blocks the edit
-	_ = logFile.Close()
-	defer func() { _ = os.Remove(logFile.Name()) }()
-	c := runner.LoadConfig().LogTo(logFile.Name())
+	shown := newShownLines()
+	c := runner.LoadConfig()
+	c.Events = shown
 	c.Done = hookGone() // the client gone, the check stops (#934)
 	v, events := checkEdit(vcs, language, c, root, rel, after)
-	log, _ := os.ReadFile(logFile.Name())
+	log := shown.String()
 	if v.Verdict == "deny" {
-		deny(v.Cause, v.Reason, string(log))
+		deny(v.Cause, v.Reason, log)
 		return true
 	}
 	// The hint says the tests' result now and the step (#173, #1451), which
@@ -145,7 +144,7 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 			"hookEventName":     "PreToolUse",
 			"additionalContext": allowHint(language.Classify(in.ToolInput.FilePath), v, events),
 		},
-		"systemMessage": string(log),
+		"systemMessage": log,
 	})
 	return false
 }

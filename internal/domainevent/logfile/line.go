@@ -1,7 +1,7 @@
 // Package logfile is the log adapter: it gives each domain event its line in
-// the log (#1874), and Files writes the lines (#1886). Until the cut (#1888)
-// nothing in production uses Files: the runner takes the line from EventLine
-// and writes it.
+// the log (#1874), Files writes the lines (#1886), and Lines keeps them for
+// the message of a hook (#1887). Until the cut (#1888) nothing in production
+// uses Files: the runner takes the line from EventLine and writes it.
 package logfile
 
 import (

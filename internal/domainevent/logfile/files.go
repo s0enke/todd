@@ -1,6 +1,8 @@
 package logfile
 
 import (
+	"bytes"
+	"io"
 	"log/slog"
 	"os"
 
@@ -18,6 +20,18 @@ type Files struct {
 // of parallel processes do not mix. A file that does not open gets no line:
 // the log never fails a check.
 func (f Files) Hear(of domainevent.Origin, e domainevent.Event) {
+	line := &bytes.Buffer{}
+	writeLine(e, of, line)
+	for _, path := range []string{f.Metrics, f.Log} {
+		file, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644) // nil if it does not open: its methods only return an error
+		_, _ = file.Write(line.Bytes())
+		_ = file.Close()
+	}
+}
+
+// writeLine writes the line of e to w with one write: the time, the line of
+// EventLine, and then the id of the check and the route of its origin.
+func writeLine(e domainevent.Event, of domainevent.Origin, w io.Writer) {
 	msg, args := EventLine(e)
 	if of.CheckID != "" {
 		args = append(args, "check_id", of.CheckID)
@@ -25,9 +39,5 @@ func (f Files) Hear(of domainevent.Origin, e domainevent.Event) {
 	if of.Route != "" {
 		args = append(args, "route", of.Route)
 	}
-	for _, path := range []string{f.Metrics, f.Log} {
-		file, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644) // nil if it does not open: its methods only return an error
-		slog.New(slog.NewJSONHandler(file, nil)).Info(msg, args...)
-		_ = file.Close()
-	}
+	slog.New(slog.NewJSONHandler(w, nil)).Info(msg, args...)
 }

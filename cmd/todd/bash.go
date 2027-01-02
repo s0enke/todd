@@ -86,12 +86,14 @@ func judgeBash(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, roo
 	if err != nil {
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
+	shown := newShownLines()
+	cfg.Events = shown
 	b := check.JudgeBash(broker, kept, vcs, language, cfg, root, s, id)
 	switch {
 	case b.Reason != "":
 		return bashAnswer{reason: b.Reason}
 	case b.Route == "write": // the check's metrics lines go to the user too, as an Edit's do
-		return bashAnswer{context: allowHint(b.Kind, b.Verdict, b.Events), log: string(b.Log)}
+		return bashAnswer{context: allowHint(b.Kind, b.Verdict, b.Events), log: shown.String()}
 	case b.Verdict.Cause != "": // the tree check kept it
 		return bashAnswer{context: "todd judged this Bash change: kept, " + b.Verdict.Cause}
 	}

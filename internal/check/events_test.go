@@ -130,16 +130,22 @@ func TestCheckEventsOfNoProjectAreOnlyItsEnd(t *testing.T) {
 	}
 }
 
-// A Bash call judged as a Write returns the events of its check: one for
-// each line of them in the log of the check (#1874).
+// A Bash call judged as a Write returns the events of its check: those that
+// the listener on its config heard, but for the last one, the judged bracket
+// (#1874). At least one is a map run.
 func TestJudgeBashOfAWriteReturnsTheEventsOfItsCheck(t *testing.T) {
 	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
 	s := judgeBashRun(t, func(root string) { fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), red) })
+	conf := runner.LoadConfig()
+	heard := hear(&conf)
 
-	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, s.Root, s, "call")
 
-	lines := strings.Count(string(got.Log), `"msg":"coverage map"`)
-	if n := mapRunsIn(got.Events); n == 0 || n != lines {
-		t.Errorf("%d map runs in the events, want one for each of the %d lines in the log, and at least one", n, lines)
+	all := heard.Events()
+	if len(all) == 0 || !reflect.DeepEqual(got.Events, all[:len(all)-1]) {
+		t.Errorf("events %v, want those heard but for the last one: %v", got.Events, all)
+	}
+	if mapRunsIn(got.Events) == 0 {
+		t.Errorf("events %v, want at least one map run", got.Events)
 	}
 }
