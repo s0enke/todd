@@ -2,10 +2,10 @@ package result
 
 import (
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -20,7 +20,7 @@ func TestChosenRunTakesTheChoicesGateAndListing(t *testing.T) {
 	root, log := toyProject(t)
 	l := chosenToy{pinned{toolchain: "ours", log: log}, "pass test_add\n"}
 	conf := config()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+	heard := hear(&conf)
 	conf.Listings = &runner.Listings{}
 	dir, problem := runner.ShadowWith(git.Adapter{}, root, nil)
 	if problem != "" {
@@ -37,9 +37,9 @@ func TestChosenRunTakesTheChoicesGateAndListing(t *testing.T) {
 	if problem != "" {
 		t.Error(problem)
 	}
-	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 1, LastGreen: 100, Ran: 1, Saved: true}}
-	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
-		t.Errorf("log %+v, want %+v", got, want)
+	want := []domainevent.ProvenMapDecided{{Gate: "open", Asked: 1, LastGreenUnits: 100, Ran: 1, Saved: true}}
+	if got := eventsOf[domainevent.ProvenMapDecided](heard); !slices.Equal(got, want) {
+		t.Errorf("heard %+v, want %+v", got, want)
 	}
 	if listed, _ := os.ReadFile(log); string(listed) != toyCalc {
 		t.Errorf("listed the packages of %q, want the choice's one listing", listed)

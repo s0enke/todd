@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -42,14 +43,14 @@ func before(l lang.Language, c runner.Config, root string, files map[string]stri
 // the failed ones, and on red nothing runs if none failed. The run for the
 // state before an edit stays on the last green. No copy is left behind.
 func TestProductionEditRunsTheChoice(t *testing.T) {
-	proven := func(size int) []choiceRow {
-		return []choiceRow{{Msg: "affected choice", Gate: "open", Picked: "proven", LastGreen: 5, Proven: []int{size}}}
+	proven := func(size int) []domainevent.AffectedUnitsChosen {
+		return []domainevent.AffectedUnitsChosen{{Gate: "open", Picked: "proven", LastGreen: 5, Proven: []int{size}}}
 	}
 	for _, c := range []struct {
 		name   string
 		check  check
 		failed int
-		choice []choiceRow
+		choice []domainevent.AffectedUnitsChosen
 		runs   []string
 	}{
 		{"on green", onGreen, 1, proven(1), []string{"dirty", "map"}},
@@ -66,7 +67,7 @@ func TestProductionEditRunsTheChoice(t *testing.T) {
 				t.Fatal(err)
 			}
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 			tmp := t.TempDir()
 			t.Setenv("TMPDIR", tmp)
 			l := oursCanned{toyCanned{dirty: toyNone, all: toyGreen, units: toyGreen, cov: "pass failed_0\n", log: log}}
@@ -76,7 +77,7 @@ func TestProductionEditRunsTheChoice(t *testing.T) {
 			if problem != "" || s.Result != lang.Green {
 				t.Errorf("got %v %q, want green", s.Result, problem)
 			}
-			if got := choiceRows(t, conf.Metrics); !reflect.DeepEqual(got, c.choice) {
+			if got := choicesOf(heard); !reflect.DeepEqual(got, c.choice) {
 				t.Errorf("choice %+v, want %+v", got, c.choice)
 			}
 			if got := testRuns(t, log); !slices.Equal(got, c.runs) {

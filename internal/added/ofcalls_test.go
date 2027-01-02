@@ -45,7 +45,8 @@ func TestOfKeepsAnswersOverAChangeThatTheTestsCouldNotCall(t *testing.T) {
 				"other/other.toy":    other,
 			})
 			c := runner.LoadConfig()
-			c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.Cache = t.TempDir()
+			heard := hear(&c)
 			add := func() {
 				c.Outcomes = &runner.OutcomeCache{Lang: callsKnown{}, Root: root}
 				if _, problem := Of(runwire.Broker, git.Adapter{}, callsKnown{}, c, root, "calc/calc_test.toy", ". ./other/other.toy\n"+old+"test_more() {\n\t[ \"$(add)\" = 5 ]\n}\n"); problem != "" {
@@ -56,8 +57,8 @@ func TestOfKeepsAnswersOverAChangeThatTheTestsCouldNotCall(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, tc.file), tc.src)
 			add()
 
-			if lines := passOneLines(t, c.Metrics); !slices.Equal(lines, []string{"store miss functions", tc.want}) {
-				t.Errorf("lines %v, want a miss, then %s", lines, tc.want)
+			if answers := mapAnswers(heard); !slices.Equal(answers, []string{"store miss functions", tc.want}) {
+				t.Errorf("answers %v, want a miss, then %s", answers, tc.want)
 			}
 		})
 	}

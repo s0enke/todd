@@ -114,6 +114,20 @@ linters:
       - {linters: [depguard], path: ^internal/lang/golang/contract/unseen_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/lang/golang/contract/weakenedpassone/weakenedpassone_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/lang/php/contract/start_test\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
+      # Old contract tests that import the core already: their set-up moves from the
+      # metrics file to the events (#1885). heard_test.go is new, but it serves only
+      # the old tests of its package. An entry goes when #2300 moves the test. The
+      # list may only shrink.
+      - {linters: [depguard], path: ^internal/lang/golang/contract/hiddenrow_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/caseline_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/heard_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/lackingtest_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/noprepare_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/passoneby_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passone/passonevetby_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/passonererun/passonererunby_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/reachkeystale_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
+      - {linters: [depguard], path: ^internal/lang/golang/contract/weakenedpassone/weakenedpassone_test\.go$, source: '"github\.com/s0enke/todd/internal/domainevent(/domaineventtest)?"'}
       # The debt list of the rule core-files (#1726): the files of the core that
       # imported the file system or the cache directory when the rule came. It may
       # only shrink: a file leaves it when it asks a port; never add one.

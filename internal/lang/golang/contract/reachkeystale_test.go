@@ -1,13 +1,13 @@
 package contract
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/added"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -94,48 +94,41 @@ func TestAChangeOfAFileAssemblyIncludesEndsTheAnswers(t *testing.T) {
 
 // addedAfter commits files in a new repo and asks for the mutants an added
 // test of e2e detects there, then again after each change (a file and its
-// content), all with one cache: the message and key of each store line of
-// map pass one, by question. GOFLAGS is cleared, as for the contract rows
-// (#166).
+// content), all with one cache: the answers of the detection map, by
+// question. GOFLAGS is cleared, as for the contract rows (#166).
 func addedAfter(t *testing.T, env []string, files map[string]string, changes ...[2]string) [][]string {
 	t.Helper()
 	dir, cache := fixture.Committed(t, files), t.TempDir()
-	var lines [][]string
+	var answers [][]string
 	ask := func() {
-		metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-		c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + cache, "TODD_METRICS=" + metrics, "GOFLAGS="}, env...))
+		heard := &domaineventtest.Memory{}
+		c := runner.ConfigFrom(append([]string{"TODD_TEST_TIMEOUT=60s", "TODD_CACHE=" + cache, "GOFLAGS="}, env...))
+		c.Events = heard
 		c.Outcomes = &runner.OutcomeCache{Lang: golang.Go{}, Root: dir}
 		if _, problem := added.Of(runwire.Broker, git.Adapter{}, golang.Go{}, c, dir, "e2e/e2e_test.go", pe2e+pmore); problem != "" {
 			t.Fatal(problem)
 		}
-		lines = append(lines, mapPassOneLines(t, metrics))
+		answers = append(answers, mapAnswers(heard))
 	}
 	ask()
 	for _, ch := range changes {
 		fixture.WriteFile(t, filepath.Join(dir, ch[0]), ch[1])
 		ask()
 	}
-	return lines
+	return answers
 }
 
-// mapPassOneLines are the message and key of each store line of map pass
-// one in the metrics file at path, in order.
-func mapPassOneLines(t *testing.T, path string) []string {
-	t.Helper()
-	b, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = b.Close() }()
-	var lines []string
-	for d := json.NewDecoder(b); d.More(); {
-		var rec struct{ Msg, Store, Key string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Store == "map pass one" {
-			lines = append(lines, rec.Msg+" "+rec.Key)
+// mapAnswers are the answers of the detection map that heard has, in the
+// order heard: "store hit" or "store miss", and the key.
+func mapAnswers(heard *domaineventtest.Memory) []string {
+	var answers []string
+	for _, e := range heard.Events() {
+		switch e := e.(type) {
+		case domainevent.DetectionMapHit:
+			answers = append(answers, "store hit "+e.Key)
+		case domainevent.DetectionMapMissed:
+			answers = append(answers, "store miss "+e.Key)
 		}
 	}
-	return lines
+	return answers
 }

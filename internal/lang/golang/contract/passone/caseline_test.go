@@ -1,9 +1,10 @@
 package passone
 
 import (
-	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -33,8 +34,9 @@ func TestPassOneDetectsACaseLineByAFallThrough(t *testing.T) {
 	if a.Problem != "" {
 		t.Fatal(a.Problem)
 	}
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
+	heard := &domaineventtest.Memory{}
+	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "GOFLAGS="})
+	c.Events = heard
 	onCase := func(ms []lang.Mutant) map[string]int {
 		n := map[string]int{}
 		for _, m := range ms {
@@ -63,11 +65,11 @@ func TestPassOneDetectsACaseLineByAFallThrough(t *testing.T) {
 	if detected["numbers/incrementer"] != 1 || detected["numbers/decrementer"] != 1 || len(survived) != 0 {
 		t.Errorf("case line mutants detected %v, survived %v; want both number mutants detected", detected, survived)
 	}
-	if whole := metricsNamed(t, metrics, "selection"); len(whole) != 0 {
-		t.Errorf("the run of Name fell back to every test: %v", whole)
+	if whole := eventsOf[domainevent.TestsSelected](heard); len(whole) != 0 {
+		t.Errorf("the run of Name fell back to every test: %+v", whole)
 	}
-	runs := metricsNamed(t, metrics, "pass 1 run")
-	if len(runs) != 1 || runs[0]["path"] != "helper" || runs[0]["whole"] != false {
-		t.Errorf("pass 1 runs %v, want one of Name through the helper", runs)
+	runs := eventsOf[domainevent.PassOneRunPlanned](heard)
+	if len(runs) != 1 || runs[0].Path != "helper" || runs[0].Whole {
+		t.Errorf("pass 1 runs %+v, want one of Name through the helper", runs)
 	}
 }

@@ -1,14 +1,12 @@
 package result
 
 import (
-	"fmt"
 	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runwire"
 	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
@@ -28,11 +26,12 @@ func (k provenBy) NearestProven(root string, now covermap.Tree) []covermap.Taken
 	return proven
 }
 
-// The line of the affected choice says whether the clone or another one saved
+// The event of the affected choice says whether the clone or another one saved
 // the picked map. The map of the last green is always its own. Without a map,
-// or if it is not known whose the map is, the line says nothing (#2084).
+// or if it is not known whose the map is, the event says nothing (#2084).
 func TestTheChoiceLineSaysWhoseThePickedMapIs(t *testing.T) {
 	green := &built{name: "green", calc: toyCalc, toolchain: "ours", ran: 4}
+	whose := map[savedby.Clone]string{savedby.Unknown: "<nil>", savedby.Own: "own", savedby.Other: "other"}
 	for _, tc := range []struct {
 		name   string
 		green  *built
@@ -51,7 +50,7 @@ func TestTheChoiceLineSaysWhoseThePickedMapIs(t *testing.T) {
 			root, log := toyProject(t)
 			saveMaps(t, root, tc.green, tc.proven)
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 
 			ch, problem := choose(provenBy{runwire.Kept, tc.clone}, git.Adapter{}, pinned{toolchain: "ours", log: log}, conf, root, map[string]string{"calc.toy": toySwap})
 			defer func() { _ = os.RemoveAll(ch.dir) }()
@@ -60,13 +59,11 @@ func TestTheChoiceLineSaysWhoseThePickedMapIs(t *testing.T) {
 				t.Fatal(problem)
 			}
 			got := ""
-			for _, rec := range toytest.Records(t, conf.Metrics) {
-				if rec["msg"] == "affected choice" {
-					got += fmt.Sprint(rec["picked"], " ", rec["clone"])
-				}
+			for _, e := range eventsOf[domainevent.AffectedUnitsChosen](heard) {
+				got += e.Picked + " " + whose[e.Clone]
 			}
 			if got != tc.want {
-				t.Errorf("logged %q, want %q", got, tc.want)
+				t.Errorf("heard %q, want %q", got, tc.want)
 			}
 		})
 	}

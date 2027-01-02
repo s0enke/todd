@@ -1,7 +1,6 @@
 package result
 
 import (
-	"encoding/json"
 	"fmt"
 	"maps"
 	"os"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -61,32 +61,6 @@ func lastGreenOf(t *testing.T, l lang.Language, root string, units []lang.Unit) 
 	}
 }
 
-// provenRow is a "proven map" row of the guard's log.
-type provenRow struct {
-	Msg, Gate, Why string
-	Asked          int
-	LastGreen      int `json:"last_green_units"`
-	Ran            int
-	Saved          bool
-}
-
-// provenRows are the "proven map" rows in the metrics file path.
-func provenRows(t *testing.T, path string) []provenRow {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var rows []provenRow
-	for line := range strings.Lines(string(b)) {
-		var row provenRow
-		if json.Unmarshal([]byte(line), &row) == nil && row.Msg == "proven map" {
-			rows = append(rows, row)
-		}
-	}
-	return rows
-}
-
 // hundred is a map's 100 units: test_add, two data sets of test_tab, a
 // test_1 of another package, and test_1 to test_96.
 func hundred() []lang.Unit {
@@ -108,7 +82,7 @@ func passes(units []lang.Unit) string {
 
 // A coverage run saves a proven map if the affected tests are more than 1
 // in 100 of the last green's units, a whole package counting each of its
-// units, and the run was complete (#1767, Q140). The log says so, or why
+// units, and the run was complete (#1767, Q140). The event says so, or why
 // not. Each run lists the packages once before it (#2229); a closed gate or
 // an incomplete run lists them no second time.
 func TestCoverageRunSavesAProvenMap(t *testing.T) {
@@ -124,21 +98,21 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 		name     string
 		units    []lang.Unit
 		l        wideRun
-		want     provenRow
+		want     domainevent.ProvenMapDecided
 		listings int
 	}{
-		{"2 in 100", named("test_add", "test_1"), wideRun{cov: "pass test_add\nfail test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 2},
-		{"1 in 100", named("test_1"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "closed", Asked: 1, Ran: 1, Why: "gate-closed"}, 1},
-		{"no affected test", named(), wideRun{}, provenRow{Gate: "closed", Why: "gate-closed"}, 1},
-		{"a whole package", []lang.Unit{{Package: "."}}, wideRun{cov: passes(inRoot)}, provenRow{Gate: "open", Asked: 99, Ran: 99, Saved: true}, 2},
-		{"a table and its data sets", named("test_tab"), wideRun{cov: "pass test_tab/a\npass test_tab/b\npass test_tab/c\n"}, provenRow{Gate: "open", Asked: 2, Ran: 3, Saved: true}, 2},
-		{"a test the map does not have", named("test_1", "test_new"), wideRun{cov: "pass test_1\npass test_new\n"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 2},
-		{"every test", nil, wideRun{cov: passes(hundred())}, provenRow{Gate: "open", Asked: 100, Ran: 100, Saved: true}, 2},
-		{"every test, none ran", nil, wideRun{}, provenRow{Gate: "open", Asked: 100, Why: "unrun"}, 1},
-		{"a test without a result", named("test_1", "test_2"), wideRun{cov: "pass test_1\n"}, provenRow{Gate: "open", Asked: 2, Ran: 1, Why: "unrun"}, 1},
-		{"a failed run", named("test_1", "test_2"), wideRun{cov: toyNoMap}, provenRow{Gate: "open", Asked: 2, Why: "run-failed"}, 1},
-		{"a timeout", named("test_1", "test_2"), wideRun{hangs: true}, provenRow{Gate: "open", Asked: 2, Why: "timeout"}, 1},
-		{"no package list", named("test_add", "test_1"), wideRun{cov: "pass test_add\npass test_1\n", depsExit: "1"}, provenRow{Gate: "open", Asked: 2, Ran: 2, Why: "deps"}, 2},
+		{"2 in 100", named("test_add", "test_1"), wideRun{cov: "pass test_add\nfail test_1\n"}, domainevent.ProvenMapDecided{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 2},
+		{"1 in 100", named("test_1"), wideRun{cov: "pass test_1\n"}, domainevent.ProvenMapDecided{Gate: "closed", Asked: 1, Ran: 1, Why: "gate-closed"}, 1},
+		{"no affected test", named(), wideRun{}, domainevent.ProvenMapDecided{Gate: "closed", Why: "gate-closed"}, 1},
+		{"a whole package", []lang.Unit{{Package: "."}}, wideRun{cov: passes(inRoot)}, domainevent.ProvenMapDecided{Gate: "open", Asked: 99, Ran: 99, Saved: true}, 2},
+		{"a table and its data sets", named("test_tab"), wideRun{cov: "pass test_tab/a\npass test_tab/b\npass test_tab/c\n"}, domainevent.ProvenMapDecided{Gate: "open", Asked: 2, Ran: 3, Saved: true}, 2},
+		{"a test the map does not have", named("test_1", "test_new"), wideRun{cov: "pass test_1\npass test_new\n"}, domainevent.ProvenMapDecided{Gate: "open", Asked: 2, Ran: 2, Saved: true}, 2},
+		{"every test", nil, wideRun{cov: passes(hundred())}, domainevent.ProvenMapDecided{Gate: "open", Asked: 100, Ran: 100, Saved: true}, 2},
+		{"every test, none ran", nil, wideRun{}, domainevent.ProvenMapDecided{Gate: "open", Asked: 100, Why: "unrun"}, 1},
+		{"a test without a result", named("test_1", "test_2"), wideRun{cov: "pass test_1\n"}, domainevent.ProvenMapDecided{Gate: "open", Asked: 2, Ran: 1, Why: "unrun"}, 1},
+		{"a failed run", named("test_1", "test_2"), wideRun{cov: toyNoMap}, domainevent.ProvenMapDecided{Gate: "open", Asked: 2, Why: "run-failed"}, 1},
+		{"a timeout", named("test_1", "test_2"), wideRun{hangs: true}, domainevent.ProvenMapDecided{Gate: "open", Asked: 2, Why: "timeout"}, 1},
+		{"no package list", named("test_add", "test_1"), wideRun{cov: "pass test_add\npass test_1\n", depsExit: "1"}, domainevent.ProvenMapDecided{Gate: "open", Asked: 2, Ran: 2, Why: "deps"}, 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
@@ -146,7 +120,7 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 			l.log = log
 			lastGreenOf(t, l, root, hundred())
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 			if l.hangs {
 				conf.After = func(d time.Duration) <-chan time.Time {
 					if len(runs(t, log)) == 0 { // the listing before the run ends
@@ -160,9 +134,9 @@ func TestCoverageRunSavesAProvenMap(t *testing.T) {
 
 			_, _, _ = coverageRun(git.Adapter{}, l, conf, root, map[string]string{"calc.toy": toySwap}, c.units)
 
-			c.want.Msg, c.want.LastGreen = "proven map", 100
-			if got := provenRows(t, conf.Metrics); !slices.Equal(got, []provenRow{c.want}) {
-				t.Errorf("log %+v, want %+v", got, c.want)
+			c.want.LastGreenUnits = 100
+			if got := eventsOf[domainevent.ProvenMapDecided](heard); !slices.Equal(got, []domainevent.ProvenMapDecided{c.want}) {
+				t.Errorf("heard %+v, want %+v", got, c.want)
 			}
 			if got := len(runwire.Kept.Proven(root)); (got == 1) != c.want.Saved {
 				t.Errorf("%d proven maps, want one: %v", got, c.want.Saved)
@@ -205,7 +179,7 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 			l := askedWide{wideRun{cov: passes(c.ran), log: log}, &seen}
 			lastGreenOf(t, l, root, hundred()[:99])
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 			shadow, problem := runner.ShadowWith(git.Adapter{}, root, nil)
 			if problem != "" {
 				t.Fatal(problem)
@@ -225,9 +199,9 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 			if !slices.EqualFunc(seen, c.units, func(a, b lang.Unit) bool { return a.Package == b.Package && a.Test == b.Test }) {
 				t.Errorf("asked for %v, want %v", seen, c.units)
 			}
-			want := []provenRow{{Msg: "proven map", Gate: "open", Asked: c.asked, LastGreen: 99, Ran: len(c.ran), Saved: true}}
-			if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
-				t.Errorf("log %+v, want %+v", got, want)
+			want := []domainevent.ProvenMapDecided{{Gate: "open", Asked: c.asked, LastGreenUnits: 99, Ran: len(c.ran), Saved: true}}
+			if got := eventsOf[domainevent.ProvenMapDecided](heard); !slices.Equal(got, want) {
+				t.Errorf("heard %+v, want %+v", got, want)
 			}
 		})
 	}
@@ -235,27 +209,27 @@ func TestCoverageRunAsksForItsUnits(t *testing.T) {
 
 // Without a map of the last green nothing says how wide the run was: the
 // gate is closed. A proven map that cannot be written is not saved, and the
-// log says so.
+// event says so.
 func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		setup func(t *testing.T, l lang.Language, root string)
-		want  provenRow
+		want  domainevent.ProvenMapDecided
 	}{
-		{"no last green", func(*testing.T, lang.Language, string) {}, provenRow{Gate: "closed", Why: "gate-closed"}},
+		{"no last green", func(*testing.T, lang.Language, string) {}, domainevent.ProvenMapDecided{Gate: "closed", Why: "gate-closed"}},
 		{"no write", func(t *testing.T, l lang.Language, root string) {
 			lastGreenOf(t, l, root, hundred())
 			index, _ := cachedir.Path(root, "proven-maps.json")
 			if err := os.Mkdir(index, 0o755); err != nil {
 				t.Fatal(err)
 			}
-		}, provenRow{Gate: "open", Asked: 100, LastGreen: 100, Why: "write"}},
+		}, domainevent.ProvenMapDecided{Gate: "open", Asked: 100, LastGreenUnits: 100, Why: "write"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			root, log := toyProject(t)
 			l := wideRun{cov: passes(hundred()), log: log}
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 			c.setup(t, l, root)
 
 			ran, timedOut, problem := coverageRun(git.Adapter{}, l, conf, root, map[string]string{"calc.toy": toySwap}, nil)
@@ -263,9 +237,9 @@ func TestCoverageRunSavesNoProvenMap(t *testing.T) {
 			if len(ran) != 100 || timedOut || problem != "" {
 				t.Errorf("ran %v, timed out %v, problem %q; want the run's 100 units", ran, timedOut, problem)
 			}
-			c.want.Msg, c.want.Ran = "proven map", 100
-			if got := provenRows(t, conf.Metrics); !slices.Equal(got, []provenRow{c.want}) {
-				t.Errorf("log %+v, want %+v", got, c.want)
+			c.want.Ran = 100
+			if got := eventsOf[domainevent.ProvenMapDecided](heard); !slices.Equal(got, []domainevent.ProvenMapDecided{c.want}) {
+				t.Errorf("heard %+v, want %+v", got, c.want)
 			}
 			if got := runwire.Kept.Proven(root); len(got) != 0 {
 				t.Errorf("%d proven maps, want none", len(got))
@@ -345,13 +319,13 @@ func TestCoverageRunOfWholePackagesNoneRan(t *testing.T) {
 	l := wideRun{log: log}
 	lastGreenOf(t, l, root, hundred())
 	conf := config()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+	heard := hear(&conf)
 
 	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, []lang.Unit{{Package: "."}})
 
-	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 99, LastGreen: 100, Why: "unrun"}}
-	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
-		t.Errorf("log %+v, want %+v", got, want)
+	want := []domainevent.ProvenMapDecided{{Gate: "open", Asked: 99, LastGreenUnits: 100, Why: "unrun"}}
+	if got := eventsOf[domainevent.ProvenMapDecided](heard); !slices.Equal(got, want) {
+		t.Errorf("heard %+v, want %+v", got, want)
 	}
 }
 
@@ -376,13 +350,13 @@ func TestCoverageRunTakesTheLastGreenFromBeforeIt(t *testing.T) {
 	l.move = func() { lastGreenOf(t, l.wideRun, root, []lang.Unit{{Package: ".", Test: "test_add"}}) }
 	lastGreenOf(t, l.wideRun, root, hundred())
 	conf := config()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+	heard := hear(&conf)
 
 	_, _, _ = coverageRun(git.Adapter{}, l, conf, root, nil, []lang.Unit{{Package: ".", Test: "test_add"}, {Package: ".", Test: "test_1"}})
 
-	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 2, LastGreen: 100, Ran: 2, Saved: true}}
-	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
-		t.Errorf("log %+v, want %+v", got, want)
+	want := []domainevent.ProvenMapDecided{{Gate: "open", Asked: 2, LastGreenUnits: 100, Ran: 2, Saved: true}}
+	if got := eventsOf[domainevent.ProvenMapDecided](heard); !slices.Equal(got, want) {
+		t.Errorf("heard %+v, want %+v", got, want)
 	}
 	if proven := runwire.Kept.Proven(root); len(proven) != 1 || len(proven[0].Map.Units) != 100 {
 		t.Errorf("%d proven maps, want one with the 100 units of the last green before the run", len(proven))

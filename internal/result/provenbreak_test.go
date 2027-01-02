@@ -2,11 +2,11 @@ package result
 
 import (
 	"maps"
-	"path/filepath"
 	"reflect"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -39,26 +39,26 @@ func TestRetryBreaksATestTheProvenMapCarries(t *testing.T) {
 				t.Fatalf("the map of HEAD has %v, timed out %v; want 3 units", m.Units, timedOut)
 			}
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 
 			for _, edit := range []struct {
 				content string
 				units   map[lang.UnitID]bool // whether each unit that ran passed
-				choice  choiceRow
+				choice  domainevent.AffectedUnitsChosen
 			}{
 				{first, map[lang.UnitID]bool{{".", "test_sub"}: true, {".", "test_mul"}: false},
-					choiceRow{Msg: "affected choice", Gate: "open", Picked: "last-green", LastGreen: 2, Proven: []int{}}},
+					domainevent.AffectedUnitsChosen{Gate: "open", Picked: "last-green", LastGreen: 2, Proven: []int{}}},
 				{retry, map[lang.UnitID]bool{{".", "test_add"}: false, {".", "test_mul"}: true},
-					choiceRow{Msg: "affected choice", Gate: "open", Picked: "proven", LastGreen: 3, Proven: []int{2}}},
+					domainevent.AffectedUnitsChosen{Gate: "open", Picked: "proven", LastGreen: 3, Proven: []int{2}}},
 			} {
 				s, problem := c.check(l, conf, root, map[string]string{"calc.toy": edit.content})
 
 				if problem != "" || s.Result != lang.Red || !maps.Equal(s.Units, edit.units) {
 					t.Errorf("got %v %q, units %v; want red, units %v", s.Result, problem, s.Units, edit.units)
 				}
-				rows := choiceRows(t, conf.Metrics)
-				if len(rows) == 0 || !reflect.DeepEqual(rows[len(rows)-1], edit.choice) {
-					t.Errorf("choices %+v, want the last to be %+v", rows, edit.choice)
+				choices := choicesOf(heard)
+				if len(choices) == 0 || !reflect.DeepEqual(choices[len(choices)-1], edit.choice) {
+					t.Errorf("choices %+v, want the last to be %+v", choices, edit.choice)
 				}
 			}
 		})

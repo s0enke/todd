@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runwire"
@@ -44,7 +45,7 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	conf := config()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+	heard := hear(&conf)
 	edit := map[string]string{"calc.toy": toySwap}
 	ch, problem := choose(runwire.Kept, git.Adapter{}, l, conf, root, edit)
 	if problem != "" {
@@ -63,9 +64,9 @@ func TestChosenRunKeepsTheChoicesMapAndTree(t *testing.T) {
 	if len(ran) != 1 || timedOut || problem != "" {
 		t.Errorf("ran %v, timed out %v, problem %q; want the run's one unit", ran, timedOut, problem)
 	}
-	want := []provenRow{{Msg: "proven map", Gate: "open", Asked: 1, LastGreen: 6, Ran: 1, Saved: true}}
-	if got := provenRows(t, conf.Metrics); !slices.Equal(got, want) {
-		t.Errorf("log %+v, want %+v", got, want)
+	want := []domainevent.ProvenMapDecided{{Gate: "open", Asked: 1, LastGreenUnits: 6, Ran: 1, Saved: true}}
+	if got := eventsOf[domainevent.ProvenMapDecided](heard); !slices.Equal(got, want) {
+		t.Errorf("heard %+v, want %+v", got, want)
 	}
 	proven := runwire.Kept.Proven(root)
 	if len(proven) != 2 {

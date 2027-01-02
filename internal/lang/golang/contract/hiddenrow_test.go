@@ -1,14 +1,14 @@
 package contract
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -41,8 +41,9 @@ func TestAHiddenRowThatComesBackBrokenIsRed(t *testing.T) {
 		"calc.go":      calc("1", "2", "3"),
 		"calc_test.go": fmt.Sprintf("package calc\n\nimport (\n\t\"os\"\n\t\"strings\"\n\t\"testing\"\n)\n\nfunc TestTab(t *testing.T) {\n\trows, err := os.ReadFile(%q)\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n\tfor _, name := range strings.Fields(string(rows)) {\n\t\tt.Run(name, func(t *testing.T) {\n\t\t\tif name == \"a\" && A() != 1 || name == \"b\" && B() != 2 {\n\t\t\t\tt.Fatal(\"wrong\")\n\t\t\t}\n\t\t})\n\t}\n}\n\nfunc TestOne(t *testing.T) {\n\tif Wide() != 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n}\n\nfunc TestTwo(t *testing.T) {\n\tif Wide() < 3 {\n\t\tt.Fatal(\"want 3\")\n\t}\n}\n", rows),
 	})
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_METRICS=" + metrics, "GOFLAGS="})
+	heard := &domaineventtest.Memory{}
+	c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "GOFLAGS="})
+	c.Events = heard
 	show("a b")
 	if _, problem := result.BeforeOf(runwire.Kept, git.Adapter{}, golang.Go{}, c, root, nil); problem != "" { // HEAD's map
 		t.Fatal(problem)
@@ -60,25 +61,14 @@ func TestAHiddenRowThatComesBackBrokenIsRed(t *testing.T) {
 	if problem != "" || back.Result != lang.Red || !ran || passed {
 		t.Errorf("the row back and broken: %v %q, units %v; want red by TestTab/b", back.Result, problem, back.Units)
 	}
-	b, err := os.ReadFile(metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
 	var picked []string
 	var missing []int
-	for line := range strings.Lines(string(b)) {
-		var row struct {
-			Msg, Picked string
-			Missing     int
-		}
-		if err := json.Unmarshal([]byte(line), &row); err != nil {
-			t.Fatal(err)
-		}
-		switch row.Msg {
-		case "affected choice":
-			picked = append(picked, row.Picked)
-		case "proven map":
-			missing = append(missing, row.Missing)
+	for _, e := range heard.Events() {
+		switch e := e.(type) {
+		case domainevent.AffectedUnitsChosen:
+			picked = append(picked, e.Picked)
+		case domainevent.ProvenMapDecided:
+			missing = append(missing, e.Missing)
 		}
 	}
 	if !slices.Equal(picked, []string{"last-green", "proven"}) || !slices.Equal(missing, []int{1, 0}) {

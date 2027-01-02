@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -44,10 +46,11 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			run := func(mode string) (detected, survived map[lang.Mutant]bool, line map[string]any) {
+			run := func(mode string) (detected, survived map[lang.Mutant]bool, planned domainevent.PassOneRunPlanned) {
 				t.Helper()
-				metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-				c := runner.ConfigFrom([]string{"TODD_PASS_ONE=" + mode, "TODD_METRICS=" + metrics, "GOFLAGS="})
+				heard := &domaineventtest.Memory{}
+				c := runner.ConfigFrom([]string{"TODD_PASS_ONE=" + mode, "GOFLAGS="})
+				c.Events = heard
 				detected = map[lang.Mutant]bool{}
 				parse := func(b []byte) ([]lang.Mutant, error) {
 					killed, err := l.ParseMutation(b)
@@ -63,33 +66,33 @@ func TestHelperRunHasNoPrepareRun(t *testing.T) {
 				if problem != "" {
 					t.Fatal(problem)
 				}
-				if whole := metricsNamed(t, metrics, "selection"); tc.funcs != nil && len(whole) != 0 {
-					t.Errorf("the run of selected tests ran the whole package: %v", whole)
+				if whole := eventsOf[domainevent.TestsSelected](heard); tc.funcs != nil && len(whole) != 0 {
+					t.Errorf("the run of selected tests ran the whole package: %+v", whole)
 				}
-				for _, m := range metricsNamed(t, metrics, "pass 1 run") {
-					if m["path"] == mode {
-						return detected, survived, m
+				for _, p := range eventsOf[domainevent.PassOneRunPlanned](heard) {
+					if p.Path == mode {
+						return detected, survived, p
 					}
 				}
 				t.Fatalf("no pass 1 run through the %s", mode)
-				return nil, nil, nil
+				return nil, nil, domainevent.PassOneRunPlanned{}
 			}
 
-			detected, survived, line := run("helper")
-			wantDetected, wantSurvived, wrapperLine := run("wrapper")
+			detected, survived, planned := run("helper")
+			wantDetected, wantSurvived, wrapperPlanned := run("wrapper")
 
-			wantPrepareRunOnlyInWrapper(t, line, wrapperLine)
+			wantPrepareRunOnlyInWrapper(t, planned, wrapperPlanned)
 			wantWrappersMutants(t, detected, wantDetected, survived, wantSurvived)
 		})
 	}
 }
 
-func wantPrepareRunOnlyInWrapper(t *testing.T, line map[string]any, wrapperLine map[string]any) {
-	if line["preamble ms"] != nil || line["preamble why"] != nil {
-		t.Errorf("the helper's run has a prepare run: %v", line)
+func wantPrepareRunOnlyInWrapper(t *testing.T, planned, wrapperPlanned domainevent.PassOneRunPlanned) {
+	if planned.Preamble != nil || planned.PreambleWhy != "" {
+		t.Errorf("the helper's run has a prepare run: %+v", planned)
 	}
-	if wrapperLine["preamble ms"] == nil {
-		t.Errorf("the wrapper's run has no prepare run: %v", wrapperLine)
+	if wrapperPlanned.Preamble == nil {
+		t.Errorf("the wrapper's run has no prepare run: %+v", wrapperPlanned)
 	}
 }
 
@@ -151,24 +154,25 @@ func TestNext(t *testing.T) {
 `,
 	})
 	l := golang.Go{}
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
+	heard := &domaineventtest.Memory{}
+	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "GOFLAGS="})
+	c.Events = heard
 
 	detected, problem := mutation.SetBy(runwire.Broker, git.Adapter{}, l, mutation.BoundSelection(testruntest.MapOf(lang.CoverageMap{}), l, c, root, nil, mutation.SelectionFacts{}), c, l.ParseMutation, root, "calc", nil, nil)
 	if problem != "" {
 		t.Fatal(problem)
 	}
 
-	reruns := metricsNamed(t, metrics, "pass 1 rerun")
-	if len(reruns) != 1 || reruns[0]["detected"] != true || reruns[0]["timed out"] != true {
-		t.Fatalf("reruns alone %v; want one, detected by its timeout", reruns)
+	reruns := eventsOf[domainevent.MutantRerunAlone](heard)
+	if len(reruns) != 1 || !reruns[0].Detected || !reruns[0].TimedOut {
+		t.Fatalf("reruns alone %+v; want one, detected by its timeout", reruns)
 	}
 	ids := map[string]bool{}
 	for m := range detected {
 		ids[m.ID] = true
 	}
-	if !ids[reruns[0]["id"].(string)] {
-		t.Errorf("detected by mutator: %v; want the rerun's mutant %v in it", byMutator(detected), reruns[0]["id"])
+	if !ids[reruns[0].ID] {
+		t.Errorf("detected by mutator: %v; want the rerun's mutant %v in it", byMutator(detected), reruns[0].ID)
 	}
 	b, err := os.ReadFile(log)
 	if err != nil {

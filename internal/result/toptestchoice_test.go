@@ -2,10 +2,10 @@ package result
 
 import (
 	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -26,14 +26,14 @@ func TestChooseAsksAProvenMapForWholeTests(t *testing.T) {
 		calc   string // the proven map's tree
 		proven []lang.Unit
 		want   []string
-		row    choiceRow
+		choice domainevent.AffectedUnitsChosen
 	}{
 		{"a failed data set", toySwap, []lang.Unit{unit("tab", nil, false), unit("tab/a", nil, true), unit("tab/b", nil, false)},
-			[]string{"tab"}, choiceRow{Gate: "open", Picked: "proven", LastGreen: 4, Proven: []int{3}}},
+			[]string{"tab"}, domainevent.AffectedUnitsChosen{Gate: "open", Picked: "proven", LastGreen: 4, Proven: []int{3}}},
 		{"two passed data sets go stale", toySub, []lang.Unit{unit("tab", nil, false), unit("tab/a", stale, false), unit("tab/b", stale, false)},
-			[]string{"tab"}, choiceRow{Gate: "open", Picked: "proven", LastGreen: 4, Proven: []int{3}}},
+			[]string{"tab"}, domainevent.AffectedUnitsChosen{Gate: "open", Picked: "proven", LastGreen: 4, Proven: []int{3}}},
 		{"the whole test asks for more than the last green", toySwap, []lang.Unit{unit("tab", nil, false), unit("tab/a", nil, true), unit("tab/b", nil, false), unit("tab/c", nil, false), unit("tab/d", nil, false)},
-			[]string{"ran_0", "ran_1", "ran_2", "ran_3"}, choiceRow{Gate: "open", Picked: "last-green", LastGreen: 4, Proven: []int{5}}},
+			[]string{"ran_0", "ran_1", "ran_2", "ran_3"}, domainevent.AffectedUnitsChosen{Gate: "open", Picked: "last-green", LastGreen: 4, Proven: []int{5}}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
@@ -47,7 +47,7 @@ func TestChooseAsksAProvenMapForWholeTests(t *testing.T) {
 				t.Fatal(err)
 			}
 			conf := config()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			heard := hear(&conf)
 			conf.Listings = &runner.Listings{}
 
 			ch, problem := choose(runwire.Kept, git.Adapter{}, pinned{toolchain: "ours", log: log}, conf, root, map[string]string{"calc.toy": toySwap})
@@ -63,10 +63,7 @@ func TestChooseAsksAProvenMapForWholeTests(t *testing.T) {
 			if !reflect.DeepEqual(units, c.want) {
 				t.Errorf("units %q, want %q", units, c.want)
 			}
-			c.row.Msg = "affected choice"
-			if got := choiceRows(t, conf.Metrics); !reflect.DeepEqual(got, []choiceRow{c.row}) {
-				t.Errorf("log %+v, want %+v", got, c.row)
-			}
+			wantChoice(t, heard, c.choice)
 		})
 	}
 }

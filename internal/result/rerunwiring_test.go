@@ -1,16 +1,14 @@
 package result
 
 import (
-	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"os"
-	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -19,7 +17,7 @@ import (
 )
 
 // A run that only a pre-existing failure makes red runs the counted tests of
-// its package again before it is green, and logs that it did (#1218).
+// its package again before it is green, and tells that it did (#1218).
 func TestStateRerunsPreexistingPackage(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	tests := toyFailing + "test_zero() {\n\t[ \"$(zero)\" = 0 ]\n}\n"
@@ -36,8 +34,8 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 		t.Fatal(err)
 	}
 	base.Of(git.Adapter{}, toy.Toy{}, root) // todd's first check: T0
-	log := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := config().LogTo(log)
+	c := config()
+	heard := hear(&c)
 	c.T0 = true
 
 	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
@@ -45,19 +43,8 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 	if problem != "" || s.Result != lang.Green {
 		t.Errorf("got %v %q, units %v; want green: test_zero passes again without test_add", s.Result, problem, s.Units)
 	}
-	f, err := os.Open(log)
-	if err != nil {
-		t.Fatal(err)
+	reruns := eventsOf[domainevent.RerunRan](heard)
+	if !slices.ContainsFunc(reruns, func(e domainevent.RerunRan) bool { return e.Units == 1 }) {
+		t.Errorf("heard the reruns %+v, want one with 1 unit", reruns)
 	}
-	defer func() { _ = f.Close() }()
-	for lines := bufio.NewScanner(f); lines.Scan(); {
-		var line struct {
-			Msg   string
-			Units int
-		}
-		if json.Unmarshal(lines.Bytes(), &line) == nil && line.Msg == "rerun" && line.Units == 1 {
-			return
-		}
-	}
-	t.Error("no rerun line with 1 unit in the metrics log")
 }

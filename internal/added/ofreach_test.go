@@ -1,7 +1,6 @@
 package added
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -70,7 +69,8 @@ func TestOfKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 		"other/other.toy":    "one() {\n\techo 1\n}\n",
 	})
 	c := runner.LoadConfig()
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Cache = t.TempDir()
+	heard := hear(&c)
 	add := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
 		if _, problem := Of(runwire.Broker, git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", old+"test_more() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"); problem != "" {
@@ -83,29 +83,7 @@ func TestOfKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 	}
 	add()
 
-	if lines := passOneLines(t, c.Metrics); !slices.Equal(lines, []string{"store miss reach", "store hit reach"}) {
-		t.Errorf("lines %v, want a miss, then a hit, both of the reach's key", lines)
+	if answers := mapAnswers(heard); !slices.Equal(answers, []string{"store miss reach", "store hit reach"}) {
+		t.Errorf("answers %v, want a miss, then a hit, both of the reach's key", answers)
 	}
-}
-
-// passOneLines are the message and key of each store line of map pass one
-// in the metrics file at path, in order.
-func passOneLines(t *testing.T, path string) []string {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var lines []string
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg, Store, Key string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Store == "map pass one" {
-			lines = append(lines, rec.Msg+" "+rec.Key)
-		}
-	}
-	return lines
 }

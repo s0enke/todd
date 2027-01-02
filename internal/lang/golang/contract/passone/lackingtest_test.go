@@ -1,10 +1,11 @@
 package passone
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -28,8 +29,9 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(2, 3) != 5 {\n\t\tt.Fatal(\"add\")\n\t}\n}\n\nfunc TestNew(t *testing.T) {\n\tif Add(4, 3) != 7 {\n\t\tt.Fatal(\"new\")\n\t}\n}\n",
 	})
 	l := golang.Go{}
-	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
-	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "TODD_METRICS=" + metrics, "GOFLAGS="})
+	heard := &domaineventtest.Memory{}
+	c := runner.ConfigFrom([]string{"TODD_PASS_ONE=helper", "GOFLAGS="})
+	c.Events = heard
 	a := runwire.Maps(runwire.Kept, git.Adapter{}, l, c).Map(testrun.MapQ{Root: root})
 	if a.Problem != "" {
 		t.Fatal(a.Problem)
@@ -48,10 +50,10 @@ func TestPackageWithATestNewToTheMapRunsThroughTheHelper(t *testing.T) {
 	if problem != "" || len(survived) != 0 {
 		t.Errorf("survived %v, problem %q; want none", survived, problem)
 	}
-	if runs := metricsNamed(t, metrics, "pass 1 run"); len(runs) != 1 || runs[0]["path"] != "helper" || runs[0]["preamble why"] != nil {
-		t.Errorf("pass 1 runs %v; want one, through the helper", runs)
+	if runs := eventsOf[domainevent.PassOneRunPlanned](heard); len(runs) != 1 || runs[0].Path != "helper" || runs[0].PreambleWhy != "" {
+		t.Errorf("pass 1 runs %+v; want one, through the helper", runs)
 	}
-	if maps := metricsNamed(t, metrics, "coverage map"); len(maps) != 2 || maps[1]["units"] != 1.0 {
-		t.Errorf("coverage runs %v; want the first and one of TestNew alone", maps)
+	if maps := eventsOf[domainevent.CoverageMapRan](heard); len(maps) != 2 || maps[1].Units != 1 {
+		t.Errorf("coverage runs %+v; want the first and one of TestNew alone", maps)
 	}
 }

@@ -1,8 +1,6 @@
 package result
 
 import (
-	"bytes"
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -293,33 +292,13 @@ func TestBeforeMapTimesOut(t *testing.T) {
 	root, log := toyProject(t)
 	c := config()
 	c.Until = time.Now().Add(300 * time.Millisecond)
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	s, problem := BeforeOf(runwire.Kept, git.Adapter{}, toySlow{toyCanned{log: log}}, c, root, nil)
 
-	if n := toolRuns(t, c.Metrics); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || n != 2 {
+	if n := len(eventsOf[domainevent.ToolRan](heard)); problem != "" || s.Result != lang.Amber || s.Cause != "timeout" || n != 2 {
 		t.Errorf("got %v %q %q, %d tool runs; want amber timeout, only the map's and its package listing", s.Result, s.Cause, problem, n)
 	}
-}
-
-// toolRuns counts the tool runs in the metrics file path, a killed one too.
-func toolRuns(t *testing.T, path string) int {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := 0
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec struct{ Msg string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "tool run" {
-			n++
-		}
-	}
-	return n
 }
 
 // toySlow is toyCanned whose coverage map hangs.
