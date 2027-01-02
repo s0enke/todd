@@ -66,7 +66,7 @@ func Before(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 		}
 		cause = "unseen tree"
 	}
-	a, tree := runwire.MapOf(kept, vcs, l, c, testrun.MapQ{Root: root, Unseen: true})
+	a := runwire.WiredBroker{Kept: kept}.For(vcs, l, c).Map(testrun.MapQ{Root: root, Unseen: true})
 	s, ran := stateOf(a), len(a.Ran)
 	if a.Problem != "" && a.Cause == "" {
 		if a.TimedOut || a.Unbound {
@@ -80,8 +80,8 @@ func Before(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	}
 	var own *covermap.Taken // nil: the run gave no map
 	if a.Problem == "" {
-		own = &covermap.Taken{Tree: tree, Map: a.Map}
-		keptMap, _ := kept.Of(root, tree)
+		own = &covermap.Taken{Tree: a.Tree, Map: a.Map}
+		keptMap, _ := kept.Of(root, a.Tree)
 		own.Edges, own.Orders = keptMap.Edges, keptMap.Orders // the run kept them with its map (#2233)
 	}
 	saved := base.SaveStart(kept, vcs, l, c, root, c.Read, own)

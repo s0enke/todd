@@ -2,7 +2,10 @@
 // test runs (#1597). An adapter implements it; the core knows the port only.
 package testrun
 
-import "github.com/s0enke/todd/internal/lang"
+import (
+	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/lang"
+)
 
 // MapQ asks for the coverage map of a tree: the code each unit ran. Also
 // are units whose results the caller needs of this very tree, every unit if
@@ -28,8 +31,11 @@ type MapQ struct {
 // (#2044), or it was of no unit and killed at its limit: no test ran (#2065).
 // Unbound says that the Problem is that the adapter gave no bindings of the
 // tree: no test ran, and a run without a map is no way out (#2231).
+// Tree is the tree that the run scanned, empty with a Problem that comes
+// before the scan (#2389).
 type MapA struct {
 	Map      lang.CoverageMap
+	Tree     covermap.Tree
 	Ran      []lang.Unit
 	TimedOut bool
 	Problem  string

@@ -101,6 +101,9 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 		Events: c,
 		Flight: c.FlightGroup(),
 	}.Map(q)
+	if unread == nil {
+		a.Tree = now
+	}
 	return a, now
 }
 
