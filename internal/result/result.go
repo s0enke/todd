@@ -317,7 +317,7 @@ func DirtyTests(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files m
 func DirtyUnits(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map[string]string, m lang.CoverageMap) []lang.UnitID {
 	eachChanged := func(f, content string) bool { return true }
 	var units []lang.UnitID
-	for f, names := range dirtyTests(vcs, l, root, b, files, eachChanged) {
+	for f, names := range testsOfChanged(vcs, l, root, b, files, eachChanged) {
 		for _, name := range names {
 			units = append(units, lang.UnitID{testedit.PackageOf(m, f), name})
 		}
