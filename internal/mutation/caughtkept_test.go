@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -11,7 +10,7 @@ import (
 )
 
 // A mutant whose own run is stored takes that outcome in place of a run in
-// pass one (#1739). The store is asked once for it, and its one line is a hit
+// pass one (#1739). The store is asked once for it, and its one event is a hit
 // (#1595). If the check may not take the stored run, the mutant joins pass one
 // with the others, and its verdict is the same: in the tree of another root
 // (#1295, #2061), and in a confirmation run (Q89).
@@ -39,7 +38,8 @@ func TestCaughtKeepsTheStoredOutcomeOfAMutant(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			c := c
-			c.Outcomes, c.Confirm, c.Metrics = check(), tc.confirm, filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.Outcomes, c.Confirm = check(), tc.confirm
+			heard := hear(&c)
 			l := newCaughtPassOne("printf 'k m\\n' > report")
 
 			caught, settled, stored, problem := CaughtCounted(git.Adapter{}, l, c, map[string]string{".": "."}, tc.in, nil, mutants, wholeKeyUnits)
@@ -50,7 +50,7 @@ func TestCaughtKeepsTheStoredOutcomeOfAMutant(t *testing.T) {
 			if len(*l.runs) != tc.helper {
 				t.Errorf("%d runs of pass one, want %d", len(*l.runs), tc.helper)
 			}
-			if hits := storeHits(t, c.Metrics); !slices.Equal(hits, tc.hits) {
+			if hits := storesHit(heard); !slices.Equal(hits, tc.hits) {
 				t.Errorf("hits of the stores %q, want %q", hits, tc.hits)
 			}
 			if n, _ := c.Outcomes.Lookups(); tc.stored == 1 && n != 1 {

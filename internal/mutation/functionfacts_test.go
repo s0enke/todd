@@ -25,13 +25,13 @@ const (
 // callsCheck is a mapped pass one of add in calc, whose test links lib and
 // could call add and used, but not unused.
 type callsCheck struct {
-	root   string
-	k      lang.Language
-	c      runner.Config
-	unit   lang.Unit
-	facts  SelectionFacts
-	noMap  string // the run's tree has no map: the last green's counts
-	logged int    // the key lines of the checks before
+	root  string
+	k     lang.Language
+	c     runner.Config
+	unit  lang.Unit
+	facts SelectionFacts
+	noMap string          // the run's tree has no map: the last green's counts
+	told  func() []string // the key lines since the check before
 }
 
 // callsNameless is mapped as an adapter that says what a test could call, but
@@ -57,10 +57,12 @@ func newCallsCheck(t *testing.T) *callsCheck {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // the user's cache on macOS
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	told := keysTold(&c)
 	reach := map[string]map[string]bool{"calc": {"calc": true, "lib": true}}
 	built := map[string]bool{"calc/calc.toy": true, "lib/lib.toy": true, "other/other.toy": true}
 	return &callsCheck{
+		told: told,
 		root: fixture.Committed(t, map[string]string{
 			"calc/calc.toy":      callsCalc,
 			"calc/calc_test.toy": ". ./calc/calc.toy\n. ./lib/lib.toy\ntest_add() {\n\tadd\n}\n",
@@ -104,10 +106,7 @@ func (r *callsCheck) run(t *testing.T) []string {
 	if _, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, r.k, s, r.c, r.root, map[string]string{}, func(lang.Mutant) bool { return true }); problem != "" {
 		t.Fatal(problem)
 	}
-	all := functionLines(t, r.c.Metrics)
-	lines := all[r.logged:]
-	r.logged = len(all)
-	return lines
+	return r.told()
 }
 
 func (r *callsCheck) write(t *testing.T, file, src string) {

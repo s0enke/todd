@@ -28,10 +28,7 @@ func (r inputsCheck) lines(t *testing.T) []string {
 	if _, problem := PassOneMappedBy(runwire.Broker, git.Adapter{}, targets, r.k, s, r.c, r.root, r.over, func(lang.Mutant) bool { return true }); problem != "" {
 		t.Fatal(problem)
 	}
-	all := functionLines(t, r.c.Metrics)
-	lines := all[r.logged:]
-	r.logged = len(all)
-	return lines
+	return r.told()
 }
 
 // A linked file that the edit gives over the tree counts as the edit has it

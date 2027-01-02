@@ -1,12 +1,10 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -15,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// Each pass-2 mutant that meets tests gets a metrics line: where it is, how
+// Each pass-2 mutant that meets tests gets an event: where it is, how
 // many units it met, whether it survived, the test that detected it and how
 // long its runs took, so the survivors that cost the most runs can be named
 // (#402), and the hook can point at a unit test to write (#250).
@@ -26,7 +24,7 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\ntest_sub() {\n\tsub 5 3\n}\n",
 	})
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	mutants := []lang.Mutant{
 		{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n", ID: "m2"},
 		{File: "calc.toy", Line: 5, Mutator: "statement/remove", Diff: "@@ -5 +5 @@\n-\techo $(($1 - $2))\n+:\n", ID: "m5"},
@@ -36,35 +34,17 @@ func TestPass2MutantMetricsLine(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	f, err := os.Open(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
 	got := map[int]bool{}  // line -> survived
 	by := map[int]string{} // line -> its ID, the package and test that detected it
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct {
-			Msg, File, Mutator, Package, Test string
-			ID                                string
-			Line, Units                       int
-			Survived                          bool
-			Ms                                *int64
+	for _, e := range eventsOf[domainevent.MutantNeededPassTwo](heard) {
+		if e.File != "calc.toy" || e.Mutator != "statement/remove" || e.Units != 1 || e.Took.Milliseconds() <= 0 {
+			t.Errorf("event %+v, want calc.toy, statement/remove, 1 unit and a time of 1 ms or more (a run takes time)", e)
 		}
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg != "pass 2 mutant" {
-			continue
-		}
-		if rec.File != "calc.toy" || rec.Mutator != "statement/remove" || rec.Units != 1 || rec.Ms == nil || *rec.Ms <= 0 {
-			t.Errorf("line %+v, want calc.toy, statement/remove, 1 unit and ms > 0 (a run takes time)", rec)
-		}
-		got[rec.Line] = rec.Survived
-		by[rec.Line] = rec.ID + " " + rec.Package + " " + rec.Test
+		got[e.Line] = e.Survived
+		by[e.Line] = e.ID + " " + e.Package + " " + e.Test
 	}
 	if len(got) != 2 || got[2] || !got[5] {
-		t.Errorf("pass 2 mutant lines (line -> survived) %v, want 2 detected and 5 survived", got)
+		t.Errorf("pass 2 mutant events (line -> survived) %v, want 2 detected and 5 survived", got)
 	}
 	if by[2] != "m2 . test_add" || by[5] != "m5  " {
 		t.Errorf("detected by (line -> ID package test) %q, want m2 by test_add and m5 by none", by)
@@ -82,7 +62,8 @@ func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 60*time.Second, t.TempDir()
+	heard := hear(&c)
 	pass := func() { // a new check's pass 2 on m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: failing{}, Root: root}
@@ -92,29 +73,14 @@ func TestPass2RunStoredLogsStoredRun(t *testing.T) {
 		}
 	}
 	pass()
-	ran := failedRuns(t, c.Metrics) // the mutant's run fails: test_add detects it
+	ran := runsFailed(heard) // the mutant's run fails: test_add detects it
 
 	pass()
 
-	if n := failedRuns(t, c.Metrics) - ran; ran == 0 || n != 0 {
+	if n := runsFailed(heard) - ran; ran == 0 || n != 0 {
 		t.Errorf("second check: %d mutant runs (first: %d), want none: the first's run is stored", n, ran)
 	}
-	f, err := os.Open(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	stored := 0
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "stored run" {
-			stored++
-		}
-	}
-	if stored == 0 {
+	if storedRuns(heard) == 0 {
 		t.Error("no stored run logged, want the second check's")
 	}
 }

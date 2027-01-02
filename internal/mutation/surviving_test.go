@@ -1,8 +1,6 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -156,27 +154,14 @@ func TestSurvivingAllTestsReusesStoredRuns(t *testing.T) {
 		t.Helper()
 		runs = nil
 		c := runner.LoadConfig()
-		c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, store, filepath.Join(t.TempDir(), "metrics.jsonl")
+		c.TestTimeout, c.Cache = 60*time.Second, store
+		heard := hear(&c)
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 		left, problem := SurvivingAllTests(runwire.Broker, git.Adapter{}, l, c, root, map[string]string{"calc.toy": calc}, []lang.Mutant{m})
 		if problem != "" || len(left) != 0 {
 			t.Fatalf("survivors %v, problem %q; want none: test_b detects the mutant", left, problem)
 		}
-		f, err := os.Open(c.Metrics)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer func() { _ = f.Close() }()
-		for d := json.NewDecoder(f); d.More(); {
-			var rec struct{ Msg string }
-			if err := d.Decode(&rec); err != nil {
-				t.Fatal(err)
-			}
-			if rec.Msg == "stored run" {
-				stored++
-			}
-		}
-		return runs, stored
+		return runs, storedRuns(heard)
 	}
 	store := t.TempDir()
 	if first, _ := pass(store); !slices.EqualFunc(first, [][]string{{"test_a", "test_b"}}, slices.Equal) {

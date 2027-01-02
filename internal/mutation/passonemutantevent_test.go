@@ -9,8 +9,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// eventsOf are the events of type E that heard has, in the order heard. It is
-// metricsNamed for events (#1880).
+// eventsOf are the events of type E that heard has, in the order heard (#1880).
 func eventsOf[E domainevent.Event](heard *domaineventtest.Memory) []E {
 	var out []E
 	for _, e := range heard.Events() {

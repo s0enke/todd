@@ -1,9 +1,8 @@
 package mutation
 
 import (
-	"fmt"
 	"path/filepath"
-	"slices"
+	"reflect"
 	"testing"
 	"time"
 
@@ -13,6 +12,7 @@ import (
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun/testruntest"
 )
 
@@ -81,7 +81,7 @@ func TestAStoreHitOfAMutationRunSaysWhoseItIs(t *testing.T) {
 			return problem
 		}},
 	} {
-		for whose, count := range map[string]string{"its own": "own 1, other <nil>", "another clone's": "own <nil>, other 1"} {
+		for whose, clone := range map[string]savedby.Clone{"its own": savedby.Own, "another clone's": savedby.Other} {
 			t.Run(tc.name+", "+whose, func(t *testing.T) {
 				t.Setenv("XDG_CACHE_HOME", t.TempDir()) // the killers go to the user cache
 				t.Setenv("HOME", t.TempDir())           // macOS: os.UserCacheDir does not read XDG_CACHE_HOME
@@ -94,22 +94,19 @@ func TestAStoreHitOfAMutationRunSaysWhoseItIs(t *testing.T) {
 				config := func(root string) runner.Config {
 					c := runner.WithRoot(runner.ConfigFrom([]string{"TODD_CACHE=" + cache}), root)
 					c.Project, c.TestTimeout, c.MutationTimeout = "one:", time.Minute, time.Minute
-					c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
 					return c
 				}
 				if problem := tc.run(config(first), first, log, map[string]string{}); problem != "" {
 					t.Fatal(problem)
 				}
 				c := config(asking)
+				heard := hear(&c)
 
 				problem := tc.run(c, asking, log, map[string]string{"calc_test.toy": calcTest + "# again\n"})
 
-				var hits []string
-				for _, hit := range metricsNamed(t, c.Metrics, "store hit") {
-					hits = append(hits, fmt.Sprintf("%v: own %v, other %v", hit["store"], hit["own_clone"], hit["other_clone"]))
-				}
-				if want := []string{tc.store + ": " + count}; problem != "" || !slices.Equal(hits, want) {
-					t.Errorf("problem %q, hits %q; want %q", problem, hits, want)
+				hits := storeHitsOf(heard)
+				if want := []storeHit{{tc.store, []savedby.Clone{clone}}}; problem != "" || !reflect.DeepEqual(hits, want) {
+					t.Errorf("problem %q, hits %v; want %v", problem, hits, want)
 				}
 			})
 		}

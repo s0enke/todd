@@ -1,8 +1,6 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -16,8 +14,8 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// Each outcome-store hit writes one "store hit" metrics line naming its
-// store (#698), so the hit rate can be counted; a miss writes none. Each
+// Each outcome-store hit emits one event of a store hit naming its store
+// (#698), so the hit rate can be counted; a miss emits none. Each
 // case runs twice on one store, the second time as a new check: the first
 // run misses and stores, the second hits, unless it is a confirmation run
 // (Q89), which takes nothing from the store.
@@ -81,9 +79,10 @@ func TestStoreHitsAreLogged(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": calcTest})
 			log := filepath.Join(t.TempDir(), "runs.log")
 			c := runner.LoadConfig()
-			c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+			heard := hear(&c)
 			tc.run(t, c, root, log, map[string]string{})
-			first := storeHits(t, c.Metrics)
+			first := storesHit(heard)
 			c.Confirm = tc.confirm
 			second := tc.second
 			if second == nil {
@@ -92,34 +91,9 @@ func TestStoreHitsAreLogged(t *testing.T) {
 
 			tc.run(t, c, root, log, second)
 
-			if got := storeHits(t, c.Metrics)[len(first):]; len(first) != 0 || !slices.Equal(got, tc.want) {
+			if got := storesHit(heard)[len(first):]; len(first) != 0 || !slices.Equal(got, tc.want) {
 				t.Errorf("first check hit %v, second %v; want none, then %v", first, got, tc.want)
 			}
 		})
 	}
-}
-
-// storeHits are the store of each "store hit" line in the metrics file at
-// path, in order; none if it is missing.
-func storeHits(t *testing.T, path string) []string {
-	t.Helper()
-	f, err := os.Open(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var stores []string
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg, Store string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "store hit" {
-			stores = append(stores, rec.Store)
-		}
-	}
-	return stores
 }

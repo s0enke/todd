@@ -1,14 +1,11 @@
 package mutation
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -29,40 +26,15 @@ func (lostGreen) FirstFailureCommand(func([]lang.Unit) time.Duration, []lang.Uni
 
 func (lostGreen) Parse([]byte) (lang.Result, string) { return lang.Green, "" }
 
-type lostConfirmLine struct {
-	Msg                          string
-	Candidates, Tried, Confirmed int
-	Ms                           int64
-}
-
-func lostConfirmLines(t *testing.T, path string) []lostConfirmLine {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []lostConfirmLine
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var l lostConfirmLine
-		if err := d.Decode(&l); err != nil {
-			t.Fatal(err)
-		}
-		if l.Msg == "lost confirm" {
-			out = append(out, l)
-		}
-	}
-	return out
-}
-
-// ConfirmLost logs one "lost confirm" line with the candidate, tried and
-// confirmed counts and the elapsed ms (#549): here three candidates none of
+// ConfirmLost emits one LostConfirmed event with the candidate, tried and
+// confirmed counts and the elapsed time (#549): here three candidates none of
 // which stands, so all three are tried and none confirmed.
 func TestConfirmLostLogsOneLine(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{
 		"calc.toy": "a() {\n\techo 1\n}\nb() {\n\techo 2\n}\nc() {\n\techo 3\n}\n",
 	})
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	mutant := func(line int) lang.Mutant {
 		return lang.Mutant{File: "calc.toy", Line: line, Mutator: "statement/remove", Diff: fmt.Sprintf("@@ -%d +%d @@\n-\techo %d\n+:\n", line, line, (line+1)/3)}
 	}
@@ -74,11 +46,11 @@ func TestConfirmLostLogsOneLine(t *testing.T) {
 	if problem != "" || len(confirmed) != 0 {
 		t.Fatalf("confirmed %v, problem %q; want none", confirmed, problem)
 	}
-	lines := lostConfirmLines(t, c.Metrics)
-	if len(lines) != 1 {
-		t.Fatalf("got %d lost-confirm lines, want 1", len(lines))
+	events := eventsOf[domainevent.LostConfirmed](heard)
+	if len(events) != 1 {
+		t.Fatalf("got %d lost-confirm events, want 1", len(events))
 	}
-	if l := lines[0]; l.Candidates != 3 || l.Tried != 3 || l.Confirmed != 0 || l.Ms < 0 {
-		t.Errorf("got %+v, want candidates 3, tried 3, confirmed 0, an ms", l)
+	if e := events[0]; e.Candidates != 3 || e.Tried != 3 || e.Confirmed != 0 || e.Took < 0 {
+		t.Errorf("got %+v, want candidates 3, tried 3, confirmed 0, a time", e)
 	}
 }

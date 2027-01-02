@@ -1,9 +1,6 @@
 package mutation
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -145,24 +142,3 @@ type statsReporting struct {
 }
 
 func (s statsReporting) PassOneStats([]byte) lang.PassOneStats { return s.stats }
-
-// metricsNamed are the metrics lines of the file at path whose msg is the
-// given one.
-func metricsNamed(t *testing.T, path, msg string) []map[string]any {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out []map[string]any
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var m map[string]any
-		if err := d.Decode(&m); err != nil {
-			t.Fatal(err)
-		}
-		if m["msg"] == msg {
-			out = append(out, m)
-		}
-	}
-	return out
-}

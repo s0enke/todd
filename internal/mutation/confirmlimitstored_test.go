@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -27,7 +26,8 @@ func TestConfirmLimitStoredUnits(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_slow() {\n\tsleep 0.4\n}\n",
 	})
 	l, c := storedLimit{}, runner.LoadConfig()
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Cache = t.TempDir()
+	heard := hear(&c)
 	c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
 	units := []lang.Unit{{Package: ".", Test: "test_slow"}}
 	if r, _, problem := runner.UnitsResult(git.Adapter{}, l, c, root, nil, units); r != lang.Green || problem != "" {
@@ -38,11 +38,11 @@ func TestConfirmLimitStoredUnits(t *testing.T) {
 	if floor := runner.Limit(400 * time.Millisecond); all < floor || !green {
 		t.Errorf("limit with every unit stored %v, green %v; want green, at least %v, the limit of the unit's sleep", all, green, floor)
 	}
-	if hits := metricsNamed(t, c.Metrics, "store hit"); len(hits) != 0 {
+	if hits := storesHit(heard); len(hits) != 0 {
 		t.Errorf("timing run: store hits %v; want none", hits)
 	}
 	_, _, _ = runner.UnitsResult(git.Adapter{}, l, c, root, nil, units)
-	if hits := metricsNamed(t, c.Metrics, "store hit"); len(hits) != 1 {
+	if hits := storesHit(heard); len(hits) != 1 {
 		t.Errorf("run after the timing run: store hits %v; want one", hits)
 	}
 }

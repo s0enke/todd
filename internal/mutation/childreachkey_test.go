@@ -52,7 +52,8 @@ func childReachKeyHits(t *testing.T, cov lang.CoverageMap) []string {
 	add := removed("calc/calc.toy", 2, "\techo $(($1 + $2))")
 	k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	heard := hear(&c)
 	cov.Packages = map[string]string{"example/calc": "calc", "example/other": "other"}
 	facts := SelectionFacts{Reach: map[string]map[string]bool{"calc": {"calc": true}}, Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true}}
 	check := func() {
@@ -69,5 +70,5 @@ func childReachKeyHits(t *testing.T, cov lang.CoverageMap) []string {
 		t.Fatal(err)
 	}
 	check()
-	return storeHits(t, c.Metrics)
+	return storesHit(heard)
 }

@@ -1,9 +1,6 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -23,30 +20,6 @@ var hangCalc = map[string]string{
 }
 
 var hang = lang.Mutant{File: "calc.toy", Line: 6, Mutator: "statement/remove", Diff: "@@ -6 +6 @@\n-\t\ti=$((i + 1))\n+:\n"}
-
-// failedRuns counts the tool runs in metrics file path that exited non-zero.
-func failedRuns(t *testing.T, path string) int {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	n := 0
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct {
-			Msg  string
-			Exit int
-		}
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "tool run" && rec.Exit != 0 {
-			n++
-		}
-	}
-	return n
-}
 
 // hangs is toy with a fingerprint whose unit runs report a timeout while
 // the hang mutant is applied, so a rerun shows without a run that really
@@ -85,7 +58,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	root := fixture.Committed(t, hangCalc)
 	c := runner.LoadConfig()
 	c.TestTimeout = 7 * time.Minute
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	var limits []time.Duration
 	l := hangs{mu: &sync.Mutex{}, limits: &limits}
 
@@ -96,7 +69,7 @@ func TestCaughtRerunsTimeout(t *testing.T) {
 	if problem != "" || len(got) != 1 || !got[0] {
 		t.Fatalf("caught %v, problem %q; want caught", got, problem)
 	}
-	if n := failedRuns(t, c.Metrics); n != 2 {
+	if n := runsFailed(heard); n != 2 {
 		t.Errorf("%d failed runs, want 2: the timeout and its rerun", n)
 	}
 	if len(limits) != 3 || limits[1] != limits[2] || limits[1] == 7*time.Minute {
@@ -112,7 +85,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	t.Parallel()
 	root := fixture.Committed(t, hangCalc)
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	c.Cache = t.TempDir()
 	l := hangs{mu: &sync.Mutex{}, limits: &[]time.Duration{}}
 	check := func() []lang.Mutant {
@@ -125,7 +98,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	}
 
 	first := check()
-	firstRuns := failedRuns(t, c.Metrics)
+	firstRuns := runsFailed(heard)
 	second := check()
 
 	if len(first) != 0 || len(second) != 0 {
@@ -134,7 +107,7 @@ func TestPass2TimeoutRunsAgainUnstored(t *testing.T) {
 	if firstRuns != 2 {
 		t.Errorf("first check: %d failed runs, want 2: the timeout, then alone", firstRuns)
 	}
-	if n := failedRuns(t, c.Metrics); n != 4 {
+	if n := runsFailed(heard); n != 4 {
 		t.Errorf("%d failed runs in both checks, want 4: a timeout is not stored", n)
 	}
 }

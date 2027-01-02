@@ -1,10 +1,10 @@
 package mutation
 
 import (
-	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/runner"
@@ -15,18 +15,26 @@ import (
 func TestMutantRunLogsItsMiss(t *testing.T) {
 	root, l, c := caughtInRoot(t), wholeKeyed{}, caughtStoreConfig(t)
 	for _, tc := range []struct{ check, msg string }{{"the first check", "store miss"}, {"the second check", "store hit"}} {
-		c.Outcomes, c.Metrics = &runner.OutcomeCache{Lang: l, Root: root}, filepath.Join(t.TempDir(), "metrics.jsonl")
+		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
+		heard := hear(&c)
 
 		MutantResult(git.Adapter{}, make([]string, 1), 0, l, c, root, map[string]string{"calc.toy": wholeKeyMutated}, wholeKeyUnits, caughtInMutant("calc.toy:2"))
 
 		n := 0
-		for _, rec := range metricsNamed(t, c.Metrics, tc.msg) {
-			if rec["store"] == "mutant" && rec["file"] == "calc.toy" && rec["mutant"] == "calc.toy:2" {
+		for _, e := range heard.Events() {
+			msg, of := "", domainevent.StoreMissOfMutant{}
+			switch e := e.(type) {
+			case domainevent.StoreMissOfMutant:
+				msg, of = "store miss", e
+			case domainevent.StoreHitOfMutant:
+				msg, of = "store hit", domainevent.StoreMissOfMutant{Store: e.Store, File: e.File, Mutant: e.Mutant}
+			}
+			if msg == tc.msg && of == (domainevent.StoreMissOfMutant{Store: "mutant", File: "calc.toy", Mutant: "calc.toy:2"}) {
 				n++
 			}
 		}
 		if n != 1 {
-			t.Errorf("%s: %d lines %q of the mutant, want 1", tc.check, n, tc.msg)
+			t.Errorf("%s: %d events %q of the mutant, want 1", tc.check, n, tc.msg)
 		}
 	}
 }

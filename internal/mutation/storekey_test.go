@@ -1,14 +1,13 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -36,7 +35,7 @@ func TestPassOneMappedByLogsTheKeyOfAnAnswer(t *testing.T) {
 	}
 }
 
-// keyLines are the message and key of each store line of map pass one, in
+// keyLines are the kind and key of each store event of map pass one, in
 // order, of two equal mapped pass ones of calc's add with reach.
 func keyLines(t *testing.T, reach map[string]map[string]bool) []string {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
@@ -47,7 +46,8 @@ func keyLines(t *testing.T, reach map[string]map[string]bool) []string {
 	add := removed("calc/calc.toy", 2, "\techo $(($1 + $2))")
 	k := mapped{killed: map[string][]lang.Mutant{"add": nil}, escaped: map[string][]lang.Mutant{"add": {add}}, log: filepath.Join(t.TempDir(), "runs")}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	heard := hear(&c)
 	cov := lang.CoverageMap{Packages: map[string]string{"example/calc": "calc"}, Units: []lang.Unit{{Package: "example/calc", Test: "test_add", Read: &lang.Reads{}}}}
 	facts := SelectionFacts{
 		Reach: reach,
@@ -62,19 +62,13 @@ func keyLines(t *testing.T, reach map[string]map[string]bool) []string {
 			t.Fatal(problem)
 		}
 	}
-	f, err := os.Open(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
 	var lines []string
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg, Store, Key string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Store == "map pass one" {
-			lines = append(lines, rec.Msg+" "+rec.Key)
+	for _, e := range heard.Events() {
+		switch e := e.(type) {
+		case domainevent.DetectionMapMissed:
+			lines = append(lines, "store miss "+e.Key)
+		case domainevent.DetectionMapHit:
+			lines = append(lines, "store hit "+e.Key)
 		}
 	}
 	return lines
