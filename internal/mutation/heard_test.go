@@ -10,10 +10,11 @@ import (
 	"github.com/s0enke/todd/internal/savedby"
 )
 
-// hear makes c emit its events to the memory that it returns (#1881).
+// hear makes c emit its events to the memory that it returns, and to no file
+// that TODD_METRICS names (#1881).
 func hear(c *runner.Config) *domaineventtest.Memory {
 	heard := &domaineventtest.Memory{}
-	c.Events = heard
+	c.Events, c.Metrics = heard, ""
 	return heard
 }
 
