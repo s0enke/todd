@@ -72,7 +72,8 @@ func TestOfTestOnlyPackageKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 		"other/other.toy":    "one() {\n\techo 1\n}\n",
 	})
 	c := headConfig()
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Cache = t.TempDir()
+	heard := hear(&c)
 	edit := func() {
 		c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
 		if v := TestRefactorCheck(runwire.Broker, git.Adapter{}, readsKnown{}, c, root, "e2e/e2e_test.toy", e2e("add 3 2")); v.Verdict != "allow" || v.Cause != "refactor" {
@@ -85,7 +86,7 @@ func TestOfTestOnlyPackageKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 	}
 	edit()
 
-	if lines := passOneLines(t, c.Metrics); !slices.Equal(lines, []string{"store miss reach", "store hit reach"}) {
+	if lines := mapAnswers(heard); !slices.Equal(lines, []string{"store miss reach", "store hit reach"}) {
 		t.Errorf("lines %v, want a miss, then a hit, both of the reach's key", lines)
 	}
 }

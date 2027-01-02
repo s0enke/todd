@@ -1,13 +1,10 @@
 package refactor
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runner"
@@ -35,7 +32,7 @@ func TestDeclarationsMetricsLineStored(t *testing.T) {
 	})
 	c := runner.LoadConfig()
 	c.TestTimeout, c.Base, c.PassOne, c.Cache = 10*time.Second, "HEAD", false, t.TempDir()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	answered := 0
 	var named []string
 	l := storedDeclared{declared{answered: &answered, named: &named}}
@@ -47,18 +44,8 @@ func TestDeclarationsMetricsLineStored(t *testing.T) {
 
 	check()
 
-	b, _ := os.ReadFile(c.Metrics)
-	var got []map[string]any
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec map[string]any
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec["msg"] == "declarations" {
-			got = append(got, rec)
-		}
-	}
-	if len(got) != 2 || got[1]["mutants"] != 1.0 || got[1]["settled"] != 0.0 || got[1]["stored"] != 1.0 || got[1]["runs"] != 0.0 {
-		t.Errorf("declarations lines %v; want two, the second: 1 mutant, 0 settled, 1 stored, 0 runs", got)
+	got := eventsOf[domainevent.DeclarationsJudged](heard)
+	if len(got) != 2 || got[1].Mutants != 1 || got[1].Settled != 0 || got[1].Stored != 1 || got[1].Runs != 0 {
+		t.Errorf("judgings of declarations %+v; want two, the second: 1 mutant, 0 settled, 1 stored, 0 runs", got)
 	}
 }

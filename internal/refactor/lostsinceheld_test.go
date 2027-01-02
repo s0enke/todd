@@ -1,16 +1,13 @@
 package refactor
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -47,25 +44,14 @@ func TestLostSinceLogsHeld(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
 	lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "a_test.toy", ". ./keep.toy\ntest_idle() {\n\tkeep >/dev/null && gone >/dev/null\n}\n", every)
 
-	b, _ := os.ReadFile(c.Metrics)
-	var got []map[string]any
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec map[string]any
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec["msg"] == "lost since held" {
-			got = append(got, rec)
-		}
-	}
-	if len(got) != 1 || got[0]["missed"] != 2.0 || got[0]["held"] != 1.0 {
-		t.Errorf("got %v, want one \"lost since held\" line with missed 2, held 1", got)
+	if got := eventsOf[domainevent.LostSinceHeld](heard); len(got) != 1 || got[0] != (domainevent.LostSinceHeld{Missed: 2, Held: 1}) {
+		t.Errorf("got %+v, want one, with 2 missed, 1 held", got)
 	}
 }

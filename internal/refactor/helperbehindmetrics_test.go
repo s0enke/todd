@@ -1,11 +1,10 @@
 package refactor
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
+	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runwire"
@@ -17,12 +16,12 @@ import (
 func TestTheMetricsLineHasTheMapRunForAHelperTheMapIsBehindIn(t *testing.T) {
 	root := helperBehind(t)
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
-	b, _ := os.ReadFile(c.Metrics)
-	if !strings.Contains(string(b), `"last_green_mapped":true`) {
-		t.Errorf("metrics %s; want a line with last_green_mapped true", b)
+	judged := eventsOf[domainevent.ChangedTestsSinceJudged](heard)
+	if !slices.ContainsFunc(judged, func(j domainevent.ChangedTestsSinceJudged) bool { return j.LastGreenMapped }) {
+		t.Errorf("judgings of changed tests %+v; want one with the last green mapped", judged)
 	}
 }

@@ -1,15 +1,13 @@
 package refactor
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -62,25 +60,15 @@ func TestChangedTestsSinceWithoutMapRunsWholePackage(t *testing.T) {
 	root := sinceRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, sinceUnmapped{}, c, root, "calc.toy", sinceCalc)
 
-	b, _ := os.ReadFile(c.Metrics)
-	var whole []string
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec map[string]any
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if w, ok := rec["whole"].(string); ok && rec["msg"] == "selection" {
-			whole = append(whole, w)
-		}
+	selected := eventsOf[domainevent.TestsSelected](heard)
+	unnamed := func(s domainevent.TestsSelected) bool {
+		return !strings.HasPrefix(s.Whole, "no map: ") || strings.Contains(s.Whole, "unchangedSince runs every test")
 	}
-	unnamed := func(w string) bool {
-		return !strings.HasPrefix(w, "no map: ") || strings.Contains(w, "unchangedSince runs every test")
-	}
-	if len(whole) == 0 || slices.ContainsFunc(whole, unnamed) {
-		t.Errorf("selection lines whole %q, want each the map run's problem after \"no map: \"", whole)
+	if len(selected) == 0 || slices.ContainsFunc(selected, unnamed) {
+		t.Errorf("selections %+v, want each whole for the map run's problem after \"no map: \"", selected)
 	}
 }

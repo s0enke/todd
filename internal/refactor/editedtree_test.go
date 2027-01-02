@@ -1,15 +1,13 @@
 package refactor
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -69,28 +67,14 @@ func TestOfTestOnlyPackageChoosesByTheMapOfTheTreeAfterTheEdit(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests, "e2e/e2e_test.toy": toyE2E})
 	k := unmappedAfter{toyScripted{named: toyGreen, cov: toyCovE2E, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}}
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	v := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, c, root, "e2e/e2e_test.toy", toyE2EWorded)
 
 	if v.Verdict != "allow" || v.Cause != "refactor" {
 		t.Errorf("got %+v, want allow refactor", v)
 	}
-	b, err := os.ReadFile(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var whole []string
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec map[string]any
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if w, ok := rec["whole"].(string); ok && rec["msg"] == "selection" {
-			whole = append(whole, w)
-		}
-	}
-	if len(whole) != 1 || !strings.HasPrefix(whole[0], "no map: ") {
-		t.Errorf("selection lines whole %q, want one for the map run's problem", whole)
+	if selected := eventsOf[domainevent.TestsSelected](heard); len(selected) != 1 || !strings.HasPrefix(selected[0].Whole, "no map: ") {
+		t.Errorf("selections %+v, want one, whole for the map run's problem", selected)
 	}
 }

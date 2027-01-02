@@ -1,14 +1,12 @@
 package refactor
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/runwire"
@@ -22,19 +20,12 @@ func TestOfTestEditOfMoreThanTestsLogsTheWholePackage(t *testing.T) {
 	k := toyScripted{named: toyGreen, after: toyReport("survived"), log: filepath.Join(t.TempDir(), "runs")}
 	base.Of(git.Adapter{}, k, root) // todd's first check saw the commit: T0 (#560)
 	conf := headConfig()
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	v := TestRefactorCheck(runwire.Broker, git.Adapter{}, k, conf, root, "calc_test.toy", toySeeded)
 
-	b, _ := os.ReadFile(conf.Metrics)
-	var wholes []string
-	for line := range strings.Lines(string(b)) {
-		var rec struct{ Msg, Whole string }
-		if json.Unmarshal([]byte(line), &rec) == nil && rec.Msg == "selection" {
-			wholes = append(wholes, rec.Whole)
-		}
-	}
-	if !slices.Contains(wholes, "every function") {
-		t.Errorf("verdict %v, selection lines' whole %q; want every function", v, wholes)
+	selected := eventsOf[domainevent.TestsSelected](heard)
+	if !slices.ContainsFunc(selected, func(s domainevent.TestsSelected) bool { return s.Whole == "every function" }) {
+		t.Errorf("verdict %v, selections %+v; want one whole for every function", v, selected)
 	}
 }

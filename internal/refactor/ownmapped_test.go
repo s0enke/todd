@@ -48,7 +48,8 @@ func TestOfTestEditBesideProductionTakesPassOneFromTheMap(t *testing.T) {
 			root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 			k := sameIDs{toyScripted{named: toyGreen, all: toyGreen, profile: toyAddRan, after: toyReport("survived", toyAdd), catch: toyAddLine, log: filepath.Join(t.TempDir(), "runs")}}
 			c := headConfig()
-			c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.Cache = t.TempDir()
+			heard := hear(&c)
 			check := func(comment string) (judge.Verdict, bool) {
 				before := len(runs(t, k.log))
 				c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
@@ -70,7 +71,7 @@ func TestOfTestEditBesideProductionTakesPassOneFromTheMap(t *testing.T) {
 			if ran != tc.again {
 				t.Errorf("second check: mutants of add ran: %v, want %v", ran, tc.again)
 			}
-			if lines := passOneLines(t, c.Metrics); !slices.Equal(lines, tc.lines) {
+			if lines := mapAnswers(heard); !slices.Equal(lines, tc.lines) {
 				t.Errorf("lines %q, want %q", lines, tc.lines)
 			}
 		})

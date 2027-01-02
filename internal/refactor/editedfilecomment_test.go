@@ -1,11 +1,11 @@
 package refactor
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -24,16 +24,15 @@ func TestChangedTestsSinceEditedFileWithAComment(t *testing.T) {
 	root := sinceRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceCommented)
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, c, root, "calc_test.toy", sinceCommented+"# end\n")
 
-	b, err := os.ReadFile(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
+	if len(eventsOf[domainevent.ChangedTestsSinceJudged](heard)) == 0 {
+		t.Fatal("heard no judging of the changed tests")
 	}
-	if got.Verdict != "allow" || strings.Contains(string(b), `"pass 1 run"`) {
-		t.Errorf("got %+v and metrics %s, want allow and no pass one run", got, b)
+	if runs := eventsOf[domainevent.PassOneRunPlanned](heard); got.Verdict != "allow" || len(runs) != 0 {
+		t.Errorf("got %+v and pass one runs %+v, want allow and no pass one run", got, runs)
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -136,14 +135,15 @@ func TestOfRunsTheHelperOnTheTreeAfterTheEdit(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": helpedCalc, "calc_test.toy": tc.old})
 			c := headConfig()
-			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.PassOne = true
+			heard := hear(&c)
 
 			got := TestRefactorCheck(runwire.Broker, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
 			}
-			wantHelped(t, c.Metrics)
+			wantHelperRuns(t, heard)
 		})
 	}
 }
@@ -190,7 +190,8 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 				t.Fatal(err)
 			}
 			c := headConfig()
-			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.PassOne = true
+			heard := hear(&c)
 			after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
 			got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after)
@@ -198,7 +199,7 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
 			}
-			wantHelped(t, c.Metrics)
+			wantHelperRuns(t, heard)
 		})
 	}
 }

@@ -80,7 +80,8 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, f), strings.Replace(files[f], "= 1 ]", "= 1 ] && [ \"$(sub 5 2)\" = 3 ]", 1))
 			}
 			c := headConfig()
-			c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.Cache = t.TempDir()
+			heard := hear(&c)
 
 			for _, e := range tc.edits {
 				c.Outcomes = &runner.OutcomeCache{Lang: readsKnown{}, Root: root}
@@ -90,7 +91,7 @@ func TestChangedTestsSinceKeepsAnswersOverAnEditOutsideTheReach(t *testing.T) {
 				fixture.WriteFile(t, filepath.Join(root, e.file), e.content)
 			}
 
-			if lines := passOneLines(t, c.Metrics); !slices.Equal(lines, tc.want) {
+			if lines := mapAnswers(heard); !slices.Equal(lines, tc.want) {
 				t.Errorf("lines %v, want %v", lines, tc.want)
 			}
 		})

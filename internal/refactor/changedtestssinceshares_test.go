@@ -1,12 +1,10 @@
 package refactor
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -29,22 +27,11 @@ func TestChangedTestsSinceSharesPassOne(t *testing.T) {
 			fixture.WriteFile(t, filepath.Join(root, "a_test.toy"), twoAddTestStrong)
 			fixture.WriteFile(t, filepath.Join(root, "b_test.toy"), strongSub)
 			c := headConfig()
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			heard := hear(&c)
 
 			got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, edit.file, edit.content)
 
-			b, _ := os.ReadFile(c.Metrics)
-			runs := 0
-			for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-				var rec map[string]any
-				if err := d.Decode(&rec); err != nil {
-					t.Fatal(err)
-				}
-				if rec["msg"] == "pass 1 run" {
-					runs++
-				}
-			}
-			if got.Verdict != "allow" || runs != 1 {
+			if runs := len(eventsOf[domainevent.PassOneRunPlanned](heard)); got.Verdict != "allow" || runs != 1 {
 				t.Errorf("got %s: %s after %d pass ones of the package, want allow after 1", got.Verdict, got.Reason, runs)
 			}
 		})
