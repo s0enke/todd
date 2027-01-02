@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -52,13 +51,14 @@ type answerPass struct {
 }
 
 // answerRuns are the functions each of passes ran, in order on one store,
-// and the "detection map" lines they logged.
+// and the questions for the detection map that they logged.
 func answerRuns(t *testing.T, passes ...answerPass) (runs [][]string, lines []mapLine) {
 	t.Helper()
 	root := fixture.Committed(t, map[string]string{"calc.toy": answerCalc, "calc_test.toy": ". ./calc.toy\ntest_a() {\n\t:\n}\n"})
 	l := typeChecked{}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	heard := hear(&c)
 	for _, p := range passes {
 		var ran []string
 		r := mappedRun{
@@ -96,10 +96,10 @@ func answerRuns(t *testing.T, passes ...answerPass) (runs [][]string, lines []ma
 		}
 		runs = append(runs, ran)
 	}
-	return runs, mapLines(t, c.Metrics)
+	return runs, mapsAsked(heard)
 }
 
-// mapLine is a "detection map" line of the metrics file.
+// mapLine is a question for the detection map: its package and its counts.
 type mapLine struct {
 	Package              string
 	Kept, Again, Unnamed int
@@ -254,7 +254,8 @@ func TestNoDetectionMapLineWithoutNames(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": answerCalc})
 	l := typeChecked{}
 	c := runner.LoadConfig()
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics")
+	c.Cache = t.TempDir()
+	heard := hear(&c)
 	r := mappedRun{
 		argv:      func(f string) []string { return []string{"run", f} },
 		survivors: l.ParseSurvivors,
@@ -263,7 +264,7 @@ func TestNoDetectionMapLineWithoutNames(t *testing.T) {
 		},
 	}
 	mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", []string{"add"}, "ids", map[string]string{}, map[string]string{}, func(lang.Mutant) bool { return true }, r)
-	if got := mapLines(t, c.Metrics); len(got) != 0 {
+	if got := mapsAsked(heard); len(got) != 0 {
 		t.Errorf("detection map lines %v, want none", got)
 	}
 }

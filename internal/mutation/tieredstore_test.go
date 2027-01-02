@@ -48,7 +48,7 @@ func TestRunMutantReusesStoredTiers(t *testing.T) {
 	} {
 		k := storedTiered{tiered{log: filepath.Join(t.TempDir(), "runs.log")}}
 		cfg := runner.LoadConfig()
-		cfg.TestTimeout, cfg.Cache, cfg.Metrics = 60*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+		cfg.TestTimeout, cfg.Cache = 60*time.Second, t.TempDir()
 		cfg.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 		full := covermap.PlanAgainst(c.units, lang.UnitID{})
 		runMutant(git.Adapter{}, k, cfg, root, files, m, full, full)

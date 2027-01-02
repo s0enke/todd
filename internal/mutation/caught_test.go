@@ -119,7 +119,8 @@ func TestCaughtStoresMutantRuns(t *testing.T) {
 	})
 	m := lang.Mutant{File: "calc.toy", Line: 2, Mutator: "statement/remove", Diff: "@@ -2 +2 @@\n-\techo $(($1 + $2))\n+:\n"}
 	l, c := failing{}, runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 60*time.Second, t.TempDir(), t.TempDir()+"/metrics.jsonl"
+	c.TestTimeout, c.Cache = 60*time.Second, t.TempDir()
+	heard := hear(&c)
 	check := func() { // a new check's Q71 run of m
 		t.Helper()
 		c.Outcomes = &runner.OutcomeCache{Lang: l, Root: root}
@@ -131,11 +132,11 @@ func TestCaughtStoresMutantRuns(t *testing.T) {
 		}
 	}
 	check()
-	ran := failedRuns(t, c.Metrics) // the mutant's run fails: test_add detects it
+	ran := runsFailed(heard) // the mutant's run fails: test_add detects it
 
 	check()
 
-	if n := failedRuns(t, c.Metrics) - ran; ran == 0 || n != 0 {
+	if n := runsFailed(heard) - ran; ran == 0 || n != 0 {
 		t.Errorf("second check: %d mutant runs (first: %d), want none: the first's run is stored", n, ran)
 	}
 }

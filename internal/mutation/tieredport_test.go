@@ -1,16 +1,15 @@
 package mutation
 
 import (
-	"fmt"
-	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -46,7 +45,8 @@ func TestRunMutantLogsAMissForEachRun(t *testing.T) {
 		{"another root", other, full, nil},
 	} {
 		c := runner.LoadConfig()
-		c.TestTimeout, c.Cache, c.Metrics = time.Minute, cache, filepath.Join(t.TempDir(), "metrics.jsonl")
+		c.TestTimeout, c.Cache = time.Minute, cache
+		heard := hear(&c)
 		c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 
 		if survived, _, problem := runMutant(git.Adapter{}, k, c, tc.in, map[string]string{}, caughtInMutant("calc.toy:2"), tc.plan, full); !survived || problem != "" {
@@ -54,18 +54,25 @@ func TestRunMutantLogsAMissForEachRun(t *testing.T) {
 		}
 
 		var got []string
-		for _, rec := range toytest.Records(t, c.Metrics) {
-			if rec["store"] != "units run" && rec["msg"] != "stored run" {
-				continue
+		tell := func(what string, argv []string) {
+			got = append(got, what+" "+strings.Join(argv[4:], " "))
+		}
+		for _, e := range heard.Events() {
+			switch e := e.(type) {
+			case domainevent.StoreMissOfRun:
+				if e.Store == "units run" {
+					tell("store miss", e.Argv)
+				}
+			case domainevent.StoreHitOfRun:
+				if e.Store == "units run" {
+					tell("store hit", e.Argv)
+				}
+			case domainevent.StoredRunTaken:
+				tell("stored run", e.Argv)
 			}
-			line := fmt.Sprint(rec["msg"])
-			for _, word := range rec["argv"].([]any)[4:] {
-				line += fmt.Sprint(" ", word)
-			}
-			got = append(got, line)
 		}
 		if !slices.Equal(got, tc.want) {
-			t.Errorf("%s: lines %q; want %q", tc.name, got, tc.want)
+			t.Errorf("%s: events %q; want %q", tc.name, got, tc.want)
 		}
 	}
 }

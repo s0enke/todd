@@ -136,7 +136,7 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 	root := fixture.Committed(t, map[string]string{"calc.toy": spareCalc, "calc_test.toy": spareTests})
 	c := runner.LoadConfig()
 	c.TestTimeout, c.MutationTimeout, c.PassOne, c.Cache = time.Minute, time.Minute, true, t.TempDir()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics")
+	heard := hear(&c)
 	for _, p := range passes {
 		made := []string{}
 		cut := p.cut
@@ -168,7 +168,7 @@ func spareRuns(t *testing.T, passes ...sparePass) (runs [][]string, survivors []
 		slices.Sort(on)
 		runs, survivors = append(runs, made), append(survivors, on)
 	}
-	return runs, survivors, sparedLines(t, c.Metrics)
+	return runs, survivors, sparedAsked(heard)
 }
 
 // mapped is the map with the units of p's tests, and the units that pass;
@@ -385,7 +385,7 @@ func TestACutPartialRunLosesNoKeptAnswer(t *testing.T) {
 	}
 }
 
-// sparedLine is a "detection map" line of the metrics file with the count of
+// sparedLine has the counts of a question for the detection map, with that of
 // the mutants that ran against the changed and new tests only (#2135).
 type sparedLine struct{ Kept, Again, NewOnly int }
 

@@ -110,7 +110,8 @@ func TestAWholeReportChangesNoKeptAnswer(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": spareCalc, "calc_test.toy": spareTests})
 	l := typeChecked{}
 	c := runner.LoadConfig()
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics")
+	c.Cache = t.TempDir()
+	heard := hear(&c)
 	pass := func(report string, ids map[string]string) {
 		run := func(_ func([]byte), parse func([]byte) ([]lang.Mutant, error), _ []string) (map[lang.Mutant]bool, string) {
 			_, _ = parse([]byte(report)) // it has no survivor
@@ -136,7 +137,7 @@ func TestAWholeReportChangesNoKeptAnswer(t *testing.T) {
 	pass(killed, map[string]string{"test_add": "2", "test_more": "1"}) // line 3 runs again
 	pass(killed, map[string]string{"test_add": "2", "test_more": "1"})
 
-	if got, want := mapLines(t, c.Metrics), []mapLine{{".", 0, 0, 0}, {".", 1, 1, 0}, {".", 2, 0, 0}}; !slices.Equal(got, want) {
-		t.Errorf("detection map lines %v, want %v", got, want)
+	if got, want := mapsAsked(heard), []mapLine{{".", 0, 0, 0}, {".", 1, 1, 0}, {".", 2, 0, 0}}; !slices.Equal(got, want) {
+		t.Errorf("detection maps asked %v, want %v", got, want)
 	}
 }

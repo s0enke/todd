@@ -94,7 +94,7 @@ func answerLines(t *testing.T, path string) []string {
 type readsChecks struct {
 	root, log string
 	c         runner.Config
-	seen      int // the key lines of the checks before
+	told      func() []string // the key lines since the check before
 	unit      lang.Unit
 	mapped    mapped
 }
@@ -119,8 +119,10 @@ func newReadsChecks(t *testing.T, caught bool) *readsChecks {
 		k.killed["add"], k.escaped["add"] = k.escaped["add"], nil
 	}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	told := answersTold(t, &c)
 	return &readsChecks{
+		told: told,
 		root: fixture.Committed(t, map[string]string{
 			"calc/calc.toy":      "add() {\n\techo $(($1 + $2))\n}\nmul() {\n\techo $(($1 * $2))\n}\n",
 			"calc/calc_test.toy": ". ./calc.toy\ntest_calc() {\n\tadd 2 3\n\tmul 2 3\n}\n",
@@ -153,9 +155,7 @@ func (r *readsChecks) check(t *testing.T, l lang.Language) []string {
 	}); problem != "" {
 		t.Fatal(problem)
 	}
-	lines := answerLines(t, r.c.Metrics)
-	defer func() { r.seen = len(lines) }()
-	return lines[r.seen:]
+	return r.told()
 }
 
 // runs are the mutation runs of the checks, each with its functions.
@@ -283,7 +283,8 @@ func TestTheMetricsSayOnceWhyTheReachKeyIsNotUsed(t *testing.T) {
 	})
 	l := mapped{}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	told := answersTold(t, &c)
 	oc := (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c)
 	report := []byte("killed calc/calc.toy 2 \techo $(($1 + $2))\n")
 	r := mappedRun{
@@ -301,7 +302,7 @@ func TestTheMetricsSayOnceWhyTheReachKeyIsNotUsed(t *testing.T) {
 		t.Fatal(problem)
 	}
 
-	if got, want := answerLines(t, c.Metrics), []string{"miss reach add", "not used add " + readsAdd + " no record"}; !slices.Equal(got, want) {
+	if got, want := told(), []string{"miss reach add", "not used add " + readsAdd + " no record"}; !slices.Equal(got, want) {
 		t.Errorf("lines %q, want %q", got, want)
 	}
 }
@@ -394,12 +395,11 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 	})
 	c := runner.LoadConfig()
 	c.TestTimeout, c.MutationTimeout, c.PassOne, c.Cache = time.Minute, time.Minute, true, t.TempDir()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics")
+	told := answersTold(t, &c)
 	facts := SelectionFacts{
 		Reach: map[string]map[string]bool{"calc": {"calc": true}},
 		Built: map[string]bool{"calc/calc.toy": true, "other/other.toy": true},
 	}
-	seen := 0
 	for i, reads := range []map[string]*lang.Reads{first, second, second} {
 		made := []string{}
 		l := cannedReads{sparingReads{sparing{caught: map[int]string{3: "test_add", 6: "test_sub"}, cut: "never", runs: &made}, reads}}
@@ -426,8 +426,7 @@ func partReads(t *testing.T, first, second map[string]*lang.Reads) (lines [][]st
 		}); problem != "" {
 			t.Fatal(problem)
 		}
-		all := answerLines(t, c.Metrics)
-		lines, seen = append(lines, all[seen:]), len(all)
+		lines = append(lines, told())
 		if i > 0 {
 			runs = append(runs, made...)
 		}

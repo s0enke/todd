@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"maps"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -54,9 +53,9 @@ func functionRuns(t *testing.T, passes ...functionPass) []functionRun {
 	root := fixture.Committed(t, map[string]string{"calc.toy": treeA, "calc_test.toy": "test_a() {\n\t:\n}\n"})
 	l := typeChecked{}
 	c := runner.LoadConfig()
-	c.TestTimeout, c.Cache, c.Metrics = 10*time.Second, t.TempDir(), filepath.Join(t.TempDir(), "metrics")
+	c.TestTimeout, c.Cache = 10*time.Second, t.TempDir()
+	told := keysTold(&c)
 	var runs []functionRun
-	seen := 0
 	for _, p := range passes {
 		var did functionRun
 		run := func(sp spared, parse func([]byte) ([]lang.Mutant, error), funcs []string) (map[lang.Mutant]bool, string) {
@@ -96,8 +95,7 @@ func functionRuns(t *testing.T, passes ...functionPass) []functionRun {
 		if _, problem := mappedPackageOf(l, c, oc, root, ".", []string{"add"}, "", files, files, func(lang.Mutant) bool { return true }, r); problem != "" {
 			t.Fatal(problem)
 		}
-		all := functionLines(t, c.Metrics)
-		did.lines, seen = all[seen:], len(all)
+		did.lines = told()
 		runs = append(runs, did)
 	}
 	return runs

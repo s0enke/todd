@@ -28,16 +28,13 @@ func TestDetectedKeepsResultsPastAProblem(t *testing.T) {
 	k := addCaught{passTwoUnits{log: filepath.Join(t.TempDir(), "runs.log")}}
 	c := runner.LoadConfig()
 	c.Cache = t.TempDir()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	c.Outcomes = &runner.OutcomeCache{Lang: k, Root: root}
 	cov := lang.CoverageMap{Units: []lang.Unit{{Package: ".", Test: "test_add", Ran: []lang.Block{{File: "calc.toy", From: 1, To: 6}}}}, Packages: map[string]string{".": "."}}
 
 	_, _, problem := detectedIn(git.Adapter{}, k, c, root, map[string]string{}, []lang.Mutant{caught, broken, survivor}, func(int) lang.CoverageMap { return cov })
 
-	var logged []string
-	for _, m := range metricsNamed(t, c.Metrics, "pass 2 mutant") {
-		logged = append(logged, m["id"].(string))
-	}
+	logged := passTwoIDs(heard)
 	if !strings.Contains(problem, "could not apply") || !slices.Equal(logged, []string{"m1", "m3"}) || cachedir.LoadKillers(root)["m1"] == (lang.UnitID{}) {
 		t.Errorf("problem %q, logged %v, killers %v; want the problem, m1 and m3 logged, m1's killer saved", problem, logged, cachedir.LoadKillers(root))
 	}

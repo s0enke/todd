@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
@@ -35,14 +34,11 @@ func TestPassTwoStatesItsMutantsInOneOrder(t *testing.T) {
 
 	for _, survivors := range [][]lang.Mutant{{add, subA, subB}, {subB, subA, add}, {subA, add, subB}} {
 		c := runner.LoadConfig()
-		c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+		heard := hear(&c)
 
 		left, _, problem := DetectedIn(git.Adapter{}, toy.Toy{}, c, root, map[string]string{}, survivors, cov)
 
-		var logged []string
-		for _, m := range metricsNamed(t, c.Metrics, "pass 2 mutant") {
-			logged = append(logged, m["id"].(string))
-		}
+		logged := passTwoIDs(heard)
 		if problem != "" || !slices.Equal(logged, []string{"m9", "m1", "m2"}) || !slices.Equal(left, want) {
 			t.Errorf("survivors %v: problem %q, lines %v, left %v; want lines m9, m1, m2 and left in that order", survivors, problem, logged, left)
 		}

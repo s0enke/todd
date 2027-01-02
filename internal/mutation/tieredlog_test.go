@@ -2,11 +2,12 @@ package mutation
 
 import (
 	"path/filepath"
-	"reflect"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -23,30 +24,23 @@ func TestRunMutantLogsTiers(t *testing.T) {
 	for _, c := range []struct {
 		name  string
 		units []lang.Unit
-		want  []map[string]any
+		want  []domainevent.MutantRanInTiers
 	}{
 		{"the fast unit detects it", []lang.Unit{{Package: "slow", Test: "test_slow", Elapsed: 40 * time.Second}, {Package: "fast", Test: "fail_fast", Elapsed: time.Second}},
-			[]map[string]any{{"file": "calc.toy", "line": 2.0, "id": "m1", "fast": 1.0, "slow": 1.0, "slow ran": false}}},
+			[]domainevent.MutantRanInTiers{{File: "calc.toy", Line: 2, ID: "m1", Fast: 1, Slow: 1, SlowRan: false}}},
 		{"it survives the fast units", []lang.Unit{{Package: "slow", Test: "test_slow", Elapsed: 40 * time.Second}, {Package: "a", Test: "test_a", Elapsed: time.Second}, {Package: "b", Test: "test_b", Elapsed: time.Second}},
-			[]map[string]any{{"file": "calc.toy", "line": 2.0, "id": "m1", "fast": 2.0, "slow": 1.0, "slow ran": true}}},
-		{"one tier: no line", []lang.Unit{{Package: "a", Test: "test_a", Elapsed: time.Second}}, nil},
+			[]domainevent.MutantRanInTiers{{File: "calc.toy", Line: 2, ID: "m1", Fast: 2, Slow: 1, SlowRan: true}}},
+		{"one tier: no event", []lang.Unit{{Package: "a", Test: "test_a", Elapsed: time.Second}}, nil},
 	} {
 		k := tiered{log: filepath.Join(t.TempDir(), "runs.log")}
 		cfg := runner.ConfigFrom(nil)
-		cfg.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+		heard := hear(&cfg)
 		p := covermap.PlanAgainst(c.units, lang.UnitID{})
 
 		runMutant(git.Adapter{}, k, cfg, root, files, m, p, p)
 
-		var got []map[string]any
-		for _, l := range metricsNamed(t, cfg.Metrics, "pass 2 tiers") {
-			delete(l, "time")
-			delete(l, "level")
-			delete(l, "msg")
-			got = append(got, l)
-		}
-		if !reflect.DeepEqual(got, c.want) {
-			t.Errorf("%s: pass 2 tiers lines %v, want %v", c.name, got, c.want)
+		if got := eventsOf[domainevent.MutantRanInTiers](heard); !slices.Equal(got, c.want) {
+			t.Errorf("%s: tiers %+v, want %+v", c.name, got, c.want)
 		}
 	}
 }
