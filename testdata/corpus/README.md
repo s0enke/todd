@@ -136,11 +136,15 @@ TestCorpusStart) make it; the checkpoint replay and the contract suites read no 
 
 An outside step (#1425) is a change that lands with no check: a Bash
 write, a git restore, a branch switch. It has no expect, cause or after;
-its change is the fixture step at its index, as an edit's. The checkpoint
-replay writes it and moves on, and the contract suites build no row for
-it; the root corpus run (runScenario) takes none yet. It needs no
-git: todd compares the files with the last green's record at every
-check, so the next edit's check judges it (Q86, ADR 0011).
+its change is the fixture step at its index, as an edit's. The step can hold
+more than one file, each next one under more. The root corpus run
+(runScenario) and the checkpoint replay write each file, run no check, and go
+on. The contract suites build no row for it. No edit check judges the change.
+If the code is then neither as todd last saw it nor as in the record of the
+last green, the next edit makes a start, and the change is part of that start
+(Q159). The checkpoint judges the change with
+the rest of the tree at the end of the scenario, if each judged step is
+allowed and the scenario ends green.
 
 # Groups of scenarios
 
@@ -328,6 +332,13 @@ that adds or changes one code file is judged as a Write of it; one that
 changes several goes through the tree check, green -> green, and a deny
 puts it back. An allowed bash step's contract row applies its file and
 each more; a denied one leaves the tree as it was (Q128).
+
+## Changes outside todd
+
+`outside/`.
+
+Changes outside todd (#1922, Q159): a change lands with no check between two
+edits. Red still comes before green after it.
 
 ## Proven maps
 

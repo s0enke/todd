@@ -1,0 +1,15 @@
+# The base is not calc: a new calc fixture changes the random stories of
+# TestProperty (#2369). The outside step writes two files, and the last step
+# needs both: it edits the second one, which the tests reach through the first.
+base: ledger
+steps:
+  - file: calc_test.toy
+    append: "test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ] || { echo \"want 1\"; return 1; }\n}\n"
+  - file: calc.toy
+    append: ". ./sub.toy\n"
+    more:
+      file: sub.toy
+      write: "sub() {\n\techo 0\n}\n"
+  - file: sub.toy
+    old: "\techo 0\n"
+    new: "\techo $(($1 - $2))\n"
