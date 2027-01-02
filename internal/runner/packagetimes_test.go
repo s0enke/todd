@@ -1,19 +1,14 @@
 package runner
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/fixture"
-	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 )
@@ -69,53 +64,16 @@ func TestUnitsRunLogsPackageTimes(t *testing.T) {
 		{Package: "calc/sub", Test: "test_div", Elapsed: time.Second},
 	}
 
-	got := packageTimeLines(t, timedToy{}, root, units)
+	got := timesByPackage(t, timedToy{}, root, units)
 
 	calc, sub := got["calc"], got["calc/sub"]
-	if len(got) != 2 || calc.Expected == nil || *calc.Expected != 3000 || calc.Actual == nil || calc.Result != "pass" || calc.Limit != "1m0s" {
-		t.Errorf("calc: got %+v of %d lines, want expected 3000 ms, an actual time, pass, limit 1m0s", calc, len(got))
+	if len(got) != 2 || calc.ExpectedMs != int64(3000) || calc.Actual == 0 || calc.Result != "pass" || calc.Limit != time.Minute {
+		t.Errorf("calc: got %+v of %d packages, want expected 3000 ms, an actual time, pass, limit 1m0s", calc, len(got))
 	}
-	if sub.Expected != nil || sub.Actual == nil || sub.Result != "fail" || sub.Limit != "1m0s" {
+	if sub.ExpectedMs != nil || sub.Actual == 0 || sub.Result != "fail" || sub.Limit != time.Minute {
 		t.Errorf("sub: got %+v, want no expected time, an actual time, fail, limit 1m0s (its call's)", sub)
 	}
-	if got := packageTimeLines(t, plain{timedToy{}}, root, units); len(got) != 0 {
-		t.Errorf("a language without package times: got %v, want no lines", got)
+	if got := timesByPackage(t, plain{timedToy{}}, root, units); len(got) != 0 {
+		t.Errorf("a language without package times: got %v, want none", got)
 	}
-}
-
-// packageTimeLine is a "package time" metrics line.
-type packageTimeLine struct {
-	Package, Result, Limit string
-	Expected               *int64 `json:"expected_ms"`
-	Actual                 *int64 `json:"actual_ms"`
-}
-
-// packageTimeLines runs units of root in l with a 1m limit and returns its
-// "package time" lines by package.
-func packageTimeLines(t *testing.T, l lang.Language, root string, units []lang.Unit) map[string]packageTimeLine {
-	t.Helper()
-	c := LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
-	c.UnitTimeout = time.Minute
-	if _, _, _, problem := UnitsRunBy(git.Adapter{}, l, c, root, nil, units); problem != "" {
-		t.Fatal(problem)
-	}
-	b, err := os.ReadFile(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := map[string]packageTimeLine{}
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec struct {
-			Msg string
-			packageTimeLine
-		}
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "package time" {
-			got[rec.Package] = rec.packageTimeLine
-		}
-	}
-	return got
 }

@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -74,13 +76,14 @@ func TestResultsTakesAStoredResultWithoutAShadowCopy(t *testing.T) {
 // seenRun asks the port, outside a check, for the units a and first of a tree
 // with calc.toy edited, in the caller's copy dir if it is set. It gives the
 // dir of the one run, which must have seen content in calc.toy, and the
-// package time lines.
-func seenRun(t *testing.T, dir, content string) (ranIn string, times []map[string]any) {
+// package times.
+func seenRun(t *testing.T, dir, content string) (ranIn string, times []domainevent.PackageTimed) {
 	t.Helper()
 	l := seenRuns{log: filepath.Join(t.TempDir(), "log")}
 	c := LoadConfig()
 	c.UnitTimeout = time.Minute
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 
 	a := Results(git.Adapter{}, l, c).Units(testrun.UnitsQ{
 		Root:  fixture.Committed(t, map[string]string{"calc.toy": "of the root\n"}),
@@ -97,12 +100,7 @@ func seenRun(t *testing.T, dir, content string) (ranIn string, times []map[strin
 	if len(ran) != 3 || ran[1] != content || ran[2] != "a first" {
 		t.Fatalf("ran %q; want one run of a and first with %q", ran, content)
 	}
-	for _, rec := range toytest.Records(t, c.Metrics) {
-		if rec["msg"] == "package time" {
-			times = append(times, rec)
-		}
-	}
-	return ran[0], times
+	return ran[0], eventsOf[domainevent.PackageTimed](&heard)
 }
 
 // Outside a check nothing is stored: a question runs in a shadow copy of its
@@ -113,8 +111,8 @@ func TestResultsRunsInACopyOfTheTree(t *testing.T) {
 	if _, err := os.Stat(ranIn); !os.IsNotExist(err) {
 		t.Errorf("its copy %s is still there (%v)", ranIn, err)
 	}
-	if len(times) != 1 || times[0]["expected_ms"] != 1000.0 || times[0]["limit"] != "1m0s" {
-		t.Errorf("package times %v, want one with 1000 ms expected and the limit 1m0s", times)
+	if len(times) != 1 || times[0].ExpectedMs != int64(1000) || times[0].Limit != time.Minute {
+		t.Errorf("package times %+v, want one with 1000 ms expected and the limit 1m0s", times)
 	}
 }
 
@@ -135,6 +133,6 @@ func TestResultsRunsInTheCallersCopy(t *testing.T) {
 		t.Errorf("ran in %s (%v), want in %s, which stays", ranIn, err, dir)
 	}
 	if len(times) != 0 {
-		t.Errorf("package times %v, want none", times)
+		t.Errorf("package times %+v, want none", times)
 	}
 }

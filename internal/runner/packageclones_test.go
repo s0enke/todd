@@ -2,19 +2,32 @@ package runner
 
 import (
 	"fmt"
-	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/savedby"
 	"github.com/s0enke/todd/internal/testrun"
 )
 
-// The hit line of the package pass counts each package once: it is another
-// clone's if one of its passes is, and a stored fail does not count (#2084).
+// cloneCounts are how many of hits are the asking clone's own and how many are
+// another's, <nil> for none.
+func cloneCounts(hits ...savedby.Clone) string {
+	n := map[savedby.Clone]any{}
+	for _, whose := range hits {
+		before, _ := n[whose].(int)
+		n[whose] = before + 1
+	}
+	return fmt.Sprint(n[savedby.Own], n[savedby.Other])
+}
+
+// The hit of the package pass counts each package once: it is another clone's
+// if one of its passes is, and a stored fail does not count (#2084).
 func TestThePackagePassCountsTheClones(t *testing.T) {
 	files := map[string]string{"calc.toy": "add() {\n\techo $(($1 + $2))\n}\n"}
 	asking, other := fixture.Committed(t, files), fixture.Committed(t, files)
@@ -41,16 +54,15 @@ func TestThePackagePassCountsTheClones(t *testing.T) {
 			}
 			putResults(git.Adapter{}, config(asking), nil, tc.own, "")
 			putResults(git.Adapter{}, config(other), nil, tc.others, "")
+			var heard domaineventtest.Memory
 			c := config(asking)
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.Events = &heard
 
 			Passes(git.Adapter{}, c).Passes(testrun.PassesQ{Root: asking, Units: []lang.Unit{{Package: "p"}, {Package: "q"}}, Tests: cov.Units})
 
 			var got []string
-			for _, rec := range toytest.Records(t, c.Metrics) {
-				if rec["msg"] == "store hit" {
-					got = append(got, fmt.Sprint(rec["hits"], rec["own_clone"], rec["other_clone"]))
-				}
+			for _, e := range eventsOf[domainevent.StoreHits](&heard) {
+				got = append(got, fmt.Sprint(len(e.Hits))+" "+cloneCounts(e.Hits...))
 			}
 			if want := []string{tc.want}; !slices.Equal(got, want) {
 				t.Errorf("counted %q, want %q", got, want)

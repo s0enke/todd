@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -17,7 +19,7 @@ import (
 // it stores what its run reports, no more: a failfast stop leaves the rest
 // unstored. A rest that gives zero tests is gone (Q2): the stored results
 // decide. A whole package's unit, a run of all tests and a confirmation run
-// (Q89) take nothing. A hit writes a "store hit" line.
+// (Q89) take nothing. A hit emits StoreHits.
 func TestUnitsRunTakesStoredResults(t *testing.T) {
 	unit := func(test string) lang.Unit { return lang.Unit{Package: ".", Test: test} }
 	ab := []lang.Unit{unit("a"), unit("b")}
@@ -49,12 +51,13 @@ func TestUnitsRunTakesStoredResults(t *testing.T) {
 			before := toytest.AskedLines(t, k.Asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			c.Confirm = tc.confirm
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 
 			r, _, results, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.second)
 
 			asked := toytest.AskedLines(t, k.Asked)[len(before):]
-			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
+			hit := slices.ContainsFunc(eventsOf[domainevent.StoreHits](&heard), func(e domainevent.StoreHits) bool { return e.Store == "tests" })
 			missing := 0 // a unit of the second run without a result, but a gone one
 			for _, u := range tc.second {
 				if _, ok := results[lang.UnitID{u.Package, u.Test}]; !ok && !strings.HasPrefix(u.Test, "gone_") {
