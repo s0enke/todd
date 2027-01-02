@@ -315,16 +315,10 @@ func DirtyTests(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files m
 // DirtyUnits are DirtyTests with each test's package (#1207),
 // testedit.PackageOf the test's file.
 func DirtyUnits(vcs vcs.VCS, l lang.Language, root string, b cycle.Base, files map[string]string, m lang.CoverageMap) []lang.UnitID {
-	changed := cycle.ChangedSince(vcs, l, root, b, lang.Test)
-	for f, content := range files {
-		if l.Classify(f) == lang.Test {
-			changed[f] = content
-		}
-	}
+	eachChanged := func(f, content string) bool { return true }
 	var units []lang.UnitID
-	for f, content := range changed {
-		tests, _ := l.Tests([]byte(content)) // unreadable: it does not build either
-		for name := range tests {
+	for f, names := range dirtyTests(vcs, l, root, b, files, eachChanged) {
+		for _, name := range names {
 			units = append(units, lang.UnitID{testedit.PackageOf(m, f), name})
 		}
 	}

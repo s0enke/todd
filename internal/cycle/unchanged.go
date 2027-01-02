@@ -27,25 +27,7 @@ func CodeUnchangedSince(vcs vcs.VCS, l lang.Language, root, base string) bool {
 		}
 		now, nowErr := os.ReadFile(filepath.Join(root, f)) // deleted: fs.ErrNotExist
 		head, headErr := Rev(base).File(vcs, root, name)   // new: fs.ErrNotExist
-		if errors.Join(nowErr, headErr) != nil || !SameCode(l, head, now) {
-			return false
-		}
-	}
-	return true
-}
-
-// SameCode: old and new are the same code, as the adapter's shape sees it
-// (Q85): the same skeleton, imports and function bodies, line numbers
-// aside. No test can change, so nothing runs. A new file (no old), or a
-// version that does not parse, has no shape to compare.
-func SameCode(l lang.Language, old, new []byte) bool {
-	was, err1 := l.Shape(old)
-	is, err2 := l.Shape(new)
-	if errors.Join(err1, err2) != nil || was.Skeleton != is.Skeleton || was.Imports != is.Imports || len(was.Funcs) != len(is.Funcs) {
-		return false
-	}
-	for k, f := range was.Funcs {
-		if is.Funcs[k].Body != f.Body {
+		if errors.Join(nowErr, headErr) != nil || !lang.SameCode(l, head, now) {
 			return false
 		}
 	}
@@ -63,5 +45,5 @@ func Unbuilt(l lang.Language, path string) bool {
 // changes no code (Q85): the file keeps its shape and is built (lang.Unbuilt).
 func CodeUnchangedBy(l lang.Language, root, file, content string) bool {
 	old, _ := os.ReadFile(filepath.Join(root, file)) // a new file: none
-	return !Unbuilt(l, file) && SameCode(l, old, []byte(content))
+	return !Unbuilt(l, file) && lang.SameCode(l, old, []byte(content))
 }
