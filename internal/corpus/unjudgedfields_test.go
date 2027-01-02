@@ -6,8 +6,8 @@ import (
 	"testing"
 )
 
-// No check judges an outside or a commit step, and no loop reads another field
-// of it than kind and does, so the reader rejects each other field (#2371). The
+// No check judges an outside or a commit step, so no other field than kind and
+// does has a meaning on it, and the reader rejects each other field (#2371). The
 // fields come from the type Step: a field that comes later is in the test too.
 func TestUnjudgedStepTakesKindAndDoesOnly(t *testing.T) {
 	for _, kind := range []string{"outside", "commit"} {
