@@ -5,6 +5,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -32,6 +33,7 @@ func TestCorpusStartWithoutRepository(t *testing.T) {
 				t.Fatal(err)
 			}
 			dir := t.TempDir()
+			t.Cleanup(func() { cachedir.Drop(dir) }) // the record is in the user's cache: a parallel test cannot set HOME
 			for name, content := range files {
 				write(t, filepath.Join(dir, name), content)
 			}
@@ -50,6 +52,8 @@ func TestCorpusStartWithoutRepository(t *testing.T) {
 	}
 }
 
+// checkStartStep checks the edit of step i in dir, and compares its verdict,
+// its cause and its start with what the step states.
 func checkStartStep(t *testing.T, dir string, ch corpus.Change, step corpus.Step, i int) {
 	got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
 	if got.Verdict != step.Expect || got.Cause != step.Cause {
