@@ -16,9 +16,9 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// A run that only a pre-existing failure makes red runs the counted tests of
-// its package again before it is green, and tells that it did (#1218).
-func TestStateRerunsPreexistingPackage(t *testing.T) {
+// A run is red from a failing test that the edit does not touch, and runs no
+// test of its package again (#1703).
+func TestStateRerunsNothingBesideAFailure(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	tests := toyFailing + "test_zero() {\n\t[ \"$(zero)\" = 0 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": ". ./zero.toy\n" + tests})
@@ -40,11 +40,11 @@ func TestStateRerunsPreexistingPackage(t *testing.T) {
 
 	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo $((0))\n}\n"}, true)
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: test_zero passes again without test_add", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: test_add fails", s.Result, problem, s.Units)
 	}
 	reruns := eventsOf[domainevent.RerunRan](heard)
-	if !slices.ContainsFunc(reruns, func(e domainevent.RerunRan) bool { return e.Units == 1 }) {
-		t.Errorf("heard the reruns %+v, want one with 1 unit", reruns)
+	if slices.ContainsFunc(reruns, func(e domainevent.RerunRan) bool { return e.Units == 1 }) {
+		t.Errorf("heard the reruns %+v, want none with 1 unit: no failure is taken out of the result", reruns)
 	}
 }

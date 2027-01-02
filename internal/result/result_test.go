@@ -223,7 +223,7 @@ func TestBefore(t *testing.T) {
 	}{
 		{"clean, map green", false, false, toyCovMap, lang.Green, []string{"deps", "map", "deps"}, "with deps"},
 		{"clean, package list fails", false, true, toyCovMap, lang.Green, []string{"deps", "map", "deps"}, "without deps"},
-		{"clean, a unit failed", false, false, failed, lang.Green, []string{"deps", "map", "deps", "dirty", "units"}, "with deps"}, // untouched: pre-existing (#561); the base run (#1514) reports no plain pass for it
+		{"clean, a unit failed", false, false, failed, lang.Red, []string{"deps", "map", "deps", "dirty"}, "with deps"}, // also if no change touches it (#1703)
 		{"clean, no map", false, false, toyNoMap, lang.Red, []string{"deps", "map", "dirty"}, "none"},
 		{"dirty", true, false, toyCovMap, lang.Red, []string{"dirty"}, "none"},
 	} {

@@ -9,10 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// A production edit beside a changed test_add in . leaves sub's
-// pre-existing test_add failure, which the dirty run by name runs, out of
-// the result too (#1207, roborev 509).
-func TestStateProductionEditLeavesOtherPackagesDirtyFailureOut(t *testing.T) {
+// A production edit beside a changed test_add in . is red from the failing
+// test_add in sub, which the dirty run by name runs (#1703).
+func TestStateProductionEditCountsOtherPackagesDirtyFailure(t *testing.T) {
 	root := preexistingInSub(t)
 	c := config()
 	c.T0 = true
@@ -22,7 +21,7 @@ func TestStateProductionEditLeavesOtherPackagesDirtyFailureOut(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n",
 	}, nil)
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: sub's test_add failed at T0 and is not the changed test", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: sub's test_add fails, also if it is not the changed test", s.Result, problem, s.Units)
 	}
 }

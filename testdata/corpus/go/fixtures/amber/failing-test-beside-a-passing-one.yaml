@@ -25,6 +25,12 @@ steps:
   - file: calc.go
     old: "func Add(a, b int) int { return a + b }\n"
     new: "func Add(a, b int) int { return a + b }\n\nvar _ time.Duration\n"
+  - file: geo/geo_test.go
+    old: "Area(2, 3) != 7 {\n\t\t\tt.Fatal(\"want 7\")"
+    new: "Area(1, 7) != 7 {\n\t\t\tt.Fatal(\"want 7\")"
+  - file: calc.go
+    old: "func Add(a, b int) int { return a + b }\n"
+    new: "func Add(a, b int) int { return a + b }\n\nvar _ time.Duration\n"
   - file: geo/geo.go
     old: "return w * h"
     new: "return h * w"

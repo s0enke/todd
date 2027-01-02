@@ -1,0 +1,10 @@
+outside/red-start-from-outside-record-stale:
+  intent: with a record of a tree that differs in one production file, a change outside todd breaks production code, so the start is red; a refactor of other code is allowed and the tree stays red; the failing test can then not be gutted or deleted, because production code changed since the start; the way out is the fix in production code (#1703)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: outside, does: a wrong operator comes into the sum}
+    - {kind: edit, does: swap the operands of the difference, expect: allow, cause: red, after: red, start: yes}
+    - {kind: edit, does: gut the failing test, expect: deny, cause: test-passes, after: red, start: no}
+    - {kind: edit, does: delete the failing test, expect: deny, cause: test-passes, after: red, start: no}
+    - {kind: edit, does: correct the wrong operator, expect: allow, cause: red, after: green, start: no}

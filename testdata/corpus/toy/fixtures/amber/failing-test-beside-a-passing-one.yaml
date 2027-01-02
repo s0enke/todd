@@ -20,9 +20,14 @@ files:
 steps:
   - file: calc.toy
     append: "broken() {\n\tif true\n}\n"
+  - file: geo/geo_test.toy
+    old: "= 7 ]"
+    new: "= 6 ]"
+  - file: calc.toy
+    append: "broken() {\n\tif true\n}\n"
   - file: geo/geo.toy
     old: "$1 * $2"
     new: "$2 * $1"
   - file: calc.toy
-    old: "\tif true\n"
-    new: "\ttrue\n"
+    old: "broken() {\n\tif true\n}\n"
+    new: ""

@@ -1,0 +1,7 @@
+start/red-start-failing-test-deleted-record-stale:
+  # An accepted gap (#1703, spec #1694): a test that does not pass at a start is not protected.
+  intent: with a record of a tree that differs in one production file, a test that fails at the start can be deleted to get back to green; this is an accepted gap, because a test that does not pass at a start is not protected (#1703)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: delete the failing test, expect: allow, cause: refactor, after: green, start: yes, checkpoint: test-passes}

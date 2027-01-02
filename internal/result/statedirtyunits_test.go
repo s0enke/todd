@@ -36,16 +36,16 @@ func preexistingInSub(t *testing.T) string {
 	return root
 }
 
-// A changed test_add in . leaves sub's pre-existing test_add failure out
-// of the result (#1207): it is another unit, which no change touches.
-func TestStateDirtyTestLeavesOtherPackagesFailureOut(t *testing.T) {
+// With a changed test_add in ., the failing test_add in sub makes the result
+// red, though it is another unit, which no change touches (#1703).
+func TestStateDirtyTestCountsOtherPackagesFailure(t *testing.T) {
 	root := preexistingInSub(t)
 	c := config()
 	c.T0 = true
 
 	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"}, false)
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: sub's test_add failed at T0 and is not the changed test", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: sub's test_add fails, also if it is not the changed test", s.Result, problem, s.Units)
 	}
 }

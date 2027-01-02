@@ -1,6 +1,8 @@
 amber/failing-test-beside-a-passing-one:
-  intent: a test that failed at the skip base too is not broken, and a passing test its run at the skip base gives with it is not named (#1525)
+  intent: a test of another package fails at the start, so the tree is red and an edit that stops passing tests from building is denied; the way out is to fix the failing test first, and then the same edit is allowed (#1703); a test that failed at the skip base too is not broken (#1525)
   steps:
-    - {kind: edit, does: use a package without importing it while a committed test in another package fails beside a passing one its run gives too, expect: allow, cause: amber, after: amber/compile-error}
-    - {kind: edit, does: production edit in the failing test's package that keeps it failing while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
-    - {kind: edit, does: add the missing import, expect: allow, cause: amber, after: red}
+    - {kind: edit, does: use a package without importing it while a committed test in another package fails beside a passing one its run gives too, expect: deny, cause: breaks-build, after: red}
+    - {kind: edit, does: fix the failing test in its test file, expect: allow, cause: refactor, after: green, checkpoint: test-passes}
+    - {kind: edit, does: use a package without importing it, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: production edit in the other package while the dirty tests still do not build, expect: allow, cause: amber, after: amber/compile-error}
+    - {kind: edit, does: add the missing import, expect: allow, cause: refactor, after: green}

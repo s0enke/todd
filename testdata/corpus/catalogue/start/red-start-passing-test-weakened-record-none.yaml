@@ -1,0 +1,8 @@
+start/red-start-passing-test-weakened-record-none:
+  intent: with no record of the project, the start is red from a wrong test; a test that passes at the start stays protected, also in the edit that fixes the wrong one; the way out is to keep the passing test, and then the fix is allowed (#1703)
+  languages: [toy]
+  record: none
+  steps:
+    - {kind: edit, does: fix the failing test and gut a passing test of other code, expect: deny, cause: test-weakened, after: red, start: yes}
+    - {kind: edit, does: fix the failing test and delete a passing test of other code, expect: deny, cause: test-weakened, after: red, start: no}
+    - {kind: edit, does: fix the failing test and keep the passing one, expect: allow, cause: refactor, after: green, start: no, checkpoint: test-passes}

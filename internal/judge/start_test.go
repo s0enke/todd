@@ -31,7 +31,8 @@ func TestWithStart(t *testing.T) {
 			}
 		})
 	}
-	if got := StartLine("red"); got != line+"red." {
-		t.Errorf("got %q, want %q", got, line+"red.")
+	// The failures of a red start count (#1703).
+	if got, want := StartLine("red"), line+"red. The failures of this tree count: the tree is red until each test passes."; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }

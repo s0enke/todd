@@ -25,8 +25,7 @@ func (CheckEnded) event() {}
 
 // CheckStoppedAtRed: the dirty run of a test edit was red and no package had
 // to run as a whole, so its check skipped the refresh of the coverage map and
-// the runs of further tests (#2361, Q181). The rule for pre-existing failures
-// (Q120) judges the run after this event, so the verdict can differ from red.
+// the runs of further tests (#2361, Q181).
 type CheckStoppedAtRed struct{}
 
 func (CheckStoppedAtRed) event() {}
