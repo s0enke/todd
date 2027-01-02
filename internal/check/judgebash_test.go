@@ -123,7 +123,7 @@ func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
 	}
 }
 
-// A call that changed code emits one domain event:its route, its files by kind,
+// A call that changed code emits one domain event: its route, its files by kind,
 // and what became of it; a call that changed none emits none.
 func TestJudgeBashEmitsTheBracket(t *testing.T) {
 	for _, tc := range []struct {
