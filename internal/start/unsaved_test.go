@@ -28,7 +28,7 @@ func TestBeforeOfARecordNotSaved(t *testing.T) {
 	l := canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}
 
 	for range 2 {
-		if _, started, problem := Before(runwire.Kept, repo, l, c, root); !started || problem != "" {
+		if _, started, problem := Before(runwire.Broker, runwire.Kept, repo, l, c, root); !started || problem != "" {
 			t.Errorf("started %v, problem %q; want a start", started, problem)
 		}
 		if k := keptOf(root); !maps.Equal(k.seen, calc(sub).code().hashes()) {

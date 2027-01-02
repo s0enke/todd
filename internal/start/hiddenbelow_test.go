@@ -24,7 +24,7 @@ func TestBeforeWhenAPathFromTheTopHidesASeenTest(t *testing.T) {
 	save(t, root, "last-green.json", base.Record{Files: calc(sub).hashes()})
 	save(t, root, "seen-tree.json", calc(add).code().hashes())
 
-	_, started, problem := Before(runwire.Kept, repo, canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}, c, root)
+	_, started, problem := Before(runwire.Broker, runwire.Kept, repo, canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}, c, root)
 
 	if want := (files{"calc.toy": add}).hashes(); !started || problem != "" || !maps.Equal(keptOf(root).seen, want) {
 		t.Errorf("started %v, problem %q, seen tree %v; want a start and %v", started, problem, keptOf(root).seen, want)

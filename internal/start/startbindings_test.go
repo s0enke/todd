@@ -26,7 +26,7 @@ func TestBeforeSavesTheBindingsOfItsOwnRun(t *testing.T) {
 	root, repo := vcstest.Committed(t, calc(add))
 	want := lang.Bindings{"calc.toy": {"add": {{Name: "x.F", Path: "m/good"}}}}
 
-	_, started, problem := Before(runwire.Kept, repo, binds{scripted{script: "echo ran calc.toy 2; echo pass test_add"}, want}, c, root)
+	_, started, problem := Before(runwire.Broker, runwire.Kept, repo, binds{scripted{script: "echo ran calc.toy 2; echo pass test_add"}, want}, c, root)
 
 	got, _ := runwire.Kept.LastGreen(root)
 	if !started || problem != "" || !reflect.DeepEqual(got.Tree.Bindings, want) {

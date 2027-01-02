@@ -79,7 +79,7 @@ func TestBeforeOfAUnitThatBroke(t *testing.T) {
 				want.Units[lang.UnitID{u.Package, u.Test}] = !u.Failed
 			}
 
-			got, started, problem := Before(runwire.Kept, repo, breaking{now: &tc.units, asked: new([]lang.Unit)}, c, root)
+			got, started, problem := Before(runwire.Broker, runwire.Kept, repo, breaking{now: &tc.units, asked: new([]lang.Unit)}, c, root)
 
 			if !started || problem != "" || !reflect.DeepEqual(got, want) {
 				t.Errorf("got %+v, started %v, problem %q; want a start: %+v", got, started, problem, want)
@@ -121,7 +121,7 @@ func TestBeforeOfAUnitThatBrokeInAStaleRun(t *testing.T) {
 		fixture.WriteFiles(t, root, step.disk)
 		now = step.now
 
-		got, started, problem := Before(runwire.Kept, repo, breaking{now: &now, asked: &asked}, c, root)
+		got, started, problem := Before(runwire.Broker, runwire.Kept, repo, breaking{now: &now, asked: &asked}, c, root)
 
 		if !started || problem != "" || got.Result != step.result || got.Cause != step.cause {
 			t.Errorf("%s: got %+v, started %v, problem %q; want a start: %v %q", step.name, got, started, problem, step.result, step.cause)

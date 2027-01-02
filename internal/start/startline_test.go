@@ -27,7 +27,7 @@ func TestStartLineSaysWhetherItSaved(t *testing.T) {
 				script = "echo changed > '" + filepath.Join(root, "calc_test.toy") + "'; " + run
 			}
 
-			Before(runwire.Kept, repo, scripted{script: script}, c, root)
+			Before(runwire.Broker, runwire.Kept, repo, scripted{script: script}, c, root)
 
 			if lines := startLines(t, c); len(lines) != 1 || lines[0]["saved"] != tc.saved {
 				t.Errorf("start lines %v, want one with saved %v", lines, tc.saved)

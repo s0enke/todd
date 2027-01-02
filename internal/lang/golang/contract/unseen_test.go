@@ -169,7 +169,7 @@ func TestStartOfAPulledPackageThatDoesNotBuild(t *testing.T) {
 	} {
 		fixture.WriteFile(t, filepath.Join(root, "cmd/tool/main.go"), step.tool)
 
-		s, started, problem := start.Before(runwire.Kept, git.Adapter{}, golang.Go{}, c, root)
+		s, started, problem := start.Before(runwire.Broker, runwire.Kept, git.Adapter{}, golang.Go{}, c, root)
 
 		if !started || problem != "" || s.Result != step.result || s.Cause != step.cause {
 			t.Errorf("%s: got %v %q, started %v, problem %q; want a start: %v %q", step.name, s.Result, s.Cause, started, problem, step.result, step.cause)
