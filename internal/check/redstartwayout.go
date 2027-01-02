@@ -22,8 +22,8 @@ func wayOut(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config
 	if v.Cause != "test-passes" {
 		return v
 	}
-	r, _ := base.Load(root)
-	if m := base.MapAgainst(kept, l, c, root, r); !m.Held() || m.Behind() != "" || covermap.Green(m.Map) {
+	r, saved := base.Load(root)
+	if m := base.MapAgainst(kept, l, c, root, r); !saved || !m.Held() || m.Behind() != "" || covermap.Green(m.Map) {
 		return headHint(vcs, l, v, root)
 	}
 	var changed []string // never empty: with production as at the start, no check says test-passes (#1104)

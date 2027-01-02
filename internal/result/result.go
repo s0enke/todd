@@ -394,9 +394,9 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // differ from b, the base the dirty tests are found against. If a data file
 // changed since the map, it runs the other stale tests too, among them the
 // file's readers; without an answer from StaleThrough, the readers alone
-// (#1528). A red dirty run stays red: only the whole packages run beside it.
-// A test that failed in the map runs too if the dirty run has no result of
-// it: its failure counts (#1703). s for an edit that is no test edit.
+// (#1528). A red dirty run stays red: of these, only the whole packages run
+// beside it. Beside each dirty run, a test that failed in the map runs too if
+// the dirty run has no result of it: its failure counts (#1703). s for an edit that is no test edit.
 func helpersRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
@@ -447,7 +447,7 @@ func helpersRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Co
 	if len(units) == 0 {
 		return s, ""
 	}
-	units, problem := runnableUnits(l, c, shadow, head.Map.Packages, units)
+	units, problem := runnableUnits(l, c, shadow, head.Map.Packages, runner.Once(units))
 	if problem != "" || units != nil && len(units) == 0 { // nil is every test
 		return s, problem
 	}

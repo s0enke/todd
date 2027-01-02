@@ -33,8 +33,8 @@ func TestTestPassesAfterARedStartNamesTheProductionFile(t *testing.T) {
 	got := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", right+"# the sum\n")
 
 	want := ". The tests were red at the start, and production code changed since then. Put calc.toy back to its content at the start, then make this edit again. If that content is committed, git checkout HEAD -- <file> does it. Delete a file that is new since the start. Or make the failing test pass with production code (#1703)"
-	if got.Cause != "test-passes" || !strings.HasSuffix(got.Reason, want) || strings.Contains(got.Reason, "calc_test.toy") {
-		t.Errorf("got %s %q (reason %q), want test-passes ending %q", got.Verdict, got.Cause, got.Reason, want)
+	if got.Cause != "test-passes" || !strings.HasSuffix(got.Reason, want) || got.Reason == want || strings.Contains(got.Reason, "calc_test.toy") {
+		t.Errorf("got %s %q (reason %q), want test-passes with its own reason, then %q", got.Verdict, got.Cause, got.Reason, want)
 	}
 }
 
@@ -49,7 +49,9 @@ func TestTestPassesAfterTheFixOfARedStartGetsTheHintOfAGreenBase(t *testing.T) {
 	right := ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": strings.Replace(right, "= 5", "= 9", 1)})
 	makeStart(t, git.Adapter{}, toy.Toy{}, root)
-	if fix := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), root, "calc_test.toy", right); fix.Verdict != "allow" || fix.After != "green" {
+	c := runner.LoadConfig()
+	c.MutantsOff = true // whatever TODD_MUTANTS says here: with mutants the check of the fix makes a new map
+	if fix := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", right); fix.Verdict != "allow" || fix.After != "green" {
 		t.Fatalf("got %s %q after %q (reason %q), want the fix allowed, green", fix.Verdict, fix.Cause, fix.After, fix.Reason)
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), right)

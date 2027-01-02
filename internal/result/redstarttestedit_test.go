@@ -16,6 +16,7 @@ import (
 // tree red: the failing test is no dirty test, and its failure counts (#1703).
 func TestStateOfATestEditBesideAFailureOfTheStartIsRed(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	zeroTest := ". ./zero.toy\ntest_zero() {\n\t[ \"$(zero)\" = 0 ]\n}\n"
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "zero.toy": toyZero, "calc_test.toy": toyFailing, "zero_test.toy": zeroTest})
 	c := config()

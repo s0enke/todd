@@ -14,6 +14,7 @@ import (
 // The fix of the failing test of a red start is one dirty run: that run has
 // the result of the test, so no later run asks for it again (#1703).
 func TestStateOfTheFixOfAFailureOfTheStartRunsItOnce(t *testing.T) {
+	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	root, log := toyProject(t)
 	c := config()
 	c.T0 = true
