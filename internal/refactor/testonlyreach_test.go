@@ -1,7 +1,6 @@
 package refactor
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -89,26 +88,4 @@ func TestOfTestOnlyPackageKeepsAnswersOverAChangeOutsideTheReach(t *testing.T) {
 	if lines := mapAnswers(heard); !slices.Equal(lines, []string{"store miss reach", "store hit reach"}) {
 		t.Errorf("lines %v, want a miss, then a hit, both of the reach's key", lines)
 	}
-}
-
-// passOneLines are the message and key of each store line of map pass one
-// in the metrics file at path, in order.
-func passOneLines(t *testing.T, path string) []string {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var lines []string
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg, Store, Key string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Store == "map pass one" {
-			lines = append(lines, rec.Msg+" "+rec.Key)
-		}
-	}
-	return lines
 }
