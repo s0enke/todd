@@ -1,0 +1,9 @@
+base: pair
+steps:
+  - file: ops_test.toy
+    append: "test_mul() {\n\t[ \"$(mul 2 3)\" = 6 ] || { echo \"want 6\"; return 1; }\n}\n"
+  - file: ops.toy
+    append: "mul() {\n\techo $(($1 * $2))\n}\n"
+  - file: ops.toy
+    old: "$1 + $2"
+    new: "$2 + $1"

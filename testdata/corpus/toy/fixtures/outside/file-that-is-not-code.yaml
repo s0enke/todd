@@ -1,0 +1,10 @@
+base: pair
+files:
+  notes.txt: |
+    add takes two numbers.
+steps:
+  - file: notes.txt
+    append: "It prints their sum.\n"
+  - file: ops.toy
+    old: "$1 + $2"
+    new: "$2 + $1"

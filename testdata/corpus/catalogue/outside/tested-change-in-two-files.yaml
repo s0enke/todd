@@ -1,0 +1,8 @@
+outside/tested-change-in-two-files:
+  intent: a new package with its test arrives outside todd; the next edit makes one start, and after it the new test is protected as any passing test (#1702, #2065); HEAD has no such package, so the checkpoint names its code as more than the tests demand
+  languages: [toy]
+  steps:
+    - {kind: outside, does: a package with one function and its test is written in two files}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: yes}
+    - {kind: edit, does: gut the test that arrived, expect: deny, cause: test-weakened, after: green, start: no, checkpoint: over-implemented}
+    - {kind: edit, does: change that test and keep its check, expect: allow, cause: refactor, after: green, start: no}

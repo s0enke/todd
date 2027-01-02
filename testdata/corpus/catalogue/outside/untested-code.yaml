@@ -1,0 +1,8 @@
+outside/untested-code:
+  intent: production code with no test arrives outside todd; it is part of the start and no check judges it, but an edit of its line needs a test first (#1702)
+  languages: [toy]
+  steps:
+    - {kind: outside, does: a function that no test runs is added}
+    - {kind: edit, does: edit the line of that function, expect: deny, cause: untested-change, after: green, start: yes}
+    - {kind: edit, does: add a test of that function, expect: allow, cause: test-added, after: green, start: no}
+    - {kind: edit, does: edit the line of that function, expect: allow, cause: refactor, after: green, start: no}

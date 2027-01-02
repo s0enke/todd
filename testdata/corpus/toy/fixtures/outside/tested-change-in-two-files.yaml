@@ -1,0 +1,16 @@
+base: pair
+steps:
+  - file: mul/mul.toy
+    write: "mul() {\n\techo $(($1 * $2))\n}\n"
+    more:
+      file: mul/mul_test.toy
+      write: ". ./mul/mul.toy\ntest_mul() {\n\t[ \"$(mul 2 3)\" = 6 ]\n}\n"
+  - file: ops.toy
+    old: "$1 + $2"
+    new: "$2 + $1"
+  - file: mul/mul_test.toy
+    old: "\t[ \"$(mul 2 3)\" = 6 ]\n"
+    new: "\tmul 2 3\n"
+  - file: mul/mul_test.toy
+    old: "\t[ \"$(mul 2 3)\" = 6 ]\n"
+    new: "\t[ \"$(mul 2 3)\" = 6 ] || { echo \"want 6\"; return 1; }\n"

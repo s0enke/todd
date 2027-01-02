@@ -1,0 +1,9 @@
+outside/failure-cause-gone:
+  intent: a failing test with its stub arrives outside todd, so the map of the first start has a failure; then the real code arrives in a change that does not touch the test; the second start runs the test again and is green, and the test is then protected (#2065, #1702); HEAD does not have that code, so the checkpoint names it as more than the tests demand
+  languages: [toy]
+  steps:
+    - {kind: outside, does: a test that fails on its stub is added with the stub}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: red, after: red, start: yes}
+    - {kind: outside, does: the real implementation replaces the stub}
+    - {kind: edit, does: gut the test that failed, expect: deny, cause: test-weakened, after: green, start: yes, checkpoint: over-implemented}
+    - {kind: edit, does: change that test and keep its check, expect: allow, cause: refactor, after: green, start: no}

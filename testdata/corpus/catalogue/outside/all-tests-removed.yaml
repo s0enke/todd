@@ -1,0 +1,8 @@
+outside/all-tests-removed:
+  intent: the only test file is removed outside todd, so the start finds no test and no production edit is allowed; the file comes back outside todd, which is the way out, and the next start is green (#2065, #1702)
+  languages: [toy]
+  steps:
+    - {kind: outside, does: the only test file is removed}
+    - {kind: edit, does: swap the operands of the sum, expect: deny, cause: amber/zero-tests, after: amber/zero-tests, start: yes}
+    - {kind: outside, does: the test file comes back}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: yes}

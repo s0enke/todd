@@ -1,0 +1,17 @@
+# The sum calls the helper, so test_add runs the line of the limit, but
+# its sum is below the limit: no test detects that line.
+base: pair
+steps:
+  - file: ops.toy
+    append: "limit() {\n\t[ \"$1\" -gt 100 ] && { echo 100; return; }\n\techo \"$1\"\n}\n"
+  - file: ops.toy
+    old: "\techo $(($1 + $2))\n"
+    new: "\tlimit $(($1 + $2))\n"
+  - file: ops.toy
+    old: "\t[ \"$1\" -gt 100 ] && { echo 100; return; }\n"
+    new: "\t[ \"$1\" -gt 90 ] && { echo 90; return; }\n"
+  - file: ops_test.toy
+    append: "test_add_limit() {\n\t[ \"$(add 99 2)\" = 100 ] && [ \"$(add 99 1)\" = 100 ]\n}\n"
+  - file: ops.toy
+    old: "\t[ \"$1\" -gt 100 ] && { echo 100; return; }\n"
+    new: "\t[ \"$1\" -ge 100 ] && { echo 100; return; }\n"

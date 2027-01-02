@@ -1,0 +1,7 @@
+commit/between-green-edits:
+  intent: a commit changes no code file, so the edit after it makes no start (#1702)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: no}
+    - {kind: commit, does: commit the green tree}
+    - {kind: edit, does: change a test and keep its check, expect: allow, cause: refactor, after: green, start: no}

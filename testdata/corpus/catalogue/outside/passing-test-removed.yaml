@@ -1,0 +1,7 @@
+outside/passing-test-removed:
+  intent: a passing test is removed outside todd; its loss is part of the start and no check judges it, but the line that it tested is now untested, so a break of that line needs a test first (#1702)
+  languages: [toy]
+  steps:
+    - {kind: outside, does: the test of the difference is removed}
+    - {kind: edit, does: break the difference, expect: deny, cause: untested-change, after: green, start: yes}
+    - {kind: edit, does: add a test of the difference again, expect: allow, cause: test-added, after: green, start: no}

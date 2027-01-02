@@ -1,0 +1,7 @@
+outside/own-wrong-test-taken-back:
+  intent: the agent's own wrong test makes the tree red, and the test file goes back to the content in the record outside todd, as git checkout HEAD -- <file> does after a green commit; the code is the tree of the record again, so the next edit makes no start (#1702)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: add a test that expects the wrong value, expect: allow, cause: red, after: red, start: no}
+    - {kind: outside, does: the test file goes back to its content in the record's tree}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: no}

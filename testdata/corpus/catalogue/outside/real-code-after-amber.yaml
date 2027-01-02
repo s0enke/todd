@@ -1,0 +1,7 @@
+outside/real-code-after-amber:
+  intent: a test edit ends amber and the real code arrives outside todd; the start is green, and no check judges the red step that was left out (#1702)
+  languages: [toy]
+  steps:
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error, start: no}
+    - {kind: outside, does: the real implementation is added}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: yes}

@@ -1,0 +1,14 @@
+base: pair
+steps:
+  - file: ops.toy
+    append: "half() {\n\techo $(($1 / 2))\n}\n"
+  - file: ops_test.toy
+    append: "test_mul() {\n\t[ \"$(mul 2 3)\" = 6 ] || { echo \"want 6\"; return 1; }\n}\n"
+  - file: ops.toy
+    append: "mul() {\n\techo 7\n}\n"
+  - file: ops.toy
+    old: "\techo 7\n"
+    new: "\techo $(($1 * $2))\n"
+  - file: ops.toy
+    old: "$1 / 2"
+    new: "$1 >> 1"

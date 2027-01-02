@@ -341,6 +341,15 @@ each more; a denied one leaves the tree as it was (Q128).
 Changes outside todd (#1922, Q159): a change lands with no check between two
 edits. Red still comes before green after it.
 
+The change is part of the next start, and no check judges it (#1702). This
+also holds for code with no test and for the loss of a passing test. An edit
+of a line that no test detects is then deny `untested-change`, and the
+checkpoint judges the whole tree against its base. A file that is not code,
+and a tree that is the tree of the record again, bring no start.
+
+TestCorpusStartWithoutRepository plays each scenario that states a start in
+a directory with no repository, with the same verdicts.
+
 ## Proven maps
 
 `proven/`.
