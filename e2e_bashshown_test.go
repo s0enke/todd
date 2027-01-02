@@ -43,7 +43,18 @@ func TestBashWriteShowsTheLineOfItsCheck(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &answer); err != nil || code != 0 {
 		t.Fatalf("post: %q, exit %d (%v); want a JSON answer", out, code, err)
 	}
-	if answer.Decision != "" || !strings.Contains(answer.SystemMessage, `"msg":"check","file":"calc_test.toy","verdict":"allow"`) {
-		t.Errorf("post answer %+v, want no block and the line of the check of calc_test.toy", answer)
+	type shown struct{ Msg, File, Verdict string }
+	var check shown
+	for line := range strings.Lines(answer.SystemMessage) {
+		var l shown
+		if err := json.Unmarshal([]byte(line), &l); err != nil {
+			t.Fatalf("shown line %q: %v", line, err)
+		}
+		if l.Msg == "check" {
+			check = l
+		}
+	}
+	if want := (shown{"check", "calc_test.toy", "allow"}); answer.Decision != "" || check != want {
+		t.Errorf("post answer %+v, want no block and the line %+v", answer, want)
 	}
 }
