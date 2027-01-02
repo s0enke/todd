@@ -16,8 +16,7 @@ import (
 )
 
 // MapOf gives the map of the port's run together with the tree that the run
-// read: a start saves the map of its own run, with its tree (#1700). It runs
-// in a copy, which it removes.
+// read. It runs in a copy, which it removes.
 func TestMapOfGivesTheMapAndItsTree(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir())
