@@ -1,8 +1,6 @@
 package mutation
 
 import (
-	"bytes"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -388,28 +386,6 @@ func TestACutPartialRunLosesNoKeptAnswer(t *testing.T) {
 // sparedLine has the counts of a question for the detection map, with that of
 // the mutants that ran against the changed and new tests only (#2135).
 type sparedLine struct{ Kept, Again, NewOnly int }
-
-func sparedLines(t *testing.T, path string) []sparedLine {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var lines []sparedLine
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec struct {
-			Msg string
-			sparedLine
-		}
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "detection map" {
-			lines = append(lines, rec.sparedLine)
-		}
-	}
-	return lines
-}
 
 // The metrics count the kept mutants of a function that runs in part, those
 // that run again and those that run against new tests only (#2135).

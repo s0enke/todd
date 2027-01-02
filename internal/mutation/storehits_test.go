@@ -1,8 +1,6 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -98,29 +96,4 @@ func TestStoreHitsAreLogged(t *testing.T) {
 			}
 		})
 	}
-}
-
-// storeHits are the store of each "store hit" line in the metrics file at
-// path, in order; none if it is missing.
-func storeHits(t *testing.T, path string) []string {
-	t.Helper()
-	f, err := os.Open(path)
-	if os.IsNotExist(err) {
-		return nil
-	}
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var stores []string
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg, Store string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "store hit" {
-			stores = append(stores, rec.Store)
-		}
-	}
-	return stores
 }

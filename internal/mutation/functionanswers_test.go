@@ -1,11 +1,8 @@
 package mutation
 
 import (
-	"encoding/json"
 	"maps"
-	"os"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -99,33 +96,6 @@ func functionRuns(t *testing.T, passes ...functionPass) []functionRun {
 		runs = append(runs, did)
 	}
 	return runs
-}
-
-// functionLines are the lines of the metrics file at path on the keys of
-// answers: "hit functions add", "miss tree add", or "functions not used add
-// calc.toy:2 why".
-func functionLines(t *testing.T, path string) []string {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := []string{}
-	for line := range strings.Lines(string(b)) {
-		var rec struct {
-			Msg, Store, Key, Function, Mutant, Why string
-			Argv                                   []string
-		}
-		if err := json.Unmarshal([]byte(line), &rec); err != nil {
-			t.Fatal(err)
-		}
-		if key, ok := strings.CutSuffix(rec.Msg, " key not used"); ok {
-			lines = append(lines, strings.Join([]string{key, "not used", rec.Function, rec.Mutant, rec.Why}, " "))
-		} else if rec.Store == "map pass one" {
-			lines = append(lines, strings.TrimPrefix(rec.Msg, "store ")+" "+rec.Key+" "+rec.Argv[2])
-		}
-	}
-	return lines
 }
 
 // each gives test_a, test_b and test_c the values a, b and c.

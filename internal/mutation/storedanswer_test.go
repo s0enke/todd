@@ -1,9 +1,7 @@
 package mutation
 
 import (
-	"encoding/json"
 	"maps"
-	"os"
 	"slices"
 	"testing"
 	"time"
@@ -103,29 +101,6 @@ func answerRuns(t *testing.T, passes ...answerPass) (runs [][]string, lines []ma
 type mapLine struct {
 	Package              string
 	Kept, Again, Unnamed int
-}
-
-func mapLines(t *testing.T, path string) []mapLine {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var lines []mapLine
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct {
-			Msg string
-			mapLine
-		}
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "detection map" {
-			lines = append(lines, rec.mapLine)
-		}
-	}
-	return lines
 }
 
 // everyFunc gives each function's run the same tests.

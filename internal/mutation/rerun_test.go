@@ -1,8 +1,6 @@
 package mutation
 
 import (
-	"encoding/json"
-	"os"
 	"sync"
 	"testing"
 	"time"
@@ -22,30 +20,6 @@ var hangCalc = map[string]string{
 }
 
 var hang = lang.Mutant{File: "calc.toy", Line: 6, Mutator: "statement/remove", Diff: "@@ -6 +6 @@\n-\t\ti=$((i + 1))\n+:\n"}
-
-// failedRuns counts the tool runs in metrics file path that exited non-zero.
-func failedRuns(t *testing.T, path string) int {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	n := 0
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct {
-			Msg  string
-			Exit int
-		}
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "tool run" && rec.Exit != 0 {
-			n++
-		}
-	}
-	return n
-}
 
 // hangs is toy with a fingerprint whose unit runs report a timeout while
 // the hang mutant is applied, so a rerun shows without a run that really

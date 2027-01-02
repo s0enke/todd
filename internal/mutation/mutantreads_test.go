@@ -1,7 +1,6 @@
 package mutation
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -54,38 +53,6 @@ func (noReads) MutantReads([]byte) map[string]*lang.Reads { return nil }
 type recordless struct {
 	mapped
 	noReads
-}
-
-// answerLines are the lines of the metrics file at path on the keys of the
-// answers of pass one, each with its function: "hit reach add", "miss tree
-// add" or "not used add calc/calc.toy:2 file x".
-func answerLines(t *testing.T, path string) []string {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	lines := []string{}
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct {
-			Msg, Store, Key, Package, Function, Mutant, Why string
-			Argv                                            []string
-		}
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		switch {
-		case rec.Msg == "reach key not used":
-			if rec.Package != "calc" {
-				t.Errorf("a line of package %q, want calc", rec.Package)
-			}
-			lines = append(lines, "not used "+rec.Function+" "+rec.Mutant+" "+rec.Why)
-		case rec.Store == "map pass one":
-			lines = append(lines, strings.TrimPrefix(rec.Msg, "store ")+" "+rec.Key+" "+rec.Argv[2])
-		}
-	}
-	return lines
 }
 
 // readsChecks are mapped pass ones of functions add and mul of calc, which
