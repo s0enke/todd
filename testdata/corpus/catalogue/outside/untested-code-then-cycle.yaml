@@ -1,0 +1,9 @@
+outside/untested-code-then-cycle:
+  intent: a pull brings production code with no test; a red-green cycle of the agent is not judged on that code, as it is part of the start (#1700, #1702); the last deny is one that the rule exists for, and the tree stays green; HEAD has neither that code nor the new test, so the checkpoint names the code as more than the tests demand
+  languages: [toy]
+  steps:
+    - {kind: outside, does: a function that no test runs is added}
+    - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error, start: yes}
+    - {kind: edit, does: stub returns a wrong literal, expect: allow, cause: amber, after: red, start: no}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green, start: no}
+    - {kind: edit, does: edit the line of the function that came from outside, expect: deny, cause: untested-change, after: green, start: no, checkpoint: over-implemented}

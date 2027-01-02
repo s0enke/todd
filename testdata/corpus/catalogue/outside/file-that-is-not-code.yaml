@@ -1,0 +1,6 @@
+outside/file-that-is-not-code:
+  intent: a file that is not code changes outside todd; it is no part of the seen tree, so the next edit makes no start (#1702)
+  languages: [toy]
+  steps:
+    - {kind: outside, does: a text file changes}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: no}

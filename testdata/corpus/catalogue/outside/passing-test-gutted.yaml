@@ -1,0 +1,7 @@
+outside/passing-test-gutted:
+  intent: a passing test loses its check outside todd; the loss is part of the start and no check judges it, but the line that it checked is now untested, so a break of that line needs a test first (#1702)
+  languages: [toy]
+  steps:
+    - {kind: outside, does: the test of the difference loses its check}
+    - {kind: edit, does: break the difference, expect: deny, cause: untested-change, after: green, start: yes}
+    - {kind: edit, does: add a test that checks the difference, expect: allow, cause: test-added, after: green, start: no}

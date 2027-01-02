@@ -1,0 +1,7 @@
+outside/comment-only:
+  intent: a comment in a code file changes outside todd; the tree is then one that todd has not seen, so the next edit makes one start, and the edit after it makes none (#1702)
+  languages: [toy]
+  steps:
+    - {kind: outside, does: a comment is added to the production file}
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: yes}
+    - {kind: edit, does: change a test and keep its check, expect: allow, cause: refactor, after: green, start: no}
