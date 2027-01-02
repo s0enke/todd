@@ -192,8 +192,16 @@ A typed fact about one thing that happened while todd worked, for example that a
 _Avoid_: event (bare: a harness event, a test event and a stream event are other things), business event, log line, metric (those are what an adapter makes of it)
 
 **Emitter**:
-`domainevent.Emitter`: what core code emits domain events through; the port that the log adapter is to implement (#1805). Until that adapter exists, `Emit` of the run config writes the line of the event and then hands the event to a listener, if one is set. Unit tests listen with the in-memory adapter (`domaineventtest.Memory`).
+`domainevent.Emitter`: the port that core code emits domain events through (#1805). The run config implements it: `Emit` writes the line of the event, and then hands the event and its origin to the Listener, if one is set. From the cut on (#1888), a log adapter writes the line.
 _Avoid_: domain event port, telemetry port, logger
+
+**Listener**:
+`domainevent.Listener`: the port that hears the domain events of a run config, each with its origin (#1886). An emitter does not know the origin, so the Emitter does not ask for it. The log adapter (`logfile.Files`) implements the Listener. So do the recorder of the check and the in-memory adapter for unit tests (`domaineventtest.Memory`).
+_Avoid_: subscriber, handler, sink
+
+**Origin** (of a domain event):
+`domainevent.Origin`: the check and the route that a domain event comes from (#1886). The run config knows both and the event does not. The log adapter writes each at the end of the line, if there is one.
+_Avoid_: envelope, context, source
 
 **Unmutated result**:
 For one test on one tree, with no mutant in place: whether the test passes, and how long it runs (time and CPU time). A mutant run needs it for each test that it will run: a failed one stops the run, and the times make the limits.

@@ -277,6 +277,7 @@ linters:
             - "!**/internal/testrun/plain/**"
             - "!**/internal/testrun/testruntest/**"
             - "!**/internal/vcs/*/**"
+            - "!**/internal/domainevent/*/**"
             - "!**/internal/git/**"
             - "!**/internal/runner/**"
             - "!**/internal/runwire/**"

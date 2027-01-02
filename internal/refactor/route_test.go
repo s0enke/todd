@@ -1,13 +1,13 @@
 package refactor
 
 import (
-	"bytes"
-	"encoding/json"
-	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -17,40 +17,43 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
+// routesOf are the routes of the events of type E that heard has, each once
+// in a row.
+func routesOf[E domainevent.Event](heard *domaineventtest.Memory) []string {
+	var routes []string
+	for _, h := range heard.Heard() {
+		if _, ok := h.Event.(E); ok {
+			routes = append(routes, h.Of.Route)
+		}
+	}
+	return slices.Compact(routes)
+}
+
 // The map of the last green that a judging refreshes first is part of its
-// route: each tool run line names it, and so does the judging's own line.
+// route: each tool run names it, and so does the judging's own event.
 func TestChangedTestsSinceLogsItsRouteOnTheMapsRunsToo(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	root := behindRoot(t)
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), sinceStrengthened)
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", sinceCalc)
 
-	b, err := os.ReadFile(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines := map[string]int{}
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec struct{ Msg, Route string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		lines[rec.Msg]++
-		if rec.Route != "changed-tests-since" {
-			t.Errorf("a %q line has route %q, want changed-tests-since", rec.Msg, rec.Route)
+	for _, h := range heard.Heard() {
+		if h.Of.Route != "changed-tests-since" {
+			t.Errorf("a %T has route %q, want changed-tests-since", h.Event, h.Of.Route)
 		}
 	}
-	if lines["tool run"] == 0 || lines["changed tests since"] != 1 {
-		t.Errorf("lines %v; want tool runs and one changed tests since", lines)
+	runs, judged := eventsOf[domainevent.ToolRan](heard), eventsOf[domainevent.ChangedTestsSinceJudged](heard)
+	if len(runs) == 0 || len(judged) != 1 {
+		t.Errorf("tool runs %v, judgings %v; want tool runs and one judging", runs, judged)
 	}
 }
 
 // Each judging of changed tests by the mutants of every package they ran
-// names itself in its "pass 1 run" lines (#1463).
+// names itself in its runs of pass one (#1463).
 func TestJudgingsOfChangedTestsLogTheirRoute(t *testing.T) {
 	removed := strings.Replace(sinceTests, "test_sub", "test_other", 1)
 	for route, judged := range map[string]func(t *testing.T, c runner.Config){
@@ -75,30 +78,12 @@ func TestJudgingsOfChangedTestsLogTheirRoute(t *testing.T) {
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			c := headConfig()
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			heard := hear(&c)
 
 			judged(t, c)
 
-			b, err := os.ReadFile(c.Metrics)
-			if err != nil {
-				t.Fatal(err)
-			}
-			runs := 0
-			for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-				var rec struct{ Msg, Route string }
-				if err := d.Decode(&rec); err != nil {
-					t.Fatal(err)
-				}
-				if rec.Msg != "pass 1 run" {
-					continue
-				}
-				runs++
-				if rec.Route != route {
-					t.Errorf("a pass 1 run line has route %q, want %q", rec.Route, route)
-				}
-			}
-			if runs == 0 {
-				t.Errorf("no pass 1 run line in %s", b)
+			if got, want := routesOf[domainevent.PassOneRunPlanned](heard), []string{route}; !slices.Equal(got, want) {
+				t.Errorf("the pass 1 runs have the routes %q, want %q", got, want)
 			}
 		})
 	}

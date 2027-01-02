@@ -1,6 +1,7 @@
 // Package domainevent holds the domain events (#1805): typed facts about what
-// happened while todd worked, and the Emitter, the port they go through. Of
-// todd it imports only savedby, and nothing that does I/O.
+// happened while todd worked. It has two ports: core code emits the events
+// through the Emitter, and the Listener hears them with their origin. Of todd
+// it imports only savedby, and nothing that does I/O.
 package domainevent
 
 import "time"
