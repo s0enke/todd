@@ -1,7 +1,6 @@
 package main
 
 import (
-	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -13,13 +12,7 @@ import (
 func TestHookPreAllowsACodeUnchangedEditWithoutATempDir(t *testing.T) {
 	dir, _ := bashProject(t)
 	bashGreen(t, dir, bashFiles) // else the check makes a start, which needs a temp dir
-	payload, err := json.Marshal(map[string]any{"tool_name": "Edit", "tool_input": toolInput{
-		FilePath: filepath.Join(dir, "calc.toy"), OldString: bashFiles["calc.toy"], NewString: bashFiles["calc.toy"] + "# a note\n",
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	stdin := tempFile(t, string(payload))
+	stdin := hookPayload(t, "Edit", toolInput{FilePath: filepath.Join(dir, "calc.toy"), OldString: bashFiles["calc.toy"], NewString: bashFiles["calc.toy"] + "# a note\n"})
 	t.Setenv("TMPDIR", filepath.Join(t.TempDir(), "missing"))
 
 	out, _, code := mainRun(t, dir, stdin, nil, "hook", "pre")
