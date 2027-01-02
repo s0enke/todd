@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -239,7 +240,7 @@ func TestNoDetectionMapLineWithoutNames(t *testing.T) {
 		},
 	}
 	mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", []string{"add"}, "ids", map[string]string{}, map[string]string{}, func(lang.Mutant) bool { return true }, r)
-	if got := mapsAsked(heard); len(got) != 0 || len(heard.Events()) == 0 {
-		t.Errorf("detection map lines %v of %d events, want none of one or more", got, len(heard.Events()))
+	if got, missed := mapsAsked(heard), eventsOf[domainevent.DetectionMapMissed](heard); len(got) != 0 || len(missed) != 1 {
+		t.Errorf("detection map lines %v, misses %v; want none, and the miss of add", got, missed)
 	}
 }
