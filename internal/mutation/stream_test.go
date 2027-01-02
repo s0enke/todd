@@ -26,8 +26,8 @@ type signalling struct {
 	arrived string
 }
 
-func (s *signalling) Emit(e domainevent.Event) {
-	s.Memory.Emit(e)
+func (s *signalling) Hear(of domainevent.Origin, e domainevent.Event) {
+	s.Memory.Hear(of, e)
 	if _, ok := e.(domainevent.PassOneProgressed); ok {
 		_ = os.WriteFile(s.arrived, nil, 0o600) // without the file, the run is cut and the test fails
 	}

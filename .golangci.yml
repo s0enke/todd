@@ -202,7 +202,7 @@ linters:
       # The rule of forbidigo is for the core only (#1721): the same packages are
       # exempt as in the depguard rule core-files, and test files too.
       - {linters: [forbidigo], path-except: ^internal/}
-      - {linters: [forbidigo], path: '^internal/(lang/[^/]+|testrun/(cached|plain|testruntest)|vcs/[^/]+|git|runner|runwire|cachedir|fixture|corpus)/'}
+      - {linters: [forbidigo], path: '^internal/(lang/[^/]+|testrun/(cached|plain|testruntest)|vcs/[^/]+|domainevent/[^/]+|git|runner|runwire|cachedir|fixture|corpus)/'}
       - {linters: [forbidigo], path: _test\.go$}
       # The debt list of that rule: the tree walks that the core had when the rule
       # came, each by its source line. It may only shrink: a walk leaves it when the
@@ -277,6 +277,7 @@ linters:
             - "!**/internal/testrun/plain/**"
             - "!**/internal/testrun/testruntest/**"
             - "!**/internal/vcs/*/**"
+            - "!**/internal/domainevent/*/**"
             - "!**/internal/git/**"
             - "!**/internal/runner/**"
             - "!**/internal/runwire/**"

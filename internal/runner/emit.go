@@ -6,11 +6,11 @@ import (
 )
 
 // Emit writes the line of e to the metrics file and the log file, and hands
-// e to the listener, if there is one.
+// e and its origin to the listener, if there is one.
 func (c Exec) Emit(e domainevent.Event) {
 	msg, args := logfile.EventLine(e)
 	c.LogLine(msg, args...)
 	if c.Events != nil {
-		c.Events.Emit(e)
+		c.Events.Hear(domainevent.Origin{CheckID: c.CheckID, Route: c.Route}, e)
 	}
 }
