@@ -41,7 +41,7 @@ func (w wiredMaps) Map(q testrun.MapQ) testrun.MapA {
 }
 
 // MapOf is the answer of Maps(kept, vcs, l, c) to q, with the tree that its run
-// read: a start saves the map of its own run (#1700).
+// read.
 func MapOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, q testrun.MapQ) (testrun.MapA, covermap.Tree) {
 	shadow, problem := runner.ShadowWith(vcs, q.Root, q.Files, runner.VendorOf(l)...)
 	if problem != "" {
@@ -101,6 +101,9 @@ func mapIn(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config,
 		Events: c,
 		Flight: c.FlightGroup(),
 	}.Map(q)
+	if unread == nil {
+		a.Tree = now
+	}
 	return a, now
 }
 

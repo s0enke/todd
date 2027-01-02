@@ -30,7 +30,7 @@ func TestBeforeWhenASeenFileLeftTheListing(t *testing.T) {
 			save(t, root, "last-green.json", base.Record{Files: calc(sub).hashes()})
 			save(t, root, "seen-tree.json", seen.hashes())
 
-			_, started, problem := Before(runwire.Kept, repo, canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}, c, root)
+			_, started, problem := Before(runwire.Broker, runwire.Kept, repo, canned{cov: passes, log: filepath.Join(t.TempDir(), "log")}, c, root)
 
 			if !started || problem != "" {
 				t.Errorf("started %v, problem %q; want a start", started, problem)

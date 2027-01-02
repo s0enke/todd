@@ -28,7 +28,7 @@ func TestBeforeOfATreeWithoutBindingsRunsNoTest(t *testing.T) {
 	before := keptOf(root)
 	l := unbound{unmapped{cov: []string{"false"}, plain: []string{"echo", "pass test_add"}, runs: new([]string)}}
 
-	got, started, problem := Before(runwire.Kept, repo, l, c, root)
+	got, started, problem := Before(runwire.Broker, runwire.Kept, repo, l, c, root)
 
 	if started || !strings.Contains(problem, "bindings") || !reflect.DeepEqual(got, judge.State{}) {
 		t.Errorf("got %+v, started %v, problem %q; want only the problem of the bindings", got, started, problem)

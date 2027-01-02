@@ -46,7 +46,7 @@ func judgeEdit(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l l
 		return judge.Denied("toddignore-hides-code", "the .toddignore hides "+filepath.ToSlash(file)+" from the guard, a production or test file (#1085): keep code out of .toddignore"), readTree{}
 	}
 	c.Read = base.DiskFiles(vcs, l, root)
-	s, started, problem := start.Before(kept, vcs, l, c, root)
+	s, started, problem := start.Before(broker, kept, vcs, l, c, root)
 	if problem != "" { // no run took place: the tree stays unseen (Q152)
 		return judge.Denied("todd-error", problem), readTree{}
 	}

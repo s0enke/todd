@@ -198,7 +198,6 @@ linters:
       - {linters: [depguard], path: ^internal/base/mapfile\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/result/proven\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/result/result\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
-      - {linters: [depguard], path: ^internal/start/start\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       # The rule of forbidigo is for the core only (#1721): the same packages are
       # exempt as in the depguard rule core-files, and test files too.
       - {linters: [forbidigo], path-except: ^internal/}

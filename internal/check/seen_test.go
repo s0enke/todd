@@ -24,7 +24,7 @@ func markSeen(t *testing.T, vcs vcs.VCS, l lang.Language, root string) {
 // vcs does, so that the next check makes none (#1700).
 func makeStart(t *testing.T, vcs vcs.VCS, l lang.Language, root string) {
 	t.Helper()
-	if _, started, problem := start.Before(runwire.Kept, vcs, l, runner.LoadConfig(), root); !started || problem != "" {
+	if _, started, problem := start.Before(runwire.Broker, runwire.Kept, vcs, l, runner.LoadConfig(), root); !started || problem != "" {
 		t.Fatalf("started %v (%s), want a start", started, problem)
 	}
 }
