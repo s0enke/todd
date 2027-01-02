@@ -5,8 +5,9 @@ own, `catalogue/<id>.yaml` with the id `<group>/<name>` as its one key
 (#1527). Each language gives a fixture per scenario under
 `<language>/fixtures/<id>.yaml`.
 
-Step: kind (edit, bash, commit: git commit -am with no expect, cause or
-after, #1640, or outside, below), does (what the step does), expect
+Step: kind (edit, bash, commit: git commit -am, #1640, or outside, below; a
+commit step and an outside step take kind and does only, and the reader
+rejects each other field, #2371), does (what the step does), expect
 (allow/deny), cause,
 after (test result after the step: result or result/cause), optional
 pending (ticket whose rule the step waits for), optional mutants (the
@@ -135,7 +136,7 @@ the fixture's in one production file. The root corpus runs (runScenario and
 TestCorpusStart) make it; the checkpoint replay and the contract suites read no record.
 
 An outside step (#1425) is a change that lands with no check: a Bash
-write, a git restore, a branch switch. It has no expect, cause or after;
+write, a git restore, a branch switch. It takes kind and does only;
 its change is the fixture step at its index, as an edit's. The step can hold
 more than one file, each next one under more. The root corpus run
 (runScenario) and the checkpoint replay write each file, run no check, and go
@@ -378,8 +379,8 @@ and in toy (#2197).
 `commit/`.
 
 Commit steps (#1640): git commit -am in the scenario repo moves HEAD after
-the last green. The step is no edit that todd judges, so it has no
-expect, cause or after, and its fixture step names no file.
+the last green. The step is no edit that todd judges, so it takes kind and
+does only, and its fixture step names no file.
 
 ## The record at the start
 
