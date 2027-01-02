@@ -1,7 +1,6 @@
 package start
 
 import (
-	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -14,6 +13,8 @@ import (
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
@@ -81,16 +82,31 @@ func (fs files) code() files {
 	return c
 }
 
-// ownCache gives the test its own cache dir, and a config with a metrics
-// file.
+// ownCache gives the test its own cache dir, and a config whose events go to
+// a memory.
 func ownCache(t *testing.T) runner.Config {
 	t.Helper()
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir ignores XDG_CACHE_HOME on macOS
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Events = &domaineventtest.Memory{}
 	return c
+}
+
+// heardBy are the events that the memory of c heard.
+func heardBy(c runner.Config) []domainevent.Event {
+	return c.Events.(*domaineventtest.Memory).Events()
+}
+
+// starts are the starts that the memory of c heard, nil if none.
+func starts(c runner.Config) (ran []domainevent.StartRan) {
+	for _, e := range heardBy(c) {
+		if s, ok := e.(domainevent.StartRan); ok {
+			ran = append(ran, s)
+		}
+	}
+	return ran
 }
 
 func save(t *testing.T, root, name string, v any) {
@@ -148,23 +164,6 @@ func (k kept) units() map[lang.UnitID]bool {
 	return passed
 }
 
-// startLines are the start lines of c's metrics file, without their time.
-func startLines(t *testing.T, c runner.Config) (lines []map[string]any) {
-	t.Helper()
-	b, _ := os.ReadFile(c.Metrics) // no file: no line
-	for l := range strings.Lines(string(b)) {
-		var line map[string]any
-		if err := json.Unmarshal([]byte(l), &line); err != nil {
-			t.Fatal(err)
-		}
-		if line["msg"] == "start" {
-			delete(line, "time")
-			lines = append(lines, line)
-		}
-	}
-	return lines
-}
-
 // eachVCS runs test on disk in a repo that has it committed, and with a VCS
 // that fails each question but the ignore rules: no git state decides.
 func eachVCS(t *testing.T, disk files, test func(t *testing.T, root string, vcs vcstest.Memory)) {
@@ -206,8 +205,8 @@ func TestBeforeOfATreeToddKnows(t *testing.T) {
 				if started || problem != "" || !reflect.DeepEqual(got, judge.State{}) {
 					t.Errorf("got %+v, started %v, problem %q; want no start", got, started, problem)
 				}
-				if after := keptOf(root); l.ran() != 0 || !reflect.DeepEqual(after, before) || startLines(t, c) != nil {
-					t.Errorf("ran %d, kept %+v, lines %v; want nothing run or changed: %+v", l.ran(), after, startLines(t, c), before)
+				if after := keptOf(root); l.ran() != 0 || !reflect.DeepEqual(after, before) || starts(c) != nil {
+					t.Errorf("ran %d, kept %+v, starts %+v; want nothing run or changed: %+v", l.ran(), after, starts(c), before)
 				}
 			})
 		})
@@ -263,8 +262,8 @@ func TestBeforeStarts(t *testing.T) {
 				if want := tc.cov != noBuild; k.mapped != want || !maps.Equal(k.units(), tc.want.Units) || want && !maps.Equal(k.cov.Tree.Files, tc.disk.hashes()) {
 					t.Errorf("map %v (%v), want the run's: %v", k.cov, k.mapped, want)
 				}
-				if lines := startLines(t, c); len(lines) != 1 || lines[0]["cause"] != tc.cause || lines[0]["result"] != tc.want.Result.String() {
-					t.Errorf("start lines %v, want one: %s, %q", lines, tc.want.Result, tc.cause)
+				if ran := starts(c); len(ran) != 1 || ran[0].Cause != tc.cause || ran[0].Result != tc.want.Result.String() {
+					t.Errorf("starts %+v, want one: %s, %q", ran, tc.want.Result, tc.cause)
 				}
 				if _, again, problem := Before(runwire.Broker, runwire.Kept, vcs, l, c, root); again || problem != "" || l.ran() != 1 {
 					t.Errorf("started again %v, problem %q, after %d runs; want one run and no second start", again, problem, l.ran())
@@ -323,8 +322,8 @@ func TestBeforeRunsTheStaleUnitsOnly(t *testing.T) {
 		if k := keptOf(root); !maps.Equal(k.record.Files, edited.hashes()) || !maps.Equal(k.units(), want.Units) {
 			t.Errorf("record %v, map %v; want both of the edited disk", k.record, k.cov)
 		}
-		if lines := startLines(t, c); len(lines) != 2 || lines[1]["units"] != 2.0 {
-			t.Errorf("start lines %v, want two, the second of two units", lines)
+		if ran := starts(c); len(ran) != 2 || ran[1].Units != 2 {
+			t.Errorf("starts %+v, want two, the second of two units", ran)
 		}
 		if _, again, problem := Before(runwire.Broker, runwire.Kept, vcs, l, c, root); again || problem != "" {
 			t.Errorf("started again %v, problem %q; want no third start", again, problem)
@@ -381,8 +380,8 @@ func TestBeforeOfNoRun(t *testing.T) {
 			if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 				t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
 			}
-			if after := keptOf(root); !reflect.DeepEqual(after, before) || startLines(t, c) != nil {
-				t.Errorf("kept %+v, lines %v; want all as before: %+v", after, startLines(t, c), before)
+			if after := keptOf(root); !reflect.DeepEqual(after, before) || starts(c) != nil {
+				t.Errorf("kept %+v, starts %+v; want all as before: %+v", after, starts(c), before)
 			}
 		})
 	}
@@ -472,7 +471,7 @@ func TestTwoRoots(t *testing.T) {
 	}
 }
 
-// A start logs one line: its result, its cause, the units it ran and its
+// A start emits one event: its result, its cause, the units it ran and its
 // time.
 func TestStartLine(t *testing.T) {
 	c := ownCache(t)
@@ -480,16 +479,16 @@ func TestStartLine(t *testing.T) {
 
 	Before(runwire.Broker, runwire.Kept, repo, canned{cov: passes + "fail test_sub\n", log: filepath.Join(t.TempDir(), "log")}, c, root)
 
-	lines := startLines(t, c)
-	if len(lines) != 1 {
-		t.Fatalf("start lines %v, want one", lines)
+	ran := starts(c)
+	if len(ran) != 1 {
+		t.Fatalf("starts %+v, want one", ran)
 	}
-	if ms, ok := lines[0]["ms"].(float64); !ok || ms < 0 || ms > 60_000 {
-		t.Errorf("ms %v, want the start's time", lines[0]["ms"])
+	if took := ran[0].Took; took <= 0 || took > time.Minute {
+		t.Errorf("took %v, want the start's time", took)
 	}
-	delete(lines[0], "ms")
-	delete(lines[0], "saved") // TestStartLineSaysWhetherItSaved
-	if want := (map[string]any{"level": "INFO", "msg": "start", "result": "red", "cause": "no record", "units": 2.0}); !reflect.DeepEqual(lines[0], want) {
-		t.Errorf("line %v, want %v", lines[0], want)
+	ran[0].Took = 0
+	ran[0].Saved = false // TestStartLineSaysWhetherItSaved
+	if want := (domainevent.StartRan{Result: "red", Cause: "no record", Units: 2}); ran[0] != want {
+		t.Errorf("start %+v, want %+v", ran[0], want)
 	}
 }

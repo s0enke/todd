@@ -1,12 +1,11 @@
 package todd_test
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/domainevent"
 )
 
 // The check after a wide denied edit runs only what its own edit asks for,
@@ -20,45 +19,20 @@ func TestRetryOfAWideEditRefreshesTheMapFromTheProvenOne(t *testing.T) {
 	const wide = "add() {\n\techo $(($2 + $1))\n}\nsub() {\n\techo $((0 - $2 + $1))\n}\nmul() {\n\techo $(($2 + $1))\n}\n"
 	fixed := strings.Replace(wide, "mul() {\n\techo $(($2 + $1))", "mul() {\n\techo $(($2 * $1))", 1)
 	dir := toyFixture(t, map[string]string{"calc.toy": calc, "calc_test.toy": calcTest})
-	log := filepath.Join(t.TempDir(), "metrics")
-	env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_METRICS=" + log}
-	toyCheck(t, dir, "calc.toy", wide, env)
-	if err := os.Remove(log); err != nil {
-		t.Fatal(err)
-	}
+	toyCheckHeard(t, dir, "calc.toy", wide)
 
-	stdout := toyCheck(t, dir, "calc.toy", fixed, env)
+	got, heard := toyCheckHeard(t, dir, "calc.toy", fixed)
 
-	var got struct{ Verdict, Cause string }
-	if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != "allow" || got.Cause != "refactor" {
-		t.Errorf("stdout %q (%v), want allow refactor", stdout, err)
-	}
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
+	if got.Verdict != "allow" || got.Cause != "refactor" {
+		t.Errorf("got %s %q (%s), want allow refactor", got.Verdict, got.Cause, got.Reason)
 	}
 	var picked []string
+	for _, e := range eventsOf[domainevent.MapRefreshed](heard) {
+		picked = append(picked, e.Picked)
+	}
 	var units []int
-	for text := range strings.Lines(string(b)) {
-		var msg struct{ Msg string }
-		if err := json.Unmarshal([]byte(text), &msg); err != nil {
-			t.Fatal(err)
-		}
-		var line struct {
-			Picked string
-			Units  int
-		}
-		if msg.Msg != "map refresh" && msg.Msg != "coverage map" {
-			continue
-		}
-		if err := json.Unmarshal([]byte(text), &line); err != nil {
-			t.Fatal(err)
-		}
-		if msg.Msg == "map refresh" {
-			picked = append(picked, line.Picked)
-		} else {
-			units = append(units, line.Units)
-		}
+	for _, e := range eventsOf[domainevent.CoverageMapRan](heard) {
+		units = append(units, e.Units)
 	}
 	if !slices.Equal(picked, []string{"proven"}) || !slices.Equal(units, []int{1}) {
 		t.Errorf("the refresh picked %q, coverage runs of %v units; want proven and one run of 1", picked, units)

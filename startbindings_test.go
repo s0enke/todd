@@ -1,15 +1,15 @@
 package todd_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	committed "github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -28,32 +28,6 @@ func swapped(from string) map[string]string {
 		"calc/calc.go":      "package calc\n\nimport x \"example.com/m/" + from + "\"\n\nfunc Do() int { return x.F() }\n\nfunc Other() int { return 7 }\n",
 		"calc/calc_test.go": "package calc\n\nimport \"testing\"\n\nfunc TestDo(t *testing.T) {\n\tif Do() != 1 {\n\t\tt.Fatal(\"want 1\")\n\t}\n}\n\nfunc TestOther(t *testing.T) {\n\tif Other() != 7 {\n\t\tt.Fatal(\"want 7\")\n\t}\n}\n",
 	}
-}
-
-// startedUnits are the numbers of tests that the starts in the metrics file
-// log ran, in order.
-func startedUnits(t *testing.T, log string) []int {
-	t.Helper()
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var units []int
-	for text := range strings.Lines(string(b)) {
-		var msg struct{ Msg string }
-		if err := json.Unmarshal([]byte(text), &msg); err != nil {
-			t.Fatal(err)
-		}
-		if msg.Msg != "start" {
-			continue
-		}
-		var line struct{ Units int }
-		if err := json.Unmarshal([]byte(text), &line); err != nil {
-			t.Fatal(err)
-		}
-		units = append(units, line.Units)
-	}
-	return units
 }
 
 // A move of the tree swaps an import, and no line of a function changes. The
@@ -78,8 +52,9 @@ func TestStartAfterAnImportSwap(t *testing.T) {
 			files["calc/links.go"] = tc.links
 			root := committed.Committed(t, files)
 			t.Cleanup(func() { cachedir.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
-			log := filepath.Join(t.TempDir(), "metrics")
-			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + log, "GOFLAGS="})
+			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
+			var heard domaineventtest.Memory
+			c.Events = &heard
 			if s, started, problem := start.Before(runwire.Broker, runwire.Kept, gitAdapter, golang.Go{}, c, root); !started || problem != "" || s.Result != lang.Green {
 				t.Fatalf("before the swap: got %v %q, started %v, problem %q; want a start, green", s.Result, s.Cause, started, problem)
 			}
@@ -90,7 +65,11 @@ func TestStartAfterAnImportSwap(t *testing.T) {
 			if !started || problem != "" || s.Result != lang.Red {
 				t.Errorf("got %v %q, started %v, problem %q; want a start, red", s.Result, s.Cause, started, problem)
 			}
-			if units := startedUnits(t, log); !slices.Equal(units, tc.units) {
+			var units []int
+			for _, e := range eventsOf[domainevent.StartRan](&heard) {
+				units = append(units, e.Units)
+			}
+			if !slices.Equal(units, tc.units) {
 				t.Errorf("the starts ran %v tests, want %v", units, tc.units)
 			}
 		})

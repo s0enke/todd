@@ -1,11 +1,11 @@
 package runwire
 
 import (
-	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy/toytest"
@@ -27,11 +27,12 @@ func (a ignoredAsked) IgnoredBy(root, patterns string) map[string]bool {
 }
 
 // The chain of the broker asks the VCS port of the question and runs with the
-// run config of the question: its log has the line of the map (#1728).
+// run config of the question: its listener hears of the map (#1728).
 func TestWiredBrokerUsesTheVCSAndTheConfigOfTheQuestion(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": "add() {\n\techo 1\n}\n"})
 	c := runner.LoadConfig()
-	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	asked := 0
 
 	WiredBroker{Kept: &testruntest.KeptMaps{}}.For(ignoredAsked{asked: &asked}, toytest.PassesAsked{Log: filepath.Join(t.TempDir(), "log")}, c).Map(testrun.MapQ{Root: root})
@@ -39,7 +40,7 @@ func TestWiredBrokerUsesTheVCSAndTheConfigOfTheQuestion(t *testing.T) {
 	if asked == 0 {
 		t.Error("the chain did not ask the VCS port of the question")
 	}
-	if b, _ := os.ReadFile(c.Log); !strings.Contains(string(b), `"msg":"coverage map"`) {
-		t.Errorf("the log of the config is %q, want the line of the coverage map", b)
+	if len(eventsOf[domainevent.CoverageMapRan](&heard)) == 0 {
+		t.Errorf("the listener of the config heard %+v, want the run of the coverage map", heard.Events())
 	}
 }

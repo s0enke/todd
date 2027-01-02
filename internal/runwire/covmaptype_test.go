@@ -1,13 +1,13 @@
 package runwire
 
 import (
-	"path/filepath"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -38,8 +38,7 @@ func (typed) ParseConversions([]byte) ([]lang.Line, error) {
 	return []lang.Line{{File: "calc.toy", Line: 3}}, nil
 }
 
-// A changed type's conversions count under by_conv on the coverage map
-// line (#1443).
+// A changed type's conversions count under ByConv of the map run (#1443).
 func TestCoverageMapLineCountsConversions(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // the user cache's root on macOS
@@ -49,17 +48,12 @@ func TestCoverageMapLineCountsConversions(t *testing.T) {
 	})
 	l, c := typed{}, runner.LoadConfig()
 	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, nil)
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	_, _, _ = CoverageMap(git.Adapter{}, l, c, root, map[string]string{"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"})
 
-	var line map[string]any
-	for _, r := range toytest.Records(t, c.Metrics) {
-		if r["msg"] == "coverage map" {
-			line = r
-		}
-	}
-	if line["by_conv"] != float64(1) || line["by_dir"] != nil {
-		t.Errorf("coverage map line %v; want by_conv 1, no by_dir", line)
+	if runs := eventsOf[domainevent.CoverageMapRan](&heard); len(runs) != 1 || runs[0].ByConv != 1 || runs[0].ByDir != 0 {
+		t.Errorf("map runs %+v; want one with ByConv 1, ByDir 0", runs)
 	}
 }

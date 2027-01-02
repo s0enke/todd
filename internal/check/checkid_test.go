@@ -2,20 +2,19 @@ package check
 
 import (
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// The lines that one check writes to the metrics file have the same check_id:
-// a reader joins them by it (#891, #1591, #2362). The events carry no
-// check_id, so this test reads real lines. It is also the wiring test of the
-// path from a check in process to the metrics file (#1888).
+// The events of one check have the same check id as their origin: a reader
+// of the metrics file joins its lines by it (#891, #1591, #2362).
 func TestLinesOfACheckShareItsCheckID(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
@@ -26,21 +25,26 @@ func TestLinesOfACheckShareItsCheckID(t *testing.T) {
 	conf := runner.LoadConfig()
 	conf.Cache = filepath.Join(t.TempDir(), "outcomes")
 	base.EnsureMap(runwire.Kept, git.Adapter{}, l, runner.ForEdit(git.Adapter{}, conf, l, root), root)
-	conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&conf)
 
 	v := Check(runwire.Broker, runwire.Kept, git.Adapter{}, l, conf, root, "calc_test.toy", tests+"test_more() {\n\t[ \"$(add 2 3)\" = 6 ]\n}\n")
 
-	ids := map[any][]any{}
-	for _, r := range toytest.Records(t, conf.Metrics) {
-		ids[r["msg"]] = append(ids[r["msg"]], r["check_id"])
+	ids := map[reflect.Type][]string{}
+	for _, h := range heard.Heard() {
+		kind := reflect.TypeOf(h.Event)
+		ids[kind] = append(ids[kind], h.Of.CheckID)
 	}
-	ended := ids["check"]
-	if v.Cause != "red" || len(ended) != 1 || ended[0] == nil || ended[0] == "" {
-		t.Fatalf("verdict %+v, check ids %v of \"check\"; want red and one id", v, ended)
+	ended := ids[reflect.TypeFor[domainevent.CheckEnded]()]
+	if v.Cause != "red" || len(ended) != 1 || ended[0] == "" {
+		t.Fatalf("verdict %+v, check ids %q of the end; want red and one id", v, ended)
 	}
-	for _, msg := range []string{"check start", "store lookups", "stopped at red"} {
-		if got := ids[msg]; len(got) != 1 || got[0] != ended[0] {
-			t.Errorf("check ids %v of %q, want %v once", got, msg, ended[0])
+	for _, kind := range []reflect.Type{
+		reflect.TypeFor[domainevent.CheckStarted](),
+		reflect.TypeFor[domainevent.StoreLookupsCounted](),
+		reflect.TypeFor[domainevent.CheckStoppedAtRed](),
+	} {
+		if got := ids[kind]; len(got) != 1 || got[0] != ended[0] {
+			t.Errorf("check ids %q of %v, want %q once", got, kind, ended[0])
 		}
 	}
 }

@@ -93,9 +93,9 @@ func TestBeforeOfNoMapTakesThePlainRun(t *testing.T) {
 			if !maps.Equal(k.record.Files, calc(add).hashes()) || !maps.Equal(k.seen, calc(add).code().hashes()) || k.mapped {
 				t.Errorf("record %v, seen tree %v, mapped %v; want both of the disk and no map", k.record, k.seen, k.mapped)
 			}
-			lines := startLines(t, c)
-			if len(lines) != 1 || lines[0]["result"] != tc.want.Result.String() || lines[0]["units"] != float64(len(tc.want.Units)) {
-				t.Errorf("start lines %v, want one: %v of %d units", lines, tc.want.Result, len(tc.want.Units))
+			ran := starts(c)
+			if len(ran) != 1 || ran[0].Result != tc.want.Result.String() || ran[0].Units != len(tc.want.Units) {
+				t.Errorf("starts %+v, want one: %v of %d units", ran, tc.want.Result, len(tc.want.Units))
 			}
 			if _, again, problem := Before(runwire.Broker, runwire.Kept, repo, l, c, root); again || problem != "" {
 				t.Errorf("started again %v, problem %q; want no second start", again, problem)
@@ -162,8 +162,8 @@ func TestBeforeOfAPlainRunThatSawNoTest(t *testing.T) {
 			if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 				t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
 			}
-			if after := keptOf(root); !reflect.DeepEqual(after, before) || startLines(t, c) != nil {
-				t.Errorf("kept %+v, lines %v; want all as before: %+v", after, startLines(t, c), before)
+			if after := keptOf(root); !reflect.DeepEqual(after, before) || starts(c) != nil {
+				t.Errorf("kept %+v, starts %+v; want all as before: %+v", after, starts(c), before)
 			}
 			if !reflect.DeepEqual(*l.runs, tc.runs) {
 				t.Errorf("ran %q, want %q", *l.runs, tc.runs)
@@ -198,8 +198,8 @@ func TestBeforeOfAPlainRunCancelled(t *testing.T) {
 	if started || problem == "" || !reflect.DeepEqual(got, judge.State{}) {
 		t.Errorf("got %+v, started %v, problem %q; want only a problem", got, started, problem)
 	}
-	if after := keptOf(root); !reflect.DeepEqual(after, before) || startLines(t, c) != nil {
-		t.Errorf("kept %+v, lines %v; want all as before: %+v", after, startLines(t, c), before)
+	if after := keptOf(root); !reflect.DeepEqual(after, before) || starts(c) != nil {
+		t.Errorf("kept %+v, starts %+v; want all as before: %+v", after, starts(c), before)
 	}
 	if want := []string{"coverage", "plain"}; !reflect.DeepEqual(*l.runs, want) {
 		t.Errorf("ran %q, want %q", *l.runs, want)

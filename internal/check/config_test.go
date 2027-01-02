@@ -1,8 +1,6 @@
 package check
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -27,19 +25,6 @@ func TestCheckEmitsItsEnd(t *testing.T) {
 	got := eventsOf[domainevent.CheckEnded](heard)
 	if len(heard.Events()) != 1 || len(got) != 1 || got[0].File != "calc.go" || got[0].Verdict != "deny" || got[0].Cause != "todd-error" || got[0].Took <= 0 {
 		t.Errorf("got %+v, want one end of a check: calc.go, deny, todd-error, the time it took", heard.Events())
-	}
-}
-
-// A check also appends its lines to the file the hook shows, without a
-// metrics file.
-func TestCheckAppendsToLogFile(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "log.jsonl")
-
-	Check(runwire.Broker, runwire.Kept, git.Adapter{}, nil, runner.ConfigFrom(nil).LogTo(path), t.TempDir(), "calc.go", "")
-
-	data, _ := os.ReadFile(path)
-	if !strings.Contains(string(data), `"msg":"check","file":"calc.go","verdict":"deny","cause":"todd-error"`) {
-		t.Errorf("got log %q, want the check line", data)
 	}
 }
 

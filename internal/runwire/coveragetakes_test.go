@@ -1,14 +1,14 @@
 package runwire
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -53,11 +53,12 @@ func TestCoverageRunTakesStoredResults(t *testing.T) {
 			}
 			asked = nil
 			c.Outcomes = &runner.OutcomeCache{Lang: l, Root: checked} // the next check
-			c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			var heard domaineventtest.Memory
+			c.Events = &heard
 
 			m, ran, _, problem := coverageRun(git.Adapter{}, l, c, root, nil, []lang.Unit{{Package: ".", Test: "test_sub"}}, false)
 
-			hit := slices.ContainsFunc(toytest.Records(t, c.Metrics), func(rec map[string]any) bool { return rec["msg"] == "store hit" && rec["store"] == "tests" })
+			hit := slices.ContainsFunc(eventsOf[domainevent.StoreHits](&heard), func(e domainevent.StoreHits) bool { return e.Store == "tests" })
 			if problem != "" || len(asked) != tc.asked || hit != tc.hit || len(m.Units) != 2 || len(ran) != 1 || ran[0].Test != "test_sub" || ran[0].Failed {
 				t.Errorf("asked %q, store hit %v, map %v, ran %v, problem %q; want %d runs, a hit %v, test_sub passed", asked, hit, m.Units, ran, problem, tc.asked, tc.hit)
 			}

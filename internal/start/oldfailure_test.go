@@ -1,7 +1,6 @@
 package start
 
 import (
-	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -73,30 +73,20 @@ func onDisk(t *testing.T, root string, fs files) vcstest.Memory {
 	return vcstest.Memory{T: t, Top: root, NoRepo: true, Paths: slices.Sorted(maps.Keys(fs))}
 }
 
-// logged are the coverage map lines and the tool runs of c's metrics file, a
-// tool run by its program, without telling's DepsCommand.
-func logged(t *testing.T, c runner.Config) (lines []string) {
-	t.Helper()
-	b, err := os.ReadFile(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for l := range strings.Lines(string(b)) {
-		var line struct {
-			Msg  string
-			Argv []string
-		}
-		if err := json.Unmarshal([]byte(l), &line); err != nil {
-			t.Fatal(err)
-		}
-		switch {
-		case line.Msg == "coverage map":
-			lines = append(lines, line.Msg)
-		case line.Msg == "tool run" && line.Argv[0] != "true":
-			lines = append(lines, line.Argv[0])
+// logged are the coverage map runs and the tool runs that the memory of c
+// heard, a tool run by its program, without telling's DepsCommand.
+func logged(c runner.Config) (runs []string) {
+	for _, e := range heardBy(c) {
+		switch e := e.(type) {
+		case domainevent.CoverageMapRan:
+			runs = append(runs, "coverage map")
+		case domainevent.ToolRan:
+			if e.Argv[0] != "true" {
+				runs = append(runs, e.Argv[0])
+			}
 		}
 	}
-	return lines
+	return runs
 }
 
 // A test that failed in the kept map runs again at each start, also when the
@@ -174,7 +164,7 @@ func TestBeforeOfAnOldFailure(t *testing.T) {
 				if k := keptOf(root); !maps.Equal(k.units(), want) {
 					t.Errorf("step %d: the map's units %v, want %v", i, k.units(), want)
 				}
-				if log := logged(t, c); runs != i+1 || !slices.Equal(log, slices.Repeat([]string{"printf", "coverage map"}, i+1)) {
+				if log := logged(c); runs != i+1 || !slices.Equal(log, slices.Repeat([]string{"printf", "coverage map"}, i+1)) {
 					t.Errorf("step %d: %d coverage runs, log %q; want one run for each start and no other", i, runs, log)
 				}
 			}
