@@ -40,18 +40,22 @@ func TestCorpusStartWithoutRepository(t *testing.T) {
 			for i, step := range sc.Steps {
 				ch := fx.Steps[i]
 				if step.Kind == "edit" {
-					got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
-					if got.Verdict != step.Expect || got.Cause != step.Cause {
-						t.Errorf("step %d (%s): got %s %q, want %s %q (reason %q)", i+1, step.Does, got.Verdict, got.Cause, step.Expect, step.Cause, got.Reason)
-					}
-					if step.Start != nil && *step.Start != (got.Start != "") {
-						t.Errorf("step %d (%s): start %q, want one: %v", i+1, step.Does, got.Start, *step.Start)
-					}
+					checkStartStep(t, dir, ch, step, i)
 				}
 				if step.Lands() {
 					landEach(t, dir, ch)
 				}
 			}
 		})
+	}
+}
+
+func checkStartStep(t *testing.T, dir string, ch corpus.Change, step corpus.Step, i int) {
+	got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, toy.Toy{}, runner.LoadConfig(), dir, ch.File, applyChange(t, dir, ch))
+	if got.Verdict != step.Expect || got.Cause != step.Cause {
+		t.Errorf("step %d (%s): got %s %q, want %s %q (reason %q)", i+1, step.Does, got.Verdict, got.Cause, step.Expect, step.Cause, got.Reason)
+	}
+	if step.Start != nil && *step.Start != (got.Start != "") {
+		t.Errorf("step %d (%s): start %q, want one: %v", i+1, step.Does, got.Start, *step.Start)
 	}
 }
