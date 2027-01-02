@@ -45,7 +45,7 @@ type Exec struct {
 	// exited; zero is a second past the kill grace (#1714: a test sets ms).
 	PipeGrace time.Duration
 	// Events hears each domain event that Emit gets; nil = no listener.
-	Events domainevent.Emitter
+	Events domainevent.Listener
 }
 
 // Graces gives a run's kill grace and how long Wait keeps its pipes open

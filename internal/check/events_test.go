@@ -65,7 +65,7 @@ func TestRecordedNeedsNoListener(t *testing.T) {
 // and then ends the goroutine of the check.
 type stuckListener struct{ stuck, release chan struct{} }
 
-func (s stuckListener) Emit(e domainevent.Event) {
+func (s stuckListener) Hear(_ domainevent.Origin, e domainevent.Event) {
 	if _, ok := e.(domainevent.CoverageMapRan); !ok {
 		return
 	}

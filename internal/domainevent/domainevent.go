@@ -12,6 +12,17 @@ type Event interface{ event() }
 // plain synchronous call.
 type Emitter interface{ Emit(Event) }
 
+// Listener is the port that hears the events of a run config, each with where
+// it comes from. Hear is a plain synchronous call.
+type Listener interface{ Hear(of Origin, e Event) }
+
+// Origin is where an event comes from: what the run config knows and the
+// event does not.
+type Origin struct {
+	CheckID string // the check (#802); "" outside one
+	Route   string // the judging of changed tests (#1463); "" outside one
+}
+
 // MutantNeededPassTwo: a mutant ran against the units of the coverage map
 // that reach it. Pass two emits it, and so does the run of the same kind on
 // the tree before a test edit, so one check can emit two for one mutant.

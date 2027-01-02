@@ -33,17 +33,17 @@ func recorded(c runner.Config, check func(runner.Config) judge.Verdict) (judge.V
 // there is one. Parallel runs emit, and after the deadline the work that the
 // check left behind does too.
 type recorder struct {
-	next   domainevent.Emitter
+	next   domainevent.Listener
 	mu     sync.Mutex
 	events []domainevent.Event
 }
 
-func (r *recorder) Emit(e domainevent.Event) {
+func (r *recorder) Hear(of domainevent.Origin, e domainevent.Event) {
 	r.mu.Lock()
 	r.events = append(r.events, e)
 	r.mu.Unlock()
 	if r.next != nil {
-		r.next.Emit(e)
+		r.next.Hear(of, e)
 	}
 }
 
