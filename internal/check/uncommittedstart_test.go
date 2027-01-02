@@ -14,9 +14,9 @@ import (
 )
 
 // amber/clean-panic-unseen in a git repository with no commit (#1216, #561):
-// the base is T0, where the panicking test already fails, so it is a
-// pre-existing failure and each step keeps the verdict and the after of a
-// committed start.
+// the base is T0, where the panicking test already fails. Its failure counts
+// (#1703), and each step keeps the verdict and the after of a committed
+// start.
 func TestUncommittedStartCleanPanicUnseen(t *testing.T) {
 	t.Setenv("TODD_EXEC", "")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())

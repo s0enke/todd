@@ -395,7 +395,8 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // changed since the map, it runs the other stale tests too, among them the
 // file's readers; without an answer from StaleThrough, the readers alone
 // (#1528). A red dirty run stays red: only the whole packages run beside it.
-// s for an edit that is no test edit.
+// A test that failed in the map runs too if the dirty run has no result of
+// it: its failure counts (#1703). s for an edit that is no test edit.
 func helpersRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
@@ -435,6 +436,11 @@ func helpersRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Co
 		_, ran := s.Units[lang.UnitID{u.Package, u.Test}] // the dirty run has its result
 		return u.Test != "" && (ran || !data)
 	})
+	for _, u := range head.Map.Units {
+		if _, ran := s.Units[lang.UnitID{u.Package, u.Test}]; u.Failed && !ran {
+			units = append(units, u)
+		}
+	}
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
 	}

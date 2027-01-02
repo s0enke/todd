@@ -14,7 +14,7 @@ So todd now judges against the **last green**: the last tree a verdict found gre
 
 - **A record per project root holds the last green:** each file's hash, the production files' contents, the coverage map of that tree, and the tests failing there. Every check compares the real files with it, so changes no transition made (an editor, a pull, a Bash write) are judged too.
 - **The record moves only on a green verdict** that judged every change since the record. A denied step never moves it.
-- **A pre-existing failure** (failing at the last green or T0, untouched since) counts toward no result.
+- **A pre-existing failure** (failing at the last green or T0, untouched since) counts toward no result. Superseded by #1703: each failing test counts toward the result (Q120 in `docs/decisions.md`).
 - **Changed lines come from an in-process line diff** against the record's contents, plus the adapter's shape (#271) for comment- or format-only changes.
 
 The PoC without todd: with the last green as base, 0 of 108 corpus verdicts change.
