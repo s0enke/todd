@@ -198,12 +198,18 @@ linters:
       - {linters: [depguard], path: ^internal/base/mapfile\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/result/proven\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
       - {linters: [depguard], path: ^internal/result/result\.go$, source: '"github\.com/s0enke/todd/internal/runwire"'}
-      # The rule of forbidigo is for the core only (#1721): the same packages are
-      # exempt as in the depguard rule core-files, and test files too.
-      - {linters: [forbidigo], path-except: ^internal/}
-      - {linters: [forbidigo], path: '^internal/(lang/[^/]+|testrun/(cached|plain|testruntest)|vcs/[^/]+|domainevent/[^/]+|git|runner|runwire|cachedir|fixture|corpus)/'}
+      # Both rules of forbidigo leave test files out.
       - {linters: [forbidigo], path: _test\.go$}
-      # The debt list of that rule: the tree walks that the core had when the rule
+      # The rule for the disk is for the core only (#1721): the same packages are
+      # exempt as in the depguard rule core-files.
+      - {linters: [forbidigo], text: the core reads no disk, path-except: ^internal/}
+      - {linters: [forbidigo], text: the core reads no disk, path: '^internal/(lang/[^/]+|testrun/(cached|plain|testruntest)|vcs/[^/]+|domainevent/[^/]+|git|runner|runwire|cachedir|fixture|corpus)/'}
+      # The rule for the config (#1888) exempts the Configurator, the contract-test
+      # kit of the Language port, and LoadConfig itself.
+      - {linters: [forbidigo], text: only the Configurator makes, path: ^cmd/todd/configurator\.go$}
+      - {linters: [forbidigo], text: only the Configurator makes, path: ^internal/lang/langtest/}
+      - {linters: [forbidigo], text: only the Configurator makes, path: ^internal/runner/run\.go$, source: 'return ConfigFrom\('}
+      # The debt list of the rule for the disk: the tree walks that the core had when the rule
       # came, each by its source line. It may only shrink: a walk leaves it when the
       # core asks a port; never add one.
       - {linters: [forbidigo], path: ^internal/base/since\.go$, source: 'filepath\.WalkDir\(root, '}
@@ -355,6 +361,27 @@ linters:
           deny:
             - pkg: os/exec
               desc: only an adapter, the runner or test support starts a process
+        # The core emits domain events through a port (#1805, #1888, Q180). Only the
+        # log adapter writes log lines, and only cmd/todd wires it in.
+        logging:
+          files:
+            - $all
+            - "!**/internal/domainevent/logfile/**"
+          deny:
+            - pkg: log$
+              desc: only the log adapter (internal/domainevent/logfile) writes log lines; emit a domain event
+            - pkg: log/slog$
+              desc: only the log adapter (internal/domainevent/logfile) writes log lines; emit a domain event
+        # Test files are exempt: the tests of internal/testrun/cached compare lines.
+        log-adapter:
+          files:
+            - $all
+            - "!**/cmd/todd/**"
+            - "!**/internal/domainevent/logfile/**"
+            - "!$test"
+          deny:
+            - pkg: github.com/s0enke/todd/internal/domainevent/logfile$
+              desc: only the Configurator (cmd/todd) wires the log adapter; emit a domain event
     # The core calls no function of path/filepath that reads the disk (#1721, #1060,
     # Q178). Its pure functions (Join, Base, Rel) stay. The linter asks the type
     # checker, so an import alias changes nothing. The packages that are not the
@@ -365,6 +392,12 @@ linters:
         - pattern: ^filepath\.(Walk|WalkDir|Glob|EvalSymlinks|Abs)$
           pkg: ^path/filepath$
           msg: the core reads no disk; ask a port
+        # A config with no listener logs nothing, and no error says so. So production
+        # code takes its config from the one constructor that sets the log adapter
+        # (#1888, Q180).
+        - pattern: ^runner\.(LoadConfig|ConfigFrom)$
+          pkg: ^github\.com/s0enke/todd/internal/runner$
+          msg: only the Configurator makes a config (loadConfig in cmd/todd); any other config logs nothing
     # Only a switch with the comment //exhaustive:enforce must name each value of
     # its type: the steps of judge.Next (#1343). make lint runs this linter on its
     # own, without new-from-merge-base: a new value leaves the line of the switch

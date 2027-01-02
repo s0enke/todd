@@ -66,7 +66,10 @@ jobs:
       - if: steps.changes.outputs.code == 'true'
         run: make ${{ matrix.target }}
         env:
-          TODD_METRICS: /w/metrics.jsonl # in the container; ./metrics.jsonl here (#75)
+          # In the container; ./metrics.jsonl here (#75). Only the tests that run
+          # the todd binary or main of cmd/todd write there: the config of any
+          # other test has no log adapter (#1888, Q180).
+          TODD_METRICS: /w/metrics.jsonl
           GOTEST_JSON: /w/test.jsonl # go test's event stream: each test's pass or fail (#937)
       - uses: actions/upload-artifact@v4
         if: always()

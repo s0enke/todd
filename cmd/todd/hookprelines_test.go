@@ -17,6 +17,7 @@ import (
 func TestHookPreShowsTheLinesOfTheMetricsFile(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("TODD_EXEC", "")
+	t.Setenv("TODD_MUTANTS", "") // off would leave out the route
 	dir, metrics := bashProject(t)
 	bashGreen(t, dir, bashFiles)
 	edited := strings.Replace(bashFiles["calc_test.toy"], `"$(add 2 3)" = 5`, `5 = "$(add 2 3)"`, 1) +

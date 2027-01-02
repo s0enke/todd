@@ -192,7 +192,7 @@ A typed fact about one thing that happened while todd worked, for example that a
 _Avoid_: event (bare: a harness event, a test event and a stream event are other things), business event, log line, metric (those are what an adapter makes of it)
 
 **Emitter**:
-`domainevent.Emitter`: the port that core code emits domain events through (#1805). The run config implements it: `Emit` writes the line of the event, and then hands the event and its origin to the Listener, if one is set. From the cut on (#1888), a log adapter writes the line.
+`domainevent.Emitter`: the port that core code emits domain events through (#1805). The run config implements it: `Emit` only hands the event and its origin to the Listener, if one is set. The log adapter (`internal/domainevent/logfile`) is a Listener and writes the line of the event. The Configurator sets it (#1888).
 _Avoid_: domain event port, telemetry port, logger
 
 **Listener**:
