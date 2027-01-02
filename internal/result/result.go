@@ -26,9 +26,8 @@ import (
 // BeforeOf is the test result of root before an edit that sets files. A
 // clean tree has the last commit's code (docs may differ, #294), and
 // committed counts as green (Q57): once its coverage map is built with no
-// failed unit, it is green without a run (#193). The before-state touches
-// files as the after-state does, so a pre-existing failure the edit touches
-// counts on both sides of its transition (#561).
+// failed unit, it is green without a run (#193). Each failure counts, as in the
+// after-state (#1703).
 func BeforeOf(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files map[string]string) (judge.State, string) {
 	// HEAD, not c.Base: the map a clean tree saves is HEAD's (#557), until
 	// the last green's record replaces it (#554).
@@ -95,9 +94,10 @@ func stateThen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Con
 	return stateTouching(kept, vcs, l, c, root, files, nil, affected, then, stop)
 }
 
-// stateTouching is stateThen whose check touches the files of touch too,
-// without them in the tree it runs: the edit a before-state is of (#561).
-func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files, touch map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
+// stateTouching is stateThen. Each failure of its runs counts, also one that
+// no file of the edit touches (#1703), so it reads no touched files; the
+// parameter goes with the code of the old rule (#1705).
+func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, files, _ map[string]string, affected bool, then func(), stop func(judge.State) bool) (s judge.State, problem string) {
 	shadow, problem := runner.ShadowWith(vcs, root, files, runner.VendorOf(l)...)
 	if problem != "" {
 		return s, problem
@@ -105,35 +105,17 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 	defer func() { _ = os.RemoveAll(shadow) }()
 	since := base.For(vcs, l, root, c) // the last green (Q86, #559), else T0 (#560)
 	dirty := DirtyTests(vcs, l, root, since, files)
-	edit := map[string]string{}
-	maps.Copy(edit, files)
-	maps.Copy(edit, touch)
-	// count is a run's result without the pre-existing failures (#561), by
-	// the map then leaves, less those that pass plainly at the base (#1514);
-	// a problem there is the check's problem.
-	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
-		m, _ := base.Map(kept, l, c, root) // none: every failure counts
-		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, edit), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
-	}
 	s = dirtyRun(vcs, l, c, files, shadow, dirty)
 	settled := refreshed(then, s, func() bool { return redSettles(kept, vcs, l, c, root, shadow) })
-	var counting string
 	if s.Result == lang.Red && !affected || s.Result == lang.Green && TestOnly(vcs, l, root, since, files) {
 		if settled {
 			c.Emit(domainevent.CheckStoppedAtRed{})
 		} else {
 			s, problem = helpersRun(kept, vcs, l, c, root, since, files, shadow, s)
 		}
-		if s.Result, s.Cause, counting = count(s.Result, s.Cause, s.Units); counting != "" { // the dirty run's units are dirty: they count
-			return s, counting
-		}
 		return s, problem
 	}
-	r, cause, counting := count(s.Result, s.Cause, s.Units) // the dirty run by name runs a failing test named alike elsewhere (#1207)
-	if counting != "" {
-		return s, counting
-	}
-	runs := []judge.Run{{Result: r, Cause: cause, Final: r == lang.Red}}
+	runs := []judge.Run{{Result: s.Result, Cause: s.Cause, Final: s.Result == lang.Red}}
 	// A failed build is final (#197): no further test turns it red or green.
 	// With affected the affected tests still run, so a test the edit breaks
 	// in another package is seen (#222).
@@ -169,9 +151,6 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 		var cause string
 		var results map[lang.UnitID]bool
 		r, cause, results, problem = coverageResult(vcs, l, c, root, files, shadow, units, ran, timedOut, failed)
-		if r, cause, counting = count(r, cause, results); counting != "" {
-			return s, counting
-		}
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	default:
@@ -183,9 +162,6 @@ func stateTouching(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner
 			// None of them is left, e.g. a package's last test deleted (#277):
 			// all tests say whether the project has any.
 			r, cause, results, _, problem = runner.UnitsIn(vcs, l, c, root, files, shadow, nil)
-		}
-		if r, cause, counting = count(r, cause, results); counting != "" {
-			return s, counting
 		}
 		maps.Copy(s.Units, results)
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
@@ -418,8 +394,9 @@ func splitDeps(l lang.Language, c runner.Config, dir string) (test, build map[st
 // differ from b, the base the dirty tests are found against. If a data file
 // changed since the map, it runs the other stale tests too, among them the
 // file's readers; without an answer from StaleThrough, the readers alone
-// (#1528). A red dirty run stays red: only the whole packages run beside it.
-// s for an edit that is no test edit.
+// (#1528). A red dirty run stays red: of these, only the whole packages run
+// beside it. Beside each dirty run, a test that failed in the map runs too if
+// the dirty run has no result of it: its failure counts (#1703). s for an edit that is no test edit.
 func helpersRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Config, root string, b cycle.Base, files map[string]string, shadow string, s judge.State) (judge.State, string) {
 	for f := range files {
 		if l.Classify(f) != lang.Test {
@@ -459,13 +436,18 @@ func helpersRun(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Co
 		_, ran := s.Units[lang.UnitID{u.Package, u.Test}] // the dirty run has its result
 		return u.Test != "" && (ran || !data)
 	})
+	for _, u := range head.Map.Units {
+		if _, ran := s.Units[lang.UnitID{u.Package, u.Test}]; u.Failed && !ran {
+			units = append(units, u)
+		}
+	}
 	for _, pkg := range slices.Sorted(maps.Keys(whole)) {
 		units = append(units, lang.Unit{Package: pkg})
 	}
 	if len(units) == 0 {
 		return s, ""
 	}
-	units, problem := runnableUnits(l, c, shadow, head.Map.Packages, units)
+	units, problem := runnableUnits(l, c, shadow, head.Map.Packages, runner.Once(units))
 	if problem != "" || units != nil && len(units) == 0 { // nil is every test
 		return s, problem
 	}

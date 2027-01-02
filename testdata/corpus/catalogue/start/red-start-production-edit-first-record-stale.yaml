@@ -1,0 +1,9 @@
+start/red-start-production-edit-first-record-stale:
+  intent: with a record of a tree that differs in one production file, a wrong test makes the start red; after a production edit the fix of the test is denied, because production code changed since the start; the way out is to restore the production file, and then the fix is allowed (#1703)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: red, after: red, start: yes}
+    - {kind: edit, does: correct the expected value of the failing test, expect: deny, cause: test-passes, after: red, start: no}
+    - {kind: edit, does: restore the production file to its content at the start, expect: allow, cause: red, after: red, start: no}
+    - {kind: edit, does: correct the expected value of the failing test, expect: allow, cause: refactor, after: green, start: no, checkpoint: test-passes}

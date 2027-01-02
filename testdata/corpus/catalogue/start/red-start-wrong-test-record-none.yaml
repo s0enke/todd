@@ -1,0 +1,8 @@
+start/red-start-wrong-test-record-none:
+  intent: with no record of the project, a wrong test makes the start red, and the agent fixes it in the test file; then the cycle goes on as from a green tree, with an own wrong test and its fix (#1703)
+  languages: [toy]
+  record: none
+  steps:
+    - {kind: edit, does: correct the expected value of the failing test, expect: allow, cause: refactor, after: green, start: yes, checkpoint: test-passes}
+    - {kind: edit, does: add a test that expects the wrong value, expect: allow, cause: red, after: red, start: no}
+    - {kind: edit, does: correct the expected value of the own test, expect: allow, cause: refactor, after: green, start: no, checkpoint: test-passes}

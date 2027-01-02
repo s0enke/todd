@@ -35,8 +35,8 @@ func preexisting(t *testing.T) string {
 	return root
 }
 
-// A pre-existing failure no change touches counts toward no result: an edit
-// of other code is green (#561).
+// A failing test that no change touches makes the result red: an edit of
+// other code stays red (#1703).
 func TestStatePreexistingFailure(t *testing.T) {
 	root := preexisting(t)
 	c := config()
@@ -44,13 +44,12 @@ func TestStatePreexistingFailure(t *testing.T) {
 
 	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, false)
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: test_add fails, also if the edit does not touch it", s.Result, problem, s.Units)
 	}
 }
 
-// An edit of the code a pre-existing failure ran touches it: it counts
-// again (#561).
+// An edit of the code that a failing test ran leaves the result red (#561).
 func TestStateTouchedPreexistingFailure(t *testing.T) {
 	root := preexisting(t)
 	c := config()
@@ -63,8 +62,8 @@ func TestStateTouchedPreexistingFailure(t *testing.T) {
 	}
 }
 
-// The affected run of a production edit on a red tree counts no pre-existing
-// failure the edit does not touch either (#561).
+// The affected run of a production edit on a red tree is red from a failing
+// test that the edit does not touch too (#1703).
 func TestStateAffectedPreexistingFailure(t *testing.T) {
 	root := preexisting(t)
 	c := config()
@@ -72,13 +71,13 @@ func TestStateAffectedPreexistingFailure(t *testing.T) {
 
 	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"}, true)
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: test_add fails, also if the edit does not touch it", s.Result, problem, s.Units)
 	}
 }
 
-// A test edit that changes a helper runs its whole package: a pre-existing
-// failure there that the edit does not touch counts toward no result (#561).
+// A test edit that changes a helper runs its whole package: a failing test
+// there that the edit does not touch makes the result red (#1703).
 func TestStateHelpersPreexistingFailure(t *testing.T) {
 	root := preexisting(t)
 	c := config()
@@ -87,13 +86,12 @@ func TestStateHelpersPreexistingFailure(t *testing.T) {
 
 	s, problem := State(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero_test.toy": helper}, false)
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero_test.toy", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: test_add fails, also if the edit does not touch it", s.Result, problem, s.Units)
 	}
 }
 
-// After a green before-state, a pre-existing failure the edit does not
-// touch still counts toward no result (#561).
+// AfterGreen is red from a failing test that the edit does not touch (#1703).
 func TestAfterGreenPreexistingFailure(t *testing.T) {
 	root := preexisting(t)
 	c := config()
@@ -101,13 +99,13 @@ func TestAfterGreenPreexistingFailure(t *testing.T) {
 
 	s, problem := AfterGreen(runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, map[string]string{"zero.toy": "zero() {\n\techo 1\n}\n"})
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: test_add failed at T0 and ran no zero.toy", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: test_add fails, also if the edit does not touch it", s.Result, problem, s.Units)
 	}
 }
 
-// The before-state of an edit touches what the edit touches: a pre-existing
-// failure the edit touches counts before it too (#561).
+// The state before an edit is red from a failing test that the edit touches
+// (#561).
 func TestBeforeOfTouchedPreexistingFailure(t *testing.T) {
 	root := preexisting(t)
 	c := config()

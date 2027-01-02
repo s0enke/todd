@@ -12,10 +12,10 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// A checkpoint denies a test that passed at the skip base and fails now
-// (Q119), also when the tree is green because the test failed at HEAD too, so
-// its failure does not count (#561, #1341).
-func TestCheckpointDeniesATestBrokenSinceTheSkipBase(t *testing.T) {
+// A checkpoint denies a tree with a test that passed at the skip base and
+// fails now as red, also when the test failed at HEAD too: its failure counts
+// (#1703).
+func TestCheckpointDeniesATestThatFailsAtHeadToo(t *testing.T) {
 	t.Setenv("HOME", t.TempDir()) // the cache on macOS (#1822)
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	const fails = "two() {\n\techo 1\n}\n"
@@ -34,7 +34,7 @@ func TestCheckpointDeniesATestBrokenSinceTheSkipBase(t *testing.T) {
 
 	got := CheckTree(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTANTS=off"}), root, "HEAD")
 
-	if got.Verdict != "deny" || got.Cause != "breaks-passing-test" {
-		t.Errorf("got %+v, want deny breaks-passing-test", got)
+	if got.Verdict != "deny" || got.Cause != "red" {
+		t.Errorf("got %+v, want deny red", got)
 	}
 }

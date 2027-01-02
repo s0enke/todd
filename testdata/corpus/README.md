@@ -398,4 +398,7 @@ does only, and its fixture step names no file.
 The record at the start (#1694): on a green tree of which todd has no
 record, or a record of another tree, the agent's own wrong test can be
 fixed in the test file, because todd makes a start before it judges the first
-edit (#1700).
+edit (#1700). A test that fails at the start makes the start red, and it can be
+fixed in its test file or in production code (#1703). A test that passes at the
+start stays protected. Accepted gap: a test that does not pass at the start is
+not protected, so the agent can also gut or delete it.

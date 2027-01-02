@@ -33,20 +33,8 @@ func AfterGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Co
 	defer func() { _ = os.RemoveAll(shadow) }()
 	since := base.Of(vcs, l, root)
 	dirty := DirtyTests(vcs, l, root, since, files)
-	// count is a run's result without the pre-existing failures (#561); the
-	// dirty run by name runs a failing test named alike elsewhere (#1207).
-	// Those that pass plainly at the base count (#1514); a problem there is
-	// the check's problem.
-	count := func(r lang.Result, cause string, units map[lang.UnitID]bool) (lang.Result, string, string) {
-		m, _ := base.Map(kept, l, c, root) // none: every failure counts
-		return countedRun(r, cause, units, base.Counted(m.Map, DirtyUnits(vcs, l, root, since, files, m.Map), base.Touched(vcs, root, since, m, files), units), atBase(vcs, l, c, root, since), rerunIn(l, c, shadow))
-	}
 	var dirtyRan map[lang.UnitID]bool
 	s.Result, s.Cause, dirtyRan = runner.DirtyRun(vcs, l, c, files, shadow, dirty)
-	var counting string
-	if s.Result, s.Cause, counting = count(s.Result, s.Cause, dirtyRan); counting != "" {
-		return s, counting
-	}
 	// A red with a cause is a failure no unit carries (lang.Language's
 	// Parse): with units it would allow a removal beside that failure.
 	if s.Cause == "compile-error" || s.Result == lang.Red && s.Cause != "" {
@@ -91,9 +79,6 @@ func AfterGreen(kept testrun.KeptMaps, vcs vcs.VCS, l lang.Language, c runner.Co
 		runs = append(runs, judge.Run{Result: r, Cause: cause})
 	}
 	last := &runs[len(runs)-1]
-	if last.Result, last.Cause, counting = count(last.Result, last.Cause, s.Units); counting != "" {
-		return s, counting
-	}
 	if runs[0].Result == lang.Red {
 		// The dirty run's red stands if the second run is green or does not
 		// build, which as amber would allow the edit (#643); else the second

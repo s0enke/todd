@@ -67,7 +67,7 @@ func Check(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, l lang.
 	case <-after(backstop(c)): // work in todd's own process past the deadline (#1775)
 		a.v = late
 	}
-	v := headHint(vcs, l, committedOr(vcs, l, a.v, root, file, content), root).WithStart(a.v.Start)
+	v := wayOut(kept, vcs, l, c, committedOr(vcs, l, a.v, root, file, content), root).WithStart(a.v.Start)
 	if a.read.accepted {
 		c.Read = a.read.files
 		start.After(vcs, l, c, root, file, content, v.Verdict == "allow")

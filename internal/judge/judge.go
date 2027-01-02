@@ -45,9 +45,14 @@ func (v Verdict) WithStart(start string) Verdict {
 	return v
 }
 
-// StartLine tells the agent that todd made a start, with its result.
+// StartLine tells the agent that todd made a start, with its result, and that
+// the failures of a red start count (#1703).
 func StartLine(start string) string {
-	return "todd made a start: it had not seen the code on disk, so it ran the tests before it judged this edit. Result of the start: " + start + "."
+	line := "todd made a start: it had not seen the code on disk, so it ran the tests before it judged this edit. Result of the start: " + start + "."
+	if start == lang.Red.String() {
+		line += " The failures of this tree count: the tree is red until each test passes."
+	}
+	return line
 }
 
 func Denied(cause, reason string) Verdict {

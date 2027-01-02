@@ -337,7 +337,11 @@ func breaksPassing(before, after State) (o Outcome, ok bool) {
 	if unbuilt != nil {
 		slices.Sort(unbuilt)
 		unbuilt = slices.Compact(unbuilt)
-		return final(Denied("breaks-build", "this edit stops the tests of "+strings.Join(unbuilt, ", ")+" from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames")), true
+		hint := ""
+		if before.Result == lang.Red { // from green an edit may pass through broken code (#643, #1703)
+			hint = "; or fix the failing test first: on a green tree an edit may pass through broken code"
+		}
+		return final(Denied("breaks-build", "this edit stops the tests of "+strings.Join(unbuilt, ", ")+" from building, and "+names+" passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames"+hint)), true
 	}
 	return final(Denied("breaks-passing-test", "this edit breaks "+names+", which passed before it: if intended, change "+names+" first so it expects the new behaviour")), true
 }

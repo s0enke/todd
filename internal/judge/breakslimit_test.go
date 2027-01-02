@@ -36,7 +36,7 @@ func TestBreaksPassingLimitsNames(t *testing.T) {
 		{"breaks-passing-test", failed,
 			"this edit breaks " + names + ", which passed before it: if intended, change " + names + " first so it expects the new behaviour"},
 		{"breaks-build", unbuilt,
-			"this edit stops the tests of " + strings.Join(pkgs, ", ") + " from building, and " + names + " passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames"},
+			"this edit stops the tests of " + strings.Join(pkgs, ", ") + " from building, and " + names + " passed before it: order the edits so each one compiles (e.g. add the method to every type before the interface), or use a refactoring tool (gopls, rf) for moves and renames; or fix the failing test first: on a green tree an edit may pass through broken code"},
 	} {
 		t.Run(tc.cause, func(t *testing.T) {
 			before := State{Result: lang.Red, Units: passed}

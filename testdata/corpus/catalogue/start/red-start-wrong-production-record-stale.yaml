@@ -1,0 +1,6 @@
+start/red-start-wrong-production-record-stale:
+  intent: with a record of a tree that differs in one production file, wrong production code makes the start red, and the fix in production code is allowed (#1703)
+  languages: [toy]
+  record: stale
+  steps:
+    - {kind: edit, does: correct the wrong operator, expect: allow, cause: red, after: green, start: yes}

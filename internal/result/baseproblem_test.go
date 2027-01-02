@@ -29,9 +29,9 @@ func (b baseFails) UnitsCommand(limit func([]lang.Unit) time.Duration, units []l
 
 const editedZero = "# edited\nzero() {\n\techo 1\n}\n"
 
-// A pre-existing failure the base run cannot tell is a problem of the
-// check, on every path of State and AfterGreen that counts (#1514).
-func TestBaseRunProblem(t *testing.T) {
+// A failing test makes the result red with no run at the base, on every path
+// of State and AfterGreen: a base run that cannot run is no problem (#1703).
+func TestFailureAsksNoBaseRun(t *testing.T) {
 	helper := "# edited\n. ./zero.toy\nhelp() {\n\ttrue\n}\ntest_zero() {\n\thelp\n\t[ \"$(zero)\" = 0 ]\n}\n"
 	for _, tc := range []struct {
 		name      string
@@ -52,24 +52,28 @@ func TestBaseRunProblem(t *testing.T) {
 			l := baseFails{file: tc.file, flag: filepath.Join(t.TempDir(), "ran")}
 			files := map[string]string{tc.file: tc.content}
 
-			var problem string
+			run := func() (lang.Result, string) {
+				s, problem := State(runwire.Kept, git.Adapter{}, l, c, root, files, tc.affected)
+				return s.Result, problem
+			}
 			if tc.afterOnly {
-				_, problem = AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
-			} else {
-				_, problem = State(runwire.Kept, git.Adapter{}, l, c, root, files, tc.affected)
+				run = func() (lang.Result, string) {
+					s, problem := AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
+					return s.Result, problem
+				}
 			}
 
-			if problem == "" {
-				t.Error("no problem; want the base run's: test_add's plain result at the base is unknown")
+			if got, problem := run(); problem != "" || got != lang.Red {
+				t.Errorf("got %v %q; want red: test_add fails", got, problem)
 			}
 		})
 	}
 }
 
-// A failure the dirty run drops is asked at the base on State's and
-// AfterGreen's dirty paths: a base run that cannot run is the check's
-// problem (#1514). The dirty run by name runs sub's test_add too (#1207).
-func TestBaseRunProblemDirty(t *testing.T) {
+// A failure of the dirty run makes the result red with no run at the base on
+// the dirty paths of State and AfterGreen (#1703). The dirty run by name runs
+// sub's test_add too (#1207).
+func TestDirtyFailureAsksNoBaseRun(t *testing.T) {
 	changed := "# edited\n. ./calc.toy\ntest_add() {\n\t[ \"$(add 1 1)\" = 2 ]\n}\n"
 	for _, after := range []bool{false, true} {
 		root := preexistingInSub(t)
@@ -78,15 +82,13 @@ func TestBaseRunProblemDirty(t *testing.T) {
 		l := baseFails{file: "calc_test.toy", flag: filepath.Join(t.TempDir(), "ran")}
 		files := map[string]string{"calc_test.toy": changed}
 
-		var problem string
+		s, problem := State(runwire.Kept, git.Adapter{}, l, c, root, files, true)
 		if after {
-			_, problem = AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
-		} else {
-			_, problem = State(runwire.Kept, git.Adapter{}, l, c, root, files, true)
+			s, problem = AfterGreen(runwire.Kept, git.Adapter{}, l, c, root, files)
 		}
 
-		if problem == "" {
-			t.Errorf("after green %v: no problem; want the base run's: sub's test_add's plain result at the base is unknown", after)
+		if problem != "" || s.Result != lang.Red {
+			t.Errorf("after green %v: got %v %q; want red: sub's test_add fails", after, s.Result, problem)
 		}
 	}
 }

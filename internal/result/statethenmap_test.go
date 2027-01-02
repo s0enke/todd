@@ -10,10 +10,9 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// The dirty tests' failures count by the map then leaves (roborev 501):
-// then saves the last green's map, which has sub's test_add failed at T0,
-// so the changed test_add in . leaves it out.
-func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
+// The map that then saves takes no failure out of the result: it has sub's
+// test_add failed at T0, and the result is red (#1703).
+func TestStateThenCountsFailuresOfTheMapThenSaves(t *testing.T) {
 	root := preexistingInSub(t)
 	last, _ := runwire.Kept.LastGreen(root)
 	if err := runwire.Kept.SaveLastGreen(root, covermap.Taken{}); err != nil {
@@ -28,7 +27,7 @@ func TestStateThenCountsByTheMapThenSaves(t *testing.T) {
 		}
 	})
 
-	if problem != "" || s.Result != lang.Green {
-		t.Errorf("got %v %q, units %v; want green: the map then saved has sub's test_add failed at T0", s.Result, problem, s.Units)
+	if problem != "" || s.Result != lang.Red {
+		t.Errorf("got %v %q, units %v; want red: sub's test_add fails, also if the map that then saved has it failed", s.Result, problem, s.Units)
 	}
 }
