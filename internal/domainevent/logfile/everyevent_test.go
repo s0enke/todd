@@ -142,8 +142,8 @@ func TestEveryEventTypeHasARow(t *testing.T) {
 	}
 }
 
-// nameOf is the name of the type of e.
-func nameOf(e domainevent.Event) string { return reflect.TypeOf(e).Name() }
+// nameOf is the name of the type of e, or of the type that e points to.
+func nameOf(e domainevent.Event) string { return reflect.Indirect(reflect.ValueOf(e)).Type().Name() }
 
 // written is the text of the file after the time of its first line.
 func written(t *testing.T, path string) string {
@@ -183,7 +183,8 @@ func eventTypes(t *testing.T) (names []string) {
 	event := pkg.Scope().Lookup("Event").Type().Underlying().(*types.Interface)
 	for _, name := range pkg.Scope().Names() {
 		obj, ok := pkg.Scope().Lookup(name).(*types.TypeName)
-		if ok && !types.IsInterface(obj.Type()) && types.Implements(obj.Type(), event) {
+		// The methods of *T are those of T and the ones with a pointer receiver.
+		if ok && !types.IsInterface(obj.Type()) && types.Implements(types.NewPointer(obj.Type()), event) {
 			names = append(names, name)
 		}
 	}
