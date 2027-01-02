@@ -9,9 +9,9 @@ import (
 	"github.com/s0enke/todd/internal/fixture"
 )
 
-// A Bash write whose check log can't be made goes back as a todd-error:
+// A Bash write whose check can't make its temp dir goes back as a todd-error:
 // the call has run, so a panic would leave its change unjudged on disk.
-func TestBashWriteWithoutALogFileIsPutBack(t *testing.T) {
+func TestBashWriteWithoutATempDirIsPutBack(t *testing.T) {
 	dir, _ := bashProject(t)
 	bashGreen(t, dir, bashFiles)
 

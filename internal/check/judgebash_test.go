@@ -107,9 +107,9 @@ func TestJudgeBashOfADeniedWritePutsItBackWithItsCause(t *testing.T) {
 	}
 }
 
-// A write whose check log can't be made goes back as a todd-error: the
+// A write whose check can't make its temp dir goes back as a todd-error: the
 // call has run, so a panic would leave its change unjudged on disk.
-func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
+func TestJudgeBashOfAWriteWithoutATempDirIsPutBack(t *testing.T) {
 	s := judgeBashRun(t, func(root string) {
 		fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), bashWriteFiles["calc_test.toy"]+"test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n")
 	})
