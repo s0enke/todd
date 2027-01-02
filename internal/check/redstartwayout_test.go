@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/base"
+	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/judge"
@@ -50,14 +52,15 @@ func TestTestPassesAfterTheFixOfARedStartGetsTheHintOfAGreenBase(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": calc, "calc_test.toy": strings.Replace(right, "= 5", "= 9", 1)})
 	makeStart(t, git.Adapter{}, toy.Toy{}, root)
 	c := runner.LoadConfig()
-	c.MutantsOff = true // whatever TODD_MUTANTS says here: with mutants the check of the fix makes a new map
-	if fix := Check(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", right); fix.Verdict != "allow" || fix.After != "green" {
-		t.Fatalf("got %s %q after %q (reason %q), want the fix allowed, green", fix.Verdict, fix.Cause, fix.After, fix.Reason)
-	}
+	base.TestEdited(git.Adapter{}, toy.Toy{}, c, root, "calc_test.toy", right, judge.Verdict{Verdict: "allow", After: "green"})
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), right)
 	fixture.WriteFile(t, filepath.Join(root, "calc.toy"), strings.Replace(calc, "$1 + $2", "$2 + $1", 1))
+	r, _ := base.Load(root)
+	if m := base.MapAgainst(runwire.Kept, toy.Toy{}, c, root, r); !m.Held() || covermap.Green(m.Map) || m.Behind() != "calc_test.toy" {
+		t.Fatalf("got a map held %v, green %v, behind the record in %q, want the red map of the start, behind in calc_test.toy", m.Held(), covermap.Green(m.Map), m.Behind())
+	}
 
-	got := wayOut(runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), judge.Verdict{Verdict: "deny", Cause: "test-passes"}, root)
+	got := wayOut(runwire.Kept, git.Adapter{}, toy.Toy{}, c, judge.Verdict{Verdict: "deny", Cause: "test-passes"}, root)
 
 	if strings.Contains(got.Reason, "red at the start") || !strings.Contains(got.Reason, "calc_test.toy") {
 		t.Errorf("got the reason %q, want the hint that names calc_test.toy", got.Reason)
