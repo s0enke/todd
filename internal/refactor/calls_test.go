@@ -31,12 +31,13 @@ const (
 	callsSpare = "spare() {\n\techo 1\n}\n"
 )
 
-// callsLines are the store lines of pass one of two checks by judge. The tree
-// has the edit of the first when the second starts.
+// callsLines are the answers of the detection map in two checks by judge. The
+// tree has the edit of the first when the second starts.
 func callsLines(t *testing.T, root string, judge func(c runner.Config, check int) judge.Verdict) []string {
 	t.Helper()
 	c := headConfig()
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Cache = t.TempDir()
+	heard := hear(&c)
 	for check := range 2 {
 		c.Outcomes = &runner.OutcomeCache{Lang: callsKnown{}, Root: root}
 		if v := judge(c, check); v.Verdict != "allow" {
@@ -44,7 +45,7 @@ func callsLines(t *testing.T, root string, judge func(c runner.Config, check int
 		}
 	}
 	// lib has no tests of its own, so its answers have the key of the tree.
-	return slices.DeleteFunc(passOneLines(t, c.Metrics), func(line string) bool { return !strings.HasSuffix(line, " functions") })
+	return slices.DeleteFunc(mapAnswers(heard), func(line string) bool { return !strings.HasSuffix(line, " functions") })
 }
 
 // ownUserCache gives the test a user cache of its own.

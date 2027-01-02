@@ -1,7 +1,6 @@
 package refactor
 
 import (
-	"path/filepath"
 	"slices"
 	"strconv"
 	"sync"
@@ -96,7 +95,8 @@ func TestOfPlansAMovedCheckOnTheTreeAfterTheEdit(t *testing.T) {
 				"calc.toy": helpedCalc, "calc_test.toy": helpedTests([2]string{"test_ops", both}, neg),
 			})
 			c := headConfig()
-			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.PassOne = true
+			heard := hear(&c)
 			plans := &linePlans{of: map[int][][]string{}}
 
 			got := TestRefactorCheck(runwire.Broker, git.Adapter{}, toyPlanned{plans: plans}, c, root, "calc_test.toy", tc.edit)
@@ -104,7 +104,7 @@ func TestOfPlansAMovedCheckOnTheTreeAfterTheEdit(t *testing.T) {
 			if got.Verdict != "allow" || got.Cause != "refactor" {
 				t.Errorf("got %+v, want allow refactor", got)
 			}
-			wantHelped(t, c.Metrics)
+			wantHelperRuns(t, heard)
 			const sub = 5 // the line of the body of sub
 			if !slices.ContainsFunc(plans.of[sub], func(tests []string) bool { return slices.Equal(tests, []string{tc.test}) }) {
 				t.Errorf("the plans of the mutant of sub are %q, want one of only %s", plans.of[sub], tc.test)

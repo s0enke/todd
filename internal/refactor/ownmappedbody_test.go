@@ -43,7 +43,8 @@ func TestOfWeakenedTestBesideProductionMissesTheMap(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": toyCalc, "calc_test.toy": toyTests})
 	k := bodyIDs{toyScripted{named: toyGreen, all: toyGreen, profile: toyAddRan, catch: toyAddLine, log: filepath.Join(t.TempDir(), "runs")}}
 	c := headConfig()
-	c.Cache, c.Metrics = t.TempDir(), filepath.Join(t.TempDir(), "metrics.jsonl")
+	c.Cache = t.TempDir()
+	heard := hear(&c)
 	for _, step := range []struct{ name, compare, verdict, cause, line string }{
 		{"the strong test", "-eq 5 ]", "allow", "refactor", "store miss tree"},
 		{"the same tests again", "-eq 5 ]", "allow", "refactor", "store hit tree"},
@@ -57,7 +58,7 @@ func TestOfWeakenedTestBesideProductionMissesTheMap(t *testing.T) {
 		if got.Verdict != step.verdict || got.Cause != step.cause {
 			t.Errorf("%s: got %s %q (%s), want %s %q", step.name, got.Verdict, got.Cause, got.Reason, step.verdict, step.cause)
 		}
-		lines := passOneLines(t, c.Metrics)
+		lines := mapAnswers(heard)
 		if last := lines[len(lines)-1]; last != step.line {
 			t.Errorf("%s: line %q, want %q", step.name, last, step.line)
 		}

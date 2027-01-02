@@ -1,17 +1,14 @@
 package refactor
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -49,28 +46,17 @@ func TestLastGreenConfirmsLeftUpToFirst(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 	every := func(cov lang.CoverageMap) lastGreenRun { // every unit may run
 		return selectionRun{s: mutation.BoundSelection(testruntest.MapOf(cov), toy.Toy{}, c, root, nil, mutation.SelectionFacts{}), vcs: git.Adapter{}, broker: runwire.Broker}
 	}
 
 	got := lastGreenRunBy(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "keep_test.toy", ". ./keep.toy\ntest_keep() {\n\tkeep >/dev/null\n}\n", every)
 
-	b, _ := os.ReadFile(c.Metrics)
-	var confirms []map[string]any
-	for d := json.NewDecoder(bytes.NewReader(b)); d.More(); {
-		var rec map[string]any
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec["msg"] == "lost confirm" {
-			confirms = append(confirms, rec)
-		}
-	}
 	if got.Cause != "test-weakened" || !strings.Contains(got.Reason, "(confirmed alone)") {
 		t.Errorf("got %+v, want test-weakened naming the mutant confirmed alone", got)
 	}
-	if len(confirms) != 1 || confirms[0]["candidates"] != 2.0 || confirms[0]["tried"] != 1.0 {
-		t.Errorf("got %v, want one \"lost confirm\" line with candidates 2, tried 1", confirms)
+	if confirms := eventsOf[domainevent.LostConfirmed](heard); len(confirms) != 1 || confirms[0].Candidates != 2 || confirms[0].Tried != 1 {
+		t.Errorf("got %+v, want the lost confirmed once, with 2 candidates, 1 tried", confirms)
 	}
 }

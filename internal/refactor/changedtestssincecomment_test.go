@@ -1,11 +1,11 @@
 package refactor
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -41,16 +41,16 @@ func TestChangedTestsSinceAsksTheDiffForTheTests(t *testing.T) {
 			root := sinceRoot(t)
 			fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), c.tests)
 			conf := headConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+			heard := hear(&conf)
 
 			got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, commentedTests{}, conf, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
 
-			b, err := os.ReadFile(conf.Metrics)
-			if err != nil {
-				t.Fatal(err)
+			if len(eventsOf[domainevent.ChangedTestsSinceJudged](heard)) == 0 {
+				t.Fatal("heard no judging of the changed tests")
 			}
-			if ran := strings.Contains(string(b), `"pass 1 run"`); got.Cause != c.cause || ran != c.runs {
-				t.Errorf("got %+v and metrics %s, want %s and a pass one run: %v", got, b, c.cause, c.runs)
+			runs := eventsOf[domainevent.PassOneRunPlanned](heard)
+			if ran := len(runs) > 0; got.Cause != c.cause || ran != c.runs {
+				t.Errorf("got %+v and pass one runs %+v, want %s and a pass one run: %v", got, runs, c.cause, c.runs)
 			}
 		})
 	}

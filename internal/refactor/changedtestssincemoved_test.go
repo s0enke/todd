@@ -3,13 +3,13 @@ package refactor
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/base"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
@@ -50,15 +50,11 @@ func TestChangedTestsSinceAllowsADeletedTestWhoseCheckAnotherHas(t *testing.T) {
 	}
 	fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), ops)
 	c := headConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	heard := hear(&c)
 
 	got := ChangedTestsSince(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, c, root, "calc.toy", strings.Replace(sinceCalc, "$1 + $2", "$2 + $1", 1))
 
-	b, err := os.ReadFile(c.Metrics)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got.Verdict != "allow" || !strings.Contains(string(b), `"pass 1 run"`) {
-		t.Errorf("got %+v and metrics %s, want allow after a pass 1 run", got, b)
+	if runs := eventsOf[domainevent.PassOneRunPlanned](heard); got.Verdict != "allow" || len(runs) == 0 {
+		t.Errorf("got %+v and pass one runs %+v, want allow after a pass one run", got, runs)
 	}
 }

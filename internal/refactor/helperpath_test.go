@@ -3,9 +3,6 @@ package refactor
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -68,42 +65,6 @@ func helpedTests(tests ...[2]string) string {
 	return src
 }
 
-// helpedLines are the lines named msg in the metrics file at path.
-func helpedLines(t *testing.T, path, msg string) []map[string]any {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	var lines []map[string]any
-	for d := json.NewDecoder(f); d.More(); {
-		var line map[string]any
-		if err := d.Decode(&line); err != nil {
-			t.Fatal(err)
-		}
-		if line["msg"] == msg {
-			lines = append(lines, line)
-		}
-	}
-	return lines
-}
-
-// wantHelped checks that pass one ran, and each run by the helper, with no
-// reason against it.
-func wantHelped(t *testing.T, metrics string) {
-	t.Helper()
-	runs := helpedLines(t, metrics, "pass 1 run")
-	if len(runs) == 0 {
-		t.Error("no pass 1 run")
-	}
-	for _, r := range runs {
-		if r["path"] != "helper" || r["preamble why"] != nil {
-			t.Errorf("pass 1 run %v; want the helper's, with no reason", r)
-		}
-	}
-}
-
 // Pass one of a test edit runs the tests of the tree after the edit (#2127).
 // So the helper can run it also when the edit moves a check into another test,
 // or deletes or renames a test.
@@ -136,14 +97,15 @@ func TestOfRunsTheHelperOnTheTreeAfterTheEdit(t *testing.T) {
 			t.Setenv("XDG_CACHE_HOME", t.TempDir())
 			root := fixture.Committed(t, map[string]string{"calc.toy": helpedCalc, "calc_test.toy": tc.old})
 			c := headConfig()
-			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.PassOne = true
+			heard := hear(&c)
 
 			got := TestRefactorCheck(runwire.Broker, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", tc.edit)
 
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
 			}
-			wantHelped(t, c.Metrics)
+			wantHelperRuns(t, heard)
 		})
 	}
 }
@@ -190,7 +152,8 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 				t.Fatal(err)
 			}
 			c := headConfig()
-			c.PassOne, c.Metrics = true, filepath.Join(t.TempDir(), "metrics.jsonl")
+			c.PassOne = true
+			heard := hear(&c)
 			after := judge.State{Result: lang.Green, RemovalTests: true, Units: map[lang.UnitID]bool{{".", "test_add"}: true}}
 
 			got := RemovalStep(runwire.Broker, runwire.Kept, git.Adapter{}, toyHelped{}, c, root, "calc_test.toy", helpedTests(add), after)
@@ -198,7 +161,7 @@ func TestOfRunsTheHelperAtTheEndOfARemoval(t *testing.T) {
 			if got.Verdict != tc.verdict || got.Cause != tc.cause {
 				t.Errorf("got %+v, want %s %s", got, tc.verdict, tc.cause)
 			}
-			wantHelped(t, c.Metrics)
+			wantHelperRuns(t, heard)
 		})
 	}
 }
