@@ -31,8 +31,8 @@ type MapQ struct {
 // (#2044), or it was of no unit and killed at its limit: no test ran (#2065).
 // Unbound says that the Problem is that the adapter gave no bindings of the
 // tree: no test ran, and a run without a map is no way out (#2231).
-// Tree is the tree that the run scanned, empty with a Problem that comes
-// before the scan (#2389).
+// Tree is the tree that the run scanned (#2389), empty if there was no copy to
+// scan, if the scan failed, and if the answer is Unbound.
 type MapA struct {
 	Map      lang.CoverageMap
 	Tree     covermap.Tree

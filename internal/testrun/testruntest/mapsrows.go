@@ -39,7 +39,9 @@ func (r MapsRow) Check(m testrun.Maps, root string) error {
 	return nil
 }
 
-// MapsRows is the contract of testrun.Maps: each adapter runs every row.
+// MapsRows is the contract of testrun.Maps: the port as todd wires it and the
+// adapter in memory run every row. The caching adapter alone does not: the
+// wiring scans the tree and names it in the answer.
 var MapsRows = []MapsRow{
 	{
 		Name: "the answer names the tree that was read",
