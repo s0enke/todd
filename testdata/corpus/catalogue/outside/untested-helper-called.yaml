@@ -1,6 +1,5 @@
 outside/untested-helper-called:
-  # An accepted gap (Q159): code that a start brings in is not judged. The checkpoint is the gate: it judges the whole tree against its base.
-  intent: a helper with no test is written outside todd, and a guarded edit that only calls it is allowed, although no test detects the limit in the helper; this gap is accepted, and the checkpoint is the gate for it; an edit of the helper's line needs a test first (#1702)
+  intent: a helper with no test is written outside todd, and a guarded edit that only calls it is allowed, although no test detects the limit in the helper; this gap is accepted (Q159), and the checkpoint is the gate for it, as it judges the whole tree against its base; an edit of the helper's line needs a test first (#1702)
   languages: [toy]
   steps:
     - {kind: outside, does: a helper with a limit is added and no test runs it}

@@ -1,9 +1,11 @@
 start/tested-work-record-stale:
-  intent: with a record of another tree and tested work on disk, a refactor of that work is allowed after one start, its tests are protected, and an own wrong test can be fixed (#1702)
+  intent: with a record of another tree, which has neither the function nor its test that are on disk, a refactor of that work is allowed after one start, the tests are protected, and an own wrong test can be fixed (#1702)
   languages: [toy]
   record: stale
   steps:
-    - {kind: edit, does: swap the operands of the sum, expect: allow, cause: refactor, after: green, start: yes}
-    - {kind: edit, does: delete a passing test, expect: deny, cause: test-weakened, after: green, start: no}
+    - {kind: outside, does: a function and its test are added}
+    - {kind: edit, does: swap the operands of the product, expect: allow, cause: refactor, after: green, start: yes}
+    - {kind: edit, does: delete the test of the difference, expect: deny, cause: test-weakened, after: green, start: no}
+    - {kind: edit, does: change that test and keep its check, expect: allow, cause: refactor, after: green, start: no}
     - {kind: edit, does: add a test that expects the wrong value, expect: allow, cause: red, after: red, start: no}
     - {kind: edit, does: correct the test's expected value, expect: allow, cause: refactor, after: green, start: no}

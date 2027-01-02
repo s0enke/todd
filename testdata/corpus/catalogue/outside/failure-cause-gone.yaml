@@ -1,5 +1,5 @@
 outside/failure-cause-gone:
-  intent: a failing test with its stub arrives outside todd, so the map of the first start has a failure; then the real code arrives in a change that does not touch the test; the second start runs the test again and is green, and the test is then protected (#2065, #1702); HEAD has not that code, so the checkpoint names it as more than the tests demand
+  intent: a failing test with its stub arrives outside todd, so the map of the first start has a failure; then the real code arrives in a change that does not touch the test; the second start runs the test again and is green, and the test is then protected (#2065, #1702); HEAD does not have that code, so the checkpoint names it as more than the tests demand
   languages: [toy]
   steps:
     - {kind: outside, does: a test that fails on its stub is added with the stub}

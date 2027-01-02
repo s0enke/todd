@@ -344,10 +344,8 @@ edits. Red still comes before green after it.
 The change is part of the next start, and no check judges it (#1702). This
 also holds for code with no test and for the loss of a passing test. An edit
 of a line that no test detects is then deny `untested-change`, and the
-checkpoint judges the whole tree against its base. `untested-helper-called`
-is the accepted gap: an edit that only calls an untested helper is allowed.
-A file that is not code, and a tree that is the tree of the record again,
-bring no start.
+checkpoint judges the whole tree against its base. A file that is not code,
+and a tree that is the tree of the record again, bring no start.
 
 TestCorpusStartWithoutRepository plays each scenario that states a start in
 a directory with no repository, with the same verdicts.

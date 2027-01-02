@@ -1,5 +1,5 @@
 outside/tested-code-of-others:
-  intent: tested code of other persons arrives in the files of the project, as in a rebase; todd makes one start, then the agent can fix an own wrong test and refactor the code that arrived, and the test that arrived is protected (#1702); HEAD has not that code, so the checkpoint names it as more than the tests demand
+  intent: tested code of other persons arrives in the files of the project, as in a rebase; todd makes one start, then the agent can fix an own wrong test and refactor the code that arrived, and the test that arrived is protected (#1702); HEAD does not have that code, so the checkpoint names it as more than the tests demand
   languages: [toy]
   record: real
   steps:

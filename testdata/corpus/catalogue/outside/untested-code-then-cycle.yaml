@@ -1,5 +1,5 @@
 outside/untested-code-then-cycle:
-  intent: a pull brings production code with no test; a red-green cycle of the agent is not judged on that code, as it is part of the start (#1700, #1702); the last deny is one that the rule exists for, and the tree stays green; HEAD has neither that code nor the new test, so the checkpoint names the code as more than the tests demand
+  intent: a pull brings production code with no test; a red-green cycle of the agent is not judged on that code, as it is part of the start (#1700, #1702); the deny at the end is one that the rule exists for (no edit of a line that no test detects), and the tree stays green; HEAD has neither that code nor the new test, so the checkpoint names the code as more than the tests demand
   languages: [toy]
   steps:
     - {kind: outside, does: a function that no test runs is added}
