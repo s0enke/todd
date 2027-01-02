@@ -12,8 +12,8 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// Without an upstream, a check logs no upstream move (#1254).
-func TestCheckTestLogsNoUpstreamMove(t *testing.T) {
+// Without an upstream, a check emits no upstream move (#1254).
+func TestCheckTestEmitsNoUpstreamMove(t *testing.T) {
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := "add() {\n\techo $(($1 + $2))\n}\n"

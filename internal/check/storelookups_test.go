@@ -18,10 +18,10 @@ type fingerprinted struct{ toy.Toy }
 
 func (fingerprinted) Fingerprint() []string { return []string{"echo", "toy"} }
 
-// A check emits one event with the count of its store lookups and their
+// A check emits one domain event with the count of its store lookups and their
 // total time (#1591). TestLinesOfACheckShareItsCheckID pins that its line
 // joins to the check.
-func TestCheckLogsStoreLookups(t *testing.T) {
+func TestCheckEmitsItsStoreLookups(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("HOME", t.TempDir()) // os.UserCacheDir on macOS
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")

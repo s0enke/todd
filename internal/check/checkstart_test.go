@@ -66,7 +66,7 @@ func (p startProbe) DepsCommand() []string {
 // tool's argv (#891): while the first tool runs, a listener knows which file
 // is under check. TestLinesOfACheckShareItsCheckID pins that the line of the
 // start joins to the later lines.
-func TestCheckLogsStartBeforeAnyRun(t *testing.T) {
+func TestCheckEmitsItsStartBeforeAnyRun(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	t.Setenv("TODD_TEST_TIMEOUT", "60s")
 	root := fixture.Committed(t, map[string]string{

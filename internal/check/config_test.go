@@ -16,7 +16,7 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// A check emits one event with its verdict, its cause and how long it took
+// A check emits one domain event with its verdict, its cause and how long it took
 // (#75), also when it ends early.
 func TestCheckEmitsItsEnd(t *testing.T) {
 	c := runner.ConfigFrom(nil)
@@ -43,7 +43,7 @@ func TestCheckAppendsToLogFile(t *testing.T) {
 	}
 }
 
-// A checkpoint emits one event too, with its base instead of a file.
+// A checkpoint emits one domain event too, with its base instead of a file.
 func TestCheckTreeEmitsItsEnd(t *testing.T) {
 	c := runner.ConfigFrom(nil)
 	heard := hear(&c)

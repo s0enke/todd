@@ -10,7 +10,7 @@ import (
 	"github.com/s0enke/todd/internal/runner"
 )
 
-// hear makes c emit its events to the memory that it returns, and to no file
+// hear makes c emit its domain events to the memory that it returns, and to no file
 // that TODD_METRICS names (#1883).
 func hear(c *runner.Config) *domaineventtest.Memory {
 	heard := &domaineventtest.Memory{}
@@ -29,7 +29,9 @@ func eventsOf[E domainevent.Event](heard *domaineventtest.Memory) []E {
 	return out
 }
 
-// toolsRan counts the tool runs that heard has.
+// toolsRan counts the tool runs that heard has. It wants no end, because
+// checkTest called alone emits none: a test that wants no run also calls
+// wantEnded, or hears an edit that runs a tool.
 func toolsRan(heard *domaineventtest.Memory) int {
 	return len(eventsOf[domainevent.ToolRan](heard))
 }

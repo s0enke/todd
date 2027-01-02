@@ -123,7 +123,7 @@ func TestJudgeBashOfAWriteWithoutALogFileIsPutBack(t *testing.T) {
 	}
 }
 
-// A call that changed code emits one event: its route, its files by kind,
+// A call that changed code emits one domain event:its route, its files by kind,
 // and what became of it; a call that changed none emits none.
 func TestJudgeBashEmitsTheBracket(t *testing.T) {
 	for _, tc := range []struct {
@@ -148,8 +148,11 @@ func TestJudgeBashEmitsTheBracket(t *testing.T) {
 			conf := runner.LoadConfig()
 			heard := hear(&conf)
 
-			JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, s.Root, s, "call")
+			b := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, s.Root, s, "call")
 
+			if tc.want == nil && (b.Route != "" || b.Reason != "") { // a todd-error tells no domain event either
+				t.Errorf("got route %q, put back %q; want neither for a call that changed no code", b.Route, b.Reason)
+			}
 			if got := bracketsJudged(t, heard); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("got the events %+v, want %+v", got, tc.want)
 			}
