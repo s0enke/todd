@@ -3,10 +3,12 @@ package runner
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 )
 
 // RunWithin returns the command's stdout and exit code. A failed command
@@ -105,16 +107,16 @@ func TestRun(t *testing.T) {
 	}
 }
 
-// Each run appends a "tool run" line to the metrics and the log file: the
-// command, its exit code (that of an ErrTestCommand too, -1 for a command
-// that never started), whether it timed out, and its time in ms.
+// Each run is one event: the command, its exit code (that of an
+// ErrTestCommand too, -1 for a command that never started), whether it timed
+// out, and its time.
 func TestRunWithinLogsRun(t *testing.T) {
 	dir := t.TempDir()
 	for _, c := range []struct {
 		name     string
 		dir      string
 		script   string
-		exit     float64
+		exit     int
 		timedOut bool
 	}{
 		{"pass", dir, "true", 0, false},
@@ -123,7 +125,8 @@ func TestRunWithinLogsRun(t *testing.T) {
 		{"timeout", dir, "sleep 5", 0, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			e := Exec{Metrics: filepath.Join(t.TempDir(), "metrics.jsonl"), Log: filepath.Join(t.TempDir(), "log.jsonl")}
+			var heard domaineventtest.Memory
+			e := Exec{Events: &heard}
 			e.After = func(time.Duration) <-chan time.Time { // the limit fires only for the timeout row (#829)
 				if !c.timedOut {
 					return nil // never: a slow start is no timeout
@@ -135,33 +138,17 @@ func TestRunWithinLogsRun(t *testing.T) {
 
 			_, _, _, _ = e.RunWithin(c.dir, 200*time.Millisecond, []string{"sh", "-c", c.script})
 
-			for _, path := range []string{e.Metrics, e.Log} {
-				recs := toytest.Records(t, path)
-				if len(recs) != 1 {
-					t.Fatalf("%s: %d lines, want 1", path, len(recs))
-				}
-				r := recs[0]
-				argv, _ := r["argv"].([]any)
-				if r["msg"] != "tool run" || len(argv) != 3 || argv[2] != c.script || r["exit"] != c.exit || r["timed_out"] != c.timedOut || r["ms"] == nil {
-					t.Errorf("%s: %v, want tool run %q, exit %v, timed out %v, ms", path, r, c.script, c.exit, c.timedOut)
-				}
+			events := heard.Events()
+			if len(events) != 1 {
+				t.Fatalf("heard %v, want one event", events)
+			}
+			ran, _ := events[0].(domainevent.ToolRan)
+			took := ran.Took
+			ran.Took = 0 // another one in each run
+			want := domainevent.ToolRan{Argv: []string{"sh", "-c", c.script}, Exit: c.exit, TimedOut: c.timedOut}
+			if !reflect.DeepEqual(ran, want) || took <= 0 {
+				t.Errorf("heard %+v, took %v, want %+v and a time", ran, took, want)
 			}
 		})
-	}
-}
-
-// LogLine writes to each file it has, a new one with mode 0644 (before the
-// umask); without a metrics file the log file still gets the line.
-func TestLogLine(t *testing.T) {
-	log := filepath.Join(t.TempDir(), "log.jsonl")
-
-	Exec{Log: log}.LogLine("check", "file", "a.go")
-
-	if recs := toytest.Records(t, log); len(recs) != 1 || recs[0]["msg"] != "check" || recs[0]["file"] != "a.go" {
-		t.Errorf("log %v, want one check line for a.go", recs)
-	}
-	_, wantFile := made(t)
-	if f, err := os.Stat(log); err != nil || f.Mode() != wantFile {
-		t.Errorf("log: %v, want mode %v", err, wantFile)
 	}
 }

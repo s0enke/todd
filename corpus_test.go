@@ -261,6 +261,12 @@ func scenarioRepo(t *testing.T, language, id string, sc corpus.Scenario) (string
 }
 
 func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.Scenario) {
+	t.Helper()
+	playScenario(t, runner.LoadConfig(), l, language, id, sc)
+}
+
+// playScenario is runScenario with the config of the check of each edit step.
+func playScenario(t *testing.T, checked runner.Config, l lang.Language, language, id string, sc corpus.Scenario) {
 	dir, fx := scenarioRepo(t, language, id, sc)
 	recordStart(t, l, language, dir, fx, sc.Record)
 
@@ -284,7 +290,7 @@ func runScenario(t *testing.T, l lang.Language, language, id string, sc corpus.S
 		content := applyChange(t, dir, ch)
 		before := snapshot(t, dir)
 
-		got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, l, runner.LoadConfig(), dir, ch.File, content)
+		got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, l, checked, dir, ch.File, content)
 		if after := snapshot(t, dir); !maps.Equal(before, after) {
 			t.Errorf("step %d (%s): todd check changed the tree", i+1, step.Does)
 		}

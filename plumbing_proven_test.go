@@ -1,49 +1,12 @@
 package todd_test
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/s0enke/todd/internal/domainevent"
 )
-
-// provenLine is a log line of the choice of the affected tests or of the
-// run that follows it.
-type provenLine struct {
-	Msg, Gate, Picked string
-	LastGreen         int `json:"last_green"`
-	Proven            []int
-	Asked             int
-	Saved             bool
-}
-
-// provenLines takes the log at path, and removes it for the next check.
-func provenLines(t *testing.T, path string) (lines []provenLine) {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Remove(path); err != nil {
-		t.Fatal(err)
-	}
-	for text := range strings.Lines(string(b)) {
-		var l provenLine
-		if err := json.Unmarshal([]byte(text), &struct{ Msg *string }{&l.Msg}); err != nil {
-			t.Fatal(err)
-		}
-		if l.Msg != "affected choice" && l.Msg != "proven map" {
-			continue
-		}
-		if err := json.Unmarshal([]byte(text), &l); err != nil {
-			t.Fatal(err)
-		}
-		lines = append(lines, l)
-	}
-	return lines
-}
 
 // A production edit that changes the code of every test and breaks one is
 // denied (#1768). The next check is of the tree that run was of: a retry
@@ -63,26 +26,34 @@ func TestRetryOfAWideEditAsksOnlyForWhatItCanChange(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			dir := toyFixture(t, map[string]string{"calc.toy": calc, "calc_test.toy": calcTest})
-			log := filepath.Join(t.TempDir(), "metrics")
-			env := []string{"TODD_TEST_TIMEOUT=60s", "TODD_MUTATION_TIMEOUT=60s", "TODD_METRICS=" + log}
-			check := func(content, verdict, cause string, want ...provenLine) {
+			check := func(content, verdict, cause string, choice domainevent.AffectedUnitsChosen, decided domainevent.ProvenMapDecided) {
 				t.Helper()
-				stdout := toyCheck(t, dir, "calc.toy", content, env)
-				var got struct{ Verdict, Cause string }
-				if err := json.Unmarshal([]byte(stdout), &got); err != nil || got.Verdict != verdict || got.Cause != cause {
-					t.Errorf("stdout %q (%v), want %s %s", stdout, err, verdict, cause)
+				got, heard := toyCheckHeard(t, dir, "calc.toy", content)
+				if got.Verdict != verdict || got.Cause != cause {
+					t.Errorf("got %s %q (%s), want %s %s", got.Verdict, got.Cause, got.Reason, verdict, cause)
 				}
-				if lines := provenLines(t, log); !reflect.DeepEqual(lines, want) {
-					t.Errorf("log %+v, want %+v", lines, want)
+				var choices []domainevent.AffectedUnitsChosen
+				for _, e := range eventsOf[domainevent.AffectedUnitsChosen](heard) {
+					choices = append(choices, domainevent.AffectedUnitsChosen{Gate: e.Gate, Picked: e.Picked, LastGreen: e.LastGreen, Proven: e.Proven})
+				}
+				if want := []domainevent.AffectedUnitsChosen{choice}; !reflect.DeepEqual(choices, want) {
+					t.Errorf("choices %+v, want %+v", choices, want)
+				}
+				var maps []domainevent.ProvenMapDecided
+				for _, e := range eventsOf[domainevent.ProvenMapDecided](heard) {
+					maps = append(maps, domainevent.ProvenMapDecided{Gate: e.Gate, Asked: e.Asked, Saved: e.Saved})
+				}
+				if want := []domainevent.ProvenMapDecided{decided}; !reflect.DeepEqual(maps, want) {
+					t.Errorf("proven maps %+v, want %+v", maps, want)
 				}
 			}
 
 			check(wide, "deny", "refactor-breaks-tests",
-				provenLine{Msg: "affected choice", Gate: "open", Picked: "last-green", LastGreen: 3, Proven: []int{}},
-				provenLine{Msg: "proven map", Gate: "open", Asked: 3, Saved: true})
+				domainevent.AffectedUnitsChosen{Gate: "open", Picked: "last-green", LastGreen: 3, Proven: []int{}},
+				domainevent.ProvenMapDecided{Gate: "open", Asked: 3, Saved: true})
 			check(c.retry, c.verdict, c.cause,
-				provenLine{Msg: "affected choice", Gate: "open", Picked: "proven", LastGreen: 3, Proven: []int{1}},
-				provenLine{Msg: "proven map", Gate: "open", Asked: 1, Saved: true})
+				domainevent.AffectedUnitsChosen{Gate: "open", Picked: "proven", LastGreen: 3, Proven: []int{1}},
+				domainevent.ProvenMapDecided{Gate: "open", Asked: 1, Saved: true})
 		})
 	}
 }

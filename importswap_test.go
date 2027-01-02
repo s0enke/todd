@@ -1,15 +1,14 @@
 package todd_test
 
 import (
-	"encoding/json"
 	"os"
-	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	committed "github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang/golang"
 	"github.com/s0enke/todd/internal/runner"
@@ -38,34 +37,6 @@ func importing(calc string) map[string]string {
 	return files
 }
 
-// chosenUnits are the numbers of tests that the choices in the metrics file
-// log found affected since the last green, in order.
-func chosenUnits(t *testing.T, log string) []int {
-	t.Helper()
-	b, err := os.ReadFile(log)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var units []int
-	for text := range strings.Lines(string(b)) {
-		var row struct{ Msg string }
-		if err := json.Unmarshal([]byte(text), &row); err != nil {
-			t.Fatal(err)
-		}
-		if row.Msg != "affected choice" {
-			continue
-		}
-		var choice struct {
-			LastGreen int `json:"last_green"`
-		}
-		if err := json.Unmarshal([]byte(text), &choice); err != nil {
-			t.Fatal(err)
-		}
-		units = append(units, choice.LastGreen)
-	}
-	return units
-}
-
 // An edit that changes only the package that an import names is denied if it
 // breaks a test, and the reason names that test. The check runs the tests of
 // the one function that uses the import: also if the edit keeps the package
@@ -87,8 +58,9 @@ func TestEditOfAnImport(t *testing.T) {
 			t.Parallel()
 			root := committed.Committed(t, importing(tc.was))
 			t.Cleanup(func() { cachedir.Drop(root) }) // the record is in the user's cache: a parallel test cannot set HOME
-			log := filepath.Join(t.TempDir(), "metrics")
-			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "TODD_METRICS=" + log, "GOFLAGS="})
+			c := runner.ConfigFrom([]string{"TODD_TEST_TIMEOUT=60s", "TODD_EXEC=" + os.Getenv("TODD_EXEC"), "TODD_CACHE=" + t.TempDir(), "GOFLAGS="})
+			var heard domaineventtest.Memory
+			c.Events = &heard
 
 			got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, golang.Go{}, c, root, "calc/calc.go", tc.is)
 
@@ -98,8 +70,8 @@ func TestEditOfAnImport(t *testing.T) {
 			if got.Verdict == "deny" && (!strings.Contains(got.Reason, "TestDo") || strings.Contains(got.Reason, "TestOther")) {
 				t.Errorf("the reason %q, want it to name TestDo alone", got.Reason)
 			}
-			if units := chosenUnits(t, log); !slices.Equal(units, []int{1}) {
-				t.Errorf("the choices found %v tests affected, want one choice with 1", units)
+			if choices := eventsOf[domainevent.AffectedUnitsChosen](&heard); len(choices) != 1 || choices[0].LastGreen != 1 {
+				t.Errorf("the choices of affected tests are %+v, want one that found 1 since the last green", choices)
 			}
 		})
 	}

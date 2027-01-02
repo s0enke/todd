@@ -29,8 +29,8 @@ func TestStartLineSaysWhetherItSaved(t *testing.T) {
 
 			Before(runwire.Broker, runwire.Kept, repo, scripted{script: script}, c, root)
 
-			if lines := startLines(t, c); len(lines) != 1 || lines[0]["saved"] != tc.saved {
-				t.Errorf("start lines %v, want one with saved %v", lines, tc.saved)
+			if ran := starts(c); len(ran) != 1 || ran[0].Saved != tc.saved {
+				t.Errorf("starts %+v, want one with saved %v", ran, tc.saved)
 			}
 		})
 	}

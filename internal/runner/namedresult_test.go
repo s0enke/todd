@@ -68,7 +68,7 @@ func TestNamedResultTakesStoredResults(t *testing.T) {
 			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
 			var heard domaineventtest.Memory
-			c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
+			c.Events = &heard // no file that TODD_METRICS names
 
 			r, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, tc.second)
 
@@ -125,7 +125,7 @@ func TestNamedResultLogsItsFailures(t *testing.T) {
 	k := failingNamed{askedNamed{asked: filepath.Join(t.TempDir(), "asked")}}
 	c := LoadConfig()
 	var heard domaineventtest.Memory
-	c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
+	c.Events = &heard // no file that TODD_METRICS names
 
 	if _, _, problem := NamedResult(git.Adapter{}, k, c, root, nil, []string{"stop_a"}); problem != "" {
 		t.Fatal(problem)

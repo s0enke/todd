@@ -15,7 +15,6 @@ import (
 
 	"github.com/s0enke/todd/internal/domainevent"
 	"github.com/s0enke/todd/internal/domainevent/logfile"
-	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/savedby"
 )
 
@@ -41,6 +40,7 @@ var everyEvent = []struct {
 	{domainevent.DetectionMapAsked{Package: "calc", Kept: 1, Again: 2, NewOnly: 3, Unnamed: 4}, `"detection map","package":"calc","kept":1,"again":2,"newOnly":3,"unnamed":4`},
 	{domainevent.DetectionMapHit{Key: "reach", Argv: []string{"map", "calc"}, Clone: savedby.Own}, `"store hit","store":"map pass one","key":"reach","argv":["map","calc"],"own_clone":1`},
 	{domainevent.DetectionMapKeyNotUsed{Key: "reach", Package: "calc", Function: "add", Mutant: "m1", Why: "no record"}, `"reach key not used","package":"calc","function":"add","mutant":"m1","why":"no record"`},
+	{domainevent.DetectionMapKeyNotUsed{Key: "functions", Package: "calc", Why: "no map"}, `"functions key not used","package":"calc","function":"","mutant":"","why":"no map"`},
 	{domainevent.DetectionMapMissed{Key: "tree", Argv: []string{"map", "calc"}}, `"store miss","store":"map pass one","key":"tree","argv":["map","calc"]`},
 	{domainevent.FirstPassRan{Packages: 5, Reached: 3, Fallback: true}, `"first pass","packages":5,"reached":3,"fallback":true`},
 	{domainevent.LastGreenMapBehind{File: "calc_test.toy", Took: 2 * time.Second}, `"last green map behind","file":"calc_test.toy","ms":2000`},
@@ -51,6 +51,7 @@ var everyEvent = []struct {
 	{domainevent.MutantBuiltAlone{Package: "calc", File: "a.go", Line: 7, Mutator: "branch/if", ID: "m1", Kind: "const"}, `"pass 1 own build","package":"calc","file":"a.go","line":7,"mutator":"branch/if","id":"m1","kind":"const"`},
 	{domainevent.MutantMetPassOne{File: "a.go", Line: 7, Mutator: "branch/if", ID: "m1", Outcome: "killed"}, `"pass 1 mutant","file":"a.go","line":7,"mutator":"branch/if","id":"m1","outcome":"killed"`},
 	{domainevent.MutantNeededPassTwo{File: "a.go", Line: 7, Mutator: "branch/if", ID: "m1", Units: 3, Survived: true, Package: "m/a", Test: "TestA", Took: 1500 * time.Millisecond}, `"pass 2 mutant","file":"a.go","line":7,"mutator":"branch/if","id":"m1","units":3,"survived":true,"package":"m/a","test":"TestA","ms":1500`},
+	{domainevent.MutantNeededPassTwo{File: "b.go", Line: 8, Mutator: "statement/remove", ID: "m2", Units: 1, Took: time.Second}, `"pass 2 mutant","file":"b.go","line":8,"mutator":"statement/remove","id":"m2","units":1,"survived":false,"package":"","test":"","ms":1000`},
 	{domainevent.MutantRanInTiers{File: "a.go", Line: 7, ID: "m1", Fast: 2, Slow: 3, SlowRan: true}, `"pass 2 tiers","file":"a.go","line":7,"id":"m1","fast":2,"slow":3,"slow ran":true`},
 	{domainevent.MutantRemovedByTypeCheck{Package: "calc", File: "a.go", Line: 7, Mutator: "branch/if", ID: "m1"}, `"pass 1 type-check removed","package":"calc","file":"a.go","line":7,"mutator":"branch/if","id":"m1"`},
 	{domainevent.MutantRerunAlone{File: "a.go", Line: 7, Mutator: "branch/if", ID: "m1", Detected: true}, `"pass 1 rerun","file":"a.go","line":7,"mutator":"branch/if","id":"m1","detected":true,"timed out":false`},
@@ -97,28 +98,10 @@ func TestFilesWriteTheLineOfEveryEvent(t *testing.T) {
 		t.Run(nameOf(c.event), func(t *testing.T) {
 			log := filepath.Join(t.TempDir(), "log.jsonl")
 
-			logfile.Files{Log: log}.Hear(origin, c.event)
+			logfile.Files{Metrics: log}.Hear(origin, c.event)
 
 			if got, want := written(t, log), `"INFO","msg":`+c.want+`,"check_id":"c1","route":"weakened"}`+"\n"; got != want {
 				t.Errorf("line %s\nwant %s", got, want)
-			}
-		})
-	}
-}
-
-// The adapter writes what the runner writes for the same event. The cut
-// (#1888) deletes this test with the lines of the runner.
-func TestFilesWriteWhatTheRunnerWrites(t *testing.T) {
-	for _, c := range everyEvent {
-		t.Run(nameOf(c.event), func(t *testing.T) {
-			dir := t.TempDir()
-			now, before := filepath.Join(dir, "now.jsonl"), filepath.Join(dir, "before.jsonl")
-
-			logfile.Files{Log: now}.Hear(origin, c.event)
-			runner.Exec{Log: before, CheckID: origin.CheckID, Route: origin.Route}.Emit(c.event)
-
-			if got, want := written(t, now), written(t, before); got != want {
-				t.Errorf("line %s\nthe runner writes %s", got, want)
 			}
 		})
 	}

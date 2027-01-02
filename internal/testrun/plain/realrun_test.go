@@ -2,14 +2,14 @@ package plain
 
 import (
 	"os"
-	"path/filepath"
 	"reflect"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/testrun"
 )
@@ -31,11 +31,12 @@ func TestPlainMapsOfARealRun(t *testing.T) {
 		return lang.Unit{Package: ".", Test: test, Ran: ran, Failed: failed}
 	}
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 	p := Maps{L: toy.Toy{}, C: c, Dir: dir}
 	runs := func() (n int) {
-		for _, rec := range toytest.Records(t, c.Metrics) {
-			if rec["msg"] == "tool run" {
+		for _, e := range heard.Events() {
+			if _, ok := e.(domainevent.ToolRan); ok {
 				n++
 			}
 		}

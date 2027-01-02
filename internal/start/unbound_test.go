@@ -33,8 +33,8 @@ func TestBeforeOfATreeWithoutBindingsRunsNoTest(t *testing.T) {
 	if started || !strings.Contains(problem, "bindings") || !reflect.DeepEqual(got, judge.State{}) {
 		t.Errorf("got %+v, started %v, problem %q; want only the problem of the bindings", got, started, problem)
 	}
-	if after := keptOf(root); !reflect.DeepEqual(after, before) || startLines(t, c) != nil {
-		t.Errorf("kept %+v, lines %v; want all as before: %+v", after, startLines(t, c), before)
+	if after := keptOf(root); !reflect.DeepEqual(after, before) || starts(c) != nil {
+		t.Errorf("kept %+v, starts %+v; want all as before: %+v", after, starts(c), before)
 	}
 	if len(*l.runs) != 0 {
 		t.Errorf("ran %q, want no run", *l.runs)

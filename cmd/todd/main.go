@@ -22,7 +22,7 @@ import (
 func main() {
 	if len(os.Args) == 3 && os.Args[1] == "result" {
 		l, _ := languageAt(os.Args[2])
-		if problem := check.Result(vcsPort(), l, runner.LoadConfig(), os.Args[2]); problem != "" {
+		if problem := check.Result(vcsPort(), l, loadConfig(), os.Args[2]); problem != "" {
 			fmt.Fprintln(os.Stderr, "todd-error: "+problem)
 			exit(1)
 		}
@@ -32,14 +32,14 @@ func main() {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v, _ = profiled(wiredCheck)(vcsPort(), l, runner.LoadConfig(), os.Args[2], os.Args[3], string(content))
+			v, _ = profiled(wiredCheck)(vcsPort(), l, loadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return
 	}
 	if (len(os.Args) == 3 || len(os.Args) == 4) && os.Args[1] == "check-tree" {
 		l, _ := languageAt(".")
-		c := runner.WithProject(vcsPort(), runner.LoadConfig(), ".")
+		c := runner.WithProject(vcsPort(), loadConfig(), ".")
 		kept := keptMapsOf(l, c)
 		var v judge.Verdict
 		if len(os.Args) == 4 { // a tree-ish, e.g. the staged tree (#280)
@@ -127,8 +127,8 @@ func hookPre(checkEdit checker, vcs vcs.VCS) bool {
 	}
 	// The check's metrics lines go to the user too (systemMessage: ctrl+o).
 	shown := newShownLines()
-	c := runner.LoadConfig()
-	c.Events = shown
+	c := loadConfig()
+	c.Events = both{c.Events, shown}
 	c.Done = hookGone() // the client gone, the check stops (#934)
 	v, events := checkEdit(vcs, language, c, root, rel, after)
 	log := shown.String()

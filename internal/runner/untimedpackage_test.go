@@ -39,7 +39,7 @@ func timesByPackage(t *testing.T, l lang.Language, root string, units []lang.Uni
 	t.Helper()
 	var heard domaineventtest.Memory
 	c := LoadConfig()
-	c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
+	c.Events = &heard // no file that TODD_METRICS names
 	c.UnitTimeout = time.Minute
 	if _, _, _, problem := UnitsRunBy(git.Adapter{}, l, c, root, nil, units); problem != "" {
 		t.Fatal(problem)

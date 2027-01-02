@@ -161,7 +161,7 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				root, repo := vcstest.Committed(t, with(add, unused))
 				l := building{asked: new([]string)}
 				Before(runwire.Broker, runwire.Kept, repo, l, c, root)
-				before, lines := keptOf(root), startLines(t, c)
+				before, ran := keptOf(root), starts(c)
 				older, _ := runwire.Kept.Latest(root)
 				fixture.WriteFile(t, filepath.Join(root, "more.toy"), broken)
 				stop(t, &c, prefix)
@@ -178,8 +178,8 @@ func TestBeforeOfNoRunOfABrokenTree(t *testing.T) {
 				if !reflect.DeepEqual(*l.asked, want) {
 					t.Errorf("asked for %q, want %q", *l.asked, want)
 				}
-				if after := keptOf(root); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(startLines(t, c), lines) {
-					t.Errorf("kept %+v, lines %v; want all as before: %+v, %v", after, startLines(t, c), before, lines)
+				if after := keptOf(root); !reflect.DeepEqual(after, before) || !reflect.DeepEqual(starts(c), ran) {
+					t.Errorf("kept %+v, starts %+v; want all as before: %+v, %+v", after, starts(c), before, ran)
 				}
 				if newest, _ := runwire.Kept.Latest(root); !reflect.DeepEqual(newest, older) {
 					t.Errorf("newest kept map %+v, want it as before: %+v", newest, older)

@@ -1,6 +1,8 @@
 package main
 
 import (
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/logfile"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/golang"
@@ -42,6 +44,24 @@ func keptMapsOf(l lang.Language, c runner.Config) testrun.KeptMaps {
 		return cached.Files{}
 	}
 	return cached.Files{Project: c.Project}
+}
+
+// loadConfig is the config of each todd command: that of the process env, with
+// the log adapter as its listener (#1888). A config that is made without it
+// logs nothing, so the lint forbids the other ways in production code.
+func loadConfig() runner.Config {
+	c := runner.LoadConfig()
+	c.Events = logfile.Files{Metrics: os.Getenv("TODD_METRICS")}
+	return c
+}
+
+// both is a Listener that hands each event to two others.
+type both struct{ first, second domainevent.Listener }
+
+// Hear hands e and its origin to the first listener, and then to the second.
+func (b both) Hear(of domainevent.Origin, e domainevent.Event) {
+	b.first.Hear(of, e)
+	b.second.Hear(of, e)
 }
 
 // languages builds each adapter for the project root it finds (#388).

@@ -29,7 +29,7 @@ func TestDirtyRunAsksThePort(t *testing.T) {
 	edit := map[string]string{"calc.toy": "of the edit\n"}
 	DirtyRun(git.Adapter{}, l, c, edit, shadow, []string{"a", "b"})
 	var heard domaineventtest.Memory
-	c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
+	c.Events = &heard // no file that TODD_METRICS names
 
 	r, cause, units := DirtyRun(git.Adapter{}, l, c, edit, shadow, []string{"b"})
 

@@ -113,12 +113,6 @@ func UnitsCommand(l lang.Language, c Config, limit func([]lang.Unit) time.Durati
 	return l.UnitsCommand(limit, units)
 }
 
-// LogTo returns c that also appends its metrics lines to file.
-func (c Config) LogTo(file string) Config {
-	c.Log = file
-	return c
-}
-
 // LoadConfig reads the config from the process env (later also from
 // todd.yaml).
 func LoadConfig() Config {
@@ -127,7 +121,6 @@ func LoadConfig() Config {
 		"TODD_MUTATION_TIMEOUT=" + os.Getenv("TODD_MUTATION_TIMEOUT"),
 		"TODD_EXEC=" + os.Getenv("TODD_EXEC"),
 		"TODD_DEADLINE=" + os.Getenv("TODD_DEADLINE"),
-		"TODD_METRICS=" + os.Getenv("TODD_METRICS"),
 		"TODD_CACHE=" + os.Getenv("TODD_CACHE"),
 		"TODD_PASS_ONE=" + os.Getenv("TODD_PASS_ONE"),
 		"TODD_MUTANTS=" + os.Getenv("TODD_MUTANTS"),
@@ -151,7 +144,8 @@ func ConfigFrom(kvs []string) Config {
 		case "TODD_EXEC":
 			c.ExecPrefix = v
 		case "TODD_METRICS":
-			c.Metrics = v
+			// For the log adapter, which the Configurator makes: in Env it would
+			// reach each command (#1888).
 		case "TODD_CACHE":
 			c.Cache = v
 		case "TODD_PASS_ONE":

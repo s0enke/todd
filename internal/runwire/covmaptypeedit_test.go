@@ -1,14 +1,14 @@
 package runwire
 
 import (
-	"path/filepath"
 	"slices"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
 )
 
@@ -30,14 +30,15 @@ func TestCoverageMapConversionsOfTheEdit(t *testing.T) {
 		"calc_test.toy": ". ./calc.toy\ntest_add() {\n\t[ \"$(add 2 3)\" = 5 ]\n}\n",
 	})
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	for _, files := range []map[string]string{nil, {"calc.toy": "limit=2\nadd() {\n\techo $(($1 + $2))\n}\n"}} {
 		_, _, _ = CoverageMap(git.Adapter{}, typedEdit{}, c, root, files)
 	}
 
-	got := toytest.Records(t, c.Metrics)
-	if !slices.ContainsFunc(got, func(r map[string]any) bool { return r["by_conv"] == float64(1) }) {
-		t.Errorf("metrics %v; want a coverage map line with by_conv 1", got)
+	got := eventsOf[domainevent.CoverageMapRan](&heard)
+	if !slices.ContainsFunc(got, func(e domainevent.CoverageMapRan) bool { return e.ByConv == 1 }) {
+		t.Errorf("map runs %+v; want one with ByConv 1", got)
 	}
 }

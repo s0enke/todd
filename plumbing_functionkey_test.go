@@ -1,38 +1,17 @@
 package todd_test
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/s0enke/todd/internal/cachedir"
 	"github.com/s0enke/todd/internal/check"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/runwire"
 )
-
-// passOneMisses counts the functions that pass one did not find in the
-// detection map, in the metrics file at path.
-func passOneMisses(t *testing.T, path string) int {
-	t.Helper()
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = f.Close() }()
-	n := 0
-	for d := json.NewDecoder(f); d.More(); {
-		var rec struct{ Msg, Store string }
-		if err := d.Decode(&rec); err != nil {
-			t.Fatal(err)
-		}
-		if rec.Msg == "store miss" && rec.Store == "map pass one" {
-			n++
-		}
-	}
-	return n
-}
 
 // Pass one of a test add after a change to a linked function that the tests
 // could not call finds each answer in the detection map, so it runs no stored
@@ -65,12 +44,13 @@ func TestTestAddAfterAChangeThatNoTestCouldCallRunsNoMutant(t *testing.T) {
 			c.Cache = t.TempDir()
 			add := func() (ran bool) {
 				t.Helper()
-				c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+				var heard domaineventtest.Memory
+				c.Events = &heard
 				v := check.Check(runwire.Broker, runwire.Kept, gitAdapter, storedToy{}, c, dir, "calc/calc_test.toy", tests+"test_sub() {\n\t[ \"$(sub 3 2)\" = 1 ]\n}\n")
 				if v.Verdict != "allow" {
 					t.Fatalf("got %s %s (%s), want allow", v.Verdict, v.Cause, v.Reason)
 				}
-				return passOneMisses(t, c.Metrics) > 0
+				return len(eventsOf[domainevent.DetectionMapMissed](&heard)) > 0 // the functions that pass one did not find
 			}
 
 			if !add() {

@@ -3,29 +3,27 @@ package runwire
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/git"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
-	"github.com/s0enke/todd/internal/lang/toy/toytest"
 	"github.com/s0enke/todd/internal/runner"
 	"github.com/s0enke/todd/internal/staleness"
 )
 
-// refreshRow is what the log at conf.Metrics says of the map refresh: gate,
-// picked, kept and proven, "" without such a line.
-func refreshRow(t *testing.T, conf runner.Config) string {
+// refreshRow is what heard has of the map refresh: gate, picked, kept and
+// proven, "" without such an event.
+func refreshRow(heard *domaineventtest.Memory) string {
 	row := ""
-	for _, r := range toytest.Records(t, conf.Metrics) {
-		if r["msg"] == "map refresh" {
-			row += fmt.Sprintf("%v %v %v %v", r["gate"], r["picked"], r["kept"], r["proven"])
-		}
+	for _, e := range eventsOf[domainevent.MapRefreshed](heard) {
+		row += fmt.Sprintf("%v %v %v %v", e.Gate, e.Picked, e.Kept, e.Proven)
 	}
 	return row
 }
@@ -105,7 +103,7 @@ func (b refreshMap) in(t *testing.T, root string) covermap.Taken {
 // open, from a proven map that leaves strictly fewer stale units (#1769,
 // Q140). The gate is open if the kept map's are more than 1 in 100 of its
 // units. A tie goes to the kept map, then to the newest proven map. A proven
-// map of another toolchain is no base. The log has the size of each.
+// map of another toolchain is no base. The event has the size of each.
 func TestRefreshBase(t *testing.T) {
 	const ours = "ours"
 	const was, now, other = "add() {\n\techo $(($1 + $2))\n}\n", "add() {\n\techo $(($2 + $1))\n}\n", "add() {\n\techo $(($1 - $2))\n}\n"
@@ -147,7 +145,8 @@ func TestRefreshBase(t *testing.T) {
 				}
 			}
 			conf := runner.LoadConfig()
-			conf.Metrics = filepath.Join(t.TempDir(), "metrics")
+			var heard domaineventtest.Memory
+			conf.Events = &heard
 			var asked []string
 
 			m, _, _, problem := coverageRun(git.Adapter{}, refreshed{toolchain: ours, asked: &asked}, conf, root, map[string]string{"calc.toy": now}, nil, false)
@@ -159,9 +158,9 @@ func TestRefreshBase(t *testing.T) {
 			if from != c.from {
 				t.Errorf("from the map %q, want %q", from, c.from)
 			}
-			row := refreshRow(t, conf)
+			row := refreshRow(&heard)
 			if row != c.row {
-				t.Errorf("log %q, want %q", row, c.row)
+				t.Errorf("refresh %q, want %q", row, c.row)
 			}
 		})
 	}

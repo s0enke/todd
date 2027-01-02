@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"os/exec"
 	"slices"
@@ -19,8 +18,6 @@ import (
 type Exec struct {
 	ExecPrefix string   // put in front of every command todd runs; "" = host
 	Env        []string // KEY=VALUE added to every command todd runs
-	Metrics    string   // file each tool run appends a JSON line to (#75); "" = none
-	Log        string   // a second such file; "" = none. Only tests set it: #1888 removes it
 	// Until is the deadline from the start of the check; zero outside one.
 	Until time.Time
 	Stdin []byte // of the commands run with this config, e.g. a parse (#305)
@@ -29,11 +26,10 @@ type Exec struct {
 	// takes its backstop from it too (Q141), so a fake that fires for every
 	// duration also ends the check.
 	After func(time.Duration) <-chan time.Time
-	// CheckID names the check each logged line belongs to (#802); "" outside
-	// one.
+	// CheckID names the check each event belongs to (#802); "" outside one.
 	CheckID string
 	// Route names the judging of changed tests over every package they ran
-	// that each logged line is for (#1463); "" outside one.
+	// that each event is for (#1463); "" outside one.
 	Route string
 	// Done, once closed, stops the run in progress and every later one
 	// (#934): the check's client is gone. Nil never closes.
@@ -284,37 +280,19 @@ func (c Exec) command(argv []string, dir string) (string, *exec.Cmd) {
 	cmd := exec.Command("/bin/sh", "-c", groupWatch+line)
 	cmd.Dir = dir
 	cmd.Stdin = bytes.NewReader(c.Stdin)
-	// Never the caller's coverage dir: todd may itself run under coverage (#171).
-	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool { return strings.HasPrefix(kv, "GOCOVERDIR=") }), c.Env...)
+	// Never the caller's coverage dir: todd may itself run under coverage
+	// (#171). Never its metrics file: a todd in the tests of the project would
+	// write to the log of this check (#1888).
+	cmd.Env = append(slices.DeleteFunc(os.Environ(), func(kv string) bool {
+		return strings.HasPrefix(kv, "GOCOVERDIR=") || strings.HasPrefix(kv, "TODD_METRICS=")
+	}), c.Env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // own group: kill all children
 	return line, cmd
 }
 
-// logRun appends one JSON line for a tool run to the metrics file (#75).
-// A write failure is ignored: metrics never change a verdict. A failed
-// open leaves f nil, and a nil *os.File only returns os.ErrInvalid.
+// logRun emits the event of a tool run (#75).
 func (c Exec) logRun(argv []string, took time.Duration, exit int, timedOut bool) {
 	c.Emit(domainevent.ToolRan{Argv: argv, Took: took, Exit: exit, TimedOut: timedOut})
-}
-
-// LogLine appends one JSON line with msg and the key/value args to the
-// metrics file and the log file, if there are any: an empty path opens no
-// file, and writes to none (#615).
-//
-// Deprecated: use Emit with a typed event of package domainevent. For a new
-// kind of line, add an event type there and a case to logfile.EventLine (#1805).
-func (c Exec) LogLine(msg string, args ...any) {
-	if c.CheckID != "" {
-		args = append(slices.Clip(args), "check_id", c.CheckID)
-	}
-	if c.Route != "" {
-		args = append(slices.Clip(args), "route", c.Route)
-	}
-	for _, path := range []string{c.Metrics, c.Log} {
-		f, _ := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
-		slog.New(slog.NewJSONHandler(f, nil)).Info(msg, args...)
-		_ = f.Close()
-	}
 }
 
 // ErrCancelled: the run was stopped, or never started, as its Done closed

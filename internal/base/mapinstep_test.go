@@ -1,14 +1,12 @@
 package base
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/s0enke/todd/internal/covermap"
 	"github.com/s0enke/todd/internal/cycle"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
 	"github.com/s0enke/todd/internal/runner"
@@ -68,26 +66,15 @@ func saveOlderTestMap(t *testing.T, root string) {
 	}
 }
 
-// inStepLines are the metrics lines c logged for a map behind its record.
-func inStepLines(c runner.Config) []string {
-	b, _ := os.ReadFile(c.Metrics) // no file: no line
-	var lines []string
-	for line := range strings.Lines(string(b)) {
-		if strings.Contains(line, `"last green map behind"`) {
-			lines = append(lines, line)
-		}
-	}
-	return lines
-}
-
 // A map behind its record is mapped again at the last green, and is in step
-// after it (#1197). One metrics line names the file and the run's time.
+// after it (#1197). One event names the file and the run's time.
 func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 	saveOlderTestMap(t, root)
 	r, _ := Load(root)
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	m, problem := MapInStep(runwire.Kept, repo, toy.Toy{}, c, root, r)
 
@@ -97,12 +84,12 @@ func TestMapInStepMapsABehindMapAgain(t *testing.T) {
 	if len(m.Map.Units) == 0 {
 		t.Error("the map has no unit, want test_add's")
 	}
-	if got := inStepLines(c); len(got) != 1 || !strings.Contains(got[0], `"file":"calc_test.toy"`) || !strings.Contains(got[0], `"ms":`) {
-		t.Errorf("metrics lines %q, want one with calc_test.toy and ms", got)
+	if got := mapsBehind(&heard); len(got) != 1 || got[0].File != "calc_test.toy" || got[0].Took <= 0 {
+		t.Errorf("events %+v, want one with calc_test.toy and the time of the run", got)
 	}
 }
 
-// A map in step is given as it is: no run, no metrics line (#1197).
+// A map in step is given as it is: no run, no event (#1197).
 func TestMapInStepRunsNothingInStep(t *testing.T) {
 	root, repo := lastGreenIn(t, nil)
 	r, _ := Load(root)
@@ -110,15 +97,16 @@ func TestMapInStepRunsNothingInStep(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := runner.LoadConfig()
-	c.Metrics = filepath.Join(t.TempDir(), "metrics.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	m, problem := MapInStep(runwire.Kept, repo, toy.Toy{}, c, root, r)
 
 	if problem != "" || !m.Held() || len(m.Map.Units) != 0 {
 		t.Errorf("problem %q, held %v, units %v; want none, the saved map, which has no unit", problem, m.Held(), m.Map.Units)
 	}
-	if got := inStepLines(c); len(got) != 0 {
-		t.Errorf("metrics lines %q, want none", got)
+	if got := mapsBehind(&heard); len(got) != 0 {
+		t.Errorf("events %+v, want none", got)
 	}
 }
 

@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/s0enke/todd/internal/domainevent"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/fixture"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/lang/toy"
@@ -20,23 +22,24 @@ func (readsFailure) FailedOutput(stdout []byte) []lang.Failure {
 	return []lang.Failure{{Package: ".", Test: "test_sub", Lines: []string{string(stdout)}}}
 }
 
-// A plain run logs once what each of its failed units printed (#802).
+// A plain run tells once what each of its failed units printed (#802).
 func TestPlainMapsLogsItsFailures(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	fixture.WriteFiles(t, dir, map[string]string{"calc_test.toy": "test_sub() {\n\tfalse\n}\n"})
 	c := runner.LoadConfig()
-	c.Log = filepath.Join(t.TempDir(), "log.jsonl")
+	var heard domaineventtest.Memory
+	c.Events = &heard
 
 	Maps{L: readsFailure{}, C: c, Dir: dir}.Units("", nil, nil)
 
-	var got []any
-	for _, r := range toytest.Records(t, c.Log) {
-		if r["msg"] == "failing test" {
-			got = append(got, r["test"])
+	var got []string
+	for _, e := range heard.Events() {
+		if failed, ok := e.(domainevent.TestFailed); ok {
+			got = append(got, failed.Test)
 		}
 	}
-	if !slices.Equal(got, []any{"test_sub"}) {
+	if !slices.Equal(got, []string{"test_sub"}) {
 		t.Errorf("failing tests %v, want test_sub once", got)
 	}
 }

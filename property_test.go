@@ -18,6 +18,7 @@ import (
 	"github.com/s0enke/todd/internal/check"
 	"github.com/s0enke/todd/internal/corpus"
 	"github.com/s0enke/todd/internal/covermap"
+	"github.com/s0enke/todd/internal/domainevent/domaineventtest"
 	"github.com/s0enke/todd/internal/judge"
 	"github.com/s0enke/todd/internal/lang"
 	"github.com/s0enke/todd/internal/property"
@@ -85,7 +86,7 @@ func TestProperty(t *testing.T) {
 				report(s.broken(t))
 			}
 			played.Add(1)
-			hits := reachHits(t, s.metrics)
+			hits := reachReused(&s.heard)
 			ofTree.Add(s.ofTree)
 			ofRecord.Add(s.ofRecord)
 			reused.Add(int64(hits))
@@ -243,7 +244,7 @@ type story struct {
 	l        lang.Language
 	root     string
 	cache    string // the outcome store's dir
-	metrics  string
+	heard    domaineventtest.Memory
 	did      []string // the start and each move
 	ofTree   int64    // the stored maps of the tree as it was, which (a) compared
 	ofRecord int64    // the stored maps that (b) compared with their record
@@ -258,7 +259,7 @@ func newStory(t *testing.T, start string, fx corpus.Fixture) *story {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := &story{l: storedToy{}, root: gitRepo(t, files), cache: t.TempDir(), metrics: filepath.Join(t.TempDir(), "metrics.jsonl"), did: []string{start}}
+	s := &story{l: storedToy{}, root: gitRepo(t, files), cache: t.TempDir(), did: []string{start}}
 	t.Logf("start: %s", start)
 	t.Cleanup(func() { cachedir.Drop(s.root) })
 	recordGreenBase(t, s.l, "toy", s.root, fx)
@@ -270,7 +271,7 @@ func (s *story) told() string { return strings.Join(s.did, " / ") }
 // config is that of a check at root with its outcome store in cache.
 func (s *story) config(root, cache string) runner.Config {
 	c := runner.WithProject(gitAdapter, runner.LoadConfig(), root)
-	c.Cache, c.Metrics, c.T0 = cache, s.metrics, true
+	c.Cache, c.Events, c.T0 = cache, &s.heard, true
 	c.Outcomes = &runner.OutcomeCache{Lang: s.l, Root: root}
 	return c
 }
@@ -292,7 +293,7 @@ func (s *story) fromScratch(t *testing.T) (string, runner.Config) {
 		}
 	}
 	c := s.config(clone, t.TempDir())
-	c.Metrics = "" // the story's hits only
+	c.Events = nil // the story's hits only
 	return clone, c
 }
 
@@ -311,7 +312,7 @@ func (s *story) play(t *testing.T, m property.Move) (found []string) {
 	clone, c := s.fromScratch(t)
 	want := check.Check(runwire.Broker, runwire.Kept, gitAdapter, s.l, c, clone, m.Change.File, content)
 	kept := s.config(s.root, s.cache)
-	kept.Metrics = "" // the hits that broken compares only
+	kept.Events = nil // the hits that broken compares only
 	got := check.Check(runwire.Broker, runwire.Kept, gitAdapter, s.l, kept, s.root, m.Change.File, content)
 	t.Logf("verdict: %s", verdictWord(got))
 	if verdictWord(got) != verdictWord(want) {
@@ -371,7 +372,7 @@ func (s *story) broken(t *testing.T) (found []string) {
 		}
 	}
 	empty := s.config(s.root, t.TempDir())
-	empty.Metrics = ""
+	empty.Events = nil
 	want := undetected(t, s.l, empty, empty, s.root, a.Map)
 	got := undetected(t, s.l, empty, kept, s.root, a.Map)
 	switch {
