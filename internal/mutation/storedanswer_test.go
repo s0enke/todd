@@ -224,7 +224,7 @@ func TestDetectionMapLineOfKeptAnswers(t *testing.T) {
 	}
 }
 
-// An adapter that names no test logs no such line (#2133).
+// An adapter that names no test emits no such event (#2133).
 func TestNoDetectionMapLineWithoutNames(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{"calc.toy": answerCalc})
 	l := typeChecked{}
@@ -239,7 +239,7 @@ func TestNoDetectionMapLineWithoutNames(t *testing.T) {
 		},
 	}
 	mappedPackageOf(l, c, (&runner.OutcomeCache{Lang: l, Root: root}).Start(git.Adapter{}, c), root, ".", []string{"add"}, "ids", map[string]string{}, map[string]string{}, func(lang.Mutant) bool { return true }, r)
-	if got := mapsAsked(heard); len(got) != 0 {
-		t.Errorf("detection map lines %v, want none", got)
+	if got := mapsAsked(heard); len(got) != 0 || len(heard.Events()) == 0 {
+		t.Errorf("detection map lines %v of %d events, want none of one or more", got, len(heard.Events()))
 	}
 }

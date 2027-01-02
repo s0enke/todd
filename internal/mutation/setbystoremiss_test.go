@@ -15,7 +15,7 @@ import (
 )
 
 // TestPassOneMappedMissesAreLogged through PassOneMappedBy (#1362): each
-// function a detection map pass one misses writes one "store miss" line.
+// function a detection map pass one misses emits one DetectionMapMissed event.
 func TestPassOneMappedByMissesAreLogged(t *testing.T) {
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
 	calc := "add() {\n\techo $(($1 + $2))\n}\nsub() {\n\techo $(($1 - $2))\n}\n"

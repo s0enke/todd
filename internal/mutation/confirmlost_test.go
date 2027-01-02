@@ -26,8 +26,8 @@ func (lostGreen) FirstFailureCommand(func([]lang.Unit) time.Duration, []lang.Uni
 
 func (lostGreen) Parse([]byte) (lang.Result, string) { return lang.Green, "" }
 
-// ConfirmLost logs one "lost confirm" line with the candidate, tried and
-// confirmed counts and the elapsed ms (#549): here three candidates none of
+// ConfirmLost emits one LostConfirmed event with the candidate, tried and
+// confirmed counts and the elapsed time (#549): here three candidates none of
 // which stands, so all three are tried and none confirmed.
 func TestConfirmLostLogsOneLine(t *testing.T) {
 	root := fixture.Committed(t, map[string]string{

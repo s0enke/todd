@@ -13,7 +13,7 @@ import (
 	"github.com/s0enke/todd/internal/runwire"
 )
 
-// Each pass-2 mutant that meets tests gets a metrics line: where it is, how
+// Each pass-2 mutant that meets tests gets an event: where it is, how
 // many units it met, whether it survived, the test that detected it and how
 // long its runs took, so the survivors that cost the most runs can be named
 // (#402), and the hook can point at a unit test to write (#250).
