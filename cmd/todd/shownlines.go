@@ -5,8 +5,8 @@ import (
 	"github.com/s0enke/todd/internal/domainevent/logfile"
 )
 
-// shownLines is the Listener of a Bash call's check: it keeps the lines that
-// the post hook shows to the user.
+// shownLines is the Listener of a check that a hook runs: it keeps the lines
+// that the hook shows to the user.
 type shownLines struct{ *logfile.Lines }
 
 // newShownLines is a Listener with no line yet.
