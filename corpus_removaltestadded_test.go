@@ -13,10 +13,10 @@ import (
 // A deletion that breaks only tests that ran it is a removal (Q111) also
 // when a test file differs from the base and the tree is green (#1890): with
 // T0 only, a judged test add leaves it so, as it writes no first record
-// (#558); with a record, a test add no check judged does. The scenarios are
-// inline, which is a gap to ADR 0003 (verdicts live in the catalogue). #2372
-// moves the one with a record. The one with T0 only stays until #1939, as
-// runScenario records each green base.
+// (#558). With a record, a test add that no check judged does; that is the
+// catalogue's outside/removal-after-test-add. This scenario is inline, which
+// is a gap to ADR 0003 (verdicts live in the catalogue). It stays until #1939,
+// as runScenario records each green base.
 func TestCorpusRemovalAfterTestAdd(t *testing.T) {
 	t.Parallel()
 	fx := corpus.Fixture{
@@ -32,13 +32,6 @@ func TestCorpusRemovalAfterTestAdd(t *testing.T) {
 	}
 	removal := corpus.Step{Kind: "edit", Does: "delete the high guard", Expect: "allow", Cause: "removal", After: "red"}
 
-	t.Run("a record, the test add not judged", func(t *testing.T) {
-		t.Parallel()
-		runOutsideScenario(t, corpus.Scenario{Steps: []corpus.Step{
-			{Kind: "outside", Does: "a Bash write adds a test that passes"},
-			removal,
-		}}, fx)
-	})
 	t.Run("T0 only", func(t *testing.T) {
 		t.Parallel()
 		files, err := corpus.Files(corpusDir, "toy", fx)

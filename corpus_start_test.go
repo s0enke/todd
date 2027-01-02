@@ -26,6 +26,14 @@ func TestCorpusStart(t *testing.T) {
 			recordStart(t, toy.Toy{}, "toy", dir, fx, sc.Record)
 
 			for i, step := range sc.Steps {
+				if step.Kind == "commit" {
+					commit(t, dir)
+					continue
+				}
+				if step.Kind == "outside" {
+					landEach(t, dir, fx.Steps[i])
+					continue
+				}
 				if step.Kind != "edit" {
 					t.Fatalf("step %d: kind %q not supported in a scenario that states a start", i+1, step.Kind)
 				}

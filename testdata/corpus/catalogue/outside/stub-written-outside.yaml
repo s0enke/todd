@@ -4,4 +4,4 @@ outside/stub-written-outside:
   steps:
     - {kind: edit, does: test calls a missing function, expect: allow, cause: amber, after: amber/compile-error}
     - {kind: outside, does: a Bash write adds a stub that returns a literal in a new file and sources that file}
-    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green}
+    - {kind: edit, does: real implementation, expect: allow, cause: red, after: green, start: yes}

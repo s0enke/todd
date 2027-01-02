@@ -4,4 +4,4 @@ commit/between-removal-steps:
   steps:
     - {kind: edit, does: delete the guard a test pins, expect: allow, cause: removal, after: red}
     - {kind: commit, does: commit the red tree}
-    - {kind: edit, does: delete the test that pinned the guard, expect: allow, cause: refactor, after: green}
+    - {kind: edit, does: delete the test that pinned the guard, expect: allow, cause: refactor, after: green, start: no}

@@ -1,0 +1,6 @@
+outside/removal-after-test-add:
+  intent: a passing test is added outside todd, so a test file differs from the base while the tree is green; a deletion that breaks only tests that ran the deleted code is still a removal (#1890)
+  languages: [toy]
+  steps:
+    - {kind: outside, does: a Bash write adds a test that passes}
+    - {kind: edit, does: delete the high guard, expect: allow, cause: removal, after: red, start: yes}
