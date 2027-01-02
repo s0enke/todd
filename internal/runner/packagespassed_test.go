@@ -44,7 +44,7 @@ func TestPackagesPassedTakesAStoredTestPass(t *testing.T) {
 			c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root} // the next check
 			c.Confirm = tc.confirm
 			var heard domaineventtest.Memory
-			c.Events = &heard
+			c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 
 			a := Passes(git.Adapter{}, c).Passes(testrun.PassesQ{Root: root, Units: []lang.Unit{whole, named}, Tests: cov.Units})
 			passed, rest := a.Passed, a.Rest

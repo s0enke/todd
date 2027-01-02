@@ -52,7 +52,7 @@ func TestUnitsRunTakesStoredResults(t *testing.T) {
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			c.Confirm = tc.confirm
 			var heard domaineventtest.Memory
-			c.Events = &heard
+			c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 
 			r, _, results, problem := UnitsRunBy(git.Adapter{}, k, c, root, nil, tc.second)
 

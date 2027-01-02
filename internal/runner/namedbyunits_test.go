@@ -101,7 +101,7 @@ func TestNamedByUnitsTakesUnitResults(t *testing.T) {
 			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check, same tree
 			var heard domaineventtest.Memory
-			c.Events = &heard
+			c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 			c.Confirm = tc.confirm
 
 			r, cause, problem := NamedByUnits(git.Adapter{}, k, c, root, nil, tc.names, func() map[string][]lang.UnitID { return of })

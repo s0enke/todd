@@ -83,7 +83,7 @@ func seenRun(t *testing.T, dir, content string) (ranIn string, times []domaineve
 	c := LoadConfig()
 	c.UnitTimeout = time.Minute
 	var heard domaineventtest.Memory
-	c.Events = &heard
+	c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 
 	a := Results(git.Adapter{}, l, c).Units(testrun.UnitsQ{
 		Root:  fixture.Committed(t, map[string]string{"calc.toy": "of the root\n"}),

@@ -33,7 +33,7 @@ func TestPassesAsksTheStoreOfTheCheck(t *testing.T) {
 	c := LoadConfig()
 	c.Cache = t.TempDir()
 	c.Outcomes = &OutcomeCache{Lang: toytest.AskedUnits{}, Root: root}
-	c.Events = &heard
+	c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 
 	Passes(git.Adapter{}, c).Passes(testrun.PassesQ{Root: root, Units: []lang.Unit{{Package: "p"}}})
 

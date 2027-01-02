@@ -79,7 +79,7 @@ func TestDirtyRunTakesStoredNames(t *testing.T) {
 			before := toytest.AskedLines(t, k.asked)
 			c.Outcomes = &OutcomeCache{Lang: k, Root: root} // the next check
 			var heard domaineventtest.Memory
-			c.Events = &heard
+			c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
 
 			r, cause, units := DirtyRun(git.Adapter{}, k, c, nil, root, tc.second)
 
