@@ -32,7 +32,7 @@ func main() {
 		v := judge.Denied("todd-error", "todd could not read the new content from stdin")
 		if content, err := io.ReadAll(os.Stdin); err == nil {
 			l, _ := languageAt(os.Args[2])
-			v, _ = profiled(wiredCheck)(vcsPort(), l, loadConfig(),os.Args[2], os.Args[3], string(content))
+			v, _ = profiled(wiredCheck)(vcsPort(), l, loadConfig(), os.Args[2], os.Args[3], string(content))
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(v)
 		return

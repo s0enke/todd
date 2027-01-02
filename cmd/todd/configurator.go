@@ -51,7 +51,6 @@ func keptMapsOf(l lang.Language, c runner.Config) testrun.KeptMaps {
 // logs nothing, so the lint forbids the other ways in production code.
 func loadConfig() runner.Config {
 	c := runner.LoadConfig()
-	c.Metrics = "" // the log adapter writes the file
 	c.Events = logfile.Files{Metrics: os.Getenv("TODD_METRICS")}
 	return c
 }

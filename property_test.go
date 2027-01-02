@@ -245,7 +245,7 @@ type story struct {
 	root     string
 	cache    string // the outcome store's dir
 	heard    domaineventtest.Memory
-	did     []string // the start and each move
+	did      []string // the start and each move
 	ofTree   int64    // the stored maps of the tree as it was, which (a) compared
 	ofRecord int64    // the stored maps that (b) compared with their record
 	repeats  int      // the differences that knownRepeat accepted (#2309)

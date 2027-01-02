@@ -25,11 +25,10 @@ func linesOf(t *testing.T, path string) (lines []string) {
 	return lines
 }
 
-// Each event is one more line at the end of the metrics file and of the log
-// of the check, and the two files get the same line.
-func TestFilesAppendTheSameLineToBoth(t *testing.T) {
-	dir := t.TempDir()
-	f := Files{Metrics: filepath.Join(dir, "metrics.jsonl"), Log: filepath.Join(dir, "log.jsonl")}
+// Each event is one more line at the end of the metrics file.
+func TestFilesAppendALineForEachEvent(t *testing.T) {
+	metrics := filepath.Join(t.TempDir(), "metrics.jsonl")
+	f := Files{Metrics: metrics}
 
 	f.Hear(domainevent.Origin{}, domainevent.TestsSelected{Package: "calc", Whole: "new"})
 	f.Hear(domainevent.Origin{}, domainevent.StoreMissOfPackage{Store: "red", Package: "calc"})
@@ -38,26 +37,19 @@ func TestFilesAppendTheSameLineToBoth(t *testing.T) {
 		`"INFO","msg":"selection","package":"calc","whole":"new"}` + "\n",
 		`"INFO","msg":"store miss","store":"red","package":"calc"}` + "\n",
 	}
-	for _, path := range []string{f.Metrics, f.Log} {
-		if got := linesOf(t, path); !slices.Equal(got, want) {
-			t.Errorf("%s: lines %q, want %q", filepath.Base(path), got, want)
-		}
+	if got := linesOf(t, metrics); !slices.Equal(got, want) {
+		t.Errorf("lines %q, want %q", got, want)
 	}
 }
 
-// A file that is not set gets no line, and the other one still does.
-func TestFilesWriteOnlyTheFileThatIsSet(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "set.jsonl")
-	for name, f := range map[string]Files{"metrics": {Metrics: path}, "log": {Log: path}} {
-		t.Run(name, func(t *testing.T) {
-			_ = os.Remove(path) // of the other case
+// With no metrics file an event writes nothing and fails nothing.
+func TestFilesWriteNoFileThatIsNotSet(t *testing.T) {
+	t.Chdir(t.TempDir())
 
-			f.Hear(domainevent.Origin{}, domainevent.TestsSelected{Package: "calc"})
+	Files{}.Hear(domainevent.Origin{}, domainevent.TestsSelected{Package: "calc"})
 
-			if got := linesOf(t, path); len(got) != 1 {
-				t.Errorf("lines %q, want one", got)
-			}
-		})
+	if made, err := os.ReadDir("."); err != nil || len(made) != 0 {
+		t.Errorf("files %v (%v), want none", made, err)
 	}
 }
 
@@ -75,7 +67,7 @@ func TestFilesPutTheOriginOnTheLine(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "log.jsonl")
 
-			Files{Log: path}.Hear(c.of, domainevent.TestsSelected{Package: "calc"})
+			Files{Metrics: path}.Hear(c.of, domainevent.TestsSelected{Package: "calc"})
 
 			want := []string{`"INFO","msg":"selection","package":"calc","whole":""` + c.want + "\n"}
 			if got := linesOf(t, path); !slices.Equal(got, want) {
@@ -98,7 +90,7 @@ func TestFilesMakeAFileThatOthersCanRead(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	Files{Log: log}.Hear(domainevent.Origin{}, domainevent.TestsSelected{})
+	Files{Metrics: log}.Hear(domainevent.Origin{}, domainevent.TestsSelected{})
 
 	if got, err := os.Stat(log); err != nil || got.Mode() != want.Mode() {
 		t.Errorf("log: %v, %v, want mode %v", got, err, want.Mode())
@@ -119,5 +111,5 @@ func TestFilesPanicOnAnEventWithNoLine(t *testing.T) {
 		}
 	}()
 
-	Files{Log: log}.Hear(domainevent.Origin{}, unlined{})
+	Files{Metrics: log}.Hear(domainevent.Origin{}, unlined{})
 }
