@@ -23,7 +23,7 @@ func TestOfLogsItsRoute(t *testing.T) {
 	}
 	var heard domaineventtest.Memory
 	c := config()
-	c.Events, c.Metrics = &heard, "" // to no file that TODD_METRICS names
+	c.Events = &heard // to no file that TODD_METRICS names
 
 	Of(k, c, root, "calc_test.toy", toyNoAdd, judge.State{Result: lang.Red, Units: map[lang.UnitID]bool{{toyPkg, "test_sub"}: true}})
 

@@ -14,7 +14,7 @@ import (
 // that TODD_METRICS names (#1885).
 func hear(c *runner.Config) *domaineventtest.Memory {
 	heard := &domaineventtest.Memory{}
-	c.Events, c.Metrics = heard, ""
+	c.Events = heard
 	return heard
 }
 

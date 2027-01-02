@@ -71,7 +71,7 @@ func TestPlainRunByName(t *testing.T) {
 			l := scriptedNames{log: filepath.Join(t.TempDir(), "log"), script: tc.script, cause: tc.cause}
 			c := LoadConfig()
 			var heard domaineventtest.Memory
-			c.Events, c.Metrics = &heard, "" // no file that TODD_METRICS names
+			c.Events = &heard // no file that TODD_METRICS names
 			if tc.want.TimedOut {
 				c.After = afterFileHas(t, l.log, "printed") // the limit fires once the failure is out
 			}
