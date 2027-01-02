@@ -1,5 +1,5 @@
 start/tested-work-record-stale:
-  intent: with a record of another tree, which has neither the function nor its test that are on disk, a refactor of that work is allowed after one start, the tests are protected, and an own wrong test can be fixed (#1702)
+  intent: with a record of another tree, which has neither the function nor its test that are on disk, a refactor of that work is allowed after one start, the tests are protected, and an own wrong test can be fixed (#1702); HEAD does not have that work, so the checkpoint names it as more than the tests demand
   languages: [toy]
   record: stale
   steps:
@@ -7,5 +7,7 @@ start/tested-work-record-stale:
     - {kind: edit, does: swap the operands of the product, expect: allow, cause: refactor, after: green, start: yes}
     - {kind: edit, does: delete the test of the difference, expect: deny, cause: test-weakened, after: green, start: no}
     - {kind: edit, does: change that test and keep its check, expect: allow, cause: refactor, after: green, start: no}
+    - {kind: edit, does: gut the test that arrived, expect: deny, cause: test-weakened, after: green, start: no, checkpoint: over-implemented}
+    - {kind: edit, does: change the test that arrived and keep its check, expect: allow, cause: refactor, after: green, start: no}
     - {kind: edit, does: add a test that expects the wrong value, expect: allow, cause: red, after: red, start: no}
     - {kind: edit, does: correct the test's expected value, expect: allow, cause: refactor, after: green, start: no}
