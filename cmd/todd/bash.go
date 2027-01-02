@@ -74,7 +74,7 @@ func bashPost(vcs vcs.VCS, id, cwd string) bashAnswer {
 	if !ok {
 		return bashAnswer{}
 	}
-	c := runner.WithProject(vcs, runner.LoadConfig(), root)
+	c := runner.WithProject(vcs, loadConfig(), root)
 	store := keptMapsOf(language, c)
 	return judgeBash(mapsBroker(store), store, vcs, root, s, language, c, id, err)
 }
@@ -87,7 +87,7 @@ func judgeBash(broker runner.MapsBroker, kept testrun.KeptMaps, vcs vcs.VCS, roo
 		return bashAnswer{reason: "todd-error: todd could not compare the tree after the Bash call (" + err.Error() + ")"}
 	}
 	shown := newShownLines()
-	cfg.Events = shown
+	cfg.Events = both{cfg.Events, shown}
 	b := check.JudgeBash(broker, kept, vcs, language, cfg, root, s, id)
 	switch {
 	case b.Reason != "":
