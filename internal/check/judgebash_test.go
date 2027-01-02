@@ -52,18 +52,20 @@ func judgeBashRun(t *testing.T, change func(root string)) git.Store {
 }
 
 // A Bash call that adds a failing test is judged as a Write of it (#1545):
-// allowed red on the write route, kept, with the check's log.
+// allowed red on the write route, kept, and the listener hears the check's end.
 func TestJudgeBashOfARedTestIsAllowedAsAWrite(t *testing.T) {
 	red := bashWriteFiles["calc_test.toy"] + "test_sub() {\n\t[ \"$(add 5 -3)\" = 3 ]\n}\n"
 	s := judgeBashRun(t, func(root string) { fixture.WriteFile(t, filepath.Join(root, "calc_test.toy"), red) })
+	conf := runner.LoadConfig()
+	heard := hear(&conf)
 
-	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, runner.LoadConfig(), s.Root, s, "call")
+	got := JudgeBash(runwire.Broker, runwire.Kept, git.Adapter{}, toy.Toy{}, conf, s.Root, s, "call")
 
 	if got.Route != "write" || got.Verdict.Verdict != "allow" || got.Verdict.Cause != "red" || got.Reason != "" {
 		t.Errorf("got route %q, %s %q, put back %q; want write, allow red, kept", got.Route, got.Verdict.Verdict, got.Verdict.Cause, got.Reason)
 	}
-	if !strings.Contains(string(got.Log), `"msg":"check"`) {
-		t.Errorf("log = %q, want the check's metrics line", got.Log)
+	if ended := eventsOf[domainevent.CheckEnded](heard); len(ended) != 1 {
+		t.Errorf("ends of a check %v, want one", ended)
 	}
 	if b, _ := os.ReadFile(filepath.Join(s.Root, "calc_test.toy")); string(b) != red {
 		t.Errorf("calc_test.toy = %q, want the call's content", b)

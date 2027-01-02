@@ -22,7 +22,6 @@ type Bash struct {
 	Kind    lang.Kind           // the write route's file: production or test code
 	Verdict judge.Verdict       // the write route's check verdict, or the tree check's
 	Reason  string              // why the call's code changes went back, or a todd-error that it can't be compared or put back, its changes (partly) left; "" when they stay
-	Log     []byte              // the write route's check log
 	Events  []domainevent.Event // the domain events of the write route's check, in the order they happened
 }
 
@@ -53,20 +52,12 @@ func JudgeBash(broker runner.MapsBroker, kept testrun.KeptMaps, v vcs.VCS, l lan
 	}
 	write := func(ch vcs.Change) string {
 		b.Route, b.Kind = "write", l.Classify(ch.Path)
-		// The check's metrics lines go to the user too, as an Edit's do.
-		logFile, err := os.CreateTemp("", "todd-log-")
-		if err != nil { // the call has run: it goes back unjudged
-			return "todd-error: " + ch.Path + " put back: todd could not make the check's log file (" + err.Error() + ")"
-		}
-		_ = logFile.Close()
-		defer func() { _ = os.Remove(logFile.Name()) }()
-		b.Verdict, b.Events = recorded(cfg.LogTo(logFile.Name()), func(cfg runner.Config) judge.Verdict {
+		b.Verdict, b.Events = recorded(cfg, func(cfg runner.Config) judge.Verdict {
 			return BashWrite(broker, kept, v, l, cfg, root, s, c)
 		})
 		if b.Verdict.Verdict != "allow" {
 			return b.Verdict.Cause + ": " + ch.Path + " put back: " + b.Verdict.Reason
 		}
-		b.Log, _ = os.ReadFile(logFile.Name())
 		return ""
 	}
 	b.Reason = bracket.JudgeCall(v, c, last, root, code, func(path string) ([]byte, error) { return s.File(c.Before, path) }, write, tree)
